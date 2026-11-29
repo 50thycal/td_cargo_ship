@@ -79,3 +79,9 @@ The last two columns are the same game: run for run identical on all 480 seeds (
 ## Files
 
 `src/v3/data/rollout.ts` (new), `sim/game.ts` (`skipWave`, `canSkipWave`, `finishWave`), `sim/playlog.ts` (the `'w'` command, `tools`, `LOG_REPLAYS`), `sim/mapReportPlay.ts` (`campaign`, `chapterCards`), `ui/app.ts`, `ui/lab.ts`, `ui/style.css`, `data/mapHistory.ts`, `data/lab.ts` (Ready to test); tests `tests/v3/rollout.test.ts`; `e2e/v3-rollout.mjs`; `tools/v3/rollout/compare.ts`.
+
+## Screenshots (874 x 402 @2x)
+
+- `img/rollout/tools-switch.png`: Test Lab, Tools, the switch (on).
+- `img/rollout/pause-tools.png`: the pause menu of a run with the tools: Skip wave and Skip map (44 px), the line saying what is played and that nothing is banked, LAB TOOLS in the HUD.
+- `img/rollout/draft-after-skip.png`: the draft straight after Skip wave ("Wave 1 skipped").
