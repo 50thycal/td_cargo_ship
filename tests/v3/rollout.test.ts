@@ -177,17 +177,17 @@ describe('chapter 1 plays the rebuilt maps in the campaign', () => {
 describe('a run saved before the rollout still loads and plays on its own waves', () => {
   const load = (name: string): RunSave => JSON.parse(readFileSync(`tests/v3/fixtures/old-saves/${name}.json`, 'utf8'));
 
-  it('v76 is still a version this build replays', () => {
-    expect(LOG_REPLAYS).toEqual([76, 79]);
-    expect(replaysHere(76)).toBe(true);
-    expect(replaysHere(77)).toBe(false);
+  it('v78 is still a version this build replays', () => {
+    expect(LOG_REPLAYS).toEqual([78, 79]);
+    expect(replaysHere(78)).toBe(true);
+    expect(replaysHere(76)).toBe(false);
     expect(replaysHere(75)).toBe(false);
   });
 
-  for (const name of ['campaign-kesh-v76', 'campaign-strait-v76']) {
+  for (const name of ['campaign-kesh-v78', 'campaign-strait-v78']) {
     it(`${name}: can be continued, replays to the saved game, with the old waves`, () => {
       const save = load(name);
-      expect(save.logVersion).toBe(76);
+      expect(save.logVersion).toBe(78);
       expect(save.log.encounters).toBeUndefined();
       expect(save.log.convoy).toBeUndefined();
       expect(canContinue(save)).toBe(true);
@@ -198,9 +198,9 @@ describe('a run saved before the rollout still loads and plays on its own waves'
       expect(r.game.enc).toBeNull();
       expect(r.game.convoy).toBeNull();
       // And it goes on as the same run: the continued recorder keeps its
-      // log's v76 and replays to itself.
+      // log's v78 and replays to itself.
       const rec = Recorder.resume(r.game, save.log, save.mark, 'test');
-      expect(rec.log.v).toBe(76);
+      expect(rec.log.v).toBe(78);
       playUntil(r.game, rec, (x) => x.wave >= save.wave + 1 && x.phase === 'draft');
       const log = rec.finish('quit');
       const again = replay(log);
@@ -212,7 +212,7 @@ describe('a run saved before the rollout still loads and plays on its own waves'
 
   it('a map of a chapter not rolled out has no setup, so the same run today is the run before', () => {
     // A campaign run of a later-chapter map is started with nothing added: its
-    // log has no encounters or convoy and is the log v76 made.
+    // log has no encounters or convoy and is the log v78 made.
     const run = new BotRun('island', 9, { persona: PERSONAS.you });
     expect(run.rec.log.encounters).toBeUndefined();
     expect(campaignSetup('island')).toEqual({ encounters: null, convoy: null });

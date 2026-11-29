@@ -2,6 +2,29 @@
 
 **Date:** 2026-11-20. Saltgate Canal (`saltgate`, chapter 2 "The Narrows", the 10th map and the chapter's last) brought to the map and wave rules (`docs/design/v3-map-wave-rules.md`), after the Island, the Behemoth Run, the Needle of Bosk and the Archipelago (`docs/design/v3-ch2-island.md`, `v3-ch2-behemoth.md`, `v3-ch2-needle.md`, `v3-ch2-archipelago.md`). Encounter rev 4; play log v38, reworked at log v42 after the player's play (below: "Log v42: the trucks"), its boss again at **log v46** after the player's review (below: "Log v46: the missile parade"), and again at **log v62** after the player played it (below: "Log v62: the Missile Truck parade"; 2026-11-23).
 
+## Log v78: the boss raised a little (2026-11-29)
+
+The player, on the hub, after v71 left the boss too easy (boss rounds 0.46 / 1.04 / 1.38 ships lost, map won 80% by the bot against a 50-70% band): **"Raise the boss a little"**, toward 0.7 / 1.3 / 2.0 ships lost a boss round (about 58% map win).
+
+**Levers tried** (`tools/v3/saltgate/boss.ts --parade=<json>`, which merges ParadeRound fields over each round for one read): strays (lone launches at seeded moments), the beat spacing `every`, `missiles` a truck. Used: the strays and more missiles a truck (strays draw on a truck's missiles and trucks, so without the extra missiles the ripples shrank, and round 3 keeps its strays to 4 so the rolling barrage still finds four trucks). Strays are the cheapest ordinary extra missile in the air (a truck with a missile left, one lob). The trucks stay the ordinary Missile Truck: no new enemy.
+
+**Now:** strays 6 / 9 / 4 a round (was 3 / 3 / 1); missiles a truck 4 / 5 / 6 (was 3 / 4 / 4). Everything else as v71. (Denser beats were tried for round 3 and left: a truck needs 3.4 s between launches, so beats every 2.2 s find few free trucks and the volleys shrink; `every` 2.5 cut round 3 to 1.3 ships.)
+
+**Bot, "you" persona, 96 seeds from 900** (boss rounds: ships lost a round, missiles fired / shot down, runs that reached it):
+
+| Armory | Map win | B1 | B2 | B3 |
+| --- | --- | --- | --- | --- |
+| usual (the player's), v71 | 78% | 0.52 | 0.99 | 1.21 |
+| usual (the player's), v78 | **59%** | 0.76 | 1.39 | 1.88 |
+| latest (Wide Warhead 5, Point Defense 4, Supply Lines 3), v78 | 57% | 0.47 | 1.36 | 1.33 |
+| plating, v78 | 86% | 0.27 | 0.78 | 1.27 |
+
+Round 3's loss is read over fewer runs (82 of 96 reach it) so the harder rounds 1-2 thin it. Runs of 48 seeds moved a round by 0.1-0.2 ships; the numbers above are the final 96.
+
+**The plating Armory** (`PLATING_ARMORY`, the Plating-led kit) wins 86% here: the hull upgrades absorb the missiles the bot lets through. Saltgate was above the band for it before and still is; not tuned for.
+
+**Proposal, not built: something for the player to do besides shoot missiles.** The player asked whether the boss gives too little to do when only the missiles can be shot. A cheap, ordinary idea: a **spotter or radar-jammer pad** on the bank (an ordinary shore pad, the kind other maps have) that the parade's trucks wake as they drive past, which the player can knock out with a few shots to slow the next beat's raise (`lift` +0.6 s). It needs no custom enemy, only a pad with a hit count (the Rig Field's `SHOT_RIGS` logic) and a one-line beat modifier. Open for the player to say yes or no.
+
 ## Log v71: the parade with the normal truck, and easier (2026-11-26)
 
 The player, after playing the v62 parade: *"I played it and it is a bit too hard. I think we should also use the normal truck that you cannot attack and not these custom vehicles you made."*

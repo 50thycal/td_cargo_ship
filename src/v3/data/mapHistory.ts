@@ -280,8 +280,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   saltgate: {
-    look: 'Skip to boss: the parade is ordinary Missile Trucks now, and nothing can shoot a truck, only its missiles. Is it easier, and is it clear what to shoot? Trucks keep off each other now: do any still pile up?',
+    look: 'Skip to boss: the parade is a little heavier again (more stray missiles); only its missiles can be shot. Is it a fair fight now, or still too little to do? Trucks keep off each other: any pile-ups?',
     history: [
+      {
+        date: '2026-11-29',
+        log: 78,
+        title: 'The boss: raised a little',
+        what: 'Same parade of ordinary Missile Trucks, more missiles: lone strays 6 / 9 / 4 a round (3 / 3 / 1) and more missiles a truck (4 / 5 / 6, was 3 / 4 / 4). Bot, your usual Armory, 96 seeds: boss rounds lose 0.8 / 1.4 / 1.9 ships (0.5 / 1.0 / 1.2 before), map won 59% (78%).',
+        why: 'Your call on the hub: “Raise the boss a little”.',
+      },
       NO_OVERLAP,
       {
         date: '2026-11-26',

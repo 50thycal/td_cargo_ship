@@ -1254,7 +1254,7 @@ try {
     // Its commands are on the pause menu, under its name and count.
     await labMenu(tp);
     const menu = await tp.evaluate(() => ({ paused: window.__v3.game().phase === 'wave' && document.querySelector('.v2-pause').textContent === '▶', head: document.querySelector('.v3-lab-pause-name')?.textContent, count: document.querySelector('.v3-lab-pause-head .v3-lab-count')?.textContent, acts: [...document.querySelectorAll('.v2-pause-panel [data-lab-bring], .v2-pause-panel [data-lab-note], .v2-pause-panel [data-lab-setup], .v2-pause-panel [data-lab-done]')].map((b) => b.textContent) }));
-    check(menu.paused && menu.head === 'DIVE BOMBER' && /1\/\d+$/.test(menu.count ?? '') && menu.acts.join() === 'Bring one,📝 Note,Setup,Done', `the pause menu heads with the test and has its commands (${JSON.stringify(menu)})`);
+    check(menu.paused && menu.head === 'DIVE BOMBER' && /1\/\d+$/.test(menu.count ?? '') && menu.acts.join() === 'Bring one,📝 Note,Setup,Rate this run', `the pause menu heads with the test and has its commands (${JSON.stringify(menu)})`);
     const steps0 = await tp.evaluate(() => window.__v3.game().steps);
     await tp.waitForTimeout(300);
     check(await tp.evaluate((s) => window.__v3.game().steps === s, steps0), 'the game stays paused while the menu is up');

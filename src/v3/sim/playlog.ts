@@ -668,22 +668,30 @@ import type { EncounterSetup } from '../data/encounters';
  *      measures it). Every map has trucks, so a log before v76 no longer
  *      replays to the same game. (The call-outs' place is the screen's, not
  *      the game's: ui/alerts.ts.)
- *  79: the rollout, chapter 1 (built after 76; 77 and 78 are other builds'
- *      numbers; the player: "move the rebuilt maps into the campaign one
+ *  78: Saltgate Canal's boss raised a little (the player: "Raise the boss a
+ *      little"; built after 76, 77 is the Delta's). The parade's trucks are
+ *      still the ordinary Missile Truck; the rounds launch more: lone
+ *      strays 3 / 3 / 1 -> 6 / 9 / 4 and a missile or two more a truck, 4 / 5 / 6
+ *      (encounters.ts SALTGATE_BOSS_ROUNDS). Bot, usual Armory, 96 seeds from 900: boss rounds 0.5 / 1.0 / 1.2 -> 0.8 / 1.4 /
+ *      1.9 ships lost, map win 78% -> 59%. The Test Lab's old pause-menu
+ *      "Done" (opens the rating sheet) is "Rate this run" (a label; outside
+ *      replay). A Saltgate log before v78 no longer replays to the same
+ *      game; the other maps play as they did.
+ *  79: the rollout, chapter 1 (built after 78; the player: "move the rebuilt maps into the campaign one
  *      chapter at a time, chapter 1 first"; docs/design/v3-rollout.md). A
  *      campaign run of a map in a rolled-out chapter (data/rollout.ts:
  *      Strait, Kesh, Marrow, Gauntlet, Harbor) is started with its map
  *      card's production setup, so its log carries `encounters` and
  *      `convoy` and plays the rebuilt waves and bosses; a log without them
- *      (every campaign run before) replays as it always did, so v76 still
+ *      (every campaign run before) replays as it always did, so v78 still
  *      replays here. New: the 'w' command (skip the wave in play) and the
  *      log's `tools` (the campaign with the Test Lab's tools). */
 export const LOG_VERSION = 79;
 /** The log versions this build replays exactly. Tools that replay logs
- *  (Map Analytics, the map lab) take any of these. 76: a log of v76 has no
+ *  (Map Analytics, the map lab) take any of these. 78: a log of v78 has no
  *  rollout setup in it, and the rollout changes nothing for a log without
- *  one (tests/v3/rollout.test.ts replays two v76 saves). */
-export const LOG_REPLAYS: readonly number[] = [76, 79];
+ *  one (tests/v3/rollout.test.ts replays two v78 saves). */
+export const LOG_REPLAYS: readonly number[] = [78, 79];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {
