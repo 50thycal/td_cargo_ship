@@ -258,7 +258,7 @@ try {
     const again = window.__v3.replayTelemetry(log);
     return { convoy: log.convoy, ks: log.commands.filter((c) => c[1] === 'k').map((c) => c[2]), v: log.v, same: again.digest === window.__v3.telemetryDigest(live), problems: again.problems, header: live.header.convoy, cmds: live.events.filter((e) => e.k === 'cmd').map((e) => `${e.what}:${e.ok}${e.why ? `:${e.why}` : ''}`) };
   });
-  check(done.convoy?.policy === 'tactical' && done.convoy?.rev === 4 && done.ks.join() === 'hold,hold,hold' && done.v === 76, `the log carries its policy (rules rev 4) and every command given (${JSON.stringify(done.convoy)}; ${done.ks.join()})`);
+  check(done.convoy?.policy === 'tactical' && done.convoy?.rev === 4 && done.ks.join() === 'hold,hold,hold' && done.v === 79, `the log carries its policy (rules rev 4) and every command given (${JSON.stringify(done.convoy)}; ${done.ks.join()})`);
   check(done.same && done.problems.length === 0 && done.header.policy === 'tactical' && done.cmds.join() === 'hold:1,release:1,hold:0:cooldown', `the log replays to the telemetry the live run made, commands and refusals included (${done.cmds.join()})`);
 
   // The Map Analytics screen lists them.
@@ -360,7 +360,7 @@ try {
     const vis = (sel) => [...document.querySelectorAll(sel)].some((e) => e.getBoundingClientRect().width > 0);
     return { convoy: window.__v3.game().convoy, cmds: vis('.v3-command'), formation: vis('.v2-formation-btn'), flow: vis('[data-flow], .v2-slider'), note: !!document.querySelector('.v3-convoy-auto'), foot: document.querySelector('.v3-commands').children.length, log: 'convoy' in window.__v3.log() };
   });
-  check(ordinary.convoy === null && !ordinary.cmds && !ordinary.formation && !ordinary.flow && !ordinary.note && ordinary.foot === 0 && !ordinary.log, `an ordinary campaign run: no convoy layer, and no flow slider, formation button or note (round 16) (${JSON.stringify(ordinary)})`);
+  check(ordinary.convoy?.setup.policy === 'tactical' && !ordinary.cmds && !ordinary.formation && !ordinary.flow && !ordinary.note && ordinary.foot === 0 && ordinary.log, `an ordinary campaign run of the Strait (chapter 1, rolled out in log v79): the map's own convoy, and no flow slider, formation button or note (round 16) (${JSON.stringify(ordinary)})`);
   await camp.close();
   // Free Play: the same rail.
   const fp = await browser.newPage(PHONE);

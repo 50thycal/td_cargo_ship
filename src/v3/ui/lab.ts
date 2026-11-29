@@ -79,6 +79,12 @@ export interface LabProgress {
   queue: string[];
   /** Tested in this session (today, on this device). */
   session: { day: string; ids: string[] };
+  /** Log v79 (the player: "make sure the new tools are in there too ... so I
+   *  can play the campaign like the production with my Test Lab settings"):
+   *  the campaign is played with the Test Lab's tools (its Armory by chapter,
+   *  notes and ratings, a wave skip), and banks nothing. Off unless the
+   *  player turns it on. */
+  campaignTools: boolean;
 }
 
 const KEY = 'straitwatch.v3.lab';
@@ -119,7 +125,7 @@ function migrateDone(raw: unknown): Record<string, LabDoneMark> {
 
 /** The saved progress (parsed JSON), made current. */
 export function parseLabProgress(raw: unknown): LabProgress {
-  const base: LabProgress = { results: {}, done: {}, length: 'full', mix: 'normal', queue: [], session: { day: today(), ids: [] } };
+  const base: LabProgress = { results: {}, done: {}, length: 'full', mix: 'normal', queue: [], session: { day: today(), ids: [] }, campaignTools: false };
   if (!raw || typeof raw !== 'object') return base;
   const r = raw as Partial<Record<keyof LabProgress, unknown>> & { session?: { day?: string; ids?: string[] } };
   return {
@@ -129,6 +135,7 @@ export function parseLabProgress(raw: unknown): LabProgress {
     mix: r.mix === 'light' || r.mix === 'heavy' ? r.mix : 'normal',
     queue: (Array.isArray(r.queue) ? (r.queue as string[]) : []).filter((id) => !!labCard(id)),
     session: r.session && r.session.day === today() && Array.isArray(r.session.ids) ? { day: r.session.day, ids: r.session.ids } : base.session,
+    campaignTools: (r as { campaignTools?: unknown }).campaignTools === true,
   };
 }
 
@@ -561,6 +568,9 @@ export interface LabToolsHandlers {
   download?: () => void;
   /** The Map & Convoy Lab's viewer (ui/mapLab.ts). */
   analytics: () => void;
+  /** Log v79: play the campaign with these tools (the Test Lab Armory, notes
+   *  and ratings, a wave skip, nothing banked). */
+  campaign: { on: boolean; set: (on: boolean) => void };
 }
 
 const CALLOUT_NAME: Record<CalloutLevel, string> = { all: 'All', essential: 'Essential', off: 'Off' };
@@ -628,7 +638,21 @@ export function labToolsSheet(p: LabProgress, h: LabToolsHandlers, open = false)
     seg.append(b);
   }
   calls.append(callText, seg);
-  setup.append(armory, calls);
+  // The campaign with the lab's tools: one switch (the whole row is the key).
+  const sw = el('span', `v2-switch${h.campaign.on ? ' on' : ''}`);
+  const camp = button('', 'v3-tool v3-tool-row v3-tool-switch', () => {
+    const on = camp.getAttribute('aria-checked') !== 'true';
+    h.campaign.set(on);
+    sw.classList.toggle('on', on);
+    camp.setAttribute('aria-checked', String(on));
+  });
+  camp.dataset.labCampaign = '1';
+  camp.setAttribute('role', 'switch');
+  camp.setAttribute('aria-checked', String(h.campaign.on));
+  const campText = el('span', 'v3-tool-text');
+  campText.append(el('b', '', 'Campaign with Test Lab tools'), el('small', '', 'Your Test Lab Armory, notes and Skip keys. Banks nothing.'));
+  camp.append(campText, sw);
+  setup.append(armory, calls, camp);
 
   // Logs: today's report, send them, save one as a file.
   const logs = el('div', 'v3-tool-group');

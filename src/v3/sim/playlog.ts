@@ -20,6 +20,7 @@ import {
   pickUpgrade,
   rerollDraft,
   freeLevelUp,
+  canSkipWave,
   goldBomb,
   focusHold,
   labBring,
@@ -28,6 +29,7 @@ import {
   release,
   setFlow,
   setFormation,
+  skipWave,
   step,
   tap,
   type FreePlaySetup,
@@ -665,11 +667,23 @@ import type { EncounterSetup } from '../data/encounters';
  *      lane beside it or waits (sim/trucks.ts driveStep; sim/overlap.ts
  *      measures it). Every map has trucks, so a log before v76 no longer
  *      replays to the same game. (The call-outs' place is the screen's, not
- *      the game's: ui/alerts.ts.) */
-export const LOG_VERSION = 76;
+ *      the game's: ui/alerts.ts.)
+ *  79: the rollout, chapter 1 (built after 76; 77 and 78 are other builds'
+ *      numbers; the player: "move the rebuilt maps into the campaign one
+ *      chapter at a time, chapter 1 first"; docs/design/v3-rollout.md). A
+ *      campaign run of a map in a rolled-out chapter (data/rollout.ts:
+ *      Strait, Kesh, Marrow, Gauntlet, Harbor) is started with its map
+ *      card's production setup, so its log carries `encounters` and
+ *      `convoy` and plays the rebuilt waves and bosses; a log without them
+ *      (every campaign run before) replays as it always did, so v76 still
+ *      replays here. New: the 'w' command (skip the wave in play) and the
+ *      log's `tools` (the campaign with the Test Lab's tools). */
+export const LOG_VERSION = 79;
 /** The log versions this build replays exactly. Tools that replay logs
- *  (Map Analytics, the map lab) take any of these. */
-export const LOG_REPLAYS: readonly number[] = [76];
+ *  (Map Analytics, the map lab) take any of these. 76: a log of v76 has no
+ *  rollout setup in it, and the rollout changes nothing for a log without
+ *  one (tests/v3/rollout.test.ts replays two v76 saves). */
+export const LOG_REPLAYS: readonly number[] = [76, 79];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {
@@ -751,6 +765,7 @@ export type LogCommand =
   | [number, 'x'] // Quartermaster: the draft dealt again
   | [number, 'l', AbilityId] // Quartermaster 5: a free level-up of a held weapon, in a draft
   | [number, 'n'] // Quartermaster 3+: the golden bomb set off
+  | [number, 'w'] // the campaign with the Test Lab's tools: skip the wave in play (log v79)
   | [number, 'e'] // continue into endless
   | [number, 's', number] // game speed (UI only; kept for context)
   | [number, 'c', Controller] // who is playing from here on (watch mode; UI only)
@@ -833,6 +848,14 @@ export interface PlayLog {
   labResult?: LabResult;
   /** Log v74: the player checked the map Done (no verdict): outside replay. */
   labDone?: boolean;
+  /** Log v79: a campaign run played with the Test Lab's tools on (Settings,
+   *  or Test Lab, Tools): the Test Lab Armory of `chapter` was its Armory
+   *  (`auto`: the chapter's automatic strength; the levels are in `armory`),
+   *  `skipped` the waves skipped (each is also a 'w' command: replay needs
+   *  those; this is for the readers) and `mapSkipped` the run was left by
+   *  skipping the map. Nothing of such a run is banked, and a run with a
+   *  skip is not a whole run: the bot fit leaves it out. */
+  tools?: { chapter: number; auto: boolean; skipped?: number[]; mapSkipped?: boolean };
   /** Dev ghost check: the watch-mode bot's run on this same seed and tempo. */
   ghost?: GhostResult;
   device: { w: number; h: number; dpr: number; touch: boolean; ua: string };
@@ -970,6 +993,7 @@ export class Recorder {
     rec.log.armory = { ...armory };
     rec.log.commands = [...commands];
     rec.log.resumes = [...(resumes ?? []), { at, step: game.steps, build }];
+    if (rec.log.tools) rec.log.tools = { ...rec.log.tools, ...(rec.log.tools.skipped ? { skipped: [...rec.log.tools.skipped] } : {}) };
     rec.drafts = (summary?.drafts ?? []).map((d) => ({ ...d, offered: [...d.offered] }));
     rec.mark = { ...mark };
     rec.watch.restore(game, volleys ?? [], moments ?? []);
@@ -1136,6 +1160,18 @@ export class Recorder {
     continueEndless(this.game);
   }
 
+  /** The campaign with the Test Lab's tools: skip the wave in play (only a
+   *  skip that happened is logged, with the wave in `tools.skipped`). */
+  skipWave(): boolean {
+    const g = this.game;
+    const wave = g.wave;
+    if (!canSkipWave(g)) return false;
+    this.log.commands.push([g.steps, 'w']);
+    const done = skipWave(g);
+    if (done && this.log.tools) this.log.tools.skipped = [...(this.log.tools.skipped ?? []), wave];
+    return done;
+  }
+
   speed(v: number): void {
     this.log.commands.push([this.game.steps, 's', v]);
   }
@@ -1208,6 +1244,7 @@ export class Recorder {
       ...this.log,
       ...(this.log.control ? { control: { ...this.log.control, segments: this.log.control.segments.map((x) => ({ ...x })) } } : {}),
       commands: [...this.log.commands],
+      ...(this.log.tools ? { tools: { ...this.log.tools, ...(this.log.tools.skipped ? { skipped: [...this.log.tools.skipped] } : {}) } } : {}),
       ...(this.log.notes ? { notes: this.log.notes.map((n) => ({ ...n })) } : {}),
       ...(this.log.waveRatings ? { waveRatings: this.log.waveRatings.map((w) => ({ ...w, rating: { ...w.rating } })) } : {}),
       ...(volleys.length ? { volleys: volleys.map((v) => ({ ...v, threats: { ...v.threats }, ...(v.rating ? { rating: { ...v.rating } } : {}) })) } : {}),
@@ -1259,6 +1296,9 @@ export function applyCommand(g: Game, c: LogCommand): void {
       break;
     case 'n':
       goldBomb(g);
+      break;
+    case 'w':
+      skipWave(g);
       break;
     case 'e':
       continueEndless(g);

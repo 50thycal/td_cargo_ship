@@ -8473,3 +8473,51 @@ html:root[data-theme='dark'] {
   justify-content: flex-end;
   margin-top: 4px;
 }
+
+/* ---- Log v79: the campaign with the Test Lab's tools ----------------------
+   Its switch in Tools, its mark in the HUD, and the two skips on the pause
+   menu (44 px keys). */
+.v3-tool-row.v3-tool-switch {
+  cursor: pointer;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.v3-tool-switch .v2-switch {
+  flex: none;
+}
+
+.v2-hud-dev.v3-hud-tools {
+  color: var(--accent);
+}
+
+.v3-tools-line {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+  text-align: center;
+}
+
+.v3-tools-pause {
+  max-width: min(640px, 100%);
+  gap: 8px;
+}
+
+.v3-tools-pause .v3-pause-row .v2-btn {
+  padding: 0 14px;
+}
+
+.v3-tools-act {
+  min-height: 44px;
+  min-width: 44px;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.v3-tools-act:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
