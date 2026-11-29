@@ -5,7 +5,7 @@
 // the ammo: shots fired, seconds with an empty rack, and the rack's lowest.
 // Also the trucks of waves 1-10 (`--waves`).
 //   npx vite-node tools/v3/saltgate/boss.ts -- [--seeds=24] [--from=900]
-//       [--armory=player|latest|none] [--waves] [--parade=<json>] [--truck=<json>]
+//       [--armory=player|latest|plating|none] [--waves] [--parade=<json>] [--truck=<json>]
 // `--parade=<json>`: a list (one a round) of ParadeRound fields merged over
 // each round's own for this read; `--truck=<json>`: SALTGATE_TRUCK fields.
 import { readFileSync } from 'node:fs';
@@ -14,14 +14,14 @@ import { SALTGATE_BOSS_ROUNDS, SALTGATE_TRUCK, VERSION_DEFAULT, type ParadeRound
 import { defaultSetup, labRunPlan, parseLabProgress } from '../../../src/v3/ui/lab';
 import { BotRun, PERSONAS } from '../../../src/v3/sim/mimic';
 import { shipsSunk } from '../../../src/v3/sim/game';
-import { LATEST_ARMORY, PLAYER_ARMORY } from '../bot-fit/measure';
+import { LATEST_ARMORY, PLATING_ARMORY, PLAYER_ARMORY } from '../bot-fit/measure';
 
 const args = process.argv.slice(2).filter((a) => a !== '--');
 const opt = (k: string) => args.find((a) => a.startsWith(`--${k}=`))?.split('=').slice(1).join('=');
 const n = Number(opt('seeds') ?? 24);
 const from = Number(opt('from') ?? 900);
 const a = opt('armory') ?? 'player';
-const armory = a === 'latest' ? LATEST_ARMORY : a === 'none' ? {} : PLAYER_ARMORY;
+const armory = a === 'latest' ? LATEST_ARMORY : a === 'plating' ? PLATING_ARMORY : a === 'none' ? {} : PLAYER_ARMORY;
 const waves = args.includes('--waves');
 const readJson = (v: string) => (v.startsWith('@') ? readFileSync(v.slice(1), 'utf8') : v);
 const tryParade = opt('parade') && readJson(opt('parade')!);
