@@ -70,7 +70,7 @@ export const SETTLED = [
 // ---- Where the build stands. Sessions update this.
 export const STATUS = {
   updated: '2026-11-29',
-  headline: 'Your six decisions are in and building, three at once: the Delta bridge boss (any weapon can cut it, the Lance best; log v77), Saltgate’s boss raised a little plus the old Done button renamed “Rate this run” (log v78), and chapter 1 into the campaign with a Test Lab tools setting and a level skip (log v79). Last round’s Coves, Dreadnought, Test Lab Done and truck audit are merged. Needs you: play Coves, the Dreadnought and a truck-heavy map, the iPhone first-load, and the Test Lab Tools panel.',
+  headline: 'All three builds from your decisions are merged: the Delta’s boss is a bridge any weapon can cut (the Lance cuts a whole span in one shot; log v80), Saltgate’s boss is raised a little (the bot wins it 59%) and the old Done button reads “Rate this run” (log v78), and chapter 1 now plays the rebuilt maps in the campaign, with a Test Lab tools setting and wave and map skips (log v79). Needs you: play the Delta bridge with and without a Lance, try the Tools setting and the skips, plus the earlier Coves, Dreadnought and truck-map checks, and answer five small questions on the skips.',
   phases: [
     { id: 'rules', name: 'Map and wave rules', state: 'done', detail: '31 rules: 26 approved; 6 rewritten from your notes and answers (marked in “The plan”). Round 1 questions all answered.' },
     { id: 'bots', name: 'Bots that play like you', state: 'done', detail: 'Refit from your 18 runs, each replayed by the bot with your own setup and Armory upgrades. Boss rounds: 1.37 ships a round before, 1.03 now (you: 0.52). Waves 1–5: 1.19 before, 0.69 now (you: 0.50). The fix: you grab pickups faster as the stakes rise (0.4–0.8 s in boss rounds); the bot only looked between bursts. It also plays at 1× with your Armory now. Still off: the Strait’s and Harbor’s boss rounds read harder to the bot than to you (about 1.3 a round where you lose 0), so their targets are set on the bot’s scale.' },
@@ -178,9 +178,13 @@ export const STATUS = {
     { n: 253, title: 'Dreadnought counts shots and sinks in a wreck; Test Lab Done check (log v74)', state: 'merged' },
     { n: 254, title: 'The Coves: boats out of the caves, on water, off the ships; longer Fire Fleet (log v75)', state: 'merged' },
     { n: 255, title: 'Trucks keep off each other; call-outs keep off launchers (overlap audit, log v76)', state: 'merged' },
+    { n: 258, title: 'Saltgate boss up a little; old pause-menu Done is “Rate this run” (log v78)', state: 'merged' },
+    { n: 259, title: 'Rollout, chapter 1: the campaign plays the rebuilt maps; Test Lab tools setting and a wave skip (log v79)', state: 'merged' },
+    { n: 260, title: 'The Delta’s boss is a bridge: any weapon cuts a span, one full Lance cuts one whole (log v80)', state: 'merged' },
     { n: 165, title: 'After your playtest: Harbor round 3, the supersonic, the iOS check (play log v27)', state: 'merged' },
   ],
   log: [
+    { date: '2026-11-29', what: 'Merged #258, #259 and #260, the three builds from your decisions. #258 (log v78): Saltgate’s boss raised a little (stray launches 3/3/1 to 6/9/4, missiles per truck 3/4/4 to 4/5/6); the bot now wins the map 59% (was 78%, band 50–70%) with boss rounds losing 0.76 / 1.39 / 1.88 ships; the plating Armory still wins 90%. The old pause-menu Done now reads “Rate this run”; “Done testing this map” is unchanged. #259 (log v79): chapter 1 (Strait, Kesh Hook, Lee of Marrow, Gauntlet, Harbor Mouth) plays the rebuilt waves, boss rounds and convoy in the campaign; old saves still continue on the waves they started with; a switch in Test Lab, Tools plays the campaign with the lab Armory, notes and ratings, nothing banked, with Skip wave (straight to the next draft, no record) and Skip map. The campaign and the card with the chapter’s weapons are the same game, run for run. #260 (log v80): the Delta’s boss is the Sharra Bridge: spans drop across the river (1, 2, 3 a round), hold the ships and send guard drones until cut; a span takes 6 shots, any weapon cuts it, a full Charge Lance cuts one whole. The bot wins the Delta 55% (53% with no Lance, 61% with one from the start). The Delta bridge is lab-only until chapter 4 rolls out.', },
     { date: '2026-11-29', what: 'Your six decisions read (decisions page, saved in review-2026-11-29.json): Delta bridge boss, any weapon can cut it (your note), Saltgate boss up a little, rollout chapter 1 first with a Test Lab tools setting and a level skip, rename the old Done to “Rate this run”, keep the map width as built, leave Coves with plating. Building three at once: I log v77 the Delta bridge boss; J log v78 Saltgate boss up and the Done rename; K log v79 chapter 1 into the campaign, the Test Lab tools setting and the level skip.' },
     { date: '2026-11-27', what: 'Built and merged your three notes: #254 Coves (log v75): boats surface from the caves with an entry animation, sail only over water (0 land steps in 96 runs, was 7%), are never launched from a truck, keep 62 / 84 px off the cargo ships and shoot from further (gunboat 150 px, rocket boat 440), and the Fire Fleet is longer (about 26 s a round, two sorties) with the bot winning the map 65%. #253 Dreadnought (log v74): hull and turrets count shots like the Rig Field, turrets take 5 shots and fire slower, boss hulls 40 / 45 / 70 shots, a 3.4 s sinking animation; bot wins 59%. Test Lab: a card is Done only when you check Done (or save a verdict), abandoned runs are Played, not done, and a Done testing this map button sits on the pause menu and end screen. #255 audit (log v76): trucks never drive into each other on any of the 20 maps (it was up to 27 pile-ups a map), call-outs keep off silos, trucks and the carrier (was over a launcher in up to 66 of 70 samples). Win rates moved up to 7 points on one 96-seed read, mostly noise. Open: Coves with the plating Armory wins 97%; the builder loosened one phone-size call-out check from 10% to 25%; Delta pop-up roads start at the silo.' },
     { date: '2026-11-27', what: 'Merged #232, #234 and #250: your note keyboard (not a map change). Notes and feedback boxes use an on-screen keyboard instead of the iPhone’s, so the dialog fits above it. Built from your 201 notes: Test Lab verdict boxes and in-run notes get their own rows of hotkeys (tap for the phrase you write most, swipe up for its opposite); a ✓ Fix key corrects typos and dictation mistakes in one tap (Dual weld becomes Dual Wield, Tesla lab becomes Test Lab); suggestions follow your phrasing (after “good”, “overall”); the game’s own words are never autocorrected. Today’s fixes: the box and keys now stay clear of the camera cut-out upright and sideways, and the 🎤 key hands the box to the iPhone keyboard the moment you touch it (it cannot be tested off an iPhone: if the iPhone keyboard does not open, a hint says to tap the box, then its mic). Playtest build only; the App Store build has none of it.' },
@@ -259,6 +263,32 @@ export const STATUS = {
 
 // ---- What needs the player now. Only new things; new ids each round.
 export const NEEDS = [
+  {
+    id: 'r23-play-delta-bridge',
+    kind: 'item',
+    title: 'Play the Delta boss (the Sharra Bridge) once with a Lance and once without',
+    text: 'Test Lab, Ready to test, Delta. Spans drop across the river and hold your ships while guards send drones; any weapon cuts a span (6 shots), a full Charge Lance cuts one in one shot. Bot: 53% without a Lance, 61% with one, so it is winnable either way. Is the Lance special enough? Is the thin bridge readable on your phone? Round 3’s first guard volley comes 0.9 s after the spans land: too harsh?',
+  },
+  {
+    id: 'r23-play-tools-skip',
+    kind: 'item',
+    title: 'Try the campaign with Test Lab tools, and the skips',
+    text: 'Test Lab, Tools, turn on the campaign setting, then start chapter 1 from the campaign. You get the lab Armory, notes and ratings, every map open, and nothing is saved to your real progress. Pause menu: Skip wave goes straight to the next weapon draft; Skip map goes to the next map. Does it speed testing up the way you wanted?',
+  },
+  {
+    id: 'r23-skip-questions',
+    kind: 'question',
+    title: 'Skips and the tools setting: five small calls',
+    text: '1) “Level” skip: both are built, Skip wave (to the next draft) and Skip map. Keep both or drop one? 2) Should a tools run or a skip count toward real progress (Scrap, unlocks, cleared marks)? Today nothing is banked. 3) Show a marker on the main menu while the tools setting is on? 4) Should there be an option to play your own Armory with the skips instead of the lab Armory? 5) Offer the lab’s Skip to boss in the campaign too (boss rounds cannot be skipped today)?',
+    options: ['Keep both skips and everything as built (nothing banked)', 'Keep both, and add a main-menu marker and an own-Armory option', 'Something else (note: for example drop Skip map, or bank progress)'],
+  },
+  {
+    id: 'r23-spotter-pad',
+    kind: 'question',
+    title: 'Saltgate boss: only the missiles can be shot. Add a spotter pad?',
+    text: 'You asked whether the boss gives you too little to do. A cheap idea with no new enemy: an ordinary pad on the bank with a shot count like the Rig Field’s rigs; knocking it out slows the trucks’ missile raise by 0.6 s for a while.',
+    options: ['Add the spotter pad (re-tune so the bot stays near 58–62%)', 'Leave the boss as it is', 'Something else (note)'],
+  },
   {
     id: 'r21-play-new',
     kind: 'item',
