@@ -96,6 +96,8 @@ export type ThreatKind =
   // Log v67 (Dreadnought Pass): one of the battleship's gun turrets, a
   // target on its deck the player can shoot out.
   | 'turret'
+  // Log v77 (Sharra Delta's boss): a stone span dropped across the river.
+  | 'span'
   // The enemy build (data/foes.ts): the new enemies, a chapter at a time,
   // and what some of them fire or carry.
   | 'sprinter' | 'hydra' | 'dart' | 'rocketTruck'
@@ -113,10 +115,10 @@ export const FOE_KINDS: ThreatKind[] = [
 
 /** Enemy structures: you can shoot them, they never strike anything
  *  themselves, and (bar the Dreadnought) a wave can end with them standing. */
-export const STRUCTURE_KINDS: ThreatKind[] = ['rig', 'generator', 'citadel', 'dreadnought', 'turret'];
+export const STRUCTURE_KINDS: ThreatKind[] = ['rig', 'generator', 'citadel', 'dreadnought', 'turret', 'span'];
 
 export function isStructure(kind: ThreatKind): boolean {
-  return kind === 'rig' || kind === 'generator' || kind === 'citadel' || kind === 'dreadnought' || kind === 'turret';
+  return kind === 'rig' || kind === 'generator' || kind === 'citadel' || kind === 'dreadnought' || kind === 'turret' || kind === 'span';
 }
 
 /** Threats a base launches (children excluded), in the order they debut. */
@@ -125,7 +127,7 @@ export const PRIMARY_KINDS: ThreatKind[] = ['drone', 'ballistic', 'guided', 'sup
 export function zeroCounts(): Record<ThreatKind, number> {
   const n = {
     drone: 0, ballistic: 0, guided: 0, supersonic: 0, heavy: 0, cluster: 0, mothership: 0, strafer: 0, bomber: 0, bomblet: 0, minidrone: 0,
-    mine: 0, fastboat: 0, rig: 0, generator: 0, citadel: 0, dreadnought: 0, turret: 0,
+    mine: 0, fastboat: 0, rig: 0, generator: 0, citadel: 0, dreadnought: 0, turret: 0, span: 0,
   } as Record<ThreatKind, number>;
   for (const k of FOE_KINDS) n[k] = 0;
   return n;
@@ -170,6 +172,8 @@ export const THREATS: Record<
   dreadnought: { speed: 24, hp: 50, damage: 0, dropChance: 1, label: 'Dreadnought' },
   /** Log v67: a gun turret on the Dreadnought's deck (TURRET). */
   turret: { speed: 0, hp: 5, damage: 0, dropChance: 0.6, label: 'Gun turret' },
+  /** Log v77: a span of the Sharra Bridge (BRIDGE), dropped across the river. */
+  span: { speed: 0, hp: 6, damage: 0, dropChance: 0.5, label: 'Bridge span' },
   // The enemy build (data/foes.ts has their other numbers).
   sprinter: { speed: 70, hp: 1, damage: 1, dropChance: 0.1, label: 'Sprint drone' },
   // Round 7 ("about 25% slower before the split"): 150 → 112.5, 0.75×. The
@@ -274,6 +278,21 @@ export const BOATS = {
  *  `gunEvery`th is a gunboat, from `rocketFrom` every `rocketEvery`th a
  *  rocket boat. */
 export const BOAT_MIX = { gunFrom: 3, gunEvery: 3, rocketFrom: 6, rocketEvery: 4 } as const;
+
+/** Log v77 (the Sharra Delta's boss, MAP_BOSS `bridge`): a stone bridge
+ *  crosses the river, and in each boss round spans are dropped across the
+ *  water. A hull sails up to `stand` px short of a standing span and waits
+ *  there (the lock gate's stop, game.ts stopAt) until the span is cut. A span
+ *  counts shots, as the Rig Field's rigs (SHOT_RIGS): any weapon's shot is
+ *  one, the Charge Lance's charged shots count their whole weight (a half
+ *  charge `halfDmg` = 3, a full lance `fullDmg` = 6: one lance cuts a whole
+ *  span, and it cuts every span in the line it is fired along). `drop` s is
+ *  how long a span takes to lower into the water (the warning: its stone
+ *  hangs over the water first); `urgent` s is how urgent a span is to the bots
+ *  (timeToImpact: it is shot as soon as nothing is nearer than that); a span
+ *  reaches `reach` px either side of the lane (the river's width and the
+ *  piers), and the guard posts stand `post` px off it. */
+export const BRIDGE = { stand: 56, drop: 1.6, urgent: 3, reach: 96, post: 124 } as const;
 
 /** Mines: how near a hull sets one off, and their wobble on the current. */
 export const MINE = {
@@ -495,6 +514,7 @@ export const RAID_THEME: Record<ThreatKind, RaidTheme> = {
   citadel: 'volley',
   dreadnought: 'volley',
   turret: 'volley',
+  span: 'volley',
   ballistic: 'barrage',
   heavy: 'barrage',
   cluster: 'barrage',

@@ -463,8 +463,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   delta: {
-    look: 'Is the long river worth it: do the ships feel exposed all the way, with something to watch on every leg? Do the Rocket Trucks on the banks read from the lane? Is the island, point-blank on two legs, the danger and the south leg the rest? Does the Long Gauntlet read as fire running down the river? Trucks keep off each other now: do any still pile up? Do the call-out cards stay off the silos?',
+    look: 'Is the bridge boss readable and fair: does the bridge rolling out, the span lit over the water and then dropped across the lane read, and do you see at once that the ships are held and that the red-edged slab with its number is the thing to shoot? Any weapon cuts it (a shot each), and a charged Lance cuts it whole in one: does the Lance feel like the best tool without anything else feeling shut out? Are the guards\' drones off the bridge fair on the held ships, and the three rounds a climb? Is the long river still worth it, the trucks on the banks readable, the call-out cards off the silos?',
     history: [
+      {
+        date: '2026-11-29',
+        log: 77,
+        title: 'The boss is a bridge',
+        what: 'Boss, the Sharra Bridge, in place of the Long Gauntlet. A stone bridge rolls out across the whole delta and each round drops spans across the river: one in round 1 (the middle leg), two in round 2, three in round 3. The ships wait short of a standing span, and the bridge’s guards send drones off its abutments at the ships held there; a cut span sends none, and a span left standing is lifted when the round ends. A span takes 6 shots: any weapon cuts it a shot at a time, the Charge Lance (charged) cuts it whole in one, and while a span stands a Lance you carry is the weapon that drops. A span is a stone slab with a red edge and its shot count over it, cracking as it is shot, splitting in two when cut. Bot, your usual Armory, 96 seeds: wins 55% (52% before), boss rounds 0.58 / 1.12 / 2.35 ships (1.27 / 1.62 / 1.76 before); with no Charge Lance in the kit it wins 53% of its runs (67% of those that reach the boss), 61% with a Lance held from the start; a Lance cuts a span in 2.8 s, a plain gun in 6.8.',
+        why: 'The player (Delta, boss 3): the boss should be unique and show off one weapon: “a bridge only the Lance can cut” and, on the options, “Why is Lance the only one that can attack it? What if a player goes in without one? Should be any [weapon].” So the Lance is the showcase and no kit is shut out.',
+      },
       NO_OVERLAP,
       {
         date: '2026-11-24',

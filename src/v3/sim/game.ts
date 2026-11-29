@@ -49,6 +49,7 @@ import {
   LOCK,
   MINE,
   RIG_SHOTS,
+  BRIDGE,
   CITADEL,
   SOW,
   TOW,
@@ -326,6 +327,11 @@ export interface Threat {
    *  heaves to. */
   dread?: DreadPass;
   holdT?: number;
+  /** Log v77 (the Sharra Delta's boss, BRIDGE): a span of the bridge: the
+   *  lane it is across, how far along it, which crossing of the river it is
+   *  (0 the first the ships reach), and when (game seconds) it began to
+   *  drop. */
+  span?: { ch: number; d: number; leg: number; t0: number };
   /** The enemy build: a new enemy's own state (sim/foes.ts). */
   foe?: FoeData;
   /** Log v69 (The Coves' boats, data/config.ts BOATS): which fast boat this
@@ -400,7 +406,9 @@ export type FxKind = 'fireball' | 'boom' | 'splash' | 'tracer' | 'launch' | 'bur
   // Phase 2.
   | 'orbital'
   // Phase 3.
-  | 'shatter';
+  | 'shatter'
+  // Log v77: a span of the Sharra Bridge cut in two.
+  | 'spancut';
 
 export interface Fx {
   kind: FxKind;
@@ -1015,6 +1023,10 @@ export interface Game {
    *  it): the game seconds the Citadel last fell, the shield last dropped
    *  and was last raised (or rebuilt). */
   cit: { fellAt: number; domeDownAt: number; domeUpAt: number };
+  /** Log v77 (the Sharra Delta's boss; the drawing's timeline, nothing in
+   *  the sim reads it): the bridge standing across the river at `x`, built
+   *  at game second `t0`, lifted clear at `end` (-1 while it stands). */
+  bridge?: { x: number; t0: number; end: number };
   /** The wave the Dreadnought last sailed in. */
   bossWave: number;
   /** The Black Strait: seconds left of a Star Shell's light. */
@@ -5687,9 +5699,15 @@ function spawnTanker(g: Game): void {
  *  short of an open entry gate while the chamber has no room left in its
  *  file. (The lab's Hold, sim/convoy.ts, slows the hull itself: holdPace.) */
 function stopAt(g: Game, s: Ship): number {
-  if (!g.map.locks) return Infinity;
-  const ch = g.map.channels[s.channel];
   let stop = Infinity;
+  // Log v77 (the Sharra Bridge): short of a span that stands across its lane.
+  for (const th of g.threats) {
+    if (th.kind !== 'span' || th.dead || !th.span || th.span.ch !== s.channel) continue;
+    const wait = th.span.d - BRIDGE.stand;
+    if (s.d < wait + 1 && th.age >= BRIDGE.drop) stop = Math.min(stop, wait);
+  }
+  if (!g.map.locks) return stop;
+  const ch = g.map.channels[s.channel];
   g.map.locks.forEach((lock, i) => {
     const d0 = laneDAtX(ch, lock.x0);
     const d1 = laneDAtX(ch, lock.x1);
@@ -5966,6 +5984,7 @@ const WAVE_SPEED_SHARE: Record<ThreatKind, number> = {
   citadel: 0,
   dreadnought: 0,
   turret: 0,
+  span: 0,
   // The enemy build: drones and missiles speed up with the wave like their
   // kin; platforms and aircraft barely.
   sprinter: 1,
@@ -7025,6 +7044,12 @@ export function damageThreat(g: Game, th: Threat, amount: number, drops = true, 
     amount = rigShot(g, th, amount, by);
     if (amount <= 0) return;
   }
+  // Log v77 (the Sharra Bridge): a span counts shots, any weapon's one, the
+  // Charge Lance's charged ones their whole weight.
+  if (th.kind === 'span') {
+    amount = spanShot(g, th, amount, by);
+    if (amount <= 0) return;
+  }
   const before = th.hp;
   th.hp -= amount;
   // Thirds of a hit (seekers) add up to a whole one, float error aside.
@@ -7092,6 +7117,17 @@ function rigShot(g: Game, th: Threat, amount: number, by: HurtSrc): number {
     th.shotBy!.push(by);
   }
   return Math.min(1, amount);
+}
+
+/** What a hit does to a span of the Sharra Bridge (log v77, BRIDGE): the
+ *  player's rule for a rig (a shot is one, whatever its damage; an area
+ *  weapon counts once a span a step; the Nuke all of it), except that the
+ *  Charge Lance's charged shots count what they carry: a half charge 3 and a
+ *  full lance 6, a whole span. So any kit can cut a span, with taps, and the
+ *  Lance cuts it in one. */
+function spanShot(g: Game, th: Threat, amount: number, by: HurtSrc): number {
+  if (by === 'lance') return amount;
+  return rigShot(g, th, amount, by);
 }
 
 function blast(g: Game, x: number, y: number, radius: number, exceptId: number, amount = 1, weapon?: AbilityId): void {
@@ -7663,7 +7699,7 @@ function raiseStructures(g: Game): void {
   });
 }
 
-function structure(g: Game, kind: ThreatKind, x: number, y: number, hp: number, base?: number): Threat {
+export function structure(g: Game, kind: ThreatKind, x: number, y: number, hp: number, base?: number): Threat {
   return {
     id: g.nextId++, kind, x, y, vx: 0, vy: 0, hp, speed: THREATS[kind].speed, heading: Math.PI, target: NO_TARGET,
     age: 0, phase: 0, dead: false, spawnT: 0, sx: x, sy: y, ix: 0, iy: 0, dur: 1, apex: 0, base,
@@ -7672,7 +7708,7 @@ function structure(g: Game, kind: ThreatKind, x: number, y: number, hp: number, 
 
 /** Structures that stand between waves (a wave can end with them up). */
 function standing(th: Threat): boolean {
-  return th.kind === 'rig' || th.kind === 'generator' || th.kind === 'citadel';
+  return th.kind === 'rig' || th.kind === 'generator' || th.kind === 'citadel' || th.kind === 'span';
 }
 
 /** Is this structure worth a shot? (Not the Citadel while it is shielded.) */
@@ -7691,9 +7727,9 @@ export function worthShooting(g: Game, list: Threat[]): Threat[] {
   // rigs are the boss, each firing volleys until it is brought down.
   const barrage = !!g.event && g.event.id === 'dive-circus' && (g.enc?.setup.rev ?? 0) >= 4 && g.map.id === 'rigs';
   // (Log v67: a Dreadnought's gun turret is a target like a launcher: worth a shot while it fires.)
-  const strikers = live.filter((t) => !isStructure(t.kind) || t.tow !== undefined || t.kind === 'turret' || (barrage && t.kind === 'rig'));
+  const strikers = live.filter((t) => !isStructure(t.kind) || t.tow !== undefined || t.kind === 'turret' || t.kind === 'span' || (barrage && t.kind === 'rig'));
   const rail = !!held(g, 'railgun');
-  const structures = live.filter((t) => isStructure(t.kind) && t.kind !== 'turret' && t.tow === undefined && !(barrage && t.kind === 'rig') && hittable(g, t));
+  const structures = live.filter((t) => isStructure(t.kind) && t.kind !== 'turret' && t.kind !== 'span' && t.tow === undefined && !(barrage && t.kind === 'rig') && hittable(g, t));
   if (rail) return [...strikers, ...structures];
   if (strikers.length) return strikers;
   return g.overdriveT > 0 || g.ammo >= g.stats.rack - 1 ? structures : [];
@@ -7783,6 +7819,7 @@ const STRUCTURE_DOWN: Partial<Record<ThreatKind, string>> = {
   citadel: 'CITADEL SILENCED',
   dreadnought: 'DREADNOUGHT SUNK',
   turret: 'TURRET DOWN',
+  span: 'SPAN CUT',
 };
 
 /** A structure falls: its base launches no more, and it goes up in a big
@@ -7791,12 +7828,15 @@ function structureDown(g: Game, th: Threat): void {
   if (th.base !== undefined) g.baseDown[th.base] = true;
   // A missile still arming on it goes up with it (round 13).
   scrubRacked(g, (m) => m.from === th.id || (th.base !== undefined && dist(m.x, m.y, th.x, th.y) < 2));
-  addFx(g, 'boom', th.x, th.y, { life: 1.2, r: 70 });
+  if (th.kind !== 'span') addFx(g, 'boom', th.x, th.y, { life: 1.2, r: 70 });
   // Log v74 (the player: "an animation of the ship sinking so it is more
   // satisfying"): the battleship lists, burns, breaks in two and slips under
   // (ui/sinking.ts).
   if (th.kind === 'dreadnought') addFx(g, 'wreck', th.x, th.y, { life: WRECK_LIFE, rot: th.heading, size: 1 });
-  else addFx(g, 'burst', th.x, th.y, { life: 1.4, r: 60 });
+  else if (th.kind === 'span') {
+    addFx(g, 'spancut', th.x, th.y, { life: 1.6, rot: th.heading });
+    addFx(g, 'splash', th.x, th.y, { life: 1.4, r: 90 });
+  } else addFx(g, 'burst', th.x, th.y, { life: 1.4, r: 60 });
   const shieldFalls = th.kind === 'generator' && !shieldUp(g) && !!g.map.shield;
   if (shieldFalls) g.cit.domeDownAt = g.t;
   if (th.kind === 'citadel') g.cit.fellAt = g.t;
@@ -8243,7 +8283,13 @@ function dropWeapon(g: Game, x: number, y: number): void {
   // A boost that is calling a weapon gets one; the boost already running
   // isn't dealt again.
   const want = callsWeapon(g) && weaponsHeld(g).length ? weaponsHeld(g) : g.slots.filter((id) => id !== g.boost?.id);
-  addPickup(g, 'weapon', x, y, g.rng.drops.pick(want.length ? want : g.slots));
+  const id = g.rng.drops.pick(want.length ? want : g.slots);
+  // Log v77 (the Sharra Bridge): with a span standing, a weapon dropped to a
+  // player who carries the Charge Lance is the Lance (it cuts a whole span in
+  // one shot; any other weapon cuts it a shot at a time). The pick above is
+  // still drawn, so nothing else moves.
+  const lance = g.slots.includes('lance') && g.boost?.id !== 'lance' && g.threats.some((t) => t.kind === 'span' && !t.dead);
+  addPickup(g, 'weapon', x, y, lance ? 'lance' : id);
 }
 
 /** The power-ups that became boosts (phase 3). (Time Warp's power-up has
@@ -8455,6 +8501,7 @@ export const KILL_CUE: Record<ThreatKind, CueId> = {
   citadel: 'structure.down',
   dreadnought: 'structure.down',
   turret: 'structure.down',
+  span: 'structure.down',
   // The enemy build.
   sprinter: 'kill.small',
   hydra: 'kill.missile',
@@ -8591,6 +8638,9 @@ export function reticleVisible(g: Game, th: Threat): boolean {
 export function timeToImpact(g: Game, th: Threat): number {
   // Log v67: a gun turret is as urgent as its next shell is near.
   if (th.kind === 'turret') return (th.fireT ?? 9) + 3;
+  // Log v77: a span with ships held at it is as urgent as the guards' next
+  // volley is near: a player shoots it as soon as nothing is closer.
+  if (th.kind === 'span') return BRIDGE.urgent;
   if (isStructure(th.kind)) return 99;
   // Inside a standing radar's sweep it flies slowed (log v29): the time
   // left as if it stays slowed (the bots and the warnings read it).

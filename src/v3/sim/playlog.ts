@@ -665,11 +665,31 @@ import type { EncounterSetup } from '../data/encounters';
  *      lane beside it or waits (sim/trucks.ts driveStep; sim/overlap.ts
  *      measures it). Every map has trucks, so a log before v76 no longer
  *      replays to the same game. (The call-outs' place is the screen's, not
- *      the game's: ui/alerts.ts.) */
-export const LOG_VERSION = 76;
+ *      the game's: ui/alerts.ts.)
+ *  77: the Delta's boss is the Sharra Bridge, in place of the Long Gauntlet
+ *      (the player, on the Delta's boss options: "A bridge only the Lance can
+ *      cut ... Why is Lance the only one that can attack it? What if a
+ *      player goes in without one? Should be any [weapon]"; docs/design/
+ *      v3-ch4-delta.md, "The boss: the Sharra Bridge"). Under the encounter
+ *      layer (rev 4, lab only) a stone bridge is built across the Delta at
+ *      x 400 and each boss round drops spans across the river, 1 / 2 / 3
+ *      (MAP_BOSS.delta bridge, sim/bridge.ts): a hull waits BRIDGE.stand px
+ *      short of a standing span (game.ts stopAt), the bridge's guards send
+ *      drones off its abutments at the ships held, and a span left standing
+ *      is lifted when the round ends. A span (Threat kind 'span', a
+ *      structure) takes 6 shots: a shot is one for any weapon (the rigs'
+ *      rule), a charged Charge Lance counts what it carries (3 and 6, one
+ *      lance a whole span; game.ts spanShot). A weapon dropped while a span
+ *      stands is the Lance for a player who carries one. Bot, usual Armory,
+ *      96 seeds from 900: wins 55% (52% before), boss rounds 0.58 / 1.12 /
+ *      2.35 ships (1.27 / 1.62 / 1.76); a kit with no Lance wins 53%. The
+ *      sim bot (BOT_REV 5) holds a full lance on a span with ships waiting.
+ *      A Delta card log before v77 no longer replays to the same game; the
+ *      campaign and the other maps play as they did. */
+export const LOG_VERSION = 77;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. */
-export const LOG_REPLAYS: readonly number[] = [76];
+export const LOG_REPLAYS: readonly number[] = [77];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

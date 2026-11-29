@@ -12,6 +12,7 @@ import { drawAlly, drawRoads, drawTunnels, drawPlane, drawPlaneWarnings, drawRai
 import { drawAground, drawMapUnder, drawNewThreat, drawNight, drawPosts, drawTideSea, drawTracked } from './features';
 import { drawEventOver, drawEventUnder } from './events';
 import { drawSinking } from './sinking';
+import { drawBridge, drawSpanCut } from './bridge';
 import { drawFoe, drawFoeAir, drawFoeGround, drawFoeShots, drawLockedPickup, drawWarningMarks, isFoeAircraft } from './foes';
 import { pickupLocked } from '../sim/foes';
 import { laneSamples } from '../sim/lanes';
@@ -87,6 +88,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Rippl
   if (g.map.tide) for (const s of g.ships) drawAground(ctx, s.x, s.y, aground(g, s), s.id);
   for (const s of g.ships) drawShip(ctx, s.x, s.y, s.hp, s.id, g.t, s.vip ? VIP.hp : g.stats.shipHp, false, s.heading, s.vip);
   drawHeldShips(ctx, g);
+  drawBridge(ctx, g);
   drawPosts(ctx, g);
   for (const e of g.escorts) drawEscort(ctx, e);
   if (g.shieldT > 0 || boostLevel(g, 'shield')) drawShields(ctx, g);
@@ -1953,6 +1955,9 @@ function drawFx(ctx: CanvasRenderingContext2D, g: Game): void {
         break;
       case 'wreck':
         drawSinking(ctx, f);
+        break;
+      case 'spancut':
+        drawSpanCut(ctx, f);
         break;
       case 'launch':
         ctx.fillStyle = `rgba(255,77,61,${0.7 * (1 - u)})`;

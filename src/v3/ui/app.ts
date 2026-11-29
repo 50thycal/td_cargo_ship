@@ -212,6 +212,7 @@ const DEBUT_HINT: Partial<Record<ThreatKind, string>> = {
   mine: 'Drifts on the current. A ship that touches one takes 3. One shot clears it.',
   fastboat: 'Out of a cove, watch for the white wake. A speedboat rams and burns; a gunboat sails beside one ship and shells it until it sinks; a rocket boat hangs far off and fires red rockets.',
   dreadnought: 'A battleship shelling the convoy from three gun turrets (shoot them out), launching missiles and drones from its silo. Fifty hits to sink it, or ride it out.',
+  span: 'A span of the bridge, dropped across the river: the ships wait short of it, and its guards send drones. Any weapon cuts it, one shot at a time (the count is the shots left); a charged Lance cuts it whole in one.',
   // The enemy build.
   sprinter: 'A swarm that flares a booster near its ship, then sprints in. Get them before the flare.',
   hydra: 'Kill it and it splits into two darts. Kill it far out, or catch both with a blast.',
