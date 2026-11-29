@@ -773,7 +773,7 @@ The ships lost a run, which is steadier, moved 0.4 at the most (behemoth 5.24 to
 
 The Test Lab's pause menu had two Done buttons (log v74): the old one, which opens the rating sheet, and "Done testing this map", which checks the map done with no verdict. The player's call: rename the old one. It is **Rate this run** now, on the pause menu and on the draft between a full run's waves (`labDoneButton`, 44 px as before; the hook `data-lab-done` and the gold "ready" state are unchanged). The verdict sheet's subtitle for a run stopped early no longer says "stopped with Done" (it says "stopped early", as does the Test Lab page's end column). "Done testing this map" is as it was. The e2e pause-menu check reads the new label.
 
-## Log v79: the Delta's boss is a bridge (2026-11-29; built as log 77, numbered 79 once 78 had merged)
+## Log v80: the Delta's boss is a bridge (2026-11-29; built as log 77, numbered 80 once 78 and 79 had merged)
 
 **What the player said.** On the Delta's boss options (a bridge only the Lance can cut; a flood; a gunship; the Long Gauntlet as the Cutter's moment) they picked the bridge: *"A bridge only the Lance can cut"*, with the note *"Why is Lance the only one that can attack it? What if a player goes in without one? Should be any [weapon]."*
 

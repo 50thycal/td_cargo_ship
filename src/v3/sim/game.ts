@@ -327,7 +327,7 @@ export interface Threat {
    *  heaves to. */
   dread?: DreadPass;
   holdT?: number;
-  /** Log v79 (the Sharra Delta's boss, BRIDGE): a span of the bridge: the
+  /** Log v80 (the Sharra Delta's boss, BRIDGE): a span of the bridge: the
    *  lane it is across, how far along it, which crossing of the river it is
    *  (0 the first the ships reach), and when (game seconds) it began to
    *  drop. */
@@ -407,7 +407,7 @@ export type FxKind = 'fireball' | 'boom' | 'splash' | 'tracer' | 'launch' | 'bur
   | 'orbital'
   // Phase 3.
   | 'shatter'
-  // Log v79: a span of the Sharra Bridge cut in two.
+  // Log v80: a span of the Sharra Bridge cut in two.
   | 'spancut';
 
 export interface Fx {
@@ -1023,7 +1023,7 @@ export interface Game {
    *  it): the game seconds the Citadel last fell, the shield last dropped
    *  and was last raised (or rebuilt). */
   cit: { fellAt: number; domeDownAt: number; domeUpAt: number };
-  /** Log v79 (the Sharra Delta's boss; the drawing's timeline, nothing in
+  /** Log v80 (the Sharra Delta's boss; the drawing's timeline, nothing in
    *  the sim reads it): the bridge standing across the river at `x`, built
    *  at game second `t0`, lifted clear at `end` (-1 while it stands). */
   bridge?: { x: number; t0: number; end: number };
@@ -5459,34 +5459,75 @@ function stepSim(g: Game, dt: number): void {
     recordWave(g, 'lost');
     return;
   }
-  if (g.queue.length === 0 && g.threats.every(standing) && g.raiders.length === 0 && g.raiderQueue.length === 0 && !foesBusy(g) && !labBusy(g) && !(g.enc?.sets.length) && !eventBusy(g)) {
-    // A bonus wave is not one of the map's: no wave score (its event bonus
-    // is its reward) and no wave record, and the draft the wave before it
-    // earned comes now.
-    const bonus = !!g.event?.bonus;
-    if (!bonus) g.score += 200 * g.wave;
-    // The lab's Hold ends with the wave, told of while the wave (or the
-    // event's run) is still the telemetry's phase.
-    if (g.convoy) convoyWaveEnd(g);
-    // A special event is graded as its wave ends (its bonus is in the
-    // wave's score).
-    if (g.event) endEvent(g, false);
-    clearField(g);
-    if (!bonus) {
-      recordWave(g, 'cleared');
-      mendHulls(g);
-    }
-    const due = bonus ? null : bonusDue(g);
-    if (!bonus && !g.endless && g.wave >= lastWave(g)) {
-      g.cleared = true;
-      g.phase = 'won';
-    } else if (due) startBonus(g, due);
-    else if (nextRunDue(g)) startWave(g);
-    else {
-      g.draftsLeft = g.endless ? 1 : nextPlayedWave(g.wave, g.tempo.stride, lastWave(g)) - g.wave;
-      openDraft(g);
-    }
+  if (g.queue.length === 0 && g.threats.every(standing) && g.raiders.length === 0 && g.raiderQueue.length === 0 && !foesBusy(g) && !labBusy(g) && !(g.enc?.sets.length) && !eventBusy(g)) finishWave(g, false);
+}
+
+/** A wave is over: scored and recorded, and on to the draft, the next run
+ *  of a boss round or the win. `skipped` (log v80, the campaign with the
+ *  Test Lab's tools, skipWave): it was not played, so it scores nothing,
+ *  leaves no wave record (the draft says "Wave N skipped"), and is no win
+ *  (a skip is never the last wave). */
+function finishWave(g: Game, skipped: boolean): void {
+  // A bonus wave is not one of the map's: no wave score (its event bonus
+  // is its reward) and no wave record, and the draft the wave before it
+  // earned comes now.
+  const bonus = !!g.event?.bonus;
+  if (!bonus && !skipped) g.score += 200 * g.wave;
+  // The lab's Hold ends with the wave, told of while the wave (or the
+  // event's run) is still the telemetry's phase.
+  if (g.convoy) convoyWaveEnd(g);
+  // A special event is graded as its wave ends (its bonus is in the
+  // wave's score).
+  if (g.event) endEvent(g, false);
+  clearField(g);
+  if (!bonus) {
+    if (!skipped) recordWave(g, 'cleared');
+    mendHulls(g);
   }
+  // (A skipped wave's bonus event is skipped with it: the skip goes to the draft.)
+  const due = bonus || skipped ? null : bonusDue(g);
+  if (!bonus && !g.endless && g.wave >= lastWave(g)) {
+    g.cleared = true;
+    g.phase = 'won';
+  } else if (due) startBonus(g, due);
+  else if (nextRunDue(g)) startWave(g);
+  else {
+    g.draftsLeft = g.endless ? 1 : nextPlayedWave(g.wave, g.tempo.stride, lastWave(g)) - g.wave;
+    openDraft(g);
+  }
+}
+
+/** Can the wave in play be skipped (log v80)? Only in the campaign run (not
+ *  a Test Lab card's, which has its own jumps, nor Free Play's), in a plain
+ *  wave of the map: not a boss round or bonus event, not the last wave (a
+ *  skip is no win), not endless. */
+export function canSkipWave(g: Game): boolean {
+  return g.phase === 'wave' && !g.lab && !g.freePlay && !g.event && !g.endless && g.wave < lastWave(g);
+}
+
+/** The campaign's level skip (log v80; the Test Lab's tools, the player: "a
+ *  level skip so it just skips onto the next one and goes directly to the
+ *  draft screen"): the wave in play ends now, unplayed. What is still to
+ *  come in it is dropped (the launch queue, raiders, the encounters' sets
+ *  and call-outs, every threat but the standing structures), and the run
+ *  goes on to the weapon draft after it as a cleared wave does, without its
+ *  score, record or Armory payout. The telemetry says the wave was left. */
+export function skipWave(g: Game): boolean {
+  if (!canSkipWave(g)) return false;
+  if (g.tel) {
+    g.tel.input(g, 'skip');
+    g.tel.leave(g);
+  }
+  g.queue = [];
+  g.raiderQueue = [];
+  g.raiders = [];
+  g.threats = g.threats.filter((th) => standing(th) && !th.dead);
+  if (g.enc) {
+    g.enc.sets = [];
+    g.enc.calls = [];
+  }
+  finishWave(g, true);
+  return true;
 }
 
 /** Ships sunk that count against the run's limit (all of them, unless the
@@ -5700,7 +5741,7 @@ function spawnTanker(g: Game): void {
  *  file. (The lab's Hold, sim/convoy.ts, slows the hull itself: holdPace.) */
 function stopAt(g: Game, s: Ship): number {
   let stop = Infinity;
-  // Log v79 (the Sharra Bridge): short of a span that stands across its lane.
+  // Log v80 (the Sharra Bridge): short of a span that stands across its lane.
   for (const th of g.threats) {
     if (th.kind !== 'span' || th.dead || !th.span || th.span.ch !== s.channel) continue;
     const wait = th.span.d - BRIDGE.stand;
@@ -7044,7 +7085,7 @@ export function damageThreat(g: Game, th: Threat, amount: number, drops = true, 
     amount = rigShot(g, th, amount, by);
     if (amount <= 0) return;
   }
-  // Log v79 (the Sharra Bridge): a span counts shots, any weapon's one, the
+  // Log v80 (the Sharra Bridge): a span counts shots, any weapon's one, the
   // Charge Lance's charged ones their whole weight.
   if (th.kind === 'span') {
     amount = spanShot(g, th, amount, by);
@@ -7119,7 +7160,7 @@ function rigShot(g: Game, th: Threat, amount: number, by: HurtSrc): number {
   return Math.min(1, amount);
 }
 
-/** What a hit does to a span of the Sharra Bridge (log v79, BRIDGE): the
+/** What a hit does to a span of the Sharra Bridge (log v80, BRIDGE): the
  *  player's rule for a rig (a shot is one, whatever its damage; an area
  *  weapon counts once a span a step; the Nuke all of it), except that the
  *  Charge Lance's charged shots count what they carry: a half charge 3 and a
@@ -8284,7 +8325,7 @@ function dropWeapon(g: Game, x: number, y: number): void {
   // isn't dealt again.
   const want = callsWeapon(g) && weaponsHeld(g).length ? weaponsHeld(g) : g.slots.filter((id) => id !== g.boost?.id);
   const id = g.rng.drops.pick(want.length ? want : g.slots);
-  // Log v79 (the Sharra Bridge): with a span standing, a weapon dropped to a
+  // Log v80 (the Sharra Bridge): with a span standing, a weapon dropped to a
   // player who carries the Charge Lance is the Lance (it cuts a whole span in
   // one shot; any other weapon cuts it a shot at a time). The pick above is
   // still drawn, so nothing else moves.
@@ -8638,7 +8679,7 @@ export function reticleVisible(g: Game, th: Threat): boolean {
 export function timeToImpact(g: Game, th: Threat): number {
   // Log v67: a gun turret is as urgent as its next shell is near.
   if (th.kind === 'turret') return (th.fireT ?? 9) + 3;
-  // Log v79: a span with ships held at it is as urgent as the guards' next
+  // Log v80: a span with ships held at it is as urgent as the guards' next
   // volley is near: a player shoots it as soon as nothing is closer.
   if (th.kind === 'span') return BRIDGE.urgent;
   if (isStructure(th.kind)) return 99;

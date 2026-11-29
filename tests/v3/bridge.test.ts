@@ -1,4 +1,4 @@
-// The Sharra Delta's boss, the Sharra Bridge (log v79,
+// The Sharra Delta's boss, the Sharra Bridge (log v80,
 // docs/design/v3-ch4-delta.md). The player's decision: "a bridge only the
 // Lance can cut ... Why is Lance the only one that can attack it? What if a
 // player goes in without one? Should be any [weapon]." So: any weapon cuts a

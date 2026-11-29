@@ -1797,7 +1797,7 @@ describe('the Black Strait\'s boss rounds (log v52, MAP_BOSS): the Bombardment w
   });
 });
 
-describe('the Delta\'s boss rounds (log v79, MAP_BOSS): the Sharra Bridge rises; a rev 3 log and the campaign play the Escort Run as it was', () => {
+describe('the Delta\'s boss rounds (log v80, MAP_BOSS): the Sharra Bridge rises; a rev 3 log and the campaign play the Escort Run as it was', () => {
   const opts = { persona: PERSONAS.tryhard, armory: { warhead: 3 }, firstWave: 11 };
   it('a span more across the river each round, guards that send drones at the held ships; no guarded heavy and no strikes', () => {
     // (Seed DELTA_BOSS_SEED: the tryhard bot plays the rounds there;

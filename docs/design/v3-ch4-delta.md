@@ -1,15 +1,15 @@
-# The Sharra Delta: map card (chapter 4, rebuilt as one long river in log v69; its boss a bridge in log v79)
+# The Sharra Delta: map card (chapter 4, rebuilt as one long river in log v69; its boss a bridge in log v80)
 
-**Log v79 (2026-11-29): the boss is the Sharra Bridge** (below, "The boss: the Sharra Bridge"). The player's pick from the boss options: *"A bridge only the Lance can cut"*, with the note *"Why is Lance the only one that can attack it? What if a player goes in without one? Should be any [weapon]."* The Lance is the showcase; every kit can cut the bridge; the Long Gauntlet (log v69) is gone from the Delta.
+**Log v80 (2026-11-29): the boss is the Sharra Bridge** (below, "The boss: the Sharra Bridge"). The player's pick from the boss options: *"A bridge only the Lance can cut"*, with the note *"Why is Lance the only one that can attack it? What if a player goes in without one? Should be any [weapon]."* The Lance is the showcase; every kit can cut the bridge; the Long Gauntlet (log v69) is gone from the Delta.
 
 **Date:** 2026-11-24. The Delta (`delta`, chapter 4 "Open War", the 17th map) was brought to the map and wave rules on 2026-11-22 (log v57) as a river that forked three ways with a switch buoy. The player's v65 run (quit on wave 4, nothing lost): *"I don't see the point of the switching lanes. Drop that map design and let's make a map that is just really long for the ships to traverse. It should be triple the distance of the normal length. Do some iterations to find the best design."* This card is the map that answers it. The fork, the switch, the buoy, the incendiaries at the branch mouths and the Burning Delta are gone.
 
 Code:
 - `src/v3/data/maps20.ts`: the map (`delta`): one channel, about 4,800 px (`tools/v3/delta/length.ts`: 4,811 px against the other maps' 1,685: 2.86 times), eight silos, the land the river winds round, six pop-up roads, the carrier and frigate in the bay between the middle and south legs;
-- `src/v3/data/encounters.ts`: `DELTA_R4` (ten encounters), the filler (`BUSY`), `DELTA_CLIMB`, `MAP_SIGNATURE.delta` (`foe: 'rocketTruck'`, `trucks: 'near'`), `DELTA_BOSS_ROUNDS` and `MAP_BOSS.delta` (log v79: the Sharra Bridge, `bridge`; before, the Long Gauntlet: `strikes`, each launch with its own `aim`);
-- `src/v3/sim/events.ts`: the Escort Run under the Delta's boss tuning plays the bridge (steps `build`, `lit`, `drop`, `guard`, then the round's `fire`; log v79); a round with `strikes` still plays them (`lowWater`, the Tide's strike step, with a per-launch `aim`); with no boss tuning it plays as it did;
-- log v79: `src/v3/sim/bridge.ts` (the bridge's spans: where they lie, dropping them, the guards' volleys, lifting them at the round's end), `src/v3/sim/game.ts` (Threat kind `span`, a structure; `stopAt` holds a hull short of a standing span; `damageThreat` counts a span's shots, `spanShot`; `timeToImpact` and `worthShooting` for the bots; a weapon dropped while a span stands is the Lance for a player who carries one), `src/v3/data/config.ts` (`BRIDGE`), `src/v3/ui/bridge.ts` (the drawing: the bridge, the span, the cut), `src/v3/sim/mimic.ts` (the bot holds a Lance full on a span with ships waiting: `BOT_REV` 5);
-- tools (log v79): `tools/v3/delta/bridge.ts` (the boss rounds as a bot plays them: ships lost, seconds a span stood, ships held and sunk beside a span, `--kit=`, `--no-lance`), `tools/v3/delta/cut.ts` (how fast each weapon cuts a span), `e2e/v3-delta-bridge.mjs` (the browser check and the screenshots);
+- `src/v3/data/encounters.ts`: `DELTA_R4` (ten encounters), the filler (`BUSY`), `DELTA_CLIMB`, `MAP_SIGNATURE.delta` (`foe: 'rocketTruck'`, `trucks: 'near'`), `DELTA_BOSS_ROUNDS` and `MAP_BOSS.delta` (log v80: the Sharra Bridge, `bridge`; before, the Long Gauntlet: `strikes`, each launch with its own `aim`);
+- `src/v3/sim/events.ts`: the Escort Run under the Delta's boss tuning plays the bridge (steps `build`, `lit`, `drop`, `guard`, then the round's `fire`; log v80); a round with `strikes` still plays them (`lowWater`, the Tide's strike step, with a per-launch `aim`); with no boss tuning it plays as it did;
+- log v80: `src/v3/sim/bridge.ts` (the bridge's spans: where they lie, dropping them, the guards' volleys, lifting them at the round's end), `src/v3/sim/game.ts` (Threat kind `span`, a structure; `stopAt` holds a hull short of a standing span; `damageThreat` counts a span's shots, `spanShot`; `timeToImpact` and `worthShooting` for the bots; a weapon dropped while a span stands is the Lance for a player who carries one), `src/v3/data/config.ts` (`BRIDGE`), `src/v3/ui/bridge.ts` (the drawing: the bridge, the span, the cut), `src/v3/sim/mimic.ts` (the bot holds a Lance full on a span with ships waiting: `BOT_REV` 5);
+- tools (log v80): `tools/v3/delta/bridge.ts` (the boss rounds as a bot plays them: ships lost, seconds a span stood, ships held and sunk beside a span, `--kit=`, `--no-lance`), `tools/v3/delta/cut.ts` (how fast each weapon cuts a span), `e2e/v3-delta-bridge.mjs` (the browser check and the screenshots);
 - `src/v3/data/convoy.ts`: `MAP_CONVOY.delta`; `src/v3/data/mapPlans.ts`: `MAP_PLANS.delta`; `src/v3/data/mapHistory.ts`, `src/v3/data/lab.ts` ("Ready to test"), `src/v3/ui/app.ts` (the map's first-play note);
 - tools: `tools/v3/delta/length.ts` (how long each map's lane is), `tools/v3/rigs/read.py` (the tuning read, four processes);
 - the fork's own code (`fork`, `switchLane`, `branchMouth`, the bots' switch) stays in the game for any map that has a fork; no map does now.
@@ -79,7 +79,7 @@ Seeker, Thermobaric and the Cadence Gun against the Gravity Well, Tesla Arc and 
 | 9 | Trucks and a raid | two trucks on the island's legs, a raid at the ships coming in |
 | 10 | The long run | after a breath, every silo fires in turn along the river, each at the ships nearest it |
 
-## The boss: the Sharra Bridge (log v79)
+## The boss: the Sharra Bridge (log v80)
 
 > *"A stone bridge crosses the river, drones guard it; every round the bridge drops a new span."* (the brainstorm) and, on the options, *"A bridge only the Lance can cut"* with the note *"Why is Lance the only one that can attack it? What if a player goes in without one? Should be any [weapon]."*
 
@@ -136,7 +136,7 @@ The drafting bot almost never ends up with a Lance (13 of the 96 runs that reach
 
 The Lance cuts a span about 2.4 times faster than the plain gun for half the shots (the others are at the drones and the raid). Every weapon cuts it: the worst, the Seeker, cuts 91% of spans before the round's script runs out. Round 1 is the easiest and the rounds climb (0.58 / 1.12 / 2.35); the ships lost beside a standing span are almost all in rounds 2 and 3 (guards at a pile of seven or eight hulls), and the guards are what makes leaving a span standing cost.
 
-### The Long Gauntlet (log v69, gone in v79)
+### The Long Gauntlet (log v69, gone in v80)
 
 The whole shore fired down the river silo by silo, west to east along the run, each lit 2.5 s before and each at the ships nearest its silo, with a raid off the islets (4 / 4 / 5 strikes, 11 / 12 / 17 launches; bot 1.25 / 1.53 / 1.77). It was the Delta's boss for a few days: the player asked for one that is unique and shows off one weapon. Its raid (the islet silos' drones and a guided missile) is the bridge's.
 
@@ -171,9 +171,9 @@ Delta, the "you" bot with the usual Armory, 96 seeds: before (the fork) 73%, now
 
 `LOG_VERSION` 68, `LOG_REPLAYS` `[68]`. A Delta card log before 68 no longer replays to the same game (a different river); the other maps play as they did.
 
-## The play log (v79)
+## The play log (v80)
 
-`LOG_VERSION` 79, `LOG_REPLAYS` `[79]`. A Delta card log before 79 no longer replays to the same game (the boss is a bridge, not the Long Gauntlet); the campaign (no encounter layer) plays the Escort Run as before, and the other maps play as they did.
+`LOG_VERSION` 80, `LOG_REPLAYS` `[78, 79, 80]`. A Test Lab Delta card log of v78 or v79 that reached the boss no longer replays to the same game (the boss is a bridge, not the Long Gauntlet); the campaign (no encounter layer) plays the Escort Run as before, and the other maps play as they did.
 
 ## Questions for the player
 

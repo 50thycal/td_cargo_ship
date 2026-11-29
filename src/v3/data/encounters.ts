@@ -7687,7 +7687,7 @@ export interface BossRound {
    *  `count` of `kind` (`gap` s apart) at the crowd, all at once. */
   ebb?: { at: number; low: number };
   strikes?: { at: number; warn: number; from: { base: number; kind: ThreatKind; count: number; gap?: number; aim?: BeatAim }[] }[];
-  /** The Sharra Delta's bridge (log v79, docs/design/v3-ch4-delta.md), in
+  /** The Sharra Delta's bridge (log v80, docs/design/v3-ch4-delta.md), in
    *  place of the Long Gauntlet's strikes: a stone bridge crosses the river
    *  at x `x`, and `at` s into the round (its water lit `warn` s before) a
    *  span of `hp` shots is dropped across each crossing in `legs` (0 the first

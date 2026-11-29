@@ -1,4 +1,4 @@
-// How fast each weapon cuts a span of the Sharra Bridge (log v79): the boss
+// How fast each weapon cuts a span of the Sharra Bridge (log v80): the boss
 // rounds from wave 11, the "you" bot, the convoy brought up to each span as it
 // lands, and the weapon in hand forced to the one named the moment the span
 // has landed. Seconds from the landing to the cut, shots fired (ammo spent) to

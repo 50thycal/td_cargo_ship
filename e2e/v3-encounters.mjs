@@ -8,7 +8,7 @@
 //   in the telemetry, and the log replays to the same telemetry;
 // - the setup sheet offers the choice on the three reference maps only,
 //   and never on an event card;
-// - an ordinary campaign run has no encounter layer.
+// - an ordinary campaign run of a chapter-1 map plays the layer (the rollout, log v80).
 // Fails on any page error.
 //
 // Usage:  npm run build && npm run preview -- --port 4173 &  node e2e/v3-encounters.mjs
@@ -412,7 +412,7 @@ try {
 
   // ---- The Delta (log v57; one long river, log v69): chapter 4's second
   // map, one lane about three times the usual length, a truck on every
-  // bank, and the Sharra Bridge (log v79) ----
+  // bank, and the Sharra Bridge (log v80) ----
   await open(page, 'lab=map-delta&seed=7');
   const dl = await page.evaluate(() => ({ map: window.__v3.game().map.id, rev: window.__v3.game().enc?.setup.rev, cmds: document.querySelectorAll('.v3-command').length }));
   check(dl.map === 'delta' && dl.rev === ENCOUNTER_REV && dl.cmds === 0, `the Delta's card opens with its encounters and no command (${JSON.stringify(dl)})`);
@@ -636,7 +636,7 @@ try {
   await camp.tap('[data-start]');
   await camp.waitForSelector('.playing');
   const ordinary = await camp.evaluate(() => ({ enc: window.__v3.game().enc, log: 'encounters' in window.__v3.log(), queued: window.__v3.game().queue.filter((l) => l.enc).length }));
-  check(ordinary.enc === null && !ordinary.log && ordinary.queued === 0, `an ordinary campaign run, even with ?enc=1 in the link: no encounter layer (${JSON.stringify(ordinary)})`);
+  check(ordinary.enc?.setup.rev === 4 && ordinary.enc.setup.version === 'v1' && ordinary.log && ordinary.queued > 0, `an ordinary campaign run of the Strait (chapter 1, rolled out in log v80) plays the encounter layer, as its card does (${JSON.stringify(ordinary)})`);
   await camp.close();
 } catch (e) {
   fail(e.stack ?? String(e));

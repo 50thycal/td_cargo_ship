@@ -1,5 +1,5 @@
 // The Sharra Delta's boss in the browser (docs/design/v3-ch4-delta.md, log
-// v79): the Sharra Bridge. On a landscape phone (874 x 402 @2x), from the
+// v80): the Sharra Bridge. On a landscape phone (874 x 402 @2x), from the
 // Delta's Test Lab card, skipped to the boss:
 // - the bridge is built across the river (the deck rolls out), the span's
 //   water is lit before it drops, and a span stands across the middle leg

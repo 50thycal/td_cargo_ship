@@ -1,4 +1,4 @@
-// The Sharra Bridge, round by round, as a bot plays it (log v79): the three
+// The Sharra Bridge, round by round, as a bot plays it (log v80): the three
 // boss rounds on their own (wave 11 on, a kit held from the start), ships lost
 // in each, and how long a span stood before it was cut.
 //   npx vite-node tools/v3/delta/bridge.ts -- [--from=900] [--seeds=24] [--persona=you|tryhard]

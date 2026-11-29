@@ -59,7 +59,8 @@ import { canContinue, canSaveRuns, clearRun, loadRun, makeRunSave, saveRun, time
 import { GESTURE_HINT, ROSTER, gestureOf, isBoost, isPrototype, newInChapter } from '../data/roster';
 import { FOES, FOES_BUILT, RED_FOES, foeDebutTag, newOnTag, foesInChapter, type FoeSetting } from '../data/foes';
 import { foeSetting, launchFoe, mapDebut, redShots, tappedRedShot } from '../sim/foes';
-import { applyEncounters, applyLab } from '../sim/game';
+import { applyEncounters, applyLab, canSkipWave } from '../sim/game';
+import { campaignSetup, rolledOut } from '../data/rollout';
 import { labDone, labWaves, type LabSetup, type LabStats } from '../sim/lab';
 import { LAB_CARDS, LAB_ROUND, cardRev, labCard, mapCardId, type LabCard } from '../data/lab';
 import { endingOutcome, eventFor, lastWave } from '../sim/events';
@@ -372,6 +373,10 @@ export class App {
   /** The verdict sheet's picks so far, for the test it is about. */
   private labDraft: { run: NonNullable<App['labRun']>; draft: VerdictDraft } | null = null;
   private labLast: LabRunSetup | undefined;
+  /** The campaign with the Test Lab's tools (log v79): set while a campaign
+   *  run is played with them (the Test Lab Armory of this chapter; nothing
+   *  of it is banked; a wave skip on the pause menu). */
+  private tools: { chapter: number; auto: boolean } | null = null;
   /** The card a ?lab= link opened: only its test reads the link's
    *  ?convoy=, ?enc= and ?plays= (a comparison); every other card starts
    *  from its own setup. */
@@ -586,7 +591,7 @@ export class App {
   private telWanted(lab: boolean): boolean {
     if (STORE) return false;
     const q = new URLSearchParams(location.search).get('tel');
-    return q === '1' || (q !== '0' && (lab || this.dev));
+    return q === '1' || (q !== '0' && (lab || this.dev || this.toolsOn()));
   }
 
   /** The last run's telemetry, kept until the next run starts. */
@@ -668,6 +673,7 @@ export class App {
       ui: {
         ...(this.free ? { free: structuredClone(this.free) } : {}),
         ...(this.labRun ? { lab: { card: this.labRun.card.id, setup: structuredClone(this.labRun.setup) } } : {}),
+        ...(this.tools ? { tools: { ...this.tools } } : {}),
         speed: this.speed,
       },
       title: this.labRun ? this.labRun.card.name : g.map.name,
@@ -856,6 +862,10 @@ export class App {
     this.game = g;
     this.rec = Recorder.resume(g, save.log, save.mark, __BUILD__);
     this.startWatch(false, g.seed);
+    // A campaign run with the Test Lab's tools goes on with them (the log
+    // says so too, tools).
+    this.tools = save.kind === 'campaign' && ui.tools && this.rec.log.tools ? { ...ui.tools } : null;
+    this.root.classList.toggle('tools-on', !!this.tools);
     if (card && ui.lab) {
       this.labRun = { card, setup: ui.lab.setup };
       this.labLast = ui.lab.setup;
@@ -1197,21 +1207,94 @@ export class App {
         extra.push(b);
       }
     }
-    const script = g ? this.encounterScript(g) : null;
+    // The campaign with the Test Lab's tools (log v79): its keys, and what
+    // the run is played with.
+    const tools = this.tools && g && !run ? this.toolsActions(g) : [];
+    // The encounter script is a tester's view: not in a plain campaign run
+    // of a rolled-out map, where nothing of the script is told ahead.
+    const script = g && (run || this.dev || this.tools) ? this.encounterScript(g) : null;
     const buttons = [
       button('Resume', 'v2-btn primary', () => this.togglePause()),
       ...extra,
+      ...tools,
       button('Quit to menu', 'v2-btn', () => this.confirmQuit()),
     ];
     // With the encounter script below, or a test's commands, the buttons sit
     // in a row, so the script has the room (a landscape phone is 390 px tall).
     const row = el('div', 'v3-pause-row');
-    if (script || lab) row.append(...buttons);
+    if (script || lab || tools.length) row.append(...buttons);
     const head = run && lab && g ? labPauseHead(run.card, this.labStats(g), lab.waves, labWaves(lab), { plays: lab.setup.plays, wave: g.wave }) : el('h2', '', 'Paused');
     // Just continued from a save: say so, and where it stands.
     const back = this.restored && g ? [el('p', 'v3-restored', `Run restored · ${this.waveText(g)} · score ${g.score.toLocaleString()}`)] : [];
-    this.showOverlay('v2-pause-panel', [head, ...back, ...(script || lab ? [row, ...(script ? [script] : [])] : buttons)]);
+    this.showOverlay('v2-pause-panel', [head, ...back, ...(this.tools ? [this.toolsLine()] : []), ...(script || lab || tools.length ? [row, ...(script ? [script] : [])] : buttons)]);
     if (lab) this.overlay.querySelector('.v2-pause-panel')?.classList.add('v3-lab-pause');
+    if (this.tools) this.overlay.querySelector('.v2-pause-panel')?.classList.add('v3-tools-pause');
+  }
+
+  /** One line on the pause menu of a campaign run with the Test Lab's tools:
+   *  which Armory it plays and that nothing is banked. */
+  private toolsLine(): HTMLElement {
+    const t = this.tools!;
+    const line = el('p', 'v2-sub v3-tools-line', `Lab tools · Test Lab Armory, chapter ${t.chapter} (${t.auto ? 'auto' : 'set by you'}) · nothing is banked`);
+    line.dataset.toolsLine = '1';
+    return line;
+  }
+
+  /** The campaign's two skips (log v79, the player: "a level skip so it just
+   *  skips onto the next one and goes directly to the draft screen"): Skip
+   *  wave ends the wave in play unplayed and opens the draft after it; Skip
+   *  map leaves this map (not a win or a loss, nothing banked) for the next
+   *  map in the campaign order. Both are 44 px keys, on the pause menu of a
+   *  run with the tools only. */
+  private toolsActions(g: Game): HTMLElement[] {
+    const wave = button('Skip wave', 'v2-btn v3-tools-act v3-tools-skip', () => this.skipWaveNow());
+    wave.dataset.toolsSkipWave = '1';
+    const can = canSkipWave(g);
+    wave.disabled = !can;
+    wave.setAttribute('aria-label', can ? `Skip wave ${g.wave}: go straight to the weapon draft, the wave unplayed` : 'A boss round or the last wave can\'t be skipped');
+    const next = MAP_ORDER[MAP_ORDER.indexOf(g.map.id) + 1];
+    const out: HTMLElement[] = [wave];
+    if (next) {
+      const map = button('Skip map', 'v2-btn v3-tools-act v3-tools-skipmap', () => this.skipMapNow(next));
+      map.dataset.toolsSkipMap = next;
+      map.setAttribute('aria-label', `Skip this map and start ${MAPS[next].name}`);
+      out.push(map);
+    }
+    return out;
+  }
+
+  /** Skip the wave in play: no beat, the draft at once. The log keeps the
+   *  skip ('w' and `tools.skipped`); the wave has no record, score or Armory
+   *  payout, so it counts as neither played nor won nor lost. */
+  private skipWaveNow(): void {
+    const g = this.game;
+    const rec = this.rec;
+    if (!g || !rec || !this.tools || !canSkipWave(g)) return;
+    this.paused = false;
+    this.pauseBtn.textContent = 'II';
+    this.hold = null;
+    this.dropGesture();
+    this.alerts.clear();
+    this.hideOverlay();
+    this.skipJump = true;
+    if (!rec.skipWave()) this.skipJump = false;
+  }
+
+  /** The next frame's draft comes straight up (no clear beat): a wave was
+   *  skipped. */
+  private skipJump = false;
+
+  /** Skip this map: its run is left (sealed as a quit, marked `mapSkipped`,
+   *  no result, nothing banked) and the next map starts. */
+  private skipMapNow(next: MapId): void {
+    const rec = this.rec;
+    if (!rec || !this.tools) return;
+    if (rec.log.tools) rec.log.tools.mapSkipped = true;
+    clearRun(rec.log.id);
+    this.paused = false;
+    this.pauseBtn.textContent = 'II';
+    this.endRun('quit');
+    this.play(next);
   }
 
   /** Round 11, the developer's view of the run's authored encounters (the
@@ -1971,7 +2054,7 @@ export class App {
           // round: how-to, not a new type, so only in the campaign, on the
           // first map, once per save. (Round 16: the slider and formation
           // tips went with the controls.)
-          const tip = g.map.id === MAP_ORDER[0] && !this.free && !this.labRun && !g.convoy ? FIRST_TIPS[ev.wave] : undefined;
+          const tip = g.map.id === MAP_ORDER[0] && !this.free && !this.labRun && (!g.convoy || rolledOut(g.map.id)) ? FIRST_TIPS[ev.wave] : undefined;
           const basics = tip?.[0] === 'tip:basics' && this.explain(tip[0]);
           // The wave's bell is the sim's own cue (wave.start). The card is
           // the wave's beat (its number is the HUD's too), never a tip.
@@ -2024,7 +2107,7 @@ export class App {
           // Round 8: on a Test Lab map card, the map's own new enemies
           // always get their card on their debut, seen before or not, at
           // any Call-outs level but Off (WARN); the campaign: once a device.
-          if (g.lab?.full && !this.playback && mapDebutsFoe(g.map.id, ev.threat)) {
+          if ((g.lab?.full || this.tools) && !this.playback && mapDebutsFoe(g.map.id, ev.threat)) {
             meet(`threat:${ev.threat}`);
             const tag = foeDebutTag(ev.threat);
             this.showBanner(tag ? `${tag}: ${THREATS[ev.threat].label}` : `NEW: ${THREATS[ev.threat].label}`, hint, WARN, null);
@@ -2326,10 +2409,30 @@ export class App {
     this.alerts.place({ x0, y0, x1, y1 });
   }
 
+  /** Is the campaign played with the Test Lab's tools (log v79)? A setting of
+   *  the player's (Test Lab, Tools, or Settings), off until turned on, and
+   *  never in the store build. */
+  private toolsOn(): boolean {
+    return !STORE && this.labProgress.campaignTools === true;
+  }
+
+  /** Turn the campaign's Test Lab tools on or off. On, the playtest notes
+   *  and ratings come on too (they are part of the tools). A run in play
+   *  keeps what it started with; the next run follows the setting. */
+  private setTools(on: boolean): void {
+    this.labProgress.campaignTools = on;
+    saveLabProgress(this.labProgress);
+    if (on && !this.notesOn) {
+      this.notesOn = true;
+      setNotesEnabled(true);
+      this.root.classList.add('notes');
+    }
+  }
+
   /** Does this run bank Scrap (and Armory cards)? Not Free Play, the Test
    *  Lab, a replay or a developer's run. */
   private earnsScrap(): boolean {
-    return !this.dev && !this.free && !this.labRun && !this.playback;
+    return !this.dev && !this.free && !this.labRun && !this.tools && !this.playback;
   }
 
   /** The Scrap a run has earned so far from its waves, boss rounds and the
@@ -2397,6 +2500,7 @@ export class App {
       (scrap !== null ? `<span class="v3-hud-scrap" data-scrap="${scrap}"><b>SCRAP</b>${scrap.toLocaleString()}</span>` : '') +
       `<span class="v2-hud-lost" data-sunk="${sunk}" data-limit="${lossLimit(g)}"><b>SUNK</b><em>${pips}</em></span>` +
       (this.free || this.labRun ? `<span class="v2-hud-dev">${this.labRun ? 'TEST LAB' : 'FREE PLAY'}</span>` : '') +
+      (this.tools ? '<span class="v2-hud-dev v3-hud-tools" data-tools-hud="1">LAB TOOLS</span>' : '') +
       (this.labWatch ? `<span class="v2-hud-dev v3-hud-watch" data-watch-hud="${this.control}">WATCH · ${this.control === 'bot' ? 'BOT' : 'YOU'}</span>` : '') +
       (this.playback ? '<span class="v2-hud-dev v3-hud-replay">▶ REPLAY</span>' : '') +
       (this.dev ? `<span class="v2-hud-dev">DEV ${DEV_PRESETS[this.devSettings.preset].label}${this.bot ? ` · WATCH${this.bot.persona.id === YOU.id ? '' : ` · ${(this.bot.persona.label ?? this.bot.persona.id).toUpperCase()}`}` : ''}</span>` : '');
@@ -2418,7 +2522,11 @@ export class App {
       this.saveProgress();
       // Straight out of a wave: a beat first. A dev stride's second draft
       // (draft → draft) comes up at once.
-      if (from === 'wave') {
+      if (from === 'wave' && this.skipJump) {
+        // A skipped wave: nothing to clear, straight to its draft.
+        this.skipJump = false;
+        this.openWaveRate(g);
+      } else if (from === 'wave') {
         this.startBeat('clear', CLEAR_BEAT);
       } else this.openDraft(g);
     } else if (g.phase === 'won' || g.phase === 'lost') {
@@ -2614,6 +2722,8 @@ export class App {
     this.root.querySelector('.v3-lab-back')?.remove();
     if (this.rec) this.endRun(this.game?.phase === 'won' ? 'won' : 'quit');
     this.rec = null;
+    this.tools = null;
+    this.root.classList.remove('tools-on');
     this.game = null;
     this.lastPhase = null;
     this.root.classList.remove('playing');
@@ -2640,7 +2750,8 @@ export class App {
     const p = this.progress;
     // The store build: chapters past the free one also need the unlock.
     const bought = (id: MapId) => chapterOwned(chapterOf(id));
-    const open = (id: MapId) => this.dev || (isUnlocked(p, id) && bought(id));
+    // (The Test Lab's tools open every map, as developer mode does.)
+    const open = (id: MapId) => this.dev || this.toolsOn() || (isUnlocked(p, id) && bought(id));
     if (!this.menuChapter) {
       const furthest = [...MAP_ORDER].reverse().find(open) ?? MAP_ORDER[0];
       this.menuChapter = chapterOf(furthest);
@@ -2675,7 +2786,7 @@ export class App {
     const cards = shown.map(({ id, i }, k) => {
       const m = MAPS[id];
       const locked = !open(id);
-      const forSale = !this.dev && !bought(id);
+      const forSale = !this.dev && !this.toolsOn() && !bought(id);
       const best = p.best[id];
       const cleared = p.cleared.includes(id);
       // NEW marks the maps the save itself has opened and not yet played
@@ -3050,6 +3161,7 @@ export class App {
           },
           download: last ? () => downloadLog(last) : undefined,
           analytics: () => this.showMapLab(),
+          campaign: { on: this.toolsOn(), set: (on) => this.setTools(on) },
         },
         tools,
       ),
@@ -3505,7 +3617,9 @@ export class App {
     const p = this.progress;
     const bays = BAY_ORDER.filter((b) => bayItems(b).some((a) => armoryLevel(p.armory, a) > 0));
     const watch = this.dev && this.devSettings.watch;
-    if ((!bays.length && !brief) || watch || (this.dev && this.devSettings.armory !== 'yours')) {
+    // (With the Test Lab's tools the briefing's loadout is not the Armory
+    // played, so straight in.)
+    if ((!bays.length && !brief) || watch || (this.dev && this.devSettings.armory !== 'yours') || (!this.dev && this.toolsOn())) {
       this.play(id);
       return;
     }
@@ -4066,6 +4180,20 @@ export class App {
     // A Test Lab "Skip to boss" (round 12, `jump`) starts at the boss rounds.
     const start = jump ? jump.start : free ? free.wave : fullMap ? 1 : (!STORE && Number(params.get('wave'))) || (this.dev ? this.devSettings.wave : 1);
     const skip = tempo ? firstPlayedWave(start, tempo) : start;
+    // The rollout (log v79, data/rollout.ts): the campaign run of a map in a
+    // rolled-out chapter, from wave 1 at the real tempo, plays the map card's
+    // production setup (its encounters and convoy), and the log says so. Not
+    // Free Play, a test's own setup, a skip to the boss, or a dev preset.
+    const production = !free && !lab && !jump && !tempo && skip === 1;
+    const rolled = production ? campaignSetup(id) : null;
+    if (rolled) {
+      encounters = rolled.encounters;
+      convoy = rolled.convoy;
+    }
+    // The campaign with the Test Lab's tools (log v79): the same run, with
+    // the chapter's Test Lab Armory in place of the player's, notes on, a
+    // wave skip, and nothing banked. Off unless the player turned it on.
+    const toolsRun = !free && !lab && !jump && !this.dev && this.toolsOn() ? { chapter: chapterOf(id), auto: labArmoryIsAuto(loadLabArmory(), chapterOf(id)) } : null;
     const seed = !STORE && params.has('seed') ? Number(params.get('seed')) : this.seedCounter++;
     // A Test Lab Watch run (log v65) plays the card's own setup, with the
     // "you" bot at the controls; the dev watch mode stays the dev's.
@@ -4077,7 +4205,7 @@ export class App {
     this.radarShown = false;
     this.redShown = false;
     const freePlay = free ? freePlaySetup(free) : undefined;
-    this.game = createGame(id, seed, skip, tempo, armory ?? (free ? freeArmory(free) : this.runArmory()));
+    this.game = createGame(id, seed, skip, tempo, armory ?? (toolsRun ? labArmoryLevels(loadLabArmory(), toolsRun.chapter) : free ? freeArmory(free) : this.runArmory()));
     if (freePlay) applyFreePlay(this.game, freePlay);
     if (lab) applyLab(this.game, lab);
     // The Map & Convoy Lab: the map's authored encounters, then the convoy
@@ -4085,10 +4213,13 @@ export class App {
     if (encounters) applyEncounters(this.game, encounters);
     if (convoy) applyConvoy(this.game, convoy);
     if (!lab) this.endLabRun();
+    this.tools = toolsRun;
+    this.root.classList.toggle('tools-on', !!toolsRun);
     this.rec = new Recorder(this.game, {
       build: __BUILD__,
       startedAt: new Date().toISOString(),
       firstWave: skip,
+      ...(toolsRun ? { tools: { ...toolsRun } } : {}),
       ...(freePlay ? { freePlay } : {}),
       ...(lab ? { lab } : {}),
       ...(encounters ? { encounters } : {}),
@@ -4383,6 +4514,9 @@ export class App {
         startedAt: new Date().toISOString(),
         firstWave: log.firstWave,
         ...(log.tempo ? { tempo: log.tempo } : {}),
+        // (A rolled-out map's run carries its encounters and convoy.)
+        ...(log.encounters ? { encounters: log.encounters } : {}),
+        ...(log.convoy ? { convoy: log.convoy } : {}),
         dev: { preset: log.dev?.preset ?? 'full', retryOf: log.id, ...(log.dev?.watch ? { watch: true, ...(log.dev.bot ? { bot: log.dev.bot } : {}) } : {}) },
         device: log.device,
       },
@@ -4750,7 +4884,7 @@ export class App {
     // map that went on into endless banked them at its win.
     const tally = scrapTally(g.history, RULES.wavesToClear, lastWave(g));
     const paid = this.banked.has(g);
-    const res = this.dev || free ? null : recordResult(this.progress, g.map.id, { score: g.score, wave: g.wave, cleared: g.cleared, wavesCleared, ...tally, paid, salvage: armoryLevel(g.armory, 'salvage') });
+    const res = this.dev || free || this.tools ? null : recordResult(this.progress, g.map.id, { score: g.score, wave: g.wave, cleared: g.cleared, wavesCleared, ...tally, paid, salvage: armoryLevel(g.armory, 'salvage') });
     if (res) this.banked.add(g);
     if (res) {
       submitBest(g.map.id, g.score);
@@ -4807,7 +4941,7 @@ export class App {
       : g.endless
         ? `Endless run over: wave ${g.wave}`
         : `Convoy lost on ${waveName(g.wave)}`;
-    const sub = free ? `Free play · ${won ? 'cleared' : reason}` : won ? (next ? `${MAPS[next].name} unlocked.` : 'Every map cleared.') : reason;
+    const sub = free ? `Free play · ${won ? 'cleared' : reason}` : this.tools ? `Lab tools · ${won ? 'cleared, nothing banked' : reason}` : won ? (next ? `${MAPS[next].name} unlocked.` : 'Every map cleared.') : reason;
     const row = el('div', 'v2-btn-row');
     row.append(...buttons);
     // The special events and how they went: a bonus event, and each run of
@@ -5307,6 +5441,8 @@ function speedButton(steps: readonly number[], initial: number, onChange: (step:
 interface RunUI {
   free?: FreeSetup;
   lab?: { card: string; setup: LabRunSetup };
+  /** The campaign with the Test Lab's tools (log v79). */
+  tools?: { chapter: number; auto: boolean };
   speed?: number;
 }
 

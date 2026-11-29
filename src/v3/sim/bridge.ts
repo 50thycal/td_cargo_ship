@@ -1,4 +1,4 @@
-// The Sharra Delta's boss (log v79, docs/design/v3-ch4-delta.md): a stone
+// The Sharra Delta's boss (log v80, docs/design/v3-ch4-delta.md): a stone
 // bridge crosses the river, and in each boss round spans are dropped across
 // the water, one more a round. A hull waits short of a standing span (game.ts
 // stopAt) until it is cut; the bridge's guards send drones off its

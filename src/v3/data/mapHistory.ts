@@ -42,6 +42,16 @@ const NO_OVERLAP: MapIteration = {
   why: 'Your Coves Watch run: “Trucks should not overlap each other… the rocket truck and ballistic missile truck were just on top of each other,” and “make sure [the notices] do not go in a place that is on top of enemy launchers so it isn’t hidden.”',
 };
 
+/** The rollout, chapter 1 (log v80): the campaign plays these five maps'
+ *  rebuilt waves and bosses, not only the Test Lab. */
+const ROLLOUT_CH1: MapIteration = {
+  date: '2026-11-29',
+  log: 79,
+  title: 'In the campaign now',
+  what: 'The campaign’s chapter 1 plays this map’s rebuilt waves and boss rounds (what its Test Lab card plays), in place of the old ones; chapters 2–4 are unchanged for now. Your Test Lab tools can come along: Test Lab → Tools → “Campaign with Test Lab tools” plays the campaign with your Test Lab Armory, notes, and a Skip wave key on the pause menu.',
+  why: 'Your call: “move the rebuilt maps into the campaign one chapter at a time, chapter 1 first,” and “make that like a setting where I can play the campaign … with my Test Lab settings,” with a level skip to speed it up.',
+};
+
 /** Busier early waves (log v47): on every map rebuilt before it. */
 const BUSY: MapIteration = {
   date: '2026-11-21',
@@ -62,8 +72,9 @@ const ROUND12 = (what: string): MapIteration => ({
 
 export const MAP_HISTORY: Record<MapId, MapNotes> = {
   strait: {
-    look: 'Does the quiet first third read as a warm-up, not dead time? Is each Afterburner Rush round bigger than the last, and is wave 10 the top of a climb? Trucks keep off each other now: do any still pile up?',
+    look: 'Does the quiet first third read as a warm-up, not dead time? Is each Afterburner Rush round bigger than the last, and is wave 10 the top of a climb? Trucks keep off each other now: do any still pile up? Played in the campaign now too (chapter 1): does it play as the card did?',
     history: [
+      ROLLOUT_CH1,
       NO_OVERLAP,
       {
         date: '2026-11-17',
@@ -75,8 +86,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   kesh: {
-    look: 'Does it climb now, with real pressure by wave 3 and wave 10 as the top? Your last run broke in boss round 3 (5 ships): is that a spike or a fair finale? Trucks keep off each other now: do any still pile up? Do the call-out cards stay off the silos?',
+    look: 'Does it climb now, with real pressure by wave 3 and wave 10 as the top? Your last run broke in boss round 3 (5 ships): is that a spike or a fair finale? Trucks keep off each other now: do any still pile up? Do the call-out cards stay off the silos? Played in the campaign now too (chapter 1): does it play as the card did?',
     history: [
+      ROLLOUT_CH1,
       NO_OVERLAP,
       BUSY,
       {
@@ -103,8 +115,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   marrow: {
-    look: 'Does the radar tower last into the late waves now? Are losses spread over waves 4–8, with no cliff at the end? Trucks keep off each other now: do any still pile up?',
+    look: 'Does the radar tower last into the late waves now? Are losses spread over waves 4–8, with no cliff at the end? Trucks keep off each other now: do any still pile up? Played in the campaign now too (chapter 1): does it play as the card did?',
     history: [
+      ROLLOUT_CH1,
       NO_OVERLAP,
       BUSY,
       {
@@ -138,8 +151,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   gauntlet: {
-    look: 'Whichever shore you turn to, the other fires at the ships coming in: does it still feel that way? Does the Rocket Convoy build up round by round? Trucks keep off each other now: do any still pile up? Do the call-out cards stay off the silos?',
+    look: 'Whichever shore you turn to, the other fires at the ships coming in: does it still feel that way? Does the Rocket Convoy build up round by round? Trucks keep off each other now: do any still pile up? Do the call-out cards stay off the silos? Played in the campaign now too (chapter 1): does it play as the card did?',
     history: [
+      ROLLOUT_CH1,
       NO_OVERLAP,
       {
         date: '2026-11-17',
@@ -151,8 +165,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   harbor: {
-    look: 'Is the Breakout’s round 2 now the tense one, with round 3 no longer a wall? Can you shoot a supersonic as soon as it leaves the truck? Trucks keep off each other now: do any still pile up? Do the call-out cards stay off the silos?',
+    look: 'Is the Breakout’s round 2 now the tense one, with round 3 no longer a wall? Can you shoot a supersonic as soon as it leaves the truck? Trucks keep off each other now: do any still pile up? Do the call-out cards stay off the silos? Played in the campaign now too (chapter 1): does it play as the card did?',
     history: [
+      ROLLOUT_CH1,
       NO_OVERLAP,
       {
         date: '2026-11-18',
@@ -474,7 +489,7 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     history: [
       {
         date: '2026-11-29',
-        log: 79,
+        log: 80,
         title: 'The boss is a bridge',
         what: 'Boss, the Sharra Bridge, in place of the Long Gauntlet. A stone bridge rolls out across the whole delta and each round drops spans across the river: one in round 1 (the middle leg), two in round 2, three in round 3. The ships wait short of a standing span, and the bridge’s guards send drones off its abutments at the ships held there; a cut span sends none, and a span left standing is lifted when the round ends. A span takes 6 shots: any weapon cuts it a shot at a time, the Charge Lance (charged) cuts it whole in one, and while a span stands a Lance you carry is the weapon that drops. A span is a stone slab with a red edge and its shot count over it, cracking as it is shot, splitting in two when cut. Bot, your usual Armory, 96 seeds: wins 55% (52% before), boss rounds 0.58 / 1.12 / 2.35 ships (1.27 / 1.62 / 1.76 before); with no Charge Lance in the kit it wins 53% of its runs (67% of those that reach the boss), 61% with a Lance held from the start; a Lance cuts a span in 2.8 s, a plain gun in 6.8.',
         why: 'The player (Delta, boss 3): the boss should be unique and show off one weapon: “a bridge only the Lance can cut” and, on the options, “Why is Lance the only one that can attack it? What if a player goes in without one? Should be any [weapon].” So the Lance is the showcase and no kit is shut out.',

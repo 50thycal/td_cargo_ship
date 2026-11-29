@@ -1,4 +1,4 @@
-// The Sharra Bridge (the Delta's boss, log v79): a stone bridge across the
+// The Sharra Bridge (the Delta's boss, log v80): a stone bridge across the
 // whole delta, the spans that are dropped across the river and the one that
 // is cut. Draws only; reads the game and mutates nothing.
 //
