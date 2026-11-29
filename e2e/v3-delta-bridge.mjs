@@ -107,18 +107,22 @@ try {
     built = await page.evaluate(() => !!window.__v3.game().bridge);
   }
   check(built, 'the bridge is built as the round opens (g.bridge)');
-  await step(1.0);
+  await step(0.9);
   await page.evaluate(() => window.__v3.freeze?.(true));
   await sh(page, 'bridge-rolling', true);
   await page.evaluate(() => window.__v3.freeze?.(false));
+  let lit = false;
   for (let k = 0; k < 300 && !(await spans(page)).length; k++) {
     await step(0.1);
-    if (k === 10) {
+    // The water where the span will drop, ringed: a second after it is lit.
+    if (!lit && (await page.evaluate(() => window.__v3.game().fx.some((f) => f.kind === 'launch' && f.r === 96 && f.age > 0.9)))) {
+      lit = true;
       await page.evaluate(() => window.__v3.freeze?.(true));
       await sh(page, 'bridge-lit', true);
       await page.evaluate(() => window.__v3.freeze?.(false));
     }
   }
+  check(lit, 'the span\'s water is lit before it drops');
   const up = await spans(page);
   check(up.length === 1 && up[0].leg === 1, `round 1 drops one span, across the middle leg (${JSON.stringify(up)})`);
   const span0 = up[0];
