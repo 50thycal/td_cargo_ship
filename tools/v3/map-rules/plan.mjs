@@ -69,8 +69,8 @@ export const SETTLED = [
 
 // ---- Where the build stands. Sessions update this.
 export const STATUS = {
-  updated: '2026-11-27',
-  headline: 'Your notes of 2026-11-27 are built and merged: Coves boats come out of the caves, stay on water and shell from further, with a longer Fire Fleet (#254, log v75); the Dreadnought counts shots like the Rig Field, sinks with an animation, and the Test Lab has a Done button and no longer marks abandoned maps complete (#253, log v74); trucks never overlap on any map and warnings keep off launchers (#255, log v76). Saltgate (#247) is merged too. Needs you: play Coves, the Dreadnought, the Test Lab Done button and a truck-heavy map; then the Delta boss options, the Saltgate difficulty, the old Done button, and the rollout order.',
+  updated: '2026-11-29',
+  headline: 'Your six decisions are in and building, three at once: the Delta bridge boss (any weapon can cut it, the Lance best; log v77), Saltgate’s boss raised a little plus the old Done button renamed “Rate this run” (log v78), and chapter 1 into the campaign with a Test Lab tools setting and a level skip (log v79). Last round’s Coves, Dreadnought, Test Lab Done and truck audit are merged. Needs you: play Coves, the Dreadnought and a truck-heavy map, the iPhone first-load, and the Test Lab Tools panel.',
   phases: [
     { id: 'rules', name: 'Map and wave rules', state: 'done', detail: '31 rules: 26 approved; 6 rewritten from your notes and answers (marked in “The plan”). Round 1 questions all answered.' },
     { id: 'bots', name: 'Bots that play like you', state: 'done', detail: 'Refit from your 18 runs, each replayed by the bot with your own setup and Armory upgrades. Boss rounds: 1.37 ships a round before, 1.03 now (you: 0.52). Waves 1–5: 1.19 before, 0.69 now (you: 0.50). The fix: you grab pickups faster as the stakes rise (0.4–0.8 s in boss rounds); the bot only looked between bursts. It also plays at 1× with your Armory now. Still off: the Strait’s and Harbor’s boss rounds read harder to the bot than to you (about 1.3 a round where you lose 0), so their targets are set on the bot’s scale.' },
@@ -181,6 +181,7 @@ export const STATUS = {
     { n: 165, title: 'After your playtest: Harbor round 3, the supersonic, the iOS check (play log v27)', state: 'merged' },
   ],
   log: [
+    { date: '2026-11-29', what: 'Your six decisions read (decisions page, saved in review-2026-11-29.json): Delta bridge boss, any weapon can cut it (your note), Saltgate boss up a little, rollout chapter 1 first with a Test Lab tools setting and a level skip, rename the old Done to “Rate this run”, keep the map width as built, leave Coves with plating. Building three at once: I log v77 the Delta bridge boss; J log v78 Saltgate boss up and the Done rename; K log v79 chapter 1 into the campaign, the Test Lab tools setting and the level skip.' },
     { date: '2026-11-27', what: 'Built and merged your three notes: #254 Coves (log v75): boats surface from the caves with an entry animation, sail only over water (0 land steps in 96 runs, was 7%), are never launched from a truck, keep 62 / 84 px off the cargo ships and shoot from further (gunboat 150 px, rocket boat 440), and the Fire Fleet is longer (about 26 s a round, two sorties) with the bot winning the map 65%. #253 Dreadnought (log v74): hull and turrets count shots like the Rig Field, turrets take 5 shots and fire slower, boss hulls 40 / 45 / 70 shots, a 3.4 s sinking animation; bot wins 59%. Test Lab: a card is Done only when you check Done (or save a verdict), abandoned runs are Played, not done, and a Done testing this map button sits on the pause menu and end screen. #255 audit (log v76): trucks never drive into each other on any of the 20 maps (it was up to 27 pile-ups a map), call-outs keep off silos, trucks and the carrier (was over a launcher in up to 66 of 70 samples). Win rates moved up to 7 points on one 96-seed read, mostly noise. Open: Coves with the plating Armory wins 97%; the builder loosened one phone-size call-out check from 10% to 25%; Delta pop-up roads start at the silo.' },
     { date: '2026-11-27', what: 'Merged #232, #234 and #250: your note keyboard (not a map change). Notes and feedback boxes use an on-screen keyboard instead of the iPhone’s, so the dialog fits above it. Built from your 201 notes: Test Lab verdict boxes and in-run notes get their own rows of hotkeys (tap for the phrase you write most, swipe up for its opposite); a ✓ Fix key corrects typos and dictation mistakes in one tap (Dual weld becomes Dual Wield, Tesla lab becomes Test Lab); suggestions follow your phrasing (after “good”, “overall”); the game’s own words are never autocorrected. Today’s fixes: the box and keys now stay clear of the camera cut-out upright and sideways, and the 🎤 key hands the box to the iPhone keyboard the moment you touch it (it cannot be tested off an iPhone: if the iPhone keyboard does not open, a hint says to tap the box, then its mic). Playtest build only; the App Store build has none of it.' },
     { date: '2026-11-27', what: 'Your playtest notes read (4 new logs; one typed note, one Coves run with 4 pause notes, and rating notes on Coves, the Dreadnought and the Delta). Marks saved in review-2026-11-27.json. Building, three at once: F log v72 Coves (boats only from the caves with an entry animation, only over water, never on top of the cargo ships, longer gun and rocket range, a harder and longer boss; it was 2/5 and over in 15–20 s a round); G log v73 audit of every map so ground trucks never overlap (the rocket and ballistic trucks sat on top of each other) with a different approach when they would, and warnings that never sit on launchers; H log v74 the Dreadnought needs a count of shots like the Rig Field, tougher turrets, a ship-sinking animation, plus the Test Lab: abandoning a map no longer shows it as complete, and a Done check on the end screen and in the pause menu. Your Delta note (boss should be unique and show off one weapon, brainstorm first) is a question on this page.' },
@@ -259,38 +260,10 @@ export const STATUS = {
 // ---- What needs the player now. Only new things; new ids each round.
 export const NEEDS = [
   {
-    id: 'r21-done-button',
-    kind: 'question',
-    title: 'The Test Lab pause menu now has two Done buttons. Rename the old one?',
-    text: 'The old Done opens the rating sheet; the new Done testing this map checks the map done with no verdict. Both are on the pause menu of a Test Lab run.',
-    options: ['Rename the old one “Rate this run”', 'Keep both as they are', 'Something else (note)'],
-  },
-  {
     id: 'r21-play-new',
     kind: 'item',
     title: 'Play Coves, the Dreadnought and one truck-heavy map (Harbor Mouth or Kesh) from Ready to test',
     text: 'Coves: do boats rise from the caves, stay on water and keep off the cargo ships, and is the boss long enough? Dreadnought: does it take shots like the Rig Field, and does the sinking look satisfying? Harbor Mouth or Kesh: do trucks stay apart, and do warnings stay off the launchers? Also try Done testing this map, and abandon a map: it should show Played, not done.',
-  },
-  {
-    id: 'r20-delta-boss',
-    kind: 'question',
-    title: 'The Delta boss: which weapon should it showcase? (your note: unique, brainstorm better options first)',
-    text: 'Your Delta run lost the boss (boss 3) and you wrote that it should be unique and show off one weapon. I have not built anything. Options: (1) A bridge boss: a stone bridge crossing the river that only the Lance (charged beam) can cut, drones guard it; every round the bridge drops a new span. (2) A flood boss: a dam upriver that releases surges down the long river; only the Gravity Well slows the wave and the Thermobaric clears what it carries. (3) A convoy-hunter boss: a gunship that flies the whole length of the river over the ships; only Flak and the Drone Screen can pin it, and it breaks off when hit enough. (4) Keep the Long Gauntlet but make it the Cutter’s moment: rocket trucks line both banks and only a swiped Cutter path through them lets the convoy pass. Pick one, or write your own in the note.',
-    options: ['A bridge only the Lance can cut', 'A flood only the Gravity Well and Thermobaric tame', 'A gunship flying the river (Flak and Drone Screen)', 'The Long Gauntlet as the Cutter’s moment', 'Something else (note)'],
-  },
-  {
-    id: 'r19-saltgate-band',
-    kind: 'question',
-    title: 'Saltgate boss is easier now, so the map is too easy for the bot (80% won, target 50–70%). Which way?',
-    text: 'The trucks are now the ordinary one you cannot attack (PR 247, log v71) and the boss rounds lose about 0.5 / 1.0 / 1.4 ships. The bot now wins the map 80%. Either raise the boss a little (back toward 0.7 / 1.3 / 2.0, about 58%), or make waves 6–9 a bit heavier. Also: with nothing to shoot but the missiles, is the boss too little to do?',
-    options: ['Raise the boss a little', 'Heavier waves 6–9', 'Leave it, I will play it first'],
-  },
-  {
-    id: 'r19-rollout-chapter',
-    kind: 'question',
-    title: 'Rollout: start with chapter 1, then in order?',
-    text: 'You picked rollout first. I plan to move the rebuilt maps into the campaign one chapter at a time (the old waves and bosses are replaced), chapter 1 first, and wait for your OK before the next.',
-    options: ['Yes, chapter 1 first', 'Different order (note)'],
   },
   {
     id: 'r18-play-round',
@@ -306,13 +279,6 @@ export const NEEDS = [
   },
 
   {
-    id: 'r17-full-width',
-    kind: 'question',
-    title: 'The map now starts at the left edge. Is the leftover width on the right OK?',
-    text: 'The empty left strip is gone and HOLD sits over the map’s lower-left corner. The map keeps its 16:9 shape, so on your phone about 160 px of width is left over; it now sits in the right rail column with pause, speed and the power-ups. The map could fill the whole width instead, by trimming a little off its top and bottom (the land edges, not the lanes).',
-    options: ['Keep it as built', 'Fill the width (trim top and bottom)', 'Something else (note)'],
-  },
-  {
     id: 'r17-lab-tools',
     kind: 'item',
     title: 'Check the cleaned-up Test Lab and its Tools panel',
@@ -323,6 +289,12 @@ export const NEEDS = [
 // ---- Answered after round 1 (out of NEEDS; the marks are in
 // review-2026-11-17-r2.json). The archive shows each with the player's call.
 export const ANSWERED = [
+  { id: 'r20-delta-boss', kind: 'question', choice: 0, note: 'A bridge, but not only the Lance: “What if a player goes in without one? Should be any [weapon].” Building (log v77): any weapon can cut it, the Lance cuts best.', at: '2026-11-29', title: 'The Delta boss: which weapon should it showcase?', text: '' },
+  { id: 'r19-saltgate-band', kind: 'question', choice: 1, note: 'Raise the boss a little. Building (log v78).', at: '2026-11-29', title: 'Saltgate boss is easier now, so the map is too easy for the bot. Which way?', text: '' },
+  { id: 'r19-rollout-chapter', kind: 'question', choice: 0, note: 'Chapter 1 first, one chapter at a time, plus: play the campaign with the Test Lab tools as a setting, and a level skip that goes straight to the next draft screen. Building (log v79).', at: '2026-11-29', title: 'Rollout: start with chapter 1, then in order?', text: '' },
+  { id: 'r21-done-button', kind: 'question', choice: 0, note: 'Rename the old Done to “Rate this run”. Building (log v78).', at: '2026-11-29', title: 'The Test Lab pause menu has two Done buttons. Rename the old one?', text: '' },
+  { id: 'r17-full-width', kind: 'question', choice: 0, note: 'Keep it as built.', at: '2026-11-29', title: 'The map now starts at the left edge. Is the leftover width on the right OK?', text: '' },
+  { id: 'r22-coves-plating', kind: 'question', choice: 0, note: 'Leave it: the usual Armory is in the band, plating is meant to be strong.', at: '2026-11-29', title: 'Coves wins 97% with the plating Armory. Retune?', text: '' },
   { id: 'r17-after-maps', kind: 'question', choice: 0, note: 'Rollout first (in that order).', at: '2026-11-24', title: 'All 20 maps are rebuilt. What comes next?', text: '' },
   { id: 'r17-rail-check', kind: 'item', verdict: 'approve', note: '', at: '2026-11-24', title: 'Check the cleaned-up rail (slider and formation button gone)', text: '' },
   { id: 'r17-play-parade', kind: 'item', verdict: 'change', note: 'A bit too hard. “We should also use the normal truck that you cannot attack and not these custom vehicles you made.” Built (log v71, PR 247).', at: '2026-11-24', title: 'Play Saltgate’s new boss: the Missile Truck parade', text: '' },
