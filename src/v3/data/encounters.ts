@@ -7687,7 +7687,7 @@ export interface BossRound {
    *  `count` of `kind` (`gap` s apart) at the crowd, all at once. */
   ebb?: { at: number; low: number };
   strikes?: { at: number; warn: number; from: { base: number; kind: ThreatKind; count: number; gap?: number; aim?: BeatAim }[] }[];
-  /** The Sharra Delta's bridge (log v77, docs/design/v3-ch4-delta.md), in
+  /** The Sharra Delta's bridge (log v79, docs/design/v3-ch4-delta.md), in
    *  place of the Long Gauntlet's strikes: a stone bridge crosses the river
    *  at x `x`, and `at` s into the round (its water lit `warn` s before) a
    *  span of `hp` shots is dropped across each crossing in `legs` (0 the first
@@ -7825,7 +7825,8 @@ export const ARCHIPELAGO_BOSS_ROUNDS: BossRound[] = [
  *  shot off the road the rounds are eased (ripples of 5, 0.4 s apart in
  *  round 1; a thinner, one-stray round 3), and the bot's loss in the
  *  three rounds, usual Armory, 96 seeds: 0.9 / 1.4 / 2.0 before, 0.5 / 1.0
- *  / 1.4 now. Log
+ *  / 1.4 now. Log v78 ("Raise the boss a little"): strays 6 / 9 / 4, missiles
+ *  a truck 4 / 5 / 6 (3 / 4 / 4); 0.8 / 1.4 / 1.9, map win 78% to 59%. Log
  *  v46-v61: columns of Missile Trucks parked along the banks by the locks
  *  (8; 5 + 4 from both banks; 3 + 2 + 3 + 2 at both locks), each column one
  *  volley. Log v42-v45: columns of Rocket Trucks. Log v38-v41: Run the
@@ -7837,7 +7838,7 @@ export const SALTGATE_BOSS_ROUNDS: BossRound[] = [
     parade: {
       gap: [1.05, 2.1],
       span: 12,
-      missiles: 3,
+      missiles: 4,
       cycle: [
         { pattern: 'ripple', n: 5, step: 0.4 },
         { pattern: 'ripple', n: 5, step: 0.4, from: 'back' },
@@ -7845,7 +7846,7 @@ export const SALTGATE_BOSS_ROUNDS: BossRound[] = [
       start: 3,
       every: 3,
       end: 21,
-      strays: 3,
+      strays: 6,
     },
     fire: [],
   },
@@ -7854,7 +7855,7 @@ export const SALTGATE_BOSS_ROUNDS: BossRound[] = [
     parade: {
       gap: [1, 1.65],
       span: 12,
-      missiles: 4,
+      missiles: 5,
       cycle: [
         { pattern: 'pairs', n: 8, step: 0.6, aim: 'alternate' },
         { pattern: 'ripple', n: 6, step: 0.3, aim: 'alternate' },
@@ -7862,7 +7863,7 @@ export const SALTGATE_BOSS_ROUNDS: BossRound[] = [
       start: 3,
       every: 3,
       end: 21,
-      strays: 3,
+      strays: 9,
     },
     fire: [],
   },
@@ -7873,7 +7874,7 @@ export const SALTGATE_BOSS_ROUNDS: BossRound[] = [
     parade: {
       gap: [1, 1.3],
       span: 12,
-      missiles: 4,
+      missiles: 6,
       cycle: [
         { pattern: 'sync', n: 5 },
         { pattern: 'ripple', n: 6, step: 0.3, aim: 'alternate' },
@@ -7884,7 +7885,7 @@ export const SALTGATE_BOSS_ROUNDS: BossRound[] = [
       every: 2.8,
       end: 21,
       finale: { pattern: 'sweep', step: 0.25 },
-      strays: 1,
+      strays: 4,
     },
     fire: [],
   },

@@ -265,8 +265,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   saltgate: {
-    look: 'Skip to boss: the parade is ordinary Missile Trucks now, and nothing can shoot a truck, only its missiles. Is it easier, and is it clear what to shoot? Trucks keep off each other now: do any still pile up?',
+    look: 'Skip to boss: the parade is a little heavier again (more stray missiles); only its missiles can be shot. Is it a fair fight now, or still too little to do? Trucks keep off each other: any pile-ups?',
     history: [
+      {
+        date: '2026-11-29',
+        log: 78,
+        title: 'The boss: raised a little',
+        what: 'Same parade of ordinary Missile Trucks, more missiles: lone strays 6 / 9 / 4 a round (3 / 3 / 1) and more missiles a truck (4 / 5 / 6, was 3 / 4 / 4). Bot, your usual Armory, 96 seeds: boss rounds lose 0.8 / 1.4 / 1.9 ships (0.5 / 1.0 / 1.2 before), map won 59% (78%).',
+        why: 'Your call on the hub: “Raise the boss a little”.',
+      },
       NO_OVERLAP,
       {
         date: '2026-11-26',
@@ -467,7 +474,7 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     history: [
       {
         date: '2026-11-29',
-        log: 77,
+        log: 79,
         title: 'The boss is a bridge',
         what: 'Boss, the Sharra Bridge, in place of the Long Gauntlet. A stone bridge rolls out across the whole delta and each round drops spans across the river: one in round 1 (the middle leg), two in round 2, three in round 3. The ships wait short of a standing span, and the bridge’s guards send drones off its abutments at the ships held there; a cut span sends none, and a span left standing is lifted when the round ends. A span takes 6 shots: any weapon cuts it a shot at a time, the Charge Lance (charged) cuts it whole in one, and while a span stands a Lance you carry is the weapon that drops. A span is a stone slab with a red edge and its shot count over it, cracking as it is shot, splitting in two when cut. Bot, your usual Armory, 96 seeds: wins 55% (52% before), boss rounds 0.58 / 1.12 / 2.35 ships (1.27 / 1.62 / 1.76 before); with no Charge Lance in the kit it wins 53% of its runs (67% of those that reach the boss), 61% with a Lance held from the start; a Lance cuts a span in 2.8 s, a plain gun in 6.8.',
         why: 'The player (Delta, boss 3): the boss should be unique and show off one weapon: “a bridge only the Lance can cut” and, on the options, “Why is Lance the only one that can attack it? What if a player goes in without one? Should be any [weapon].” So the Lance is the showcase and no kit is shut out.',

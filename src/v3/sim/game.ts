@@ -327,7 +327,7 @@ export interface Threat {
    *  heaves to. */
   dread?: DreadPass;
   holdT?: number;
-  /** Log v77 (the Sharra Delta's boss, BRIDGE): a span of the bridge: the
+  /** Log v79 (the Sharra Delta's boss, BRIDGE): a span of the bridge: the
    *  lane it is across, how far along it, which crossing of the river it is
    *  (0 the first the ships reach), and when (game seconds) it began to
    *  drop. */
@@ -407,7 +407,7 @@ export type FxKind = 'fireball' | 'boom' | 'splash' | 'tracer' | 'launch' | 'bur
   | 'orbital'
   // Phase 3.
   | 'shatter'
-  // Log v77: a span of the Sharra Bridge cut in two.
+  // Log v79: a span of the Sharra Bridge cut in two.
   | 'spancut';
 
 export interface Fx {
@@ -1023,7 +1023,7 @@ export interface Game {
    *  it): the game seconds the Citadel last fell, the shield last dropped
    *  and was last raised (or rebuilt). */
   cit: { fellAt: number; domeDownAt: number; domeUpAt: number };
-  /** Log v77 (the Sharra Delta's boss; the drawing's timeline, nothing in
+  /** Log v79 (the Sharra Delta's boss; the drawing's timeline, nothing in
    *  the sim reads it): the bridge standing across the river at `x`, built
    *  at game second `t0`, lifted clear at `end` (-1 while it stands). */
   bridge?: { x: number; t0: number; end: number };
@@ -5700,7 +5700,7 @@ function spawnTanker(g: Game): void {
  *  file. (The lab's Hold, sim/convoy.ts, slows the hull itself: holdPace.) */
 function stopAt(g: Game, s: Ship): number {
   let stop = Infinity;
-  // Log v77 (the Sharra Bridge): short of a span that stands across its lane.
+  // Log v79 (the Sharra Bridge): short of a span that stands across its lane.
   for (const th of g.threats) {
     if (th.kind !== 'span' || th.dead || !th.span || th.span.ch !== s.channel) continue;
     const wait = th.span.d - BRIDGE.stand;
@@ -7044,7 +7044,7 @@ export function damageThreat(g: Game, th: Threat, amount: number, drops = true, 
     amount = rigShot(g, th, amount, by);
     if (amount <= 0) return;
   }
-  // Log v77 (the Sharra Bridge): a span counts shots, any weapon's one, the
+  // Log v79 (the Sharra Bridge): a span counts shots, any weapon's one, the
   // Charge Lance's charged ones their whole weight.
   if (th.kind === 'span') {
     amount = spanShot(g, th, amount, by);
@@ -7119,7 +7119,7 @@ function rigShot(g: Game, th: Threat, amount: number, by: HurtSrc): number {
   return Math.min(1, amount);
 }
 
-/** What a hit does to a span of the Sharra Bridge (log v77, BRIDGE): the
+/** What a hit does to a span of the Sharra Bridge (log v79, BRIDGE): the
  *  player's rule for a rig (a shot is one, whatever its damage; an area
  *  weapon counts once a span a step; the Nuke all of it), except that the
  *  Charge Lance's charged shots count what they carry: a half charge 3 and a
@@ -8284,7 +8284,7 @@ function dropWeapon(g: Game, x: number, y: number): void {
   // isn't dealt again.
   const want = callsWeapon(g) && weaponsHeld(g).length ? weaponsHeld(g) : g.slots.filter((id) => id !== g.boost?.id);
   const id = g.rng.drops.pick(want.length ? want : g.slots);
-  // Log v77 (the Sharra Bridge): with a span standing, a weapon dropped to a
+  // Log v79 (the Sharra Bridge): with a span standing, a weapon dropped to a
   // player who carries the Charge Lance is the Lance (it cuts a whole span in
   // one shot; any other weapon cuts it a shot at a time). The pick above is
   // still drawn, so nothing else moves.
@@ -8638,7 +8638,7 @@ export function reticleVisible(g: Game, th: Threat): boolean {
 export function timeToImpact(g: Game, th: Threat): number {
   // Log v67: a gun turret is as urgent as its next shell is near.
   if (th.kind === 'turret') return (th.fireT ?? 9) + 3;
-  // Log v77: a span with ships held at it is as urgent as the guards' next
+  // Log v79: a span with ships held at it is as urgent as the guards' next
   // volley is near: a player shoots it as soon as nothing is closer.
   if (th.kind === 'span') return BRIDGE.urgent;
   if (isStructure(th.kind)) return 99;

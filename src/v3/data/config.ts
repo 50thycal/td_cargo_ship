@@ -96,7 +96,7 @@ export type ThreatKind =
   // Log v67 (Dreadnought Pass): one of the battleship's gun turrets, a
   // target on its deck the player can shoot out.
   | 'turret'
-  // Log v77 (Sharra Delta's boss): a stone span dropped across the river.
+  // Log v79 (Sharra Delta's boss): a stone span dropped across the river.
   | 'span'
   // The enemy build (data/foes.ts): the new enemies, a chapter at a time,
   // and what some of them fire or carry.
@@ -172,7 +172,7 @@ export const THREATS: Record<
   dreadnought: { speed: 24, hp: 50, damage: 0, dropChance: 1, label: 'Dreadnought' },
   /** Log v67: a gun turret on the Dreadnought's deck (TURRET). */
   turret: { speed: 0, hp: 5, damage: 0, dropChance: 0.6, label: 'Gun turret' },
-  /** Log v77: a span of the Sharra Bridge (BRIDGE), dropped across the river. */
+  /** Log v79: a span of the Sharra Bridge (BRIDGE), dropped across the river. */
   span: { speed: 0, hp: 6, damage: 0, dropChance: 0.5, label: 'Bridge span' },
   // The enemy build (data/foes.ts has their other numbers).
   sprinter: { speed: 70, hp: 1, damage: 1, dropChance: 0.1, label: 'Sprint drone' },
@@ -279,7 +279,7 @@ export const BOATS = {
  *  rocket boat. */
 export const BOAT_MIX = { gunFrom: 3, gunEvery: 3, rocketFrom: 6, rocketEvery: 4 } as const;
 
-/** Log v77 (the Sharra Delta's boss, MAP_BOSS `bridge`): a stone bridge
+/** Log v79 (the Sharra Delta's boss, MAP_BOSS `bridge`): a stone bridge
  *  crosses the river, and in each boss round spans are dropped across the
  *  water. A hull sails up to `stand` px short of a standing span and waits
  *  there (the lock gate's stop, game.ts stopAt) until the span is cut. A span

@@ -666,8 +666,18 @@ import type { EncounterSetup } from '../data/encounters';
  *      measures it). Every map has trucks, so a log before v76 no longer
  *      replays to the same game. (The call-outs' place is the screen's, not
  *      the game's: ui/alerts.ts.)
- *  77: the Delta's boss is the Sharra Bridge, in place of the Long Gauntlet
- *      (the player, on the Delta's boss options: "A bridge only the Lance can
+ *  78: Saltgate Canal's boss raised a little (the player: "Raise the boss a
+ *      little"; built after 76, 77 is the Delta's). The parade's trucks are
+ *      still the ordinary Missile Truck; the rounds launch more: lone
+ *      strays 3 / 3 / 1 -> 6 / 9 / 4 and a missile or two more a truck, 4 / 5 / 6
+ *      (encounters.ts SALTGATE_BOSS_ROUNDS). Bot, usual Armory, 96 seeds from 900: boss rounds 0.5 / 1.0 / 1.2 -> 0.8 / 1.4 /
+ *      1.9 ships lost, map win 78% -> 59%. The Test Lab's old pause-menu
+ *      "Done" (opens the rating sheet) is "Rate this run" (a label; outside
+ *      replay). A Saltgate log before v78 no longer replays to the same
+ *      game; the other maps play as they did.
+ *  79: the Delta's boss is the Sharra Bridge, in place of the Long Gauntlet
+ *      (built as 77 and numbered 79 once 78 had merged; the player, on the
+ *      Delta's boss options: "A bridge only the Lance can
  *      cut ... Why is Lance the only one that can attack it? What if a
  *      player goes in without one? Should be any [weapon]"; docs/design/
  *      v3-ch4-delta.md, "The boss: the Sharra Bridge"). Under the encounter
@@ -684,12 +694,12 @@ import type { EncounterSetup } from '../data/encounters';
  *      96 seeds from 900: wins 55% (52% before), boss rounds 0.58 / 1.12 /
  *      2.35 ships (1.27 / 1.62 / 1.76); a kit with no Lance wins 53%. The
  *      sim bot (BOT_REV 5) holds a full lance on a span with ships waiting.
- *      A Delta card log before v77 no longer replays to the same game; the
+ *      A Delta card log before v79 no longer replays to the same game; the
  *      campaign and the other maps play as they did. */
-export const LOG_VERSION = 77;
+export const LOG_VERSION = 79;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. */
-export const LOG_REPLAYS: readonly number[] = [77];
+export const LOG_REPLAYS: readonly number[] = [79];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

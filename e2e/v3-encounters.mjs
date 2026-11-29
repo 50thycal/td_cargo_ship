@@ -412,7 +412,7 @@ try {
 
   // ---- The Delta (log v57; one long river, log v69): chapter 4's second
   // map, one lane about three times the usual length, a truck on every
-  // bank, and the Sharra Bridge (log v77) ----
+  // bank, and the Sharra Bridge (log v79) ----
   await open(page, 'lab=map-delta&seed=7');
   const dl = await page.evaluate(() => ({ map: window.__v3.game().map.id, rev: window.__v3.game().enc?.setup.rev, cmds: document.querySelectorAll('.v3-command').length }));
   check(dl.map === 'delta' && dl.rev === ENCOUNTER_REV && dl.cmds === 0, `the Delta's card opens with its encounters and no command (${JSON.stringify(dl)})`);

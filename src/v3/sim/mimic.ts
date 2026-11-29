@@ -254,7 +254,7 @@ export const YOU: Persona = {
 };
 
 /** Bumped whenever a fitted persona changes how it plays: tools that cache
- *  bot runs (the combo sweep) key their cache on it. 2: the boosts round; 3: only Overdrive waits for a lull; 4: the Lance is held to charge and the Cutter swiped (log v69); 5: a Lance in hand is held full on a bridge span with ships waiting at it (log v77). */
+ *  bot runs (the combo sweep) key their cache on it. 2: the boosts round; 3: only Overdrive waits for a lull; 4: the Lance is held to charge and the Cutter swiped (log v69); 5: a Lance in hand is held full on a bridge span with ships waiting at it (log v79). */
 export const BOT_REV = 5;
 
 /** What the bot can do: exactly what a player's touches can. */
@@ -605,7 +605,7 @@ export class Mimic {
         const uy = (th.y - c.y) / d;
         return seen.filter((o) => (o.x - c.x) * ux + (o.y - c.y) * uy > 0 && Math.abs((o.x - c.x) * uy - (o.y - c.y) * ux) <= AB.lance.width).length;
       };
-      // Log v77 (the Sharra Bridge): a span of it with ships held at it is
+      // Log v79 (the Sharra Bridge): a span of it with ships held at it is
       // cut with the full lance, as a player does: one charged shot is the
       // whole span. (Nothing else is as worth the hold.)
       const span = seen.find((th) => th.kind === 'span' && th.hp >= AB.lance.halfDmg && th.age >= BRIDGE.drop);

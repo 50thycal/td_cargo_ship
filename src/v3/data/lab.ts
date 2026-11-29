@@ -713,12 +713,12 @@ export interface ReadyToTest {
 }
 
 export const READY_TO_TEST: ReadyToTest[] = [
-  { map: 'delta', log: 77, tag: 'Polished', note: 'Boss: spans drop across the river and hold the ships. Any gun cuts them, a Lance in one.' },
+  { map: 'delta', log: 79, tag: 'Polished', note: 'Boss: spans drop across the river and hold the ships. Any gun cuts them, a Lance in one.' },
+  { map: 'saltgate', log: 78, tag: 'Polished', note: 'Boss raised a little: more stray missiles, a denser last round. Shoot the missiles. Right?' },
   { map: 'harbor', log: 76, tag: 'Polished', note: 'Trucks never pile up now (another road or lane); call-outs rise off the silos. Clean?' },
   { map: 'gauntlet', log: 76, tag: 'Polished', note: 'The Rocket Convoy backs out in its own lane, not through the column. Any overlaps left?' },
   { map: 'coves', log: 75, tag: 'Polished', note: 'Boats surface from the caves, keep off the ships and fire from afar. Longer boss. Better?' },
   { map: 'dreadnought', log: 74, tag: 'Polished', note: 'Takes shots like the rigs (count on it), tougher turrets, and a long sinking. Hard enough?' },
-  { map: 'saltgate', log: 71, tag: 'Polished', note: 'Boss parade of normal trucks (no shooting them, shoot the missiles), and easier. Better?' },
   { map: 'sowers', log: 70, tag: 'Polished', note: 'Still automatic, but sown mines land closer and bombers shoot back. Stops cost. Fair?' },
   { map: 'tide', log: 68, tag: 'Polished', note: 'The whole sea pulls back, slowly; ships left on the flats stay stuck till high tide.' },
   { map: 'citadel', log: 67, tag: 'Polished', note: 'Destroyed once (~70 shots), a ruin till the boss rebuilds it; new look. Better?' },

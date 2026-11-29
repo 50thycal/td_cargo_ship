@@ -358,7 +358,7 @@ export function endEvent(g: Game, mapLost: boolean): void {
     else if (outcome === 'held') s.held = (s.held ?? 0) + 1;
     else s.broken = (s.broken ?? 0) + 1;
   }
-  // Log v77: the Sharra Bridge's spans are lifted clear at the round's end.
+  // Log v79: the Sharra Bridge's spans are lifted clear at the round's end.
   liftSpans(g);
   g.event = null;
 }
@@ -841,7 +841,7 @@ function plan(g: Game, ev: EventRun): EventStep[] {
     }
     case 'escort-run': {
       // Encounters rev 4 (lab only; docs/design/v3-ch4-delta.md): the
-      // Delta's boss is the Sharra Bridge (log v77, MAP_BOSS `bridge`), in
+      // Delta's boss is the Sharra Bridge (log v79, MAP_BOSS `bridge`), in
       // place of the guarded heavy. (Log v69's Long Gauntlet, the whole
       // shore firing down the river silo by silo, MAP_BOSS `strikes`, is no
       // longer the Delta's: the branch below stays for a round that has
@@ -851,7 +851,7 @@ function plan(g: Game, ev: EventRun): EventStep[] {
         ev.burning = [];
         return [...R.burn.flatMap((b, k) => [{ at: B + Math.max(0, b.at - DELTA_BURN.warn), op: 'lit', k }, { at: B + b.at, op: 'burn', k }]), ...fireSteps(R)];
       }
-      // Log v77: the bridge rises, its water is lit, its spans drop (one
+      // Log v79: the bridge rises, its water is lit, its spans drop (one
       // more a round), and its guards send drones off it while one stands.
       if (R?.bridge) {
         const Br = R.bridge;
