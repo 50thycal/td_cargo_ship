@@ -8,7 +8,7 @@
 //   in the telemetry, and the log replays to the same telemetry;
 // - the setup sheet offers the choice on the three reference maps only,
 //   and never on an event card;
-// - an ordinary campaign run has no encounter layer.
+// - an ordinary campaign run of a chapter-1 map plays the layer (the rollout, log v79).
 // Fails on any page error.
 //
 // Usage:  npm run build && npm run preview -- --port 4173 &  node e2e/v3-encounters.mjs
@@ -633,7 +633,7 @@ try {
   await camp.tap('[data-start]');
   await camp.waitForSelector('.playing');
   const ordinary = await camp.evaluate(() => ({ enc: window.__v3.game().enc, log: 'encounters' in window.__v3.log(), queued: window.__v3.game().queue.filter((l) => l.enc).length }));
-  check(ordinary.enc === null && !ordinary.log && ordinary.queued === 0, `an ordinary campaign run, even with ?enc=1 in the link: no encounter layer (${JSON.stringify(ordinary)})`);
+  check(ordinary.enc?.setup.rev === 4 && ordinary.enc.setup.version === 'v1' && ordinary.log && ordinary.queued > 0, `an ordinary campaign run of the Strait (chapter 1, rolled out in log v79) plays the encounter layer, as its card does (${JSON.stringify(ordinary)})`);
   await camp.close();
 } catch (e) {
   fail(e.stack ?? String(e));

@@ -1,0 +1,391 @@
+// The rollout, chapter 1 (log v79, docs/design/v3-rollout.md). The player:
+// "Yes, but then also make sure the new tools are in there too for the Test
+// Lab when I'm doing the campaign as well ... one that I want to have too is
+// level skip so it just skips onto the next one and goes directly to the
+// draft screen." The campaign's chapter 1 plays the rebuilt waves and
+// bosses; a switch per chapter; old saves still load; the Test Lab's tools
+// are a setting that is off; a skipped wave goes to the next draft and
+// counts as nothing.
+
+import { readFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { MAP_ORDER, chapterOf, type MapId } from '../../src/v3/data/maps';
+import { ENCOUNTER_REV, VERSION_DEFAULT, hasEncounters } from '../../src/v3/data/encounters';
+import { labCard, mapCardId, mapProduction } from '../../src/v3/data/lab';
+import { ROLLED_OUT_CHAPTERS, campaignSetup, rolledOut } from '../../src/v3/data/rollout';
+import { applyConvoy } from '../../src/v3/sim/convoy';
+import { applyEncounters, canSkipWave, createGame, skipWave, step, type Game } from '../../src/v3/sim/game';
+import { LOG_REPLAYS, LOG_VERSION, Recorder, logTelemetry, replay, replaysHere } from '../../src/v3/sim/playlog';
+import { playReportRun } from '../../src/v3/sim/mapReportPlay';
+import { BotRun, PERSONAS } from '../../src/v3/sim/mimic';
+import { Restorer, printDiff, runPrint, samePrint } from '../../src/v3/sim/resume';
+import { canContinue, makeRunSave, type RunSave } from '../../src/v3/platform/runSave';
+import { hashText } from '../../src/v3/sim/telemetry';
+import { defaultSetup, labRunPlan, parseLabProgress } from '../../src/v3/ui/lab';
+import { _resetStoreForTests } from '../../src/v3/platform/store';
+
+const DT = 1 / 60;
+const CHAPTER_ONE: MapId[] = ['strait', 'kesh', 'marrow', 'gauntlet', 'harbor'];
+
+function digest(g: Game): string {
+  const text = JSON.stringify(g, (k, v) => {
+    if (k === 'tel' || k === 'rng' || k === 'map' || k === 'events' || k === 'cues') return undefined;
+    if (v instanceof Set) return [...v];
+    return v;
+  });
+  return `${hashText(text)}:${g.steps}`;
+}
+
+function memStorage(): Storage {
+  const m = new Map<string, string>();
+  return {
+    get length() {
+      return m.size;
+    },
+    clear: () => m.clear(),
+    getItem: (k) => m.get(k) ?? null,
+    key: (i) => [...m.keys()][i] ?? null,
+    removeItem: (k) => void m.delete(k),
+    setItem: (k, v) => void m.set(k, String(v)),
+  };
+}
+const glob = globalThis as { localStorage?: Storage };
+let prev: Storage | undefined;
+beforeEach(() => {
+  prev = glob.localStorage;
+  glob.localStorage = memStorage();
+  _resetStoreForTests();
+});
+afterEach(() => {
+  glob.localStorage = prev;
+  _resetStoreForTests();
+});
+
+/** A campaign run the way the screen starts one (ui/app.ts play): the map's
+ *  rollout setup, if its chapter has it, and the recorder. */
+function campaignRun(map: MapId, seed: number, tools = false): { g: Game; rec: Recorder } {
+  const set = campaignSetup(map);
+  const g = createGame(map, seed, 1);
+  if (set.encounters) applyEncounters(g, set.encounters);
+  if (set.convoy) applyConvoy(g, set.convoy);
+  const rec = new Recorder(g, {
+    build: 'test',
+    startedAt: '2026-11-29T00:00:00Z',
+    firstWave: 1,
+    ...(tools ? { tools: { chapter: chapterOf(map), auto: true } } : {}),
+    ...(set.encounters ? { encounters: set.encounters } : {}),
+    ...(set.convoy ? { convoy: set.convoy } : {}),
+    device: { w: 1, h: 1, dpr: 1, touch: false, ua: '' },
+  });
+  return { g, rec };
+}
+
+/** Take a card in the draft: the first the hand lets the run take (a full
+ *  loadout cannot take a new weapon without a swap). */
+function take(g: Game, rec: Recorder): void {
+  for (const c of [...g.offer]) {
+    if (g.phase !== 'draft') return;
+    rec.pick(c);
+  }
+}
+
+/** Play on with a pick at every draft, until `until` (or the run ends). */
+function playUntil(g: Game, rec: Recorder, until: (g: Game) => boolean, max = 60 * 60 * 20): void {
+  for (let n = 0; n < max && !until(g) && g.phase !== 'lost' && g.phase !== 'won'; n++) {
+    if (g.phase === 'draft') take(g, rec);
+    else step(g, DT);
+  }
+}
+
+describe('chapter 1 plays the rebuilt maps in the campaign', () => {
+  it('the rollout lists chapter 1 only: the next chapters wait for the player', () => {
+    expect(ROLLED_OUT_CHAPTERS).toEqual([1]);
+    for (const id of MAP_ORDER) expect(rolledOut(id), id).toBe(chapterOf(id) === 1);
+    expect(MAP_ORDER.filter(rolledOut).sort()).toEqual([...CHAPTER_ONE].sort());
+  });
+
+  it('a chapter-1 map is set up as its Test Lab card is: the same encounters and convoy', () => {
+    for (const id of CHAPTER_ONE) {
+      const card = labCard(mapCardId(id))!;
+      const plan = labRunPlan(card, defaultSetup(card, parseLabProgress(null)), null);
+      const set = campaignSetup(id);
+      expect(set.encounters, id).toEqual({ rev: ENCOUNTER_REV, version: VERSION_DEFAULT });
+      expect(set.encounters, id).toEqual(plan.encounters);
+      expect(set.convoy, id).toEqual(plan.convoy);
+      expect(hasEncounters(id)).toBe(true);
+      expect(mapProduction(id).encounters).toBe(true);
+    }
+  });
+
+  it('a chapter-2 to 4 map is set up as before: no encounters, no convoy policy', () => {
+    for (const id of MAP_ORDER.filter((m) => chapterOf(m) > 1)) expect(campaignSetup(id), id).toEqual({ encounters: null, convoy: null });
+  });
+
+  it('the switch is one line: listing a chapter turns its maps on', () => {
+    const list = ROLLED_OUT_CHAPTERS as number[];
+    list.push(2);
+    try {
+      for (const id of MAP_ORDER.filter((m) => chapterOf(m) === 2)) {
+        expect(rolledOut(id), id).toBe(true);
+        expect(campaignSetup(id).encounters, id).toEqual({ rev: ENCOUNTER_REV, version: VERSION_DEFAULT });
+      }
+      expect(rolledOut('delta')).toBe(false);
+    } finally {
+      list.pop();
+    }
+    expect(rolledOut('island')).toBe(false);
+  });
+
+  it('a campaign run of a chapter-1 map plays its authored encounters, and its log carries them and replays', () => {
+    for (const id of ['strait', 'kesh'] as const) {
+      const { g, rec } = campaignRun(id, 31);
+      expect(g.enc, id).not.toBeNull();
+      expect(g.convoy?.setup.policy, id).toBe('tactical');
+      playUntil(g, rec, (x) => x.wave >= 3 && x.phase === 'draft');
+      expect(g.enc!.played.length, id).toBeGreaterThan(0);
+      const log = rec.finish('quit');
+      expect(log.encounters).toEqual({ rev: ENCOUNTER_REV, version: VERSION_DEFAULT });
+      expect(log.convoy?.policy).toBe('tactical');
+      expect(log.v).toBe(LOG_VERSION);
+      const again = replay(log);
+      again.events = [];
+      g.events = [];
+      expect(digest(again), id).toBe(digest(g));
+    }
+  });
+
+  it('the old waves are not the new ones: the same seed plans a different first wave', () => {
+    const plan = (x: Game) => JSON.stringify(x.queue.map((l) => [Math.round(l.at * 10), l.kind, l.base]));
+    const old = createGame('kesh', 31, 1);
+    const { g } = campaignRun('kesh', 31);
+    expect(old.enc).toBeNull();
+    expect(g.enc).not.toBeNull();
+    expect(plan(g)).not.toBe(plan(old));
+  });
+
+  it('the campaign and the map\'s Test Lab card are the same game (same bot, seed and Armory; the card dealing only its chapter\'s weapons as the campaign does)', () => {
+    // The bot plays the card's full run (the lab's `plays: full`) and the
+    // campaign's run of the map on the same seed: every number is the same.
+    for (const [map, seed] of [['strait', 900], ['kesh', 901], ['marrow', 902], ['gauntlet', 903], ['harbor', 904]] as const) {
+      const card = playReportRun(map, seed, { chapterCards: true }).digest;
+      const camp = playReportRun(map, seed, { campaign: true }).digest;
+      expect(JSON.stringify(camp), map).toBe(JSON.stringify(card));
+    }
+  }, 120_000);
+});
+
+describe('a run saved before the rollout still loads and plays on its own waves', () => {
+  const load = (name: string): RunSave => JSON.parse(readFileSync(`tests/v3/fixtures/old-saves/${name}.json`, 'utf8'));
+
+  it('v78 is still a version this build replays', () => {
+    expect(LOG_REPLAYS).toEqual([78, 79]);
+    expect(replaysHere(78)).toBe(true);
+    expect(replaysHere(76)).toBe(false);
+    expect(replaysHere(75)).toBe(false);
+  });
+
+  for (const name of ['campaign-kesh-v78', 'campaign-strait-v78']) {
+    it(`${name}: can be continued, replays to the saved game, with the old waves`, () => {
+      const save = load(name);
+      expect(save.logVersion).toBe(78);
+      expect(save.log.encounters).toBeUndefined();
+      expect(save.log.convoy).toBeUndefined();
+      expect(canContinue(save)).toBe(true);
+      const r = new Restorer(save.log, save.step, save.commands);
+      while (!r.run(500));
+      expect(samePrint(save.print, runPrint(r.game)), printDiff(save.print, runPrint(r.game)).join('; ')).toBe(true);
+      // The old waves: no authored encounters, no convoy policy.
+      expect(r.game.enc).toBeNull();
+      expect(r.game.convoy).toBeNull();
+      // And it goes on as the same run: the continued recorder keeps its
+      // log's v78 and replays to itself.
+      const rec = Recorder.resume(r.game, save.log, save.mark, 'test');
+      expect(rec.log.v).toBe(78);
+      playUntil(r.game, rec, (x) => x.wave >= save.wave + 1 && x.phase === 'draft');
+      const log = rec.finish('quit');
+      const again = replay(log);
+      again.events = [];
+      r.game.events = [];
+      expect(digest(again)).toBe(digest(r.game));
+    });
+  }
+
+  it('a map of a chapter not rolled out has no setup, so the same run today is the run before', () => {
+    // A campaign run of a later-chapter map is started with nothing added: its
+    // log has no encounters or convoy and is the log v78 made.
+    const run = new BotRun('island', 9, { persona: PERSONAS.you });
+    expect(run.rec.log.encounters).toBeUndefined();
+    expect(campaignSetup('island')).toEqual({ encounters: null, convoy: null });
+  });
+});
+
+describe("the Test Lab's tools in the campaign are a setting, off", () => {
+  it('a new Test Lab progress, and an old one that never had it, has the tools off', () => {
+    expect(parseLabProgress(null).campaignTools).toBe(false);
+    expect(parseLabProgress({ results: {}, done: {}, length: 'full', mix: 'normal', queue: [], session: { day: '2026-11-01', ids: [] } }).campaignTools).toBe(false);
+    expect(parseLabProgress({ campaignTools: 'yes' }).campaignTools).toBe(false);
+  });
+
+  it('on only when saved as on', () => {
+    expect(parseLabProgress({ campaignTools: true }).campaignTools).toBe(true);
+  });
+
+  it('a campaign run without the tools has no `tools` in its log', () => {
+    const { rec } = campaignRun('kesh', 5, false);
+    expect(rec.log.tools).toBeUndefined();
+    expect(campaignRun('kesh', 5, true).rec.log.tools).toEqual({ chapter: 1, auto: true });
+  });
+});
+
+describe('skip wave: straight to the next draft, and counted as nothing', () => {
+  it('a wave in play is skipped into its draft; the wave has no record, score or loss', () => {
+    const { g, rec } = campaignRun('kesh', 12, true);
+    playUntil(g, rec, (x) => x.wave === 2 && x.phase === 'wave' && x.waveT > 6);
+    expect(g.phase).toBe('wave');
+    const before = { history: g.history.length, score: g.score, lost: g.lost, wave: g.wave };
+    expect(canSkipWave(g)).toBe(true);
+    expect(rec.skipWave()).toBe(true);
+    expect(g.phase).toBe('draft');
+    expect(g.wave).toBe(before.wave);
+    // Neither played nor won nor lost.
+    expect(g.history.length).toBe(before.history);
+    expect(g.history.some((h) => h.wave === before.wave)).toBe(false);
+    expect(g.score).toBe(before.score);
+    expect(g.lost).toBe(before.lost);
+    expect(g.queue).toEqual([]);
+    expect(g.threats.every((t) => t.kind === 'rig' || t.kind === 'generator' || t.kind === 'citadel')).toBe(true);
+    // The draft is the next wave's: a pick starts it.
+    expect(g.offer.length).toBeGreaterThan(0);
+    take(g, rec);
+    expect(g.phase).toBe('wave');
+    expect(g.wave).toBe(before.wave + 1);
+    // The log says so, and replay needs it.
+    expect(rec.log.commands.filter((c) => c[1] === 'w')).toHaveLength(1);
+    expect(rec.log.tools?.skipped).toEqual([before.wave]);
+    for (let i = 0; i < 60 * 25; i++) step(g, DT);
+    const log = rec.finish('quit');
+    const again = replay(log);
+    again.events = [];
+    g.events = [];
+    expect(digest(again)).toBe(digest(g));
+  });
+
+  /** Skip the waves up to `to` (each draft taken), the run undefended. */
+  function skipTo(g: Game, rec: Recorder, to: number): void {
+    for (let guard = 0; guard < 40 && !(g.wave === to && g.phase === 'wave'); guard++) {
+      if (g.phase === 'draft') take(g, rec);
+      else if (!rec.skipWave()) break;
+    }
+  }
+
+  it('a skipped wave is no win: the last wave, a boss round, the lab and endless cannot be skipped', () => {
+    const { g, rec } = campaignRun('marrow', 3, true);
+    // The last wave of the run (the boss rounds are its waves 11 to 13).
+    skipTo(g, rec, 10);
+    expect(g.wave).toBe(10);
+    expect(g.phase).toBe('wave');
+    expect(canSkipWave(g)).toBe(true);
+    expect(rec.skipWave()).toBe(true);
+    expect(g.phase).toBe('draft');
+    expect(g.cleared).toBe(false);
+    take(g, rec);
+    // Wave 11 is the first boss round.
+    expect(g.wave).toBe(11);
+    expect(g.event).not.toBeNull();
+    expect(canSkipWave(g)).toBe(false);
+    expect(skipWave(g)).toBe(false);
+    expect(rec.skipWave()).toBe(false);
+    expect(g.phase).toBe('wave');
+    // Not in a draft either.
+    const d = campaignRun('strait', 1, true);
+    skipTo(d.g, d.rec, 2);
+    expect(d.rec.skipWave()).toBe(true);
+    expect(d.g.phase).toBe('draft');
+    expect(canSkipWave(d.g)).toBe(false);
+  });
+
+  it('a skipped wave 6 skips its bonus event too: the draft comes next', () => {
+    // Siren Field is the bonus wave after wave 6 on the Strait (and its
+    // condition holds with weapons held).
+    const { g, rec } = campaignRun('strait', 8, true);
+    skipTo(g, rec, 6);
+    expect(g.wave).toBe(6);
+    expect(rec.skipWave()).toBe(true);
+    expect(g.phase).toBe('draft');
+    expect(g.event).toBeNull();
+    expect(g.bonusDone).toEqual([]);
+  });
+
+  it('every chapter-1 map can skip waves 1 to 10 in a row, and the run goes on to its boss rounds', () => {
+    for (const id of CHAPTER_ONE) {
+      const { g, rec } = campaignRun(id, 8, true);
+      for (let w = 1; w <= 10; w++) {
+        if (g.phase === 'draft') take(g, rec);
+        expect(g.phase, `${id} wave ${g.wave}`).toBe('wave');
+        expect(g.wave, id).toBe(w);
+        for (let n = 0; n < 60 * 3; n++) step(g, DT);
+        expect(rec.skipWave(), `${id} wave ${w}`).toBe(true);
+        expect(g.phase, `${id} wave ${w}`).toBe('draft');
+      }
+      expect(g.history, id).toHaveLength(0);
+      expect(g.score, id).toBe(0);
+      expect(g.cleared, id).toBe(false);
+      take(g, rec);
+      expect(g.wave, id).toBe(11);
+      expect(g.event, id).not.toBeNull();
+      const log = rec.finish('quit');
+      expect(log.tools?.skipped, id).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      const again = replay(log);
+      again.events = [];
+      g.events = [];
+      expect(digest(again), id).toBe(digest(g));
+    }
+  }, 60_000);
+
+  it('a run saved after a skip continues as the same game (the skip is in the log)', () => {
+    const { g, rec } = campaignRun('marrow', 15, true);
+    skipTo(g, rec, 2);
+    for (let i = 0; i < 60 * 4; i++) step(g, DT);
+    expect(rec.skipWave()).toBe(true);
+    take(g, rec);
+    for (let i = 0; i < 60 * 12; i++) step(g, DT);
+    const save = makeRunSave(rec, { kind: 'campaign', ui: { tools: { chapter: 1, auto: true } }, title: 'Lee of Marrow', build: 'test' })!;
+    expect(save.log.tools?.skipped).toEqual([1, 2]);
+    expect(canContinue(save)).toBe(true);
+    const r = new Restorer(save.log, save.step, save.commands);
+    while (!r.run(500));
+    expect(samePrint(save.print, runPrint(r.game)), printDiff(save.print, runPrint(r.game)).join('; ')).toBe(true);
+    const back = Recorder.resume(r.game, save.log, save.mark, 'test');
+    expect(back.log.tools).toEqual({ chapter: 1, auto: true, skipped: [1, 2] });
+    // A skip after the continue is added, not lost.
+    skipTo(r.game, back, 4);
+    expect(r.game.wave).toBe(4);
+    expect(back.log.tools?.skipped).toEqual([1, 2, 3]);
+    expect(save.log.tools?.skipped).toEqual([1, 2]);
+  }, 60_000);
+
+  it('a campaign with no tools, a Test Lab card and a Free Play run cannot skip', () => {
+    // (The pause menu offers the key only to a run with the tools; the sim
+    // refuses a lab card's or Free Play's.)
+    const lab = createGame('strait', 1, 1);
+    lab.lab = { setup: { card: mapCardId('strait'), plays: 'full' }, full: true } as unknown as Game['lab'];
+    for (let i = 0; i < 120; i++) step(lab, DT);
+    expect(canSkipWave(lab)).toBe(false);
+    const free = createGame('strait', 1, 1);
+    free.freePlay = true;
+    for (let i = 0; i < 120; i++) step(free, DT);
+    expect(canSkipWave(free)).toBe(false);
+  });
+
+  it('the telemetry says the skipped wave was left, not cleared', () => {
+    const { g, rec } = campaignRun('strait', 4, true);
+    logTelemetry(g, rec.log, 'campaign', 'human');
+    playUntil(g, rec, (x) => x.wave === 2 && x.phase === 'wave' && x.waveT > 5);
+    expect(rec.skipWave()).toBe(true);
+    const side = g.tel!.sidecar(g);
+    const wave2 = side.phases.filter((p) => p.wave === 2);
+    expect(wave2.length).toBeGreaterThan(0);
+    expect(wave2.every((p) => p.end === 'left')).toBe(true);
+    expect(side.phases.filter((p) => p.wave === 1).every((p) => p.end === 'cleared')).toBe(true);
+  });
+});
