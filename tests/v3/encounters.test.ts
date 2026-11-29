@@ -1418,9 +1418,10 @@ describe('Saltgate Canal\'s boss rounds (log v62, v71, MAP_BOSS): the Gatecrashe
       // Pairs fire two at once (a late one may find one truck left).
       const pairs = w.parade.shots.filter((s) => s.beat >= 0 && R.beats[s.beat].pattern === 'pairs');
       if (pairs.length) expect(pairs.some((s) => pairs.filter((o) => o.beat === s.beat && o.at === s.at).length === 2)).toBe(true);
-      // A ripple rolls down several trucks (a late one may find few left).
+      // A ripple rolls down several trucks (a late one may find few left; log v78: the strays draw on the same missiles, so on average a ripple
+      // has more than one truck, not two).
       const ripples = R.beats.flatMap((B, b) => (B.pattern === 'ripple' ? [w.parade.shots.filter((s) => s.beat === b).length] : []));
-      if (ripples.length) expect(ripples.reduce((x, y) => x + y, 0) / ripples.length, `round ${k + 1}`).toBeGreaterThanOrEqual(2);
+      if (ripples.length) expect(ripples.reduce((x, y) => x + y, 0) / ripples.length, `round ${k + 1}`).toBeGreaterThanOrEqual(1.25);
     }
     // More missiles each round.
     expect(fired[1]).toBeGreaterThan(fired[0]);

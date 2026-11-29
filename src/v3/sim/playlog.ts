@@ -665,11 +665,20 @@ import type { EncounterSetup } from '../data/encounters';
  *      lane beside it or waits (sim/trucks.ts driveStep; sim/overlap.ts
  *      measures it). Every map has trucks, so a log before v76 no longer
  *      replays to the same game. (The call-outs' place is the screen's, not
- *      the game's: ui/alerts.ts.) */
-export const LOG_VERSION = 76;
+ *      the game's: ui/alerts.ts.)
+ *  78: Saltgate Canal's boss raised a little (the player: "Raise the boss a
+ *      little"; built after 76, 77 is the Delta's). The parade's trucks are
+ *      still the ordinary Missile Truck; the rounds launch more: lone
+ *      strays 3 / 3 / 1 -> 6 / 9 / 4 and a missile or two more a truck, 4 / 5 / 6
+ *      (encounters.ts SALTGATE_BOSS_ROUNDS). Bot, usual Armory, 96 seeds from 900: boss rounds 0.5 / 1.0 / 1.2 -> 0.8 / 1.4 /
+ *      1.9 ships lost, map win 78% -> 59%. The Test Lab's old pause-menu
+ *      "Done" (opens the rating sheet) is "Rate this run" (a label; outside
+ *      replay). A Saltgate log before v78 no longer replays to the same
+ *      game; the other maps play as they did. */
+export const LOG_VERSION = 78;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. */
-export const LOG_REPLAYS: readonly number[] = [76];
+export const LOG_REPLAYS: readonly number[] = [78];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

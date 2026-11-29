@@ -730,7 +730,7 @@ export function labPauseHead(card: LabCard, s: LabStats, waves: number, length: 
   return head;
 }
 
-/** The pause menu's test commands, in the bar's order. Done turns gold once
+/** The pause menu's test commands, in the bar's order. Rate this run turns gold once
  *  the test has run long enough to judge (two waves). */
 export function labPauseActions(card: LabCard, h: LabPauseHandlers, waves: number, length: number): HTMLElement[] {
   const out: HTMLElement[] = [];
@@ -762,10 +762,10 @@ export function labMarkDoneButton(markDone: () => void, cls: string): HTMLButton
   return b;
 }
 
-/** Done: ends the test and opens the verdict sheet (on the pause menu, and
+/** Rate this run (was Done; log v78): ends the test and opens the verdict sheet (on the pause menu, and
  *  on the draft between a full run's waves). */
 export function labDoneButton(done: () => void, waves: number, length: number): HTMLButtonElement {
-  const b = button('Done', `v2-btn v3-lab-act done${waves >= Math.min(2, length) ? ' ready' : ''}`, done);
+  const b = button('Rate this run', `v2-btn v3-lab-act done${waves >= Math.min(2, length) ? ' ready' : ''}`, done);
   b.dataset.labDone = '1';
   return b;
 }
@@ -1286,7 +1286,7 @@ export interface VerdictReview {
  *  wave. */
 export function labVerdictSheet(card: LabCard, s: LabStats, waves: number, ended: LabResult['ended'], p: LabProgress, next: LabCard | undefined, h: VerdictHandlers, draft?: VerdictDraft, plays?: LabPlays, played?: number, strip?: WaveStripEntry[], review?: VerdictReview): HTMLElement {
   const sheet = el('div', 'v3-lab-sheet v3-lab-verdict v3-review-merged');
-  const how = ended === 'lost' ? 'the convoy was lost' : plays === 'full' && ended === 'length' ? 'map cleared' : ended === 'length' ? 'test run to its length' : `stopped with Done · ${waves} wave${waves === 1 ? '' : 's'} cleared`;
+  const how = ended === 'lost' ? 'the convoy was lost' : plays === 'full' && ended === 'length' ? 'map cleared' : ended === 'length' ? 'test run to its length' : `stopped early · ${waves} wave${waves === 1 ? '' : 's'} cleared`;
   const head = el('div', 'v3-review-title');
   head.append(el('h2', '', 'Rate & review this run'), el('p', 'v2-sub', `${card.name} · ${how}`));
   sheet.append(head);
