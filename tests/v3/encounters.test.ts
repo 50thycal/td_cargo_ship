@@ -68,7 +68,7 @@ import { reconcile, type TelEvent, type TelemetrySidecar } from '../../src/v3/si
 
 const DT = 1 / 60;
 /** The Delta's boss test seed (tools/v3/delta/probe-boss.ts): the tryhard
- *  bot plays all three rounds of the Long Gauntlet there. */
+ *  bot plays all three rounds of the Sharra Bridge there. */
 const DELTA_BOSS_SEED = 220;
 const ON = { rev: ENCOUNTER_REV };
 const VER = (version: EncounterVersion, rev = ENCOUNTER_REV) => ({ rev, version });
@@ -1797,9 +1797,9 @@ describe('the Black Strait\'s boss rounds (log v52, MAP_BOSS): the Bombardment w
   });
 });
 
-describe('the Delta\'s boss rounds (log v69, MAP_BOSS): the Long Gauntlet rises; a rev 3 log and the campaign play the Escort Run as it was', () => {
+describe('the Delta\'s boss rounds (log v80, MAP_BOSS): the Sharra Bridge rises; a rev 3 log and the campaign play the Escort Run as it was', () => {
   const opts = { persona: PERSONAS.tryhard, armory: { warhead: 3 }, firstWave: 11 };
-  it('the whole shore fires down the river in order (more of it each round) and a raid comes at the ships on the way in; no guarded heavy', () => {
+  it('a span more across the river each round, guards that send drones at the held ships; no guarded heavy and no strikes', () => {
     // (Seed DELTA_BOSS_SEED: the tryhard bot plays the rounds there;
     // tools/v3/delta/probe-boss.ts.)
     const off = playMimic('delta', DELTA_BOSS_SEED, opts);
@@ -1810,6 +1810,7 @@ describe('the Delta\'s boss rounds (log v69, MAP_BOSS): the Long Gauntlet rises;
     for (const e of off.game.eventLog) {
       expect(e.id).toBe('escort-run');
       expect(e.sent.heavy ?? 0).toBeGreaterThan(0);
+      expect(e.sent.span ?? 0).toBe(0);
     }
     const on = playMimic('delta', DELTA_BOSS_SEED, { ...opts, encounters: VER('v1') });
     const rounds = MAP_BOSS.delta!.rounds!;
@@ -1817,59 +1818,38 @@ describe('the Delta\'s boss rounds (log v69, MAP_BOSS): the Long Gauntlet rises;
     const done = on.game.eventLog.filter((e) => e.outcome !== 'broken' || e.run! < 3);
     expect(done.length).toBeGreaterThanOrEqual(1);
     for (const e of done) {
-      // No heavy and no guard: the fire down the river and the raid are the boss.
+      // The bridge's spans and the raid: no heavy, no guard, no strikes from the silos.
       expect(e.sent.heavy ?? 0).toBe(0);
       expect(e.sent.guard ?? 0).toBe(0);
+      expect(e.sent.span, `round ${e.run}`).toBe(rounds[e.run! - 1].bridge!.legs.length);
       expect((e.sent.drone ?? 0) + (e.sent.guided ?? 0) + (e.sent.ballistic ?? 0), `round ${e.run}`).toBeGreaterThan(0);
     }
-    // Rising: more strikes, more launches in them, a raid at least as big.
-    const launches = (r: (typeof rounds)[number]) => r.strikes!.reduce((a, st) => a + st.from.reduce((b, f) => b + f.count, 0), 0);
+    for (const r of rounds) expect(r.strikes).toBeUndefined();
+    // Rising: a span more a round, guards at least as many, a raid at least as big.
     const raid = (r: (typeof rounds)[number]) => r.fire!.reduce((a, f) => a + (f.count ?? 1), 0);
+    const guard = (r: (typeof rounds)[number]) => r.bridge!.guard.volleys * r.bridge!.guard.size * r.bridge!.legs.length;
     for (let k = 1; k < rounds.length; k++) {
-      expect(launches(rounds[k]), `round ${k + 1}`).toBeGreaterThan(launches(rounds[k - 1]));
-      expect(rounds[k].strikes!.length, `round ${k + 1}`).toBeGreaterThanOrEqual(rounds[k - 1].strikes!.length);
+      expect(rounds[k].bridge!.legs.length, `round ${k + 1}`).toBe(rounds[k - 1].bridge!.legs.length + 1);
+      expect(guard(rounds[k]), `round ${k + 1}`).toBeGreaterThan(guard(rounds[k - 1]));
       expect(raid(rounds[k]), `round ${k + 1}`).toBeGreaterThanOrEqual(raid(rounds[k - 1]));
     }
-    // Each strike lights its silos at least 2 s first (m-reads), and the
-    // strikes run west to east: the silos of a strike are never further west than the last's.
-    const m = MAPS.delta;
+    // A span takes no more shots than one full Lance carries (6), so the
+    // Lance cuts it in one; any other weapon takes a shot at a time.
     for (const r of rounds) {
-      let prev = -Infinity;
-      for (const st of r.strikes!) {
-        expect(st.warn, 'warned ahead (m-reads)').toBeGreaterThanOrEqual(2);
-        expect(st.at, 'lit before the round starts?').toBeGreaterThanOrEqual(st.warn);
-        const lead = Math.min(...st.from.map((f) => m.bases[f.base].x));
-        expect(lead, 'down the river, west to east').toBeGreaterThanOrEqual(prev - 700);
-        prev = lead;
-        for (const f of st.from) expect(m.bases[f.base].kinds, `${f.kind} out of base ${f.base}`).toContain(f.kind);
-      }
+      expect(r.bridge!.hp).toBeLessThanOrEqual(6);
+      // The guards' first volley comes a few seconds after the span has
+      // begun to drop (the drop itself takes BRIDGE.drop, a charged Lance
+      // under a second): time for a Lance to cut it first, not for taps.
+      expect(r.bridge!.guard.first - r.bridge!.at).toBeGreaterThanOrEqual(2.5);
+      expect(r.bridge!.at, 'its water lit before it drops').toBeGreaterThanOrEqual(r.bridge!.warn);
+      expect(r.bridge!.warn).toBeGreaterThanOrEqual(2);
     }
     roundLengths(done);
     // The boss has a name of its own; the event's id stays.
-    expect(eventName('escort-run', 'delta', ENCOUNTER_REV)).toBe('Long Gauntlet');
+    expect(eventName('escort-run', 'delta', ENCOUNTER_REV)).toBe('Sharra Bridge');
     expect(eventName('escort-run', 'delta', 3)).toBe('Escort Run');
     expect(eventName('escort-run', 'delta')).toBe('Escort Run');
   }, 180_000);
-
-  it('a strike lights its silos first, then fires from them at the ships nearest each', () => {
-    const g = createGame('delta', 3, 11);
-    applyEncounters(g, VER('v1'));
-    g.tempo = { ...g.tempo, lossLimit: 999 };
-    g.carrierHp = 999;
-    for (let i = 0; i < 60 / DT && !g.event; i++) step(g, DT);
-    expect(g.event?.id).toBe('escort-run');
-    const S = MAP_BOSS.delta!.rounds![0].strikes![0];
-    const lit = (b: number) => g.fx.some((f) => f.kind === 'launch' && Math.hypot(f.x - g.map.bases[b].x, f.y - g.map.bases[b].y) < 1 && f.r === 52);
-    let litAt = -1;
-    let firedAt = -1;
-    for (let i = 0; i < 40 / DT && firedAt < 0; i++) {
-      step(g, DT);
-      if (litAt < 0 && S.from.every((f) => lit(f.base))) litAt = g.t;
-      if (litAt >= 0 && firedAt < 0 && g.threats.some((t) => t.kind === S.from[0].kind && Math.hypot(t.sx - g.map.bases[S.from[0].base].x, t.sy - g.map.bases[S.from[0].base].y) < 2)) firedAt = g.t;
-    }
-    expect(litAt).toBeGreaterThan(0);
-    expect(firedAt - litAt, 'lit about the strike\'s warning ahead').toBeGreaterThanOrEqual(S.warn - 0.5);
-  }, 60_000);
 });
 
 describe('a chapter 2 map\'s signature threat (log v33, round 9: MAP_SIGNATURE)', () => {

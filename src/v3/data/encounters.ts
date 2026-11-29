@@ -7687,6 +7687,15 @@ export interface BossRound {
    *  `count` of `kind` (`gap` s apart) at the crowd, all at once. */
   ebb?: { at: number; low: number };
   strikes?: { at: number; warn: number; from: { base: number; kind: ThreatKind; count: number; gap?: number; aim?: BeatAim }[] }[];
+  /** The Sharra Delta's bridge (log v80, docs/design/v3-ch4-delta.md), in
+   *  place of the Long Gauntlet's strikes: a stone bridge crosses the river
+   *  at x `x`, and `at` s into the round (its water lit `warn` s before) a
+   *  span of `hp` shots is dropped across each crossing in `legs` (0 the first
+   *  the ships reach; the river crosses the line once a leg). A hull waits
+   *  short of a standing span; from `guard.first` s, every `guard.every` s,
+   *  `guard.volleys` times, each span still standing sends `guard.size` drones
+   *  off the bridge at the ships held at it (data/config.ts BRIDGE). */
+  bridge?: { x: number; legs: number[]; hp: number; at: number; warn: number; guard: { first: number; every: number; volleys: number; size: number } };
   /** Launches the round adds to its event, each from base `base` (its
    *  index; absent, the bases that fire the kind in turn), `at` s into the
    *  round, `count` of them `gap` s apart, aimed as an encounter's beat
@@ -8075,24 +8084,14 @@ export const COVES_BOSS_ROUNDS: BossRound[] = [
  *  coming in. */
 export const DELTA_BOSS_ROUNDS: BossRound[] = [
   {
-    strikes: [
-      { at: 3, warn: 2.5, from: [{ base: 0, kind: 'ballistic', count: 2, gap: 0.8, aim: 'near' }, { base: 3, kind: 'cluster', count: 1, aim: 'near' }] },
-      { at: 9, warn: 2.5, from: [{ base: 1, kind: 'guided', count: 1, aim: 'near' }, { base: 4, kind: 'guided', count: 1, aim: 'near' }] },
-      { at: 15, warn: 2.5, from: [{ base: 5, kind: 'drone', count: 3, gap: 0.35, aim: 'lead' }, { base: 6, kind: 'guided', count: 1, aim: 'near' }] },
-      { at: 21, warn: 2.5, from: [{ base: 7, kind: 'guided', count: 1, aim: 'near' }, { base: 2, kind: 'ballistic', count: 1, aim: 'near' }] },
-    ],
+    bridge: { x: 400, legs: [1], hp: 6, at: 5.5, warn: 2.5, guard: { first: 10, every: 6, volleys: 3, size: 2 } },
     fire: [
       { kind: 'drone', at: 5, count: 4, gap: 0.3, base: 5, aim: 'lead' },
       { kind: 'drone', at: 14, count: 4, gap: 0.3, base: 6, aim: 'mid' },
     ],
   },
   {
-    strikes: [
-      { at: 3, warn: 2.5, from: [{ base: 0, kind: 'ballistic', count: 2, gap: 0.8, aim: 'near' }, { base: 1, kind: 'guided', count: 1, aim: 'near' }] },
-      { at: 8, warn: 2.5, from: [{ base: 2, kind: 'ballistic', count: 2, gap: 0.8, aim: 'near' }, { base: 3, kind: 'cluster', count: 1, aim: 'near' }, { base: 4, kind: 'guided', count: 1, aim: 'near' }] },
-      { at: 13, warn: 2.5, from: [{ base: 5, kind: 'cluster', count: 1, aim: 'near' }, { base: 6, kind: 'guided', count: 1, aim: 'near' }, { base: 6, kind: 'ballistic', count: 1, aim: 'near' }] },
-      { at: 18, warn: 2.5, from: [{ base: 7, kind: 'guided', count: 1, aim: 'near' }, { base: 7, kind: 'ballistic', count: 1, aim: 'near' }] },
-    ],
+    bridge: { x: 400, legs: [1, 2], hp: 6, at: 5.5, warn: 2.5, guard: { first: 9.5, every: 5, volleys: 4, size: 2 } },
     fire: [
       { kind: 'drone', at: 4, count: 4, gap: 0.3, base: 5, aim: 'lead' },
       { kind: 'guided', at: 10, count: 1, base: 1, aim: 'rear' },
@@ -8100,13 +8099,7 @@ export const DELTA_BOSS_ROUNDS: BossRound[] = [
     ],
   },
   {
-    strikes: [
-      { at: 3, warn: 2.5, from: [{ base: 0, kind: 'ballistic', count: 2, gap: 0.8, aim: 'near' }, { base: 3, kind: 'cluster', count: 1, aim: 'near' }] },
-      { at: 8, warn: 2.5, from: [{ base: 2, kind: 'ballistic', count: 2, gap: 0.8, aim: 'near' }, { base: 4, kind: 'guided', count: 1, aim: 'near' }, { base: 1, kind: 'supersonic', count: 1, aim: 'near' }] },
-      { at: 13, warn: 2.5, from: [{ base: 5, kind: 'cluster', count: 1, aim: 'near' }, { base: 5, kind: 'ballistic', count: 1, aim: 'near' }, { base: 6, kind: 'guided', count: 1, aim: 'near' }] },
-      { at: 18, warn: 2.5, from: [{ base: 7, kind: 'guided', count: 1, aim: 'near' }, { base: 7, kind: 'ballistic', count: 2, gap: 0.8, aim: 'near' }, { base: 3, kind: 'cluster', count: 1, aim: 'near' }] },
-      { at: 23, warn: 2.5, from: [{ base: 3, kind: 'ballistic', count: 2, gap: 0.8, aim: 'near' }, { base: 7, kind: 'ballistic', count: 1, aim: 'near' }] },
-    ],
+    bridge: { x: 400, legs: [0, 1, 2], hp: 6, at: 5.5, warn: 2.5, guard: { first: 8, every: 4.5, volleys: 4, size: 2 } },
     fire: [
       { kind: 'drone', at: 4, count: 5, gap: 0.3, base: 5, aim: 'lead' },
       { kind: 'guided', at: 9, count: 1, base: 1, aim: 'rear' },
@@ -8239,7 +8232,7 @@ export const MAP_BOSS: Partial<Record<EncounterMap | RebuiltMap, BossTune>> = {
   lantern: { rounds: LANTERN_BOSS_ROUNDS },
   // Chapter 4 (COVES_BOSS_ROUNDS above).
   coves: { rounds: COVES_BOSS_ROUNDS, name: 'Fire Fleet' },
-  delta: { rounds: DELTA_BOSS_ROUNDS, name: 'Long Gauntlet' },
+  delta: { rounds: DELTA_BOSS_ROUNDS, name: 'Sharra Bridge' },
   crossing: { rounds: CROSSING_BOSS_ROUNDS, name: 'Beacon Line' },
   tide: { rounds: TIDE_BOSS_ROUNDS, name: 'Low Water' },
   // The game's finale (CITADEL_BOSS_ROUNDS above).

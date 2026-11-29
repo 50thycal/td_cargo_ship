@@ -8,7 +8,7 @@
 //   in the telemetry, and the log replays to the same telemetry;
 // - the setup sheet offers the choice on the three reference maps only,
 //   and never on an event card;
-// - an ordinary campaign run of a chapter-1 map plays the layer (the rollout, log v79).
+// - an ordinary campaign run of a chapter-1 map plays the layer (the rollout, log v80).
 // Fails on any page error.
 //
 // Usage:  npm run build && npm run preview -- --port 4173 &  node e2e/v3-encounters.mjs
@@ -412,37 +412,40 @@ try {
 
   // ---- The Delta (log v57; one long river, log v69): chapter 4's second
   // map, one lane about three times the usual length, a truck on every
-  // bank, and the Long Gauntlet ----
+  // bank, and the Sharra Bridge (log v80) ----
   await open(page, 'lab=map-delta&seed=7');
   const dl = await page.evaluate(() => ({ map: window.__v3.game().map.id, rev: window.__v3.game().enc?.setup.rev, cmds: document.querySelectorAll('.v3-command').length }));
   check(dl.map === 'delta' && dl.rev === ENCOUNTER_REV && dl.cmds === 0, `the Delta's card opens with its encounters and no command (${JSON.stringify(dl)})`);
   await labMenu(page);
   const dlArc = await page.evaluate(() => document.querySelector('.v3-enc-arc')?.textContent ?? '');
-  check(/Boss rounds: Long Gauntlet/.test(dlArc) && /The long river/.test(dlArc), `the Delta's script names its first encounter and its boss, the Long Gauntlet (${dlArc.slice(0, 120)})`);
+  check(/Boss rounds: Sharra Bridge/.test(dlArc) && /The long river/.test(dlArc), `the Delta's script names its first encounter and its boss, the Sharra Bridge (${dlArc.slice(0, 120)})`);
   await page.screenshot({ path: `${OUT_DIR}/delta-script.png` });
   // Skip to the boss, at the phone's own size and one pixel a point (the
-  // record shot): the shore firing down the river silo by silo, each lit first.
+  // record shot): the bridge rolls out and a span is lit, then dropped across the
+    // river (e2e/v3-delta-bridge.mjs plays it through).
   {
     const one = await browser.newPage({ ...PHONE, deviceScaleFactor: 1 });
     await open(one, 'lab=map-delta&seed=7');
     await labMenu(one);
     await one.evaluate(() => document.querySelector('.v2-pause-panel [data-lab-skip]').click());
     await one.waitForFunction(() => window.__v3.game()?.wave === 11 && !document.querySelector('.v2-overlay.open'), null, { timeout: 10000 });
-    let burn = { lit: 0, raid: 0, event: '' };
-    for (let k = 0; k < 500 && !(burn.lit >= 1 && burn.raid >= 3); k++) {
+    let burn = { lit: 0, raid: 0, event: '', spans: 0, bridge: false };
+    for (let k = 0; k < 500 && !(burn.spans >= 1 && burn.raid >= 3); k++) {
       if (await one.evaluate(() => window.__v3.game().phase !== 'wave')) await one.mouse.click(437, 300);
       await one.evaluate(() => window.__v3.advance(0.1));
       await one.waitForTimeout(20);
       burn = await one.evaluate(() => {
         const g = window.__v3.game();
         return {
-          lit: g.fx.filter((f) => f.kind === 'launch' && f.r === 52).length,
+          lit: g.fx.filter((f) => f.kind === 'launch' && f.r === 96).length,
           raid: g.threats.filter((t) => !t.dead && ['drone', 'guided', 'ballistic', 'cluster'].includes(t.kind)).length,
           event: g.event?.id ?? '',
+          spans: g.threats.filter((t) => !t.dead && t.kind === 'span').length,
+          bridge: !!g.bridge,
         };
       });
     }
-    check(burn.event === 'escort-run' && burn.lit >= 1 && burn.raid >= 3, `the Long Gauntlet: a silo is lit down the river and the raid comes (${JSON.stringify(burn)})`);
+    check(burn.event === 'escort-run' && burn.bridge && burn.spans >= 1 && burn.raid >= 3, `the Sharra Bridge: the bridge is built, a span drops across the river and the raid comes (${JSON.stringify(burn)})`);
     await one.screenshot({ path: `${OUT_DIR}/delta-boss.png` });
     await one.close();
   }
@@ -633,7 +636,7 @@ try {
   await camp.tap('[data-start]');
   await camp.waitForSelector('.playing');
   const ordinary = await camp.evaluate(() => ({ enc: window.__v3.game().enc, log: 'encounters' in window.__v3.log(), queued: window.__v3.game().queue.filter((l) => l.enc).length }));
-  check(ordinary.enc?.setup.rev === 4 && ordinary.enc.setup.version === 'v1' && ordinary.log && ordinary.queued > 0, `an ordinary campaign run of the Strait (chapter 1, rolled out in log v79) plays the encounter layer, as its card does (${JSON.stringify(ordinary)})`);
+  check(ordinary.enc?.setup.rev === 4 && ordinary.enc.setup.version === 'v1' && ordinary.log && ordinary.queued > 0, `an ordinary campaign run of the Strait (chapter 1, rolled out in log v80) plays the encounter layer, as its card does (${JSON.stringify(ordinary)})`);
   await camp.close();
 } catch (e) {
   fail(e.stack ?? String(e));

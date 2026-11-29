@@ -4,6 +4,7 @@
 // lock gates, the Delta's switch buoy, the tide, night and words on the map.
 // Like render.ts it reads the game and mutates nothing.
 
+import { drawSpan } from './bridge';
 import { THREATS, VIEW } from '../data/config';
 import { FORK_RADIUS, tideGauge, lockCountdown, shotRigs, tracked, type Game, type Threat } from '../sim/game';
 import { laneSamples } from '../sim/lanes';
@@ -455,6 +456,9 @@ export function drawNewThreat(ctx: CanvasRenderingContext2D, g: Game, th: Threat
       return true;
     case 'turret':
       drawTurret(ctx, g, th);
+      return true;
+    case 'span':
+      drawSpan(ctx, g, th);
       return true;
     default:
       return false;

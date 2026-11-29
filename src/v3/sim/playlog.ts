@@ -685,13 +685,36 @@ import type { EncounterSetup } from '../data/encounters';
  *      `convoy` and plays the rebuilt waves and bosses; a log without them
  *      (every campaign run before) replays as it always did, so v78 still
  *      replays here. New: the 'w' command (skip the wave in play) and the
- *      log's `tools` (the campaign with the Test Lab's tools). */
-export const LOG_VERSION = 79;
+ *      log's `tools` (the campaign with the Test Lab's tools). *  80: the Delta's boss is the Sharra Bridge, in place of the Long Gauntlet
+ *      (built as 77 and numbered 80 once 78 and 79 had merged; the player, on the
+ *      Delta's boss options: "A bridge only the Lance can
+ *      cut ... Why is Lance the only one that can attack it? What if a
+ *      player goes in without one? Should be any [weapon]"; docs/design/
+ *      v3-ch4-delta.md, "The boss: the Sharra Bridge"). Under the encounter
+ *      layer (rev 4, lab only) a stone bridge is built across the Delta at
+ *      x 400 and each boss round drops spans across the river, 1 / 2 / 3
+ *      (MAP_BOSS.delta bridge, sim/bridge.ts): a hull waits BRIDGE.stand px
+ *      short of a standing span (game.ts stopAt), the bridge's guards send
+ *      drones off its abutments at the ships held, and a span left standing
+ *      is lifted when the round ends. A span (Threat kind 'span', a
+ *      structure) takes 6 shots: a shot is one for any weapon (the rigs'
+ *      rule), a charged Charge Lance counts what it carries (3 and 6, one
+ *      lance a whole span; game.ts spanShot). A weapon dropped while a span
+ *      stands is the Lance for a player who carries one. Bot, usual Armory,
+ *      96 seeds from 900: wins 55% (52% before), boss rounds 0.58 / 1.12 /
+ *      2.35 ships (1.27 / 1.62 / 1.76); a kit with no Lance wins 53%. The
+ *      sim bot (BOT_REV 5) holds a full lance on a span with ships waiting.
+ *      A Test Lab Delta card log of v78 or v79 that reached the boss no
+ *      longer replays to the same game; every other log of v78 and v79 (the
+ *      campaign, the other maps, a Delta card log that ended before the
+ *      boss) replays unchanged, so both stay in LOG_REPLAYS. */
+export const LOG_VERSION = 80;
 /** The log versions this build replays exactly. Tools that replay logs
- *  (Map Analytics, the map lab) take any of these. 78: a log of v78 has no
- *  rollout setup in it, and the rollout changes nothing for a log without
- *  one (tests/v3/rollout.test.ts replays two v78 saves). */
-export const LOG_REPLAYS: readonly number[] = [78, 79];
+ *  (Map Analytics, the map lab) take any of these. 78 and 79: the rollout
+ *  and the bridge change nothing for a log that has no rollout setup and
+ *  never reaches the Delta's boss under the encounter layer (tests/v3/
+ *  rollout.test.ts replays two v78 saves). */
+export const LOG_REPLAYS: readonly number[] = [78, 79, 80];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

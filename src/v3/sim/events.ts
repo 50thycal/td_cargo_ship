@@ -30,6 +30,7 @@ import { ROSTER } from '../data/roster';
 import { FOE } from '../data/foes';
 import { PLANE, RULES, SUB, THREATS, VIEW, isStructure, type PickupKind, type ThreatKind } from '../data/config';
 import { bossTune, paradeBeats, type BossFire, type BossRound } from '../data/encounters';
+import { buildBridge, dropSpans, guardVolley, liftSpans, lightSpans } from './bridge';
 import { layBeat, paradeCalls, paradeSpacing, paradeSpawns, type ParadeCall } from './parade';
 import { makeRng } from '../../sim/rng';
 import type { AbilityId } from '../data/abilities';
@@ -357,6 +358,8 @@ export function endEvent(g: Game, mapLost: boolean): void {
     else if (outcome === 'held') s.held = (s.held ?? 0) + 1;
     else s.broken = (s.broken ?? 0) + 1;
   }
+  // Log v80: the Sharra Bridge's spans are lifted clear at the round's end.
+  liftSpans(g);
   g.event = null;
 }
 
@@ -385,6 +388,7 @@ export function rerunEvent(g: Game): void {
   const id = ev?.id ?? eventFor(g);
   if (!id) return;
   if (ev) record(g, ev, 'rerun', 0);
+  liftSpans(g);
   flush(g);
   g.queue = [];
   g.raiderQueue = [];
@@ -837,14 +841,27 @@ function plan(g: Game, ev: EventRun): EventStep[] {
     }
     case 'escort-run': {
       // Encounters rev 4 (lab only; docs/design/v3-ch4-delta.md): the
-      // Delta's boss is the Long Gauntlet (log v69), the whole shore firing
-      // down the river silo by silo, each lit before it fires (MAP_BOSS
-      // `strikes`), in place of the guarded heavy. (Log v57's Burning
-      // Delta, `burn`, went with the fork.)
+      // Delta's boss is the Sharra Bridge (log v80, MAP_BOSS `bridge`), in
+      // place of the guarded heavy. (Log v69's Long Gauntlet, the whole
+      // shore firing down the river silo by silo, MAP_BOSS `strikes`, is no
+      // longer the Delta's: the branch below stays for a round that has
+      // strikes. Log v57's Burning Delta, `burn`, went with the fork.)
       const R = bossRound(g, ev);
       if (R?.burn) {
         ev.burning = [];
         return [...R.burn.flatMap((b, k) => [{ at: B + Math.max(0, b.at - DELTA_BURN.warn), op: 'lit', k }, { at: B + b.at, op: 'burn', k }]), ...fireSteps(R)];
+      }
+      // Log v80: the bridge rises, its water is lit, its spans drop (one
+      // more a round), and its guards send drones off it while one stands.
+      if (R?.bridge) {
+        const Br = R.bridge;
+        return [
+          ...steps(1, () => 0, 'build'),
+          ...steps(1, () => Br.at - Br.warn, 'lit'),
+          ...steps(1, () => Br.at, 'drop'),
+          ...steps(Br.guard.volleys, (k) => Br.guard.first + k * Br.guard.every, 'guard'),
+          ...fireSteps(R),
+        ];
       }
       if (R?.strikes) {
         const S = R.strikes;
@@ -1303,6 +1320,15 @@ function run(g: Game, ev: EventRun, s: EventStep): void {
       return;
     }
     case 'escort-run': {
+      const Br = bossRound(g, ev)?.bridge;
+      if (Br) {
+        if (s.op === 'fire') fireStep(g, ev, s.k);
+        else if (s.op === 'build') buildBridge(g, Br);
+        else if (s.op === 'lit') lightSpans(g, Br);
+        else if (s.op === 'drop') sent(ev, 'span', dropSpans(g, Br));
+        else sent(ev, 'drone', guardVolley(g, Br, s.k));
+        return;
+      }
       if (bossRound(g, ev)?.strikes) {
         if (s.op === 'fire') fireStep(g, ev, s.k);
         else lowWater(g, ev, s);

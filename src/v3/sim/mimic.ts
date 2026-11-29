@@ -20,7 +20,7 @@ import type { ArmoryLevels } from '../data/armory';
 import type { FormationId } from '../data/formations';
 import type { MapId } from '../data/maps';
 import { makeRng, type RNG } from '../../sim/rng';
-import type { ThreatKind } from '../data/config';
+import { BRIDGE, type ThreatKind } from '../data/config';
 import { applyEncounters, applyFreePlay, applyLab, boostLevel, branchBurning, canFire, createGame, freeLevelPick, goldBombWorth, lifeCardWorth, quieterBranch, rerollWorth, step, switchLane, timeToImpact, worthShooting, type FreePlaySetup, type Game, type TapResult, type Tempo, type Threat } from './game';
 import { isBoost } from '../data/roster';
 import { Recorder, SIM_DT, type GhostResult, type PlayLog } from './playlog';
@@ -254,8 +254,8 @@ export const YOU: Persona = {
 };
 
 /** Bumped whenever a fitted persona changes how it plays: tools that cache
- *  bot runs (the combo sweep) key their cache on it. 2: the boosts round; 3: only Overdrive waits for a lull; 4: the Lance is held to charge and the Cutter swiped (log v69). */
-export const BOT_REV = 4;
+ *  bot runs (the combo sweep) key their cache on it. 2: the boosts round; 3: only Overdrive waits for a lull; 4: the Lance is held to charge and the Cutter swiped (log v69); 5: a Lance in hand is held full on a bridge span with ships waiting at it (log v80). */
+export const BOT_REV = 5;
 
 /** What the bot can do: exactly what a player's touches can. */
 export interface BotIO {
@@ -605,14 +605,19 @@ export class Mimic {
         const uy = (th.y - c.y) / d;
         return seen.filter((o) => (o.x - c.x) * ux + (o.y - c.y) * uy > 0 && Math.abs((o.x - c.x) * uy - (o.y - c.y) * ux) <= AB.lance.width).length;
       };
+      // Log v80 (the Sharra Bridge): a span of it with ships held at it is
+      // cut with the full lance, as a player does: one charged shot is the
+      // whole span. (Nothing else is as worth the hold.)
+      const span = seen.find((th) => th.kind === 'span' && th.hp >= AB.lance.halfDmg && th.age >= BRIDGE.drop);
       const aim =
+        span ??
         seen.filter((th) => th.hp >= 3 && timeToImpact(g, th) > minRoom).sort((a, b) => b.hp - a.hp)[0] ??
         seen.filter((th) => timeToImpact(g, th) > minRoom && onLine(th) >= 3).sort((a, b) => onLine(b) - onLine(a))[0] ??
         (timeToImpact(g, pick) > minRoom ? pick : undefined);
       if (!aim) return false;
       const others = seen.filter((o) => o !== aim && timeToImpact(g, o) < 2.5).length;
       const room = timeToImpact(g, aim) - 0.3;
-      const want = room > AB.lance.full / rate && others <= 2 ? AB.lance.full : AB.lance.half;
+      const want = aim === span || (room > AB.lance.full / rate && others <= 2) ? AB.lance.full : AB.lance.half;
       // A person lets go a beat after the charge shows.
       const until = g.t + Math.min(want / rate + this.rng.range(0.02, 0.12), Math.max(room, AB.lance.half / rate));
       const x = clamp(aim.x + ex, 0, 1600);

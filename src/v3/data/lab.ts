@@ -713,6 +713,7 @@ export interface ReadyToTest {
 }
 
 export const READY_TO_TEST: ReadyToTest[] = [
+  { map: 'delta', log: 80, tag: 'Polished', note: 'Boss: spans drop across the river and hold the ships. Any gun cuts them, a Lance in one.' },
   { map: 'strait', log: 79, tag: 'Polished', note: "Chapter 1's campaign plays these rebuilt waves now. Lab Tools has a campaign switch." },
   { map: 'saltgate', log: 78, tag: 'Polished', note: 'Boss raised a little: more stray missiles, a denser last round. Shoot the missiles. Right?' },
   { map: 'harbor', log: 76, tag: 'Polished', note: 'Trucks never pile up now (another road or lane); call-outs rise off the silos. Clean?' },
@@ -720,7 +721,6 @@ export const READY_TO_TEST: ReadyToTest[] = [
   { map: 'coves', log: 75, tag: 'Polished', note: 'Boats surface from the caves, keep off the ships and fire from afar. Longer boss. Better?' },
   { map: 'dreadnought', log: 74, tag: 'Polished', note: 'Takes shots like the rigs (count on it), tougher turrets, and a long sinking. Hard enough?' },
   { map: 'sowers', log: 70, tag: 'Polished', note: 'Still automatic, but sown mines land closer and bombers shoot back. Stops cost. Fair?' },
-  { map: 'delta', log: 69, tag: 'Polished', note: 'One river 3x as long, no lanes to switch: under fire all the way, trucks on the banks.' },
   { map: 'tide', log: 68, tag: 'Polished', note: 'The whole sea pulls back, slowly; ships left on the flats stay stuck till high tide.' },
   { map: 'citadel', log: 67, tag: 'Polished', note: 'Destroyed once (~70 shots), a ruin till the boss rebuilds it; new look. Better?' },
   { map: 'lantern', log: 67, tag: 'Polished', note: 'Always dark, no star shells; a new lighthouse, beam and lamp. Readable on a phone?' },

@@ -1,11 +1,15 @@
-# The Sharra Delta: map card (chapter 4, rebuilt as one long river in log v69)
+# The Sharra Delta: map card (chapter 4, rebuilt as one long river in log v69; its boss a bridge in log v80)
+
+**Log v80 (2026-11-29): the boss is the Sharra Bridge** (below, "The boss: the Sharra Bridge"). The player's pick from the boss options: *"A bridge only the Lance can cut"*, with the note *"Why is Lance the only one that can attack it? What if a player goes in without one? Should be any [weapon]."* The Lance is the showcase; every kit can cut the bridge; the Long Gauntlet (log v69) is gone from the Delta.
 
 **Date:** 2026-11-24. The Delta (`delta`, chapter 4 "Open War", the 17th map) was brought to the map and wave rules on 2026-11-22 (log v57) as a river that forked three ways with a switch buoy. The player's v65 run (quit on wave 4, nothing lost): *"I don't see the point of the switching lanes. Drop that map design and let's make a map that is just really long for the ships to traverse. It should be triple the distance of the normal length. Do some iterations to find the best design."* This card is the map that answers it. The fork, the switch, the buoy, the incendiaries at the branch mouths and the Burning Delta are gone.
 
 Code:
 - `src/v3/data/maps20.ts`: the map (`delta`): one channel, about 4,800 px (`tools/v3/delta/length.ts`: 4,811 px against the other maps' 1,685: 2.86 times), eight silos, the land the river winds round, six pop-up roads, the carrier and frigate in the bay between the middle and south legs;
-- `src/v3/data/encounters.ts`: `DELTA_R4` (ten encounters), the filler (`BUSY`), `DELTA_CLIMB`, `MAP_SIGNATURE.delta` (`foe: 'rocketTruck'`, `trucks: 'near'`), `DELTA_BOSS_ROUNDS` and `MAP_BOSS.delta` (the Long Gauntlet: `strikes`, each launch with its own `aim`);
-- `src/v3/sim/events.ts`: the Escort Run under the Delta's boss tuning plays the strikes (`lowWater`, the Tide's strike step, now with a per-launch `aim`: before, always the crowd); with no boss tuning it plays as it did;
+- `src/v3/data/encounters.ts`: `DELTA_R4` (ten encounters), the filler (`BUSY`), `DELTA_CLIMB`, `MAP_SIGNATURE.delta` (`foe: 'rocketTruck'`, `trucks: 'near'`), `DELTA_BOSS_ROUNDS` and `MAP_BOSS.delta` (log v80: the Sharra Bridge, `bridge`; before, the Long Gauntlet: `strikes`, each launch with its own `aim`);
+- `src/v3/sim/events.ts`: the Escort Run under the Delta's boss tuning plays the bridge (steps `build`, `lit`, `drop`, `guard`, then the round's `fire`; log v80); a round with `strikes` still plays them (`lowWater`, the Tide's strike step, with a per-launch `aim`); with no boss tuning it plays as it did;
+- log v80: `src/v3/sim/bridge.ts` (the bridge's spans: where they lie, dropping them, the guards' volleys, lifting them at the round's end), `src/v3/sim/game.ts` (Threat kind `span`, a structure; `stopAt` holds a hull short of a standing span; `damageThreat` counts a span's shots, `spanShot`; `timeToImpact` and `worthShooting` for the bots; a weapon dropped while a span stands is the Lance for a player who carries one), `src/v3/data/config.ts` (`BRIDGE`), `src/v3/ui/bridge.ts` (the drawing: the bridge, the span, the cut), `src/v3/sim/mimic.ts` (the bot holds a Lance full on a span with ships waiting: `BOT_REV` 5);
+- tools (log v80): `tools/v3/delta/bridge.ts` (the boss rounds as a bot plays them: ships lost, seconds a span stood, ships held and sunk beside a span, `--kit=`, `--no-lance`), `tools/v3/delta/cut.ts` (how fast each weapon cuts a span), `e2e/v3-delta-bridge.mjs` (the browser check and the screenshots);
 - `src/v3/data/convoy.ts`: `MAP_CONVOY.delta`; `src/v3/data/mapPlans.ts`: `MAP_PLANS.delta`; `src/v3/data/mapHistory.ts`, `src/v3/data/lab.ts` ("Ready to test"), `src/v3/ui/app.ts` (the map's first-play note);
 - tools: `tools/v3/delta/length.ts` (how long each map's lane is), `tools/v3/rigs/read.py` (the tuning read, four processes);
 - the fork's own code (`fork`, `switchLane`, `branchMouth`, the bots' switch) stays in the game for any map that has a fork; no map does now.
@@ -75,18 +79,66 @@ Seeker, Thermobaric and the Cadence Gun against the Gravity Well, Tesla Arc and 
 | 9 | Trucks and a raid | two trucks on the island's legs, a raid at the ships coming in |
 | 10 | The long run | after a breath, every silo fires in turn along the river, each at the ships nearest it |
 
-## The boss: the Long Gauntlet
+## The boss: the Sharra Bridge (log v80)
 
-The Escort Run (one heavy in three rings of Bodyguard drones) became the Burning Delta in log v57 (oil across the fork's branches). With no fork the boss is the river itself: **the whole shore fires down the river, silo after silo, west to east along the run**, each strike's silos lit 2.5 s before it fires (the same ring and cue as the Tide's) and each launch at the ships nearest its silo, so the fire runs the length of the convoy like a fuse and every stretch has its moment, with a raid off the islets at the lead ship and the ship halfway along.
+> *"A stone bridge crosses the river, drones guard it; every round the bridge drops a new span."* (the brainstorm) and, on the options, *"A bridge only the Lance can cut"* with the note *"Why is Lance the only one that can attack it? What if a player goes in without one? Should be any [weapon]."*
 
-| Round | Strikes | Launches in them | The raid |
+**What it is.** A stone bridge crosses the whole delta, north to south, at x 400: over the north coast, the north leg, the island, the middle leg, the islet, the south leg and the marsh. It rolls out in about 2 s as the round opens (the deck from the north, a bright seam at its leading edge, a gatehouse at each end), with arches on stone piers over each of the river's three crossings and a guard post on each bank. Each boss round **drops spans** across the river, one more a round: round 1 one span across the middle leg, round 2 the south leg's too, round 3 the north leg's as well (`MAP_BOSS.delta`, `bridge.legs` 1 / 1, 2 / 0, 1, 2; the legs are numbered in the order the ships reach them). The river crosses the bridge at three places, so the spans lie on the lane itself (`sim/bridge.ts` `crossings`).
+
+**What a span does.**
+- The water where it will drop is lit 2.5 s ahead (a red ring and `SPAN DROPS`), then the span comes down in 1.6 s (a slab on chains from the deck, a far shadow shrinking, a splash).
+- A hull sails up to 56 px short of a standing span and waits there, the lock gate's own stop (`stopAt`, `BRIDGE.stand`), so the convoy bunches behind it; a hull already under the bridge when it drops sails through.
+- While a span stands the bridge's guards send drones off its abutments at the ships held at it: each standing span sends 2 drones from the guard post on the bank, 3 / 4 / 4 times from 10 / 9.5 / 8 s into the round, every 6 / 5 / 4.5 s (`bridge.guard`). A span that is cut sends no more, so cutting it fast is worth the shots it takes.
+- A span left standing when the round's script and its drones are done is lifted clear (no hull is held for good, and a round nobody shoots at still ends).
+
+**Any weapon cuts it; the Lance cuts it whole.** A span takes **6 shots** and counts shots, not damage, as the Rig Field's rigs do (`SHOT_RIGS`: "so power-ups can't do a huge amount of hit points with one ammo"):
+
+| What hits it | Counts |
+| --- | --- |
+| a tap, a Seeker, a Scattergun pellet, a powered-up or Railgun shot (any weapon's shot) | **1** |
+| a burst, a cloud, a blast: an area weapon | 1 a step |
+| a half-charged Charge Lance (hold 0.35 s) | **3** |
+| a full Charge Lance (hold 0.7 s) | **6**: the whole span, one shot |
+| the Nuke | the span |
+
+So a kit with no Lance cuts a span with six shots and the Lance cuts it with one, in 0.7 s of hold (0.53 s at level 2-3). Three nudges so the Lance is the showcase without being a gate: a charged Lance is the one weapon that counts what it carries; the span says `LANCE: ONE SHOT` under its count when you carry one; and while a span stands a weapon dropped to a player who carries the Lance is the Lance (the draw is still made, so nothing else moves). Nothing in the round needs the Lance: the guards' first volley comes 4.5 / 4 / 2.5 s after a span starts to drop (2.9 / 2.4 / 0.9 s after it lands, so in round 3 a kit that cuts with taps takes the first volley and the Lance, at 0.7 s, may just beat it).
+
+**The rounds** (every round starts with the bridge rolling out at 0 s, the span lit at 3 s and dropped at 5.5 s; the raid is the old Long Gauntlet's, the islet silos' drones and a guided missile):
+
+| Round | Spans | Shots to cut them all | Guards (per span) | Raid |
+| --- | --- | --- | --- | --- |
+| 1 | 1 (middle leg) | 6 | 2 drones x 3 volleys, from 10 s, every 6 s | 8 drones |
+| 2 | 2 (middle, south) | 12 | 2 drones x 4 volleys, from 9.5 s, every 5 s | 8 drones, a guided missile |
+| 3 | 3 (north, middle, south) | 18 | 2 drones x 4 volleys, from 8 s, every 4.5 s | 9 drones, a guided missile |
+
+A round lasts 25-28 s (the encounter test holds each to 15-30 s). Why spans in a row: it gives the bridge the climb every boss has (1 / 2 / 3 spans, 6 / 12 / 18 shots for a kit with no Lance), and each span is a place on the river, so the convoy is held in a different stretch each round: the middle leg's pile is under the island's silos, the south leg's beside the carrier's bay, the north leg's at the river's mouth.
+
+**How it looks** (874x402 at 2x; `docs/design/img/delta/`, from `e2e/v3-delta-bridge.mjs`): the bridge in dressed stone with a pale top edge, a parapet each side, joint lines, a shadow to the south-east, arches (ribbed, darker, a little see-through so a ship under them still shows) on piers with a cutwater and a ring of foam, a battlemented gatehouse at each end, and a squat guard post on each bank whose lamp flares when its guards launch. A span is a warmer slab edged in the enemy's red (the rim a rig has), with its shot count in the rig's pill over it and cracks that grow as it is shot; a cut splits it across the middle (a white line, the halves sliding apart, tilting and sinking, stone and spray flying, a foam ring), with `SPAN CUT`. Screenshots: `bridge-rolling.png` (the deck rolling out), `bridge-lit.png` (the water lit), `bridge-span.png` and `bridge-span-close.png` (a span down, the count over it), `bridge-held.png` (hulls waiting at it), `bridge-cracked.png`, `bridge-cut-1.png` to `bridge-cut-3.png` (cut by taps), `bridge-lance.png` (cut by one full Lance).
+
+**Bot numbers** (the "you" bot, the usual Armory, 96 seeds from 900; `python3 tools/v3/rigs/read.py --map=delta --armory=player --seeds=96`, `tools/v3/delta/bridge.ts`, `tools/v3/delta/cut.ts`; the bot now holds a Lance full on a span with ships waiting, `BOT_REV` 5):
+
+| | Won | Waves 1-10 lost | Boss r1 / r2 / r3 (ships lost a round) |
 | --- | --- | --- | --- |
-| before (log v57) | burning oil on one, two, two branches | | 9-11 drones, 1-2 guided, a shell |
-| 1 | 4 (at 3, 9, 15, 21 s) | 11 | 8 drones |
-| 2 | 4 (at 3, 8, 13, 18 s) | 12 | 8 drones, a guided missile |
-| 3 | 5 (at 3, 8, 13, 18, 23 s) | 17 | 9 drones, a guided missile |
+| before (the Long Gauntlet) | 52% | 3.80 | 1.27 / 1.62 / 1.76 |
+| **now** | **55%** | 3.80 | 0.58 / 1.12 / 2.35 |
+| a kit with **no Lance** (never offered one in a draft) | 53% (51 of 96; 67% of the 76 that reach the boss) | | 0.60 / 1.13 / 2.31 |
+| the Lance held from the start | 61% (59 of 96) | | 0.56 / 1.18 / 2.13 |
 
-Each round lasts 22-27 s (test seed 220: held, clean, held). The strikes run west to east: the north-west coast and the island first, the islets and the marsh last, the same order the ships take the river in.
+The drafting bot almost never ends up with a Lance (13 of the 96 runs that reached the boss in the first reads), so "now" is a kit with none: the Lance is a bonus here, not what the map's win rate rests on. How fast each weapon cuts a span, as it lands (the boss rounds from wave 11, the convoy brought up to each span, one weapon loaded; 96 runs, 576 spans):
+
+| Weapon loaded | Spans cut | Seconds, landing to the cut | Shots fired in that time |
+| --- | --- | --- | --- |
+| Charge Lance | 571 of 576 | **2.8** | **5.6** |
+| Thermobaric Shell | 574 | 4.6 | 9.3 |
+| Scattergun | 567 | 5.9 | 12.8 |
+| the base gun alone | 508 | 6.8 | 12.4 |
+| Seeker Pod | 522 | 8.0 | 12.7 |
+
+The Lance cuts a span about 2.4 times faster than the plain gun for half the shots (the others are at the drones and the raid). Every weapon cuts it: the worst, the Seeker, cuts 91% of spans before the round's script runs out. Round 1 is the easiest and the rounds climb (0.58 / 1.12 / 2.35); the ships lost beside a standing span are almost all in rounds 2 and 3 (guards at a pile of seven or eight hulls), and the guards are what makes leaving a span standing cost.
+
+### The Long Gauntlet (log v69, gone in v80)
+
+The whole shore fired down the river silo by silo, west to east along the run, each lit 2.5 s before and each at the ships nearest its silo, with a raid off the islets (4 / 4 / 5 strikes, 11 / 12 / 17 launches; bot 1.25 / 1.53 / 1.77). It was the Delta's boss for a few days: the player asked for one that is unique and shows off one weapon. Its raid (the islet silos' drones and a guided missile) is the bridge's.
 
 ## Iterations: finding the design
 
@@ -119,12 +171,16 @@ Delta, the "you" bot with the usual Armory, 96 seeds: before (the fork) 73%, now
 
 `LOG_VERSION` 68, `LOG_REPLAYS` `[68]`. A Delta card log before 68 no longer replays to the same game (a different river); the other maps play as they did.
 
+## The play log (v80)
+
+`LOG_VERSION` 80, `LOG_REPLAYS` `[78, 79, 80]`. A Test Lab Delta card log of v78 or v79 that reached the boss no longer replays to the same game (the boss is a bridge, not the Long Gauntlet); the campaign (no encounter layer) plays the Escort Run as before, and the other maps play as they did.
+
 ## Questions for the player
 
 - **Is it long enough, and does it read?** The river is 2.86 times the usual length on one screen, three legs and two bends. Recommended: keep it; if the north leg is too far from the carrier, the next step is a fourth silo and a frigate on the north leg.
 - **The signature: a Rocket Truck on every bank.** Recommended: play waves 4 and 9; if the trucks are noise, the length alone is the map.
-- **The boss: the Long Gauntlet.** Recommended: keep the name.
+- **The boss: the Sharra Bridge.** Is the Lance the showcase without the bridge shutting anyone else out? A kit with no Lance wins 53% of runs (61% with the Lance held). Recommended: play it once with the Lance and once without; if the Lance does not feel special, the next step is a Lance drop at the first span.
 
 ## What to look for when you play
 
-Whether the ships feel exposed all the way; whether the carrier's bay reads as home; whether the island is the danger and the last stretch the rest; whether the Long Gauntlet reads as fire running down the river.
+Whether the ships feel exposed all the way; whether the carrier's bay reads as home; whether the island is the danger and the last stretch the rest; whether the Sharra Bridge reads (the deck rolling out, the span lit and dropped, the ships held at it) and the red-edged slab with its number reads as the thing to shoot; whether a charged Lance feels like the best way to cut it and a plain gun like a fair one; whether the guards' drones at the held ships are fair.
