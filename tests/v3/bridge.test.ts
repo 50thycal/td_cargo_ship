@@ -11,7 +11,10 @@ import { BRIDGE } from '../../src/v3/data/config';
 import { ENCOUNTER_REV, MAP_BOSS } from '../../src/v3/data/encounters';
 import { crossings, spansUp } from '../../src/v3/sim/bridge';
 import { CARRIER_TARGET, applyEncounters, createGame, damageThreat, holdWeapons, press, release, spawnThreat, step, tap, type Game, type Threat } from '../../src/v3/sim/game';
-import { BotRun, PERSONAS } from '../../src/v3/sim/mimic';
+import { BotRun, PERSONAS, playMimic } from '../../src/v3/sim/mimic';
+import { lockstep, stateHash } from '../../src/v3/sim/mapLab';
+import { replay } from '../../src/v3/sim/playlog';
+import { reconcile } from '../../src/v3/sim/telemetry';
 import { labCard, mapCardId } from '../../src/v3/data/lab';
 import { VERSION_DEFAULT } from '../../src/v3/data/encounters';
 import { defaultSetup, labRunPlan, parseLabProgress } from '../../src/v3/ui/lab';
@@ -256,5 +259,20 @@ describe('a kit with no Charge Lance can win the boss', () => {
     expect(cut / dropped, 'spans cut by taps').toBeGreaterThan(0.6);
     // And at least one of three wins all three rounds.
     expect(results.some((r) => r.g.cleared), 'a no-Lance kit wins the boss').toBe(true);
+  }, 120_000);
+});
+
+describe('a bridge round is the same game every time', () => {
+  it('the boss rounds replay exactly from their log, with telemetry on or off', () => {
+    const setup = { rev: ENCOUNTER_REV, version: 'v1' as const };
+    const a = playMimic('delta', 220, { persona: PERSONAS.tryhard, armory: { warhead: 3 }, firstWave: 11, encounters: setup });
+    const b = playMimic('delta', 220, { persona: PERSONAS.tryhard, armory: { warhead: 3 }, firstWave: 11, encounters: setup });
+    expect(b.log.commands).toEqual(a.log.commands);
+    expect(a.game.eventLog.some((e) => (e.sent.span ?? 0) > 0), 'the spans dropped').toBe(true);
+    const ls = lockstep(a.log, 600);
+    expect(ls.divergedAt).toBe(-1);
+    expect(ls.rngSame).toBe(true);
+    expect(stateHash(replay(a.log))).toBe(ls.stateHash);
+    expect(reconcile(ls.sidecar, ls.game)).toEqual([]);
   }, 120_000);
 });
