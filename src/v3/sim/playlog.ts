@@ -707,14 +707,30 @@ import type { EncounterSetup } from '../data/encounters';
  *      A Test Lab Delta card log of v78 or v79 that reached the boss no
  *      longer replays to the same game; every other log of v78 and v79 (the
  *      campaign, the other maps, a Delta card log that ended before the
- *      boss) replays unchanged, so both stay in LOG_REPLAYS. */
-export const LOG_VERSION = 80;
+ *      boss) replays unchanged, so both stay in LOG_REPLAYS.
+ *  82: The Strait's waves 9 and 10 eased for a new player (the player, in
+ *      wave 9: "Hard for a new player might need to tone down wave 9 and 10
+ *      as i don't want a new player to quit too early"; encounters.ts,
+ *      STRAIT_R4, docs/design/v3-p4-strait.md "Log v82"): wave 9's two
+ *      guided missiles come one at a time and it takes a little more of the
+ *      wave's own fire, wave 10 sends one guided missile and one shell
+ *      fewer. Bot, 96 seeds from 900, ships lost on waves 9 / 10: no Armory
+ *      1.53 / 1.40 -> 1.14 / 1.22; the usual Armory 1.05 / 1.22 -> 0.61 /
+ *      0.70; the campaign's pool with it 0.96 / 1.04 -> 0.72 / 0.75, wins
+ *      53% -> 56%. A log of 78-80 on The Strait (the Test Lab card or the
+ *      campaign) that reaches wave 9 no longer replays to the same game;
+ *      every other log of those versions (the other 19 maps, a Strait log
+ *      that ended before wave 9) replays unchanged (the map-lab baseline
+ *      checks the other chapter-1 maps), so all three stay in LOG_REPLAYS.
+ *      81 is the tap-bug build, numbered when it merges. */
+export const LOG_VERSION = 82;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78 and 79: the rollout
  *  and the bridge change nothing for a log that has no rollout setup and
  *  never reaches the Delta's boss under the encounter layer (tests/v3/
- *  rollout.test.ts replays two v78 saves). */
-export const LOG_REPLAYS: readonly number[] = [78, 79, 80];
+ *  rollout.test.ts replays two v78 saves). 82: the same for a log that
+ *  never reaches The Strait's wave 9 (the Strait's eased waves 9 and 10). */
+export const LOG_REPLAYS: readonly number[] = [78, 79, 80, 82];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

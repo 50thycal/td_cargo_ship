@@ -178,7 +178,7 @@ describe('a run saved before the rollout still loads and plays on its own waves'
   const load = (name: string): RunSave => JSON.parse(readFileSync(`tests/v3/fixtures/old-saves/${name}.json`, 'utf8'));
 
   it('v78 is still a version this build replays', () => {
-    expect(LOG_REPLAYS).toEqual([78, 79, 80]);
+    expect(LOG_REPLAYS).toEqual([78, 79, 80, 82]);
     expect(replaysHere(78)).toBe(true);
     expect(replaysHere(76)).toBe(false);
     expect(replaysHere(75)).toBe(false);

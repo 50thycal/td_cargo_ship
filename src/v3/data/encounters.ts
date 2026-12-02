@@ -510,6 +510,14 @@ const V1_CALLOUT: Record<string, string> = {
 //   of the wave with no encounter, wave 10 a tenth under.
 // - Wave 10's climax comes after the wave's own fire is spent (`at: 1`),
 //   so a calm of about 6-10 s falls before it.
+// - Log 82 (2026-12-02, the player: "Hard for a new player might need to
+//   tone down wave 9 and 10"): wave 9's two guided missiles come one at a
+//   time (the second late in the wave) instead of a pair, and it takes a
+//   little more of the wave's own fire; wave 10 sends one guided missile
+//   instead of two, a shell fewer and a small west swarm in place of part
+//   of the east one. About a quarter off the ships lost on both
+//   (docs/design/v3-p4-strait.md, "Log 82"). Waves 1-8 and the boss rounds
+//   are as they were.
 // Wave 1 keeps rev 3's opener (strait-ranging-opener). Rev 3's three
 // (ranging shots, the screen, the rolling push) end at rev 3 (`until`).
 const STRAIT_R4: Omit<Encounter, 'version'>[] = [
@@ -697,13 +705,13 @@ const STRAIT_R4: Omit<Encounter, 'version'>[] = [
     role: 'escalate',
     name: 'Ambush ahead',
     callout: 'Two subs ahead of the ships',
-    premise: 'Two periscopes in the north-east water, ahead of the convoy; the subs fire four and three shells at the lead ship as a swarm comes off the middle silo and a guided pair off the east one.',
+    premise: 'Two periscopes in the north-east water, ahead of the convoy; the subs fire four and three shells at the lead ship as a swarm comes off the middle silo and a guided missile off the east one, and a second missile follows late in the wave.',
     decision: 'Two salvos from the water and a swarm from the shore: which sub is first, and is the swarm a feint?',
     counters: 'The salvos as they climb, nearest sub first; the swarm with a blast weapon.',
     succeeds: 'Both salvos are shot at; the lead ship lives in most runs for the player.',
     notes: {
       sites: 'The sub spots in the north-east water (1180, 245) and the far east (1520, 250), then the middle silo and the east silo on the north shore (an east swarm opens the wave).',
-      target: 'The salvos and the guided pair at the lead ship, in the middle and last thirds; the swarms at any ship.',
+      target: 'The salvos and the two guided missiles at the lead ship, in the middle and last thirds; the swarms at any ship.',
       usesMap: 'Two subs just north of the delivery end give the shortest warning on the map before the climax.',
     },
     beats: [
@@ -711,9 +719,10 @@ const STRAIT_R4: Omit<Encounter, 'version'>[] = [
       { at: 0.5, plus: 1.5, kind: 'ballistic', count: 3, from: sub(2), aim: 'lead' },
       { at: 0.5, plus: 2.5, kind: 'drone', count: 6, gap: 0.35, from: base(1) },
       { at: 0.2, kind: 'drone', count: 6, gap: 0.35, from: base(2) },
-      { at: 0.5, plus: 4, kind: 'guided', count: 2, gap: 0.9, from: base(2), aim: 'lead' },
+      { at: 0.5, plus: 4, kind: 'guided', count: 1, from: base(2), aim: 'lead' },
+      { at: 0.8, kind: 'guided', count: 1, from: base(2), aim: 'lead' },
     ],
-    replaces: { ballistic: 6, drones: 8, guided: 2 },
+    replaces: { ballistic: 7, drones: 10, guided: 2 },
   },
   {
     id: 'strait-final-approach',
@@ -723,22 +732,23 @@ const STRAIT_R4: Omit<Encounter, 'version'>[] = [
     role: 'climax',
     name: 'Final approach',
     callout: 'Everything at the leading ships',
-    premise: 'After the wave\'s own fire is spent and a few quiet seconds, all three silos and a sub off the east end open together on the ships nearest delivery.',
+    premise: 'After the wave\'s own fire is spent and a few quiet seconds, all three silos and a sub off the east end open together on the ships nearest delivery: a guided missile, the sub\'s shells and swarms.',
     decision: 'Everything is warned of at once: what can wait two seconds, and what cannot?',
-    counters: 'The sub\'s shells and the guided pair have the shortest fuses; the swarms are slow.',
+    counters: 'The sub\'s shells and the guided missile have the shortest fuses; the swarms are slow.',
     succeeds: 'The most threats on screen at once is the map\'s highest; a person can say afterwards what hit them.',
     notes: {
-      sites: 'The west and middle silos\' swarms, the east silo\'s guided pair, the sub spot in the far east water (1520, 250) and the middle silo\'s shells; an east swarm early in the wave.',
-      target: 'The west swarm, the guided pair and the sub\'s shells at the lead ship; the rest at any ship.',
+      sites: 'The west and middle silos\' swarms, the east silo\'s guided missile, the sub spot in the far east water (1520, 250) and the middle silo\'s shells; an east swarm early in the wave.',
+      target: 'The west swarm, the guided missile and the sub\'s shells at the lead ship; the rest at any ship.',
       usesMap: 'The whole shore and the water off the delivery end at once, on the stretch with the shortest warning: the map\'s problem at its largest.',
     },
     beats: [
       { at: 1, plus: 2.5, kind: 'drone', count: 5, gap: 0.35, from: base(0), aim: 'lead' },
       { at: 1, plus: 3.3, kind: 'drone', count: 5, gap: 0.35, from: base(1) },
-      { at: 1, plus: 4, kind: 'guided', count: 2, gap: 0.8, from: base(2), aim: 'lead' },
+      { at: 1, plus: 4, kind: 'guided', count: 1, from: base(2), aim: 'lead' },
       { at: 1, plus: 4.5, kind: 'ballistic', count: 2, from: sub(2), aim: 'lead' },
-      { at: 1, plus: 5, kind: 'ballistic', count: 2, gap: 0.8, from: base(1) },
-      { at: 0.2, kind: 'drone', count: 6, gap: 0.35, from: base(2) },
+      { at: 1, plus: 5, kind: 'ballistic', count: 1, from: base(1) },
+      { at: 0.2, kind: 'drone', count: 5, gap: 0.35, from: base(2) },
+      { at: 0.35, kind: 'drone', count: 2, gap: 0.35, from: base(0) },
     ],
     // The climax gives up more than it sends: it was the hardest wave by
     // far for every kit. It starts after the wave's own fire (`at: 1`): a

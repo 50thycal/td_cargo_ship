@@ -72,8 +72,15 @@ const ROUND12 = (what: string): MapIteration => ({
 
 export const MAP_HISTORY: Record<MapId, MapNotes> = {
   strait: {
-    look: 'Does the quiet first third read as a warm-up, not dead time? Is each Afterburner Rush round bigger than the last, and is wave 10 the top of a climb? Trucks keep off each other now: do any still pile up? Played in the campaign now too (chapter 1): does it play as the card did?',
+    look: 'Waves 9 and 10 are eased for a new player (wave 9’s two guided missiles come one at a time, wave 10 sends one, with a shell fewer): do they still feel like the top of the climb into the boss, and does a first-timer get through them? Does the quiet first third read as a warm-up? Is each Afterburner Rush round bigger than the last? Played in the campaign too (chapter 1): does it play as the card did?',
     history: [
+      {
+        date: '2026-12-02',
+        log: 82,
+        title: 'Waves 9 and 10 eased',
+        what: 'Wave 9 (Ambush ahead) sends its two guided missiles one at a time, the second late in the wave, not as a pair, and takes a little more of the wave’s own fire. Wave 10 (Final approach) sends one guided missile instead of two and one shell fewer from the east end. Waves 1–8 and the three boss rounds are as they were. In the bot’s hands, ships lost on waves 9 and 10 fall by about a quarter, and the curve still climbs into the boss.',
+        why: 'Your pause note in wave 9: “Hard for a new player might need to tone down wave 9 and 10 as i don’t want a new player to quit too early” (rated 5 for difficulty in all three runs, two lost on wave 10).',
+      },
       ROLLOUT_CH1,
       NO_OVERLAP,
       {
