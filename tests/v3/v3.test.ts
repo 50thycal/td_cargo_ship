@@ -1358,12 +1358,15 @@ describe('card text matches the numbers', () => {
     }
   });
 
-  it('every Armory blurb quotes its real per-level change', () => {
+  it('every Armory card\'s "now" line quotes the real number of its level', () => {
     const base = armoryStats({});
-    const pct = (a: number, b: number) => `${Math.round(Math.abs(a / b - 1) * 100)}%`;
-    expect(ARMORY.warhead.blurb).toContain(pct(armoryStats({ warhead: 1 }).blast, base.blast));
-    expect(ARMORY.motor.blurb).toContain(pct(armoryStats({ motor: 1 }).interceptorSpeed, base.interceptorSpeed));
-    expect(ARMORY.reload.blurb).toContain(pct(armoryStats({ reload: 1 }).reload, base.reload));
-    expect(armoryStats({ fuse: ARMORY_MAX }).hitDamage).toBe(2); // "level 5 hits for 2"
+    const pct = (a: number, b: number) => `${Math.round((a / b) * 100)}%`;
+    expect(ARMORY.warhead.show(1)).toContain(pct(armoryStats({ warhead: 1 }).blast, base.blast));
+    expect(ARMORY.motor.show(1)).toContain(pct(armoryStats({ motor: 1 }).interceptorSpeed, base.interceptorSpeed));
+    expect(ARMORY.reload.show(1)).toContain((armoryStats({ reload: 1 }).reload).toFixed(2));
+    // Proximity Fuse level 5 hits for 2: the card says so, in its line and in the sheet's detail.
+    expect(armoryStats({ fuse: ARMORY_MAX }).hitDamage).toBe(2);
+    expect(ARMORY.fuse.show(ARMORY_MAX)).toContain('2 damage');
+    expect(ARMORY.fuse.detail?.(ARMORY_MAX)).toContain('2 damage');
   });
 });
