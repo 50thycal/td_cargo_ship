@@ -518,6 +518,11 @@ const V1_CALLOUT: Record<string, string> = {
 //   of the east one. About a quarter off the ships lost on both
 //   (docs/design/v3-p4-strait.md, "Log 82"). Waves 1-8 and the boss rounds
 //   are as they were.
+// - Log 83 (2026-12-02, the player said yes to smoothing the step from wave
+//   7 to 8): the far-east sub's salvo of three shells moves from wave 8 to
+//   late in wave 7; wave 8 keeps two shells from that sub and sends one
+//   shell fewer from the middle silo. Waves 7 to 10 then climb in steps
+//   about as big as each other (docs/design/v3-p4-strait.md, "Log 83").
 // Wave 1 keeps rev 3's opener (strait-ranging-opener). Rev 3's three
 // (ranging shots, the screen, the rolling push) end at rev 3 (`until`).
 const STRAIT_R4: Omit<Encounter, 'version'>[] = [
@@ -649,14 +654,14 @@ const STRAIT_R4: Omit<Encounter, 'version'>[] = [
     waves: [7],
     role: 'escalate',
     name: 'Down the lane',
-    callout: 'A strafer and two missiles',
-    premise: 'A strafer comes in from the east edge up the convoy\'s lane while the east silo fires a guided pair at the lead ship, the middle silo a swarm and a shell; swarms from the east and middle silos before and after.',
+    callout: 'A strafer, two missiles and a sub',
+    premise: 'A strafer comes in from the east edge up the convoy\'s lane while the east silo fires a guided pair at the lead ship, the middle silo a swarm and a shell; swarms from the east and middle silos before and after, and late in the wave a sub off the east end fires three shells at the lead ship.',
     decision: 'The strafer has the shortest fuse; the missiles have further to fly. Which first?',
     counters: 'The strafer as it lines up; then a tap each on the missiles.',
     succeeds: 'The strafer is shot down before its run ends in most runs; the missiles are shot at.',
     notes: {
-      sites: 'A strafer in from the east edge, the east silo on the north shore for two guided missiles and a swarm, the middle silo for a swarm, a shell and a last swarm.',
-      target: 'The strafer up the lane from the delivery end, the missiles and the shell at the lead ship, the swarms at any ship.',
+      sites: 'A strafer in from the east edge, the east silo on the north shore for two guided missiles and a swarm, the middle silo for a swarm, a shell and a last swarm; late in the wave the sub spot in the far east water (1520, 250).',
+      target: 'The strafer up the lane from the delivery end, the missiles, the shell and the sub\'s three shells at the lead ship, the swarms at any ship.',
       usesMap: 'The open water gives the strafer a clear run the length of the lane; coming from the east, it meets the lead ships first, where the east silo\'s missiles land.',
     },
     beats: [
@@ -666,6 +671,9 @@ const STRAIT_R4: Omit<Encounter, 'version'>[] = [
       { at: 0.4, plus: 3.5, kind: 'ballistic', count: 1, from: base(1), aim: 'lead' },
       { at: 0.15, kind: 'drone', count: 5, gap: 0.35, from: base(2) },
       { at: 0.75, kind: 'drone', count: 4, gap: 0.35, from: base(1) },
+      // Log 83: the far-east sub's salvo moved here from wave 8 (which keeps
+      // two shells from it and one fewer from the middle silo).
+      { at: 0.7, kind: 'ballistic', count: 3, from: sub(2), aim: 'lead' },
     ],
     replaces: { drones: 7, guided: 2, ballistic: 5 },
   },
@@ -677,7 +685,7 @@ const STRAIT_R4: Omit<Encounter, 'version'>[] = [
     role: 'escalate',
     name: 'Sweep east',
     callout: 'West to east, two seconds apart',
-    premise: 'The three silos fire in turn, west to east, two seconds apart: drones, then shells, then a guided missile, all at the ship furthest along. Earlier, a sub off the east end fires three shells at it.',
+    premise: 'The three silos fire in turn, west to east, two seconds apart: drones, then shells, then a guided missile, all at the ship furthest along. Earlier, a sub off the east end fires two shells at it.',
     decision: 'Three answers in four seconds, each with its own warning: take them in order or get ahead of the last?',
     counters: 'Follow the lit silo; the shells need a tap each; the missile needs the last.',
     succeeds: 'Launches overlap on screen more than in the shared wave, with fewer of them: harder by timing, not by count.',
@@ -688,9 +696,9 @@ const STRAIT_R4: Omit<Encounter, 'version'>[] = [
     },
     beats: [
       { at: 0.55, kind: 'drone', count: 5, gap: 0.35, from: base(0), aim: 'lead' },
-      { at: 0.55, plus: 2, kind: 'ballistic', count: 3, gap: 0.8, from: base(1), aim: 'lead' },
+      { at: 0.55, plus: 2, kind: 'ballistic', count: 2, gap: 0.8, from: base(1), aim: 'lead' },
       { at: 0.55, plus: 4, kind: 'guided', count: 1, from: base(2), aim: 'lead' },
-      { at: 0.25, kind: 'ballistic', count: 3, from: sub(2), aim: 'lead' },
+      { at: 0.25, kind: 'ballistic', count: 2, from: sub(2), aim: 'lead' },
       { at: 0.1, kind: 'drone', count: 4, gap: 0.35, from: base(2) },
       { at: 0.8, kind: 'drone', count: 4, gap: 0.35, from: base(1) },
     ],

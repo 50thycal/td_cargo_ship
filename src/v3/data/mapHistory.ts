@@ -72,8 +72,15 @@ const ROUND12 = (what: string): MapIteration => ({
 
 export const MAP_HISTORY: Record<MapId, MapNotes> = {
   strait: {
-    look: 'Waves 9 and 10 are eased for a new player (wave 9’s two guided missiles come one at a time, wave 10 sends one, with a shell fewer): do they still feel like the top of the climb into the boss, and does a first-timer get through them? Does the quiet first third read as a warm-up? Is each Afterburner Rush round bigger than the last? Do the shells now go to the ship a supersonic is landing on, and does a tap with an empty rack take a power-up?',
+    look: 'Do waves 7 to 10 climb steadily now (wave 7 ends with a salvo from the far-east sub, wave 8 is a little lighter, with no one wave a spike), and is a first-timer still through waves 9 and 10 (the missiles come one at a time there)? Does the quiet first third read as a warm-up? Is each Afterburner Rush round bigger than the last? Do the shells now go to the ship a supersonic is landing on, and does a tap with an empty rack take a power-up?',
     history: [
+      {
+        date: '2026-12-02',
+        log: 83,
+        title: 'Wave 8 smoothed into wave 7',
+        what: 'The far-east sub’s salvo of three shells now comes late in wave 7 (Down the lane) instead of wave 8. Wave 8 (Sweep east) keeps two shells from that sub and sends one shell fewer from the middle silo. Waves 1–6, 9 and 10 and the three boss rounds are as they were. In the bot’s hands wave 7 loses a little more and wave 8 a good deal less, so waves 7 to 10 climb in even steps.',
+        why: 'You said yes to smoothing the spike: wave 7 lost 0.4 ships and wave 8 0.8, with wave 9 just under it.',
+      },
       {
         date: '2026-12-02',
         log: 82,
