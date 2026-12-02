@@ -87,8 +87,8 @@ All ten are v1. Wave 1 keeps rev 3's opener. Each later wave has its own encount
 | 6 | combine | **Both ways** (*Drones from the north, a sub south*) | sub NE, then west silo with sub SE (south of the lane), then east silo | lead ship | 7 drones, 3 + 3 shells, 2 guided / 7 drones, all 5 shells, 2 guided |
 | 7 | escalate | **Down the lane** (*A strafer and two missiles*) | strafer from the east edge, east silo, middle silo | missiles and shell at the lead ship, swarms at any | strafer, 2 guided, 1 shell, 5 + 5 + 4 drones / 7 drones, 2 guided, all 5 shells |
 | 8 | escalate | **Sweep east** (*West to east, two seconds apart*) | sub far E, then west → middle → east silos 2 s apart; swarms east and middle | lead ship (sweep and sub) | 5 + 4 + 4 drones, 3 + 3 shells, 1 guided / 9 drones, all 6 shells, 2 guided |
-| 9 | escalate | **Ambush ahead** (*Two subs ahead of the ships*) | subs NE and far E, middle silo, east silo | salvos and missiles at the lead ship | 4 + 3 shells, 6 + 6 drones, 2 guided / 8 drones, all 6 shells, 2 guided |
-| 10 | climax | **Final approach** (*Everything at the leading ships*) | all three silos, sub far E, after the wave's own fire is spent | lead ship (west swarm, missiles, sub) | 5 + 5 + 6 drones, 2 guided, 2 + 2 shells / 14 drones, 2 guided, all 8 shells |
+| 9 | escalate | **Ambush ahead** (*Two subs ahead of the ships*) | subs NE and far E, middle silo, east silo | salvos and missiles at the lead ship | 4 + 3 shells, 6 + 6 drones, 2 guided one at a time (the second at 0.8 of the wave) / 8 drones, all 6 shells, 2 guided (log 82; the wave's own fire cut further: 7 shells, 10 drones) |
+| 10 | climax | **Final approach** (*Everything at the leading ships*) | all three silos, sub far E, after the wave's own fire is spent | lead ship (west swarm, missiles, sub) | 5 + 5 + 5 + 2 drones, 1 guided, 2 + 1 shells / 14 drones, 2 guided, all 8 shells (log 82: it sent 5 + 5 + 6 drones, 2 guided, 2 + 2 shells) |
 
 - **The danger stretch is the target in every wave from 2.** Each encounter's `notes` says which sites fire, at what, and how it uses the map. The call-outs name the threat, never the site, and are at most 34 characters.
 - **The calm before the climax.** Final approach's beats are at `at: 1` (+2.5 s to +5 s): after the last of the planner's raids and trickle. On seeds 900–923 the launch-free gap before its first launch is 5.6–10.8 s, 8.3 s on average. Its own raid warning lights 2.5 s before it, so the quiet on screen is about 3–8 s.
@@ -178,3 +178,29 @@ The map-lab baseline (`npm run v3:map-lab -- baseline`) differed on all 12 runs:
 - on the Gauntlet's and Harbor's eight, only by the log version and the content hash (`EV` is in the hash).
 
 It was rewritten with `--write`, and every run replays exactly with telemetry on and off. The version pins in the tests and the e2e scripts moved to 26. The Strait's new encounters are lab only; they ride in the log's encounter rev (4), and a rev 3 log plays rev 3's encounters.
+
+## Log 82: waves 9 and 10 eased for a new player (2026-12-02)
+
+**What the player said.** In wave 9 of a hand-played campaign run (log `v3-20261202040648-68018`, 4 ships lost so far, no Armory beyond Damage Control 2 and Long Loads 3): *"Hard for a new player might need to tone down wave 9 and 10 as i don't want a new player to quite too early."* Across three hand-played runs of the campaign's Strait (log v80) they rated wave 9 difficulty 5 every time (fun 4 to 5), and two of the three were lost on wave 10 (6 ships each).
+
+**What changed** (encounters rev 4, `STRAIT_R4`; waves 1-8 and the three Afterburner Rush rounds are as they were):
+- **Wave 9, Ambush ahead.** Its two guided missiles no longer come as a pair: the first still follows the salvos 4 s after the sub opens, the second comes alone at 0.8 of the wave. The wave's own fire it takes out grows from 6 shells and 8 drones to 7 and 10 (a wave has only so much to give: past that the numbers do not bite). The subs' 4 + 3 shells and the two swarms are the same.
+- **Wave 10, Final approach.** One guided missile instead of two, one shell fewer from the middle silo (2 + 1), and the east swarm 6 -> 5 with a 2-drone swarm off the west silo (long warning) to keep the budget at ×0.89 (the floor is ×0.85).
+- The climax still starts after the wave's own fire is spent, and stays the map's busiest moment.
+
+**Why these.** A guided missile that lands with a salvo on the lead ship is the costliest single launch on the map: dropping one of two cut wave 9's losses by about 40% for the bots with an Armory, so the pair was split instead (both still come, the answer to the first is not also the answer to the second). Fewer shells and swarm drones were the lever for the no-Armory player, who is short of rounds (see below).
+
+**Bot numbers** (the "you" bot, 96 seeds from 900, ships lost per wave over the runs that reached it; wave 7 and 8 and the boss rounds are noise-level changes only, as the runs that arrive at them differ):
+
+| Setup | | 7 | 8 | 9 | 10 | B1 | B2 | B3 | Won | End on 9 or 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| No Armory, the campaign's pool | before | 1.30 | 1.10 | 1.63 | 1.34 | 2.32 | 3.09 | 2.00 | 5% | 49% |
+| | after | 1.30 | 1.10 | 1.12 | 1.10 | 3.06 | 3.83 | 2.83 | 1% | 41% |
+| The usual Armory, the card's pool | before | 0.41 | 0.82 | 1.03 | 1.16 | 1.05 | 1.84 | 1.77 | 47% | 24% |
+| | after | 0.41 | 0.82 | 0.62 | 0.74 | 1.17 | 1.39 | 2.05 | 47% | 14% |
+| The usual Armory, the campaign's pool | before | 0.48 | 0.68 | 0.88 | 0.98 | 1.44 | 1.37 | 1.38 | 52% | 15% |
+| | after | 0.48 | 0.68 | 0.63 | 0.75 | 1.18 | 1.76 | 1.58 | 56% | 8% |
+
+Waves 9 + 10 together, ships lost a run (every run, nobody reaching them counts 0): no Armory 1.97 -> 1.56, usual Armory (card) 2.16 -> 1.30, usual Armory (campaign) 1.80 -> 1.34. So **wave 9 is down 31% for no Armory, 40% on the card pool and 28% on the campaign pool; wave 10 is down 18%, 36% and 23%**. No Armory on wave 10 is the one that fell short of a quarter by a little. The usual-Armory bot on the campaign's pool wins 56% (52% before), inside the 50-70% band. The map report (Armory player, 96 seeds): tough-run curve 0.41 / 0.82 / 0.64 / 0.77 / then 1.08 / 1.57 / 3.02 into the boss; budget ×0.89 on wave 10; stretches, warning time and the other checks pass. The one flag, `w-cliff` on wave 8 (0.41 -> 0.82), is as it was before (wave 8 is not touched). Wave 9 now sits a little under wave 8 (0.64 against 0.82, tough runs) rather than above it: a breather after the wave 8 spike, still above wave 7's 0.41, with wave 10 and the boss rounds rising after it. (Measured on the base with log 81's supersonic fix merged.)
+
+**Ammo (looked at, not changed).** The no-Armory bot fires dry 87 taps a run (tough runs, every wave), against 2 with the ammo upgrades (Quick Reload, Deep Magazine, Long Loads, Supply Lines, Stockpile all at 5) and 14 with the player's usual Armory; the player's own no-Armory run 1 had 68. To split ammo from the threats the same no-Armory bot was played with the rack refilled every step (no dry taps at all; this refills the gun's rack, not a weapon's loaded time, so it understates a little): waves 9 / 10 lose 1.02 / 1.17 against 1.44 / 1.50 (tough runs), so **about a quarter (29% / 22%) of the losses on those two waves is ammo, three quarters is the number and mix of the threats** (the usual Armory with the rack refilled would still lose about 0.5 / 0.7). The Armory's ammo upgrades alone cut waves 9 / 10 to 0.48 / 0.49, its hull upgrades alone (Damage Control 5, Plating 5) to 0.33 / 0.40: each of them fixes it, so a new player is short of both rounds and hull, and rounds are not the main cause on these two waves.

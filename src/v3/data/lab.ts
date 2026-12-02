@@ -713,8 +713,8 @@ export interface ReadyToTest {
 }
 
 export const READY_TO_TEST: ReadyToTest[] = [
+  { map: 'strait', log: 82, tag: 'Polished', note: 'Waves 9-10 eased for new players: missiles come one at a time. Still a climb?' },
   { map: 'delta', log: 80, tag: 'Polished', note: 'Boss: spans drop across the river and hold the ships. Any gun cuts them, a Lance in one.' },
-  { map: 'strait', log: 79, tag: 'Polished', note: "Chapter 1's campaign plays these rebuilt waves now. Lab Tools has a campaign switch." },
   { map: 'saltgate', log: 78, tag: 'Polished', note: 'Boss raised a little: more stray missiles, a denser last round. Shoot the missiles. Right?' },
   { map: 'harbor', log: 76, tag: 'Polished', note: 'Trucks never pile up now (another road or lane); call-outs rise off the silos. Clean?' },
   { map: 'gauntlet', log: 76, tag: 'Polished', note: 'The Rocket Convoy backs out in its own lane, not through the column. Any overlaps left?' },
