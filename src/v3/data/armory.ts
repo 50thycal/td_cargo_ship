@@ -69,12 +69,16 @@ export interface ArmoryDef {
   id: ArmoryId;
   bay: BayId;
   name: string;
-  /** One line: what a level does. */
+  /** ONE short statement of what the card is: plain words, no level maths. */
   blurb: string;
   /** Levels it has: one card each. */
   max: number;
-  /** The stat at each level (index 0 = no levels), shown as the number. */
+  /** What a level gives, as a plain fact of two short lines at most (the
+   *  card's "Now" line and the confirm sheet). Index 0 = no levels. */
   show: (level: number) => string;
+  /** What the card face has no room for, said in the confirm sheet only: a
+   *  rule the short `show` leaves out, never a number it contradicts. */
+  detail?: (level: number) => string;
 }
 
 /** Levels for most upgrades. */
@@ -179,12 +183,19 @@ const SALVAGE = [0, 0.1, 0.2, 0.3, 0.4, 0.5];
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
+// The Armory card round (2026-12-02; the player: "just ONE statement what it
+// is", then "a second statement for what the current upgrade does"). A card
+// reads two statements: `blurb` (what the card is, one short sentence, no
+// level maths) and `show(level)` (what that level gives, two short lines at
+// most). `detail(level)` is for what the card face has no room for: the
+// confirm sheet says it. Numbers come from the tables above, so they stay
+// the sim's own.
 export const ARMORY: Record<ArmoryId, ArmoryDef> = {
   reload: {
     id: 'reload',
     bay: 'gun',
     name: 'Quick Reload',
-    blurb: 'Each round loads 8% faster',
+    blurb: 'Loads each round faster',
     max: ARMORY_MAX,
     show: (l) => `${(INTERCEPTOR.reload * RELOAD[l]).toFixed(2)} s a round`,
   },
@@ -192,43 +203,45 @@ export const ARMORY: Record<ArmoryId, ArmoryDef> = {
     id: 'warhead',
     bay: 'gun',
     name: 'Wide Warhead',
-    blurb: 'Interceptor blast 40% wider',
+    blurb: 'Makes interceptor blasts wider',
     max: ARMORY_MAX,
-    show: (l) => `${pct(WARHEAD[l])} blast`,
+    show: (l) => `${pct(WARHEAD[l])} blast size`,
   },
   motor: {
     id: 'motor',
     bay: 'gun',
     name: 'Fast Motors',
-    blurb: 'Interceptors fly 20% faster',
+    blurb: 'Interceptors fly faster',
     max: ARMORY_MAX,
-    show: (l) => `${pct(MOTOR[l])} speed`,
+    show: (l) => `${pct(MOTOR[l])} flight speed`,
   },
   magazine: {
     id: 'magazine',
     bay: 'supply',
     name: 'Deep Magazine',
-    blurb: 'One more round in the rack a level',
+    blurb: 'Holds more rounds in the rack',
     max: ARMORY_MAX,
-    show: (l) => `${INTERCEPTOR.rack + MAGAZINE[l]} rounds`,
+    show: (l) => `${INTERCEPTOR.rack + MAGAZINE[l]} rounds in the rack`,
   },
   fuse: {
     id: 'fuse',
     bay: 'gun',
     name: 'Proximity Fuse',
-    blurb: 'Bursts closer to a fast target; level 5 hits for 2',
+    blurb: 'Interceptors burst from farther away',
     max: ARMORY_MAX,
     // As a share of the plain fuse, like its neighbours' "140% blast" (it
     // used to say "19 px fuse": a developer's unit, playthrough round).
-    show: (l) => `${Math.round((100 * (INTERCEPTOR.contact + CONTACT[l])) / INTERCEPTOR.contact)}% fuse reach${l >= ARMORY_MAX ? ', 2 dmg' : ''}`,
+    show: (l) => `${Math.round((100 * (INTERCEPTOR.contact + CONTACT[l])) / INTERCEPTOR.contact)}% burst range${l >= ARMORY_MAX ? ', 2 damage' : ''}`,
+    detail: (l) => (l >= ARMORY_MAX ? 'Each interceptor hit does 2 damage instead of 1.' : ''),
   },
   plating: {
     id: 'plating',
     bay: 'hull',
     name: 'Armor Plating',
-    blurb: 'Hits on a ship or the carrier glance off, 8% more a level',
+    blurb: 'Some hits on your hulls glance off',
     max: ARMORY_MAX,
     show: (l) => `${pct(GLANCE[l])} of hits glance off`,
+    detail: (l) => (l ? 'Covers every ship and the carrier.' : ''),
   },
   pointdef: {
     id: 'pointdef',
@@ -236,26 +249,29 @@ export const ARMORY: Record<ArmoryId, ArmoryDef> = {
     // Shown as Deck Guns (overhaul): "Point Defense" is also a weapon you
     // draft in a run. The id stays `pointdef` (saves, logs, bot presets).
     name: 'Deck Guns',
-    blurb: 'The carrier shoots the nearest threat on its own',
+    blurb: 'The carrier shoots threats on its own',
     max: ARMORY_MAX,
-    // Reach in metres (a bare "reach 280" meant nothing to a player).
-    show: (l) => (l ? `a shot every ${PD_GAP[l]} s, ${PD_RANGE[l]} m reach` : 'none'),
+    // Range in metres (a bare "reach 280" meant nothing to a player).
+    show: (l) => (l ? `A shot every ${PD_GAP[l]} s, ${PD_RANGE[l]} m range` : 'none'),
+    detail: (l) => (l ? 'It fires at the nearest threat.' : ''),
   },
   repair: {
     id: 'repair',
     bay: 'hull',
     name: 'Damage Control',
-    blurb: 'Crews patch every damaged hull, ships and carrier',
+    blurb: 'Crews patch damaged hulls',
     max: ARMORY_MAX,
-    show: (l) => (l ? `+1 hull every ${REPAIR[l]} s` : 'none'),
+    show: (l) => (l ? `+1 hull point every ${REPAIR[l]} s` : 'none'),
+    detail: (l) => (l ? 'Ships and the carrier, one hurt hull at a time.' : ''),
   },
   longload: {
     id: 'longload',
     bay: 'supply',
     name: 'Long Loads',
-    blurb: 'Weapons stay loaded longer, and every pickup refills the rack',
+    blurb: 'Weapons last longer and refill rounds',
     max: ARMORY_MAX,
-    show: (l) => `${WEAPON.time + LOAD_TIME[l]} s a weapon` + (l ? `, refills ${RACK_REFILL[l] >= WHOLE_RACK ? 'the whole rack' : `${RACK_REFILL[l]} rounds`}` : ''),
+    show: (l) => `Weapons last ${WEAPON.time + LOAD_TIME[l]} s` + (l ? `, refill ${RACK_REFILL[l] >= WHOLE_RACK ? 'the whole rack' : `${RACK_REFILL[l]} rounds`}` : ''),
+    detail: (l) => (l ? 'Every weapon pickup puts those rounds back in the rack.' : ''),
   },
   drops: {
     id: 'drops',
@@ -263,56 +279,64 @@ export const ARMORY: Record<ArmoryId, ArmoryDef> = {
     name: 'Supply Lines',
     blurb: 'Weapons drop more often',
     max: ARMORY_MAX,
-    show: (l) => `${pct(DROP_SHARE[l])} drops, one at least every ${DROP_PITY[l]} s`,
+    show: (l) => `${pct(DROP_SHARE[l])} drops, at least one every ${DROP_PITY[l]} s`,
   },
   stockpile: {
     id: 'stockpile',
     bay: 'supply',
     name: 'Stockpile',
-    blurb: 'Power-ups drop more often and last longer',
+    blurb: 'Power-ups drop more and last longer',
     max: ARMORY_MAX,
-    show: (l) => `${pct(POWER_SHARE[l])} drops, ${pct(POWER_TIME[l])} time`,
+    show: (l) => `${pct(POWER_SHARE[l])} drops, ${pct(POWER_TIME[l])} duration`,
   },
   boilers: {
     id: 'boilers',
     bay: 'hull',
     name: 'Boilers',
-    blurb: 'The convoy sails 4% faster a level; level 5 doubles Full Steam',
+    blurb: 'The convoy sails faster',
     max: ARMORY_MAX,
-    show: (l) => `${pct(CONVOY_SPEED[l])} speed${STEAM_TIME[l] > 1 ? `, Full Steam ×${STEAM_TIME[l]}` : ''}`,
+    show: (l) => `${pct(CONVOY_SPEED[l])} speed${STEAM_TIME[l] > 1 ? `, Full Steam lasts ${STEAM_TIME[l]}×` : ''}`,
+    detail: (l) => (l ? 'Only the sailing is faster: waves and timers run as before.' : '') + (STEAM_TIME[l] > 1 ? ' A Full Steam power-up or boost lasts twice as long.' : ''),
   },
   lifeboats: {
     id: 'lifeboats',
     bay: 'hull',
     name: 'Lifeboats',
-    blurb: 'Hulls mended between waves; from level 3, extra lives in the draft',
+    blurb: 'Mends hulls and adds lives',
     max: ARMORY_MAX,
     show: (l) => {
       if (!l) return 'none';
-      const mend = MEND_CARRIER[l] >= 1 ? 'all hulls mended to full' : MEND_SHIPS[l] ? `carrier and ships mend ${pct(MEND_SHIPS[l])}` : `carrier mends ${pct(MEND_CARRIER[l])}`;
-      const card = LIFE_CARD[l] ? `, a +1 life card every ${LIFE_CARD[l]} waves` : '';
-      const start = START_LIVES[l] ? `, +${START_LIVES[l]} life to start` : '';
-      return `${mend} between waves${card}${start}`;
+      const mend = MEND_CARRIER[l] >= 1 ? 'Full mend' : MEND_SHIPS[l] ? 'All hulls mend 66%' : 'Carrier mends 66%';
+      const card = LIFE_CARD[l] ? ', life card' : '';
+      const start = START_LIVES[l] ? `, +${START_LIVES[l]} life` : '';
+      return `${mend} each wave${card}${start}`;
+    },
+    detail: (l) => {
+      if (!l) return '';
+      const mend = MEND_SHIPS[l] ? 'The carrier and every ship afloat are mended' : 'The carrier is mended';
+      const share = MEND_CARRIER[l] >= 1 ? ' to full' : ` by ${pct(MEND_CARRIER[l])} of the hull it is missing`;
+      return `${mend}${share} between waves.` + (LIFE_CARD[l] ? ` A +1 life card joins the draft after every ${LIFE_CARD[l]} waves.` : '') + (START_LIVES[l] ? ` The run starts with ${START_LIVES[l]} extra life.` : '');
     },
   },
   quartermaster: {
     id: 'quartermaster',
     bay: 'supply',
     name: 'Quartermaster',
-    blurb: 'Re-roll the draft; level 3 a golden bomb; level 5 a 4th card and a free level-up',
+    blurb: 'Re-roll the cards in a draft',
     max: ARMORY_MAX,
     show: (l) =>
       !l
         ? 'no re-rolls'
-        : `${REROLLS[l]} re-roll${REROLLS[l] === 1 ? '' : 's'} a run` + (GOLD_BOMB[l] ? ', a golden bomb' : '') + (DRAFT_CARDS[l] > 3 ? `, ${DRAFT_CARDS[l]} cards` : '') + (FREE_LEVELS[l] ? ', a free level-up' : ''),
+        : `${REROLLS[l]} re-roll${REROLLS[l] === 1 ? '' : 's'}` + (GOLD_BOMB[l] ? ', golden bomb' : '') + (DRAFT_CARDS[l] > 3 ? ', a 4th card' : '') + (FREE_LEVELS[l] ? ', free level-up' : ''),
+    detail: (l) => (l ? `${REROLLS[l]} re-roll${REROLLS[l] === 1 ? '' : 's'} a run: each deals a fresh hand in a draft.` : '') + (GOLD_BOMB[l] ? ' The golden bomb is a big blast you set off by tapping it.' : '') + (DRAFT_CARDS[l] > 3 ? ` Every draft deals ${DRAFT_CARDS[l]} cards.` : '') + (FREE_LEVELS[l] ? ' One weapon level-up a run costs no pick.' : ''),
   },
   salvage: {
     id: 'salvage',
     bay: 'supply',
     name: 'Salvage Crews',
-    blurb: '10% more Scrap from a run, a level',
+    blurb: 'Earn more scrap from every run',
     max: ARMORY_MAX,
-    show: (l) => `${pct(1 + SALVAGE[l])} scrap`,
+    show: (l) => `${pct(1 + SALVAGE[l])} scrap a run`,
   },
 };
 

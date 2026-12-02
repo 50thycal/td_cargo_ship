@@ -152,19 +152,55 @@ try {
   // Every upgrade is a card; the ones not found yet are greyed out.
   check((await page.locator('.v3-armory-card').count()) === 4, 'the Gun bay shows its four cards (Deep Magazine moved to Supply)');
   check(await page.locator('.v3-armory-card[data-armory="reload"]').isDisabled(), 'a card not found yet cannot be picked');
-  check((await page.locator('.v3-armory-card[data-armory="warhead"] .v2-card-text').textContent()).length > 10, 'a card says what it does');
+  {
+    // A card says two things: what it is (one short statement), then what its level does now.
+    const blurb = await page.locator('.v3-armory-card[data-armory="warhead"] .v2-card-text').textContent();
+    const now = await page.locator('.v3-armory-card[data-armory="warhead"] .v3-card-now').textContent();
+    check(blurb === 'Makes interceptor blasts wider' && now === 'Now: 140% blast size', `a card says what it is, then what it does now (${blurb} | ${now})`);
+    check((await page.locator('.v3-armory-card[data-armory="reload"] .v3-card-now').textContent()) === 'First card: 1.24 s a round', 'a card not found yet says what its first card gives');
+    check(!/Next:|scrap/i.test(await page.locator('.v3-armory-card[data-armory="warhead"]').textContent()), 'the card face has no "Next:" line and no cost');
+    const sizes = await page.evaluate(() => [...new Set([...document.querySelectorAll('.v3-armory-card')].map((c) => { const b = c.getBoundingClientRect(); return `${Math.round(b.width)}x${Math.round(b.height)}`; }))]);
+    check(sizes.length === 1, `every Armory card is the same size (${sizes})`);
+  }
   // The equipped card's bar is open: level it with Scrap.
   await page.click('.v3-armory-card[data-armory="warhead"]');
   const lvBtn = page.locator('[data-armory-bar="warhead"] [data-armory-level]');
   check((await lvBtn.getAttribute('data-cost')) === '150' && !(await lvBtn.isDisabled()) && /150 scrap/.test(await lvBtn.textContent()), 'Level up shows its cost (150 Scrap for level 2)');
+  const saveNow = () => page.evaluate(() => JSON.parse(localStorage.getItem('straitwatch.v3.progress')));
+  // Level up asks first: the sheet says what the new level gives; nothing is spent until Confirm.
   await lvBtn.click();
+  await page.waitForSelector('[data-armory-sheet="warhead"]');
   {
-    const p = await page.evaluate(() => JSON.parse(localStorage.getItem('straitwatch.v3.progress')));
-    check(p.armory.warhead === 2 && p.scrap === 250, `Level up spends the Scrap and adds a level (${p.armory.warhead}, ${p.scrap} left)`);
+    const sheet = await page.locator('[data-armory-sheet="warhead"]').textContent();
+    const p0 = await saveNow();
+    check(/Wide Warhead/.test(sheet) && /LV 1 → LV 2/.test(sheet) && /140% blast size/.test(sheet) && /180% blast size/.test(sheet) && /150 scrap/.test(sheet) && /you have 400/.test(sheet), `the confirm sheet names the card, LV 1 → LV 2, now and new, the cost and the bank (${sheet})`);
+    check(p0.armory.warhead === 1 && p0.scrap === 400, 'opening the sheet spends nothing');
+    const keys = await page.evaluate(() => [...document.querySelectorAll('[data-armory-confirm], [data-armory-cancel]')].map((b) => b.getBoundingClientRect().height));
+    check(keys.length === 2 && keys.every((h) => h >= 44), `Confirm and Cancel are 44 px keys (${keys})`);
+  }
+  // Cancel, Escape and a tap outside leave the Scrap alone.
+  await page.click('[data-armory-cancel]');
+  check(!(await page.locator('.v3-armory-sheet').count()) && (await saveNow()).scrap === 400, 'Cancel closes the sheet and spends nothing');
+  await lvBtn.click();
+  await page.waitForSelector('[data-armory-sheet]');
+  await page.keyboard.press('Escape');
+  check(!(await page.locator('.v3-armory-sheet').count()) && (await saveNow()).scrap === 400, 'Escape closes the sheet and spends nothing');
+  await lvBtn.click();
+  await page.waitForSelector('[data-armory-sheet]');
+  await page.mouse.click(5, 5);
+  check(!(await page.locator('.v3-armory-sheet').count()) && (await saveNow()).scrap === 400, 'a tap outside closes the sheet and spends nothing');
+  await lvBtn.click();
+  await page.waitForSelector('[data-armory-confirm]');
+  // Two quick taps on Confirm are one level.
+  await page.evaluate(() => { const b = document.querySelector('[data-armory-confirm]'); b.click(); b.click(); });
+  {
+    const p = await saveNow();
+    check(p.armory.warhead === 2 && p.scrap === 250, `Confirm spends the Scrap and adds ONE level, even tapped twice (${p.armory.warhead}, ${p.scrap} left)`);
+    check(!(await page.locator('.v3-armory-sheet').count()), 'Confirm closes the sheet');
   }
   const lvBtn3 = page.locator('[data-armory-bar="warhead"] [data-armory-level]');
   check((await lvBtn3.getAttribute('data-cost')) === '300' && (await lvBtn3.isDisabled()) && /need 50 more/.test(await lvBtn3.textContent()), 'the next level is greyed with what is missing (300, need 50 more)');
-  check(/Next:.*220% blast/.test(await page.locator('[data-armory-bar="warhead"]').textContent()), 'the bar says what the next level gives');
+  check(!/Next:|blast/.test(await page.locator('[data-armory-bar="warhead"]').textContent()), 'the bar stays small: no "Next:" line (the sheet says what the next level gives)');
   await page.screenshot({ path: `${SHOT_DIR}/02-armory.png` });
   await page.click('[data-bay="hull"]');
   check((await page.locator('.v3-armory-card[data-armory="pointdef"] .v2-card-name').textContent()) === 'Deck Guns', 'the Armory\'s Point Defense reads Deck Guns');
@@ -499,7 +535,7 @@ try {
       mp.evaluate(() => {
         const o = document.querySelector('.v2-overlay.open .v2-panel');
         const r = o.getBoundingClientRect();
-        const wide = [...o.querySelectorAll('*')].some((e) => e.getBoundingClientRect().right > innerWidth + 1);
+        const wide = [...o.querySelectorAll('*')].some((e) => !e.closest('.v3-armory-cards') && e.getBoundingClientRect().right > innerWidth + 1);
         return o.scrollHeight <= o.clientHeight + 2 && r.bottom <= innerHeight + 1 && !wide;
       });
     const screen = () => mp.evaluate(() => document.querySelector('.v2-overlay').dataset.screen);
@@ -1126,8 +1162,27 @@ try {
     const hull = await qp.evaluate(() => [...document.querySelectorAll('.v3-armory-card')].map((c) => c.dataset.armory).join());
     await qp.locator('[data-bay="supply"]').tap();
     const supply = await qp.evaluate(() => [...document.querySelectorAll('.v3-armory-card')].map((c) => c.dataset.armory).join());
-    const fit = await qp.evaluate(() => [...document.querySelectorAll('.v3-armory-card')].every((c) => { const b = c.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth + 0.5; }));
-    check(hull === 'plating,pointdef,repair,boilers,lifeboats' && supply === 'magazine,longload,drops,stockpile,quartermaster,salvage' && fit, `the Hull bay has five cards and Supply six, in one row on a phone (${hull} | ${supply})`);
+    // Every card is the same size; the row scrolls sideways; the picked card (the
+    // equipped Quartermaster, the 5th of 6) is scrolled into view; scrolling to the
+    // end reaches the last card whole.
+    const rowInfo = await qp.evaluate(() => {
+      const row = document.querySelector('.v3-armory-cards');
+      const rr = row.getBoundingClientRect();
+      const cards = [...row.querySelectorAll('.v3-armory-card')];
+      const sizes = new Set(cards.map((c) => { const b = c.getBoundingClientRect(); return `${Math.round(b.width)}x${Math.round(b.height)}`; }));
+      const pk = row.querySelector('.picked').getBoundingClientRect();
+      const reach = () => cards.every((c) => { const b = c.getBoundingClientRect(); return b.left >= rr.left - 1 && b.right <= rr.right + 1; });
+      const pickedIn = pk.left >= rr.left - 1 && pk.right <= rr.right + 1;
+      const before = row.scrollLeft;
+      row.scrollLeft = 0;
+      const first = cards[0].getBoundingClientRect();
+      const peek = cards.filter((c) => { const b = c.getBoundingClientRect(); return b.left < rr.right && b.right > rr.right + 1; }).length;
+      row.scrollLeft = row.scrollWidth;
+      const last = cards[cards.length - 1].getBoundingClientRect();
+      return { n: cards.length, sizes: [...sizes], scrolls: row.scrollWidth > row.clientWidth + 1, overflowX: getComputedStyle(row).overflowX, pickedIn, peek, firstIn: first.left >= rr.left - 1, lastIn: last.right <= rr.right + 1, before, pageWide: document.documentElement.scrollWidth <= innerWidth, allAtOnce: reach() };
+    });
+    check(hull === 'plating,pointdef,repair,boilers,lifeboats' && supply === 'magazine,longload,drops,stockpile,quartermaster,salvage', `the Hull bay has five cards and Supply six (${hull} | ${supply})`);
+    check(rowInfo.sizes.length === 1 && rowInfo.scrolls && rowInfo.overflowX === 'auto' && rowInfo.pickedIn && rowInfo.peek >= 1 && rowInfo.firstIn && rowInfo.lastIn && rowInfo.pageWide, `874×402 Supply: six cards the same size in one row that scrolls sideways; the picked card is in view, a card peeks at the edge and the end is reachable (${JSON.stringify(rowInfo)})`);
     await qp.screenshot({ path: `${SHOT_DIR}/02c-armory-supply-new.png` });
     await qp.click('[data-screen="armory"] [data-back]');
     await qp.waitForSelector('[data-screen="menu"]');
