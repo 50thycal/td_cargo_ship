@@ -2166,7 +2166,7 @@ function tapResult(g: Game, x: number, y: number, radius: number): TapResult {
     td = fd;
   }
   if (g.tel && threat) g.tel.tapOn({ thr: threat.id });
-  if (pickup && (!threat || pd <= td)) {
+  if (pickup && (!threat || pd <= td || !tapShoots(g))) {
     collect(g, pickup);
     return 'pickup';
   }
@@ -2178,6 +2178,17 @@ function tapResult(g: Game, x: number, y: number, radius: number): TapResult {
     return 'pickup';
   }
   return fireLoaded(g, x, y, threat, radius);
+}
+
+/** Would a tap on a threat fire a shot? Not with an empty rack, nor with only
+ *  the Laser Cutter loaded (it cuts, it fires nothing). Log v81 (the player:
+ *  "when I was tapping the water and had no ammo that I could not pickup my
+ *  power up"): a tap that can only click dry takes a pickup in reach even
+ *  with a threat nearer the finger. */
+function tapShoots(g: Game): boolean {
+  if (!canFire(g)) return false;
+  const all = loadedWeapons(g);
+  return !(all.length && all.every((w) => w.id === 'cutter'));
 }
 
 /** Dual Wield: the second hand's shot costs no round (one round a tap). */
@@ -4102,7 +4113,7 @@ export function press(g: Game, x: number, y: number, radius: number): void {
       .sort((a, b) => dist(a.x, a.y, x, y) - dist(b.x, b.y, x, y))[0];
     if (!th) return;
     // A pickup under the finger wins, as it would for a tap.
-    if (g.pickups.some((p) => dist(p.x, p.y, x, y) <= radius + PICKUPS.radius && dist(p.x, p.y, x, y) < dist(th.x, th.y, x, y) && !pickupLocked(g, p))) return;
+    if (g.pickups.some((p) => dist(p.x, p.y, x, y) <= radius + PICKUPS.radius && (dist(p.x, p.y, x, y) < dist(th.x, th.y, x, y) || !canFire(g)) && !pickupLocked(g, p))) return;
     if (!spend(g)) {
       g.press.mode = 'dry';
       g.taps.dry += 1;
@@ -7055,6 +7066,20 @@ function predict(th: Threat, ahead: number): Point {
   return { x: th.x + th.vx * ahead, y: th.y + th.vy * ahead };
 }
 
+/** Where a shell should aim at `th`, `ahead` s from now: `predict`, but a
+ *  supersonic is led no further than the point it is steering for (log v81,
+ *  the player, The Strait: "the normal shells would fire wildly off course if
+ *  the missile was for sure going to hit the cargo ship"). It flies at 430 px/s
+ *  and lands on its ship before a shell from the gun can reach it, so the
+ *  straight-line lead ran on past the ship, over open water, and the shell
+ *  went there (and on to it, the missile gone). It lands where it is bound. */
+function predictShot(g: Game, th: Threat, ahead: number): Point {
+  const p = predict(th, ahead);
+  if (th.kind !== 'supersonic') return p;
+  const home = leadPoint(g, th);
+  return dist(th.x, th.y, p.x, p.y) > dist(th.x, th.y, home.x, home.y) ? home : p;
+}
+
 export function damageThreat(g: Game, th: Threat, amount: number, drops = true, by: HurtSrc = 'other', weapon?: AbilityId): void {
   if (th.dead || untouchable(th)) return;
   // Still on its launcher (round 13): only the Nuke touches it.
@@ -7275,7 +7300,7 @@ function updateInterceptors(g: Game, dt: number): void {
     if (th) {
       // Lead the target: aim where it will be when we get there.
       let aim: Point = th;
-      for (let k = 0; k < 2; k++) aim = predict(th, dist(it.x, it.y, aim.x, aim.y) / speed);
+      for (let k = 0; k < 2; k++) aim = predictShot(g, th, dist(it.x, it.y, aim.x, aim.y) / speed);
       it.tx = aim.x;
       it.ty = aim.y;
     }
