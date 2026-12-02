@@ -2152,24 +2152,54 @@ body {
 
 /* ---- Round 7: Armory cards and Free Play ------------------------------- */
 
-/* The Armory: a bay's cards in a row (five for the Gun bay, three for the
- * others), drawn like the draft's weapon cards. Tap one you hold to equip
- * it; one not found yet is greyed. */
+/* The Armory: a bay's cards in ONE row of cards all the same size (4 in
+ * Gun, 5 in Hull, 6 in Supply), drawn like the draft's weapon cards; the row
+ * scrolls sideways (the Armory card round, 2026-12-02: the player, "all the
+ * same size cards and you should just scroll to the side to see more").
+ * The card is wide enough to read and narrow enough that the next one peeks
+ * in on a phone. Tap one you hold to pick it; one not found yet is greyed. */
 .v3-armory-cards {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  --ac-w: clamp(150px, calc((100vw - 48px) / 3.6), 170px);
+  --ac-h: 262px;
+  display: flex;
   gap: 8px;
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 3px 3px 5px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  position: relative;
+  scroll-snap-type: x proximity;
+  scroll-padding: 0 12px;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
 }
 
-.v3-armory-cards.n3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: min(100%, 640px);
-  margin: 0 auto;
+.v3-armory-cards::-webkit-scrollbar {
+  display: none;
+}
+
+.v3-armory-cards > .v3-armory-card {
+  flex: 0 0 var(--ac-w);
+  width: var(--ac-w);
+  height: var(--ac-h);
+  min-height: 0;
+  scroll-snap-align: start;
+  overflow: hidden;
+}
+
+/* A short phone held sideways (667×375 and up to 430 high): the card is
+ * lower, its art smaller, so the row and the bar both fit. */
+@media (max-height: 460px) {
+  .v3-armory-cards {
+    --ac-h: 176px;
+  }
 }
 
 .v3-armory-card .v2-card-art {
-  height: clamp(42px, 17vh, 110px);
+  height: clamp(42px, 17vh, 88px);
 }
 
 .v3-armory-card .v2-card-text {
@@ -2177,12 +2207,27 @@ body {
   line-height: 1.3;
 }
 
+/* Statement 1, what the card is: at most two lines. */
+.v3-armory-card .v2-card-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Statement 2, what its level does now: "Now: " and the fact. */
 .v3-card-stat {
   font-size: 11px;
   font-weight: 700;
   line-height: 1.3;
   color: var(--card-color, var(--accent));
   text-align: left;
+}
+
+.v3-card-now i {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--muted);
 }
 
 .v3-armory-card.locked .v3-card-stat {
@@ -3723,11 +3768,6 @@ body {
   font-size: 12px;
 }
 
-.v3-card-next {
-  color: var(--muted);
-  font-weight: 600;
-}
-
 .v3-hint {
   margin: 0;
   font-size: 12px;
@@ -3738,9 +3778,9 @@ body {
   .v2-panel.v3-armory {
     gap: 7px;
   }
-  /* The header and one-line hint left room: the art can be seen. */
+  /* The cards are a fixed size (--ac-h): a small picture leaves the words room. */
   .v3-armory .v3-armory-card .v2-card-art {
-    height: 58px;
+    height: 40px;
   }
   .v3-armory .v3-bay-tab {
     padding: 4px 10px;
@@ -7288,13 +7328,6 @@ a.v3-lab-page {
 
 /* ---- The Armory overhaul: Scrap (docs/design/v3-armory-overhaul.md) ---- */
 
-/* Four cards a bay (Gun and Supply), three for Hull. */
-.v3-armory-cards.n4 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  width: min(100%, 820px);
-  margin: 0 auto;
-}
-
 /* The card whose bar is open: a cyan frame (gold is EQUIPPED). */
 .v3-armory .v2-card.picked:not(.chosen) {
   --edge: var(--accent);
@@ -7322,21 +7355,6 @@ a.v3-lab-page {
   font-style: normal;
   margin: 0 6px;
   opacity: 0.5;
-}
-
-/* A card's next level in the Armory: what it costs (amber when banked). */
-.v3-card-cost {
-  display: block;
-  margin-top: 2px;
-  font-family: var(--mono);
-  font-style: normal;
-  font-size: 10.5px;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-}
-
-.v3-card-cost.ok {
-  color: var(--amber);
 }
 
 /* The bar under the cards: the picked card, Equip and Level up. */
@@ -7496,30 +7514,6 @@ a.v3-lab-page {
 }
 
 /* ---- The four new Armory upgrades (docs/design/v3-armory-overhaul.md) --- */
-
-/* Five cards in the Hull bay, six in Supply: one row, a little tighter. */
-.v3-armory-cards.n5 {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 7px;
-}
-
-.v3-armory-cards.n6 {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.v3-armory-cards.n6 .v3-armory-card {
-  padding: 7px 7px 8px;
-}
-
-.v3-armory-cards.n6 .v2-card-name {
-  font-size: 13px;
-}
-
-.v3-armory-cards.n6 .v2-card-text,
-.v3-armory-cards.n6 .v3-card-stat {
-  font-size: 10.5px;
-}
 
 /* Quartermaster 5 deals four cards (five with Resupply). */
 .v2-card-row:has(> :nth-child(4)) {
@@ -7704,33 +7698,6 @@ a.v3-lab-page {
   margin-left: 4px;
   font-weight: 800;
   color: #fde68a;
-}
-
-/* A short phone (≤ 430 px high) with five or six cards a row: smaller art
-   and a two-line blurb, so the bar under the row stays on screen. */
-@media (max-height: 430px) {
-  .v3-armory .v3-armory-cards.n5 .v3-armory-card .v2-card-art,
-  .v3-armory .v3-armory-cards.n6 .v3-armory-card .v2-card-art {
-    height: 38px;
-  }
-  .v3-armory .v3-armory-cards.n5 .v2-card-text,
-  .v3-armory .v3-armory-cards.n6 .v2-card-text {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    font-size: 10px;
-  }
-  .v3-armory .v3-armory-cards.n5 .v3-armory-card .v2-card-name,
-  .v3-armory .v3-armory-cards.n6 .v3-armory-card .v2-card-name {
-    font-size: 12px;
-  }
-  .v3-armory .v3-armory-cards.n5 .v3-card-stat,
-  .v3-armory .v3-armory-cards.n6 .v3-card-stat,
-  .v3-armory .v3-armory-cards.n5 .v3-card-stat b,
-  .v3-armory .v3-armory-cards.n6 .v3-card-stat b {
-    font-size: 10px;
-  }
 }
 
 /* ---- Round 15: the convoy command is one big button, bottom left -------
@@ -8520,4 +8487,199 @@ html:root[data-theme='dark'] {
 .v3-tools-act:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* ---- The Armory's confirm sheet (the Armory card round, 2026-12-02) ------
+   Level up opens it over the Armory: the card, LV n → LV n+1, what the level
+   does now and what the next one does, the cost against the bank, and two
+   44 px keys. A tap on the scrim, Cancel or Escape closes it without spending. */
+
+.v3-armory-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(10px, var(--sa-t)) max(12px, var(--safe-r, 0px)) max(10px, var(--sa-b)) max(12px, var(--safe-l, 0px));
+}
+
+.v3-armory-sheet-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgb(2 6 9 / 0.78);
+}
+
+.v3-armory-sheet-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(100%, 460px);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 14px 16px;
+  text-align: left;
+  border: 1px solid var(--cic-line);
+  border-top: 3px solid var(--card-color, var(--accent));
+  border-radius: 6px;
+  background: var(--brackets), rgb(6 14 20 / 0.98);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.6);
+}
+
+.v3-armory-sheet-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.v3-armory-sheet-art {
+  flex: none;
+  display: block;
+  width: 56px;
+  height: 56px;
+}
+
+.v3-armory-sheet-art svg {
+  width: 100%;
+  height: 100%;
+}
+
+.v3-armory-sheet-head h2 {
+  margin: 0;
+  font-size: 19px;
+  color: var(--card-color, var(--ink));
+}
+
+.v3-armory-sheet-lv {
+  margin: 2px 0 0;
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.v3-armory-sheet-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.v3-armory-sheet-line {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--panel-edge);
+  background: rgb(255 255 255 / 0.03);
+}
+
+.v3-armory-sheet-line.new {
+  border-left-color: var(--card-color, var(--accent));
+  background: color-mix(in srgb, var(--card-color, var(--accent)) 12%, transparent);
+}
+
+.v3-armory-sheet-tag {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.v3-armory-sheet-line b {
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.v3-armory-sheet-line.new b {
+  color: var(--card-color, var(--accent));
+}
+
+.v3-armory-sheet-line small {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+.v3-armory-sheet-cost {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.v3-armory-sheet-cost b {
+  font-family: var(--mono);
+  font-size: 16px;
+  color: var(--amber);
+}
+
+.v3-armory-sheet-acts {
+  display: flex;
+  gap: 10px;
+}
+
+.v3-armory-sheet-acts .v2-btn {
+  flex: 1;
+  min-height: 44px;
+  padding: 4px 14px;
+}
+
+.v3-armory-sheet-acts .primary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
+}
+
+.v3-armory-sheet-acts .primary span {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+/* A short phone held sideways: now and new side by side, the cost beside the
+   keys, so the sheet stays on a 375 px screen. */
+@media (max-height: 460px) {
+  .v3-armory-sheet-panel {
+    width: min(100%, 640px);
+    gap: 6px;
+    padding: 8px 12px;
+  }
+  .v3-armory-sheet-art {
+    width: 36px;
+    height: 36px;
+  }
+  .v3-armory-sheet-top {
+    gap: 10px;
+  }
+  .v3-armory-sheet-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .v3-armory-sheet-head h2 {
+    font-size: 17px;
+  }
+  .v3-armory-sheet-lines {
+    flex-direction: row;
+  }
+  .v3-armory-sheet-line {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 8px;
+  }
+  .v3-armory-sheet-line b {
+    font-size: 13px;
+  }
+  .v3-armory-sheet-line small {
+    font-size: 11px;
+  }
 }

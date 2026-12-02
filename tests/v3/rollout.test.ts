@@ -177,20 +177,25 @@ describe('chapter 1 plays the rebuilt maps in the campaign', () => {
 describe('a run saved before the rollout still loads and plays on its own waves', () => {
   const load = (name: string): RunSave => JSON.parse(readFileSync(`tests/v3/fixtures/old-saves/${name}.json`, 'utf8'));
 
-  it('v78 is still a version this build replays', () => {
-    expect(LOG_REPLAYS).toEqual([78, 79, 80, 82]);
-    expect(replaysHere(78)).toBe(true);
+  // Log v81 (the supersonic's lead, a dry tap on a pickup) took 78-80 out of
+  // LOG_REPLAYS: a hand-played log of them differs now. These two saves, made
+  // by the bot before the rollout, still replay to their saved game (below),
+  // but the menu no longer offers to continue a save of a log version this
+  // build does not replay.
+  it('v78 is no longer a version this build replays (log v81)', () => {
+    expect(LOG_REPLAYS).toEqual([81, 82]);
+    expect(replaysHere(78)).toBe(false);
     expect(replaysHere(76)).toBe(false);
     expect(replaysHere(75)).toBe(false);
   });
 
   for (const name of ['campaign-kesh-v78', 'campaign-strait-v78']) {
-    it(`${name}: can be continued, replays to the saved game, with the old waves`, () => {
+    it(`${name}: is not continued (log v81), replays to the saved game, with the old waves`, () => {
       const save = load(name);
       expect(save.logVersion).toBe(78);
       expect(save.log.encounters).toBeUndefined();
       expect(save.log.convoy).toBeUndefined();
-      expect(canContinue(save)).toBe(true);
+      expect(canContinue(save)).toBe(false);
       const r = new Restorer(save.log, save.step, save.commands);
       while (!r.run(500));
       expect(samePrint(save.print, runPrint(r.game)), printDiff(save.print, runPrint(r.game)).join('; ')).toBe(true);

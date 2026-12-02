@@ -39,7 +39,7 @@ describe('volleys', () => {
   });
 
   it('records each volley as met: when, what it brought, what it did', () => {
-    const run = watchedRun('gauntlet', 5, 7, 2);
+    const run = watchedRun('gauntlet', 6, 7, 2);
     const vs = run.rec.watch.volleys;
     expect(vs.length).toBeGreaterThan(4);
     for (const v of vs.slice(0, -1)) {

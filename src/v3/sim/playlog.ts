@@ -708,6 +708,21 @@ import type { EncounterSetup } from '../data/encounters';
  *      longer replays to the same game; every other log of v78 and v79 (the
  *      campaign, the other maps, a Delta card log that ended before the
  *      boss) replays unchanged, so both stay in LOG_REPLAYS.
+ *  81: two tap fixes from the 2026-12-02 playtest (The Strait, log v80;
+ *      docs/design/v3-playtest-fixes.md, "Log v81"). (1) "the normal shells
+ *      would fire wildly off course if the missile was for sure going to hit
+ *      the cargo ship": a shell is led at a supersonic no further than the
+ *      point the missile is steering for (game.ts predictShot), not on along
+ *      its line past the ship. (2) "when I was tapping the water and had no
+ *      ammo that I could not pickup my power up": a tap that cannot fire
+ *      (empty rack, or only the Laser Cutter loaded) takes a pickup in reach
+ *      even when a threat is nearer the finger (game.ts tapShoots; the
+ *      Grapnel's press the same). Any log that tapped at a supersonic about
+ *      to land, or tapped dry with a pickup in reach and a threat nearer, no
+ *      longer replays to the same game: that is most of the campaign (a
+ *      supersonic comes from wave 6, every dry tap near a pickup), so 78-80
+ *      leave LOG_REPLAYS (the two player logs of this report, a wave-5 and a
+ *      wave-13 run of v80, both replay differently now).
  *  82: The Strait's waves 9 and 10 eased for a new player (the player, in
  *      wave 9: "Hard for a new player might need to tone down wave 9 and 10
  *      as i don't want a new player to quit too early"; encounters.ts,
@@ -715,22 +730,22 @@ import type { EncounterSetup } from '../data/encounters';
  *      guided missiles come one at a time and it takes a little more of the
  *      wave's own fire, wave 10 sends one guided missile and one shell
  *      fewer. Bot, 96 seeds from 900, ships lost on waves 9 / 10: no Armory
- *      1.53 / 1.40 -> 1.14 / 1.22; the usual Armory 1.05 / 1.22 -> 0.61 /
- *      0.70; the campaign's pool with it 0.96 / 1.04 -> 0.72 / 0.75, wins
- *      53% -> 56%. A log of 78-80 on The Strait (the Test Lab card or the
+ *      1.63 / 1.34 -> 1.12 / 1.10; the usual Armory (card) 1.03 / 1.16 ->
+ *      0.62 / 0.74; with the campaign's pool 0.88 / 0.98 -> 0.63 / 0.75, wins
+ *      52% -> 56%. A log of 81 on The Strait (the Test Lab card or the
  *      campaign) that reaches wave 9 no longer replays to the same game;
- *      every other log of those versions (the other 19 maps, a Strait log
+ *      every other log of 81 (the other 19 maps, a Strait log
  *      that ended before wave 9) replays unchanged (the map-lab baseline
- *      checks the other chapter-1 maps), so all three stay in LOG_REPLAYS.
- *      81 is the tap-bug build, numbered when it merges. */
+ *      checks the other chapter-1 maps), so 81 stays in LOG_REPLAYS beside
+ *      82 (the tap-bug build, 81, dropped 78-80). */
 export const LOG_VERSION = 82;
 /** The log versions this build replays exactly. Tools that replay logs
- *  (Map Analytics, the map lab) take any of these. 78 and 79: the rollout
- *  and the bridge change nothing for a log that has no rollout setup and
- *  never reaches the Delta's boss under the encounter layer (tests/v3/
- *  rollout.test.ts replays two v78 saves). 82: the same for a log that
- *  never reaches The Strait's wave 9 (the Strait's eased waves 9 and 10). */
-export const LOG_REPLAYS: readonly number[] = [78, 79, 80, 82];
+ *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
+ *  the supersonic's lead and a dry tap on a pickup change a hand-played
+ *  run almost anywhere, so a log of 80 or before is not replayed (the
+ *  rollout is the game's own: tests/v3/rollout.test.ts). 81 stays with 82:
+ *  only a Strait log that reaches wave 9 differs (the eased waves 9 and 10). */
+export const LOG_REPLAYS: readonly number[] = [81, 82];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {
