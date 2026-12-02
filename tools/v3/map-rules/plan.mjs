@@ -70,7 +70,7 @@ export const SETTLED = [
 // ---- Where the build stands. Sessions update this.
 export const STATUS = {
   updated: '2026-12-02',
-  headline: 'Your notes of 2026-12-02 are read (three menu notes on the Armory, three Strait runs) and three builds are running while you sleep: the Armory with same-size cards that scroll sideways, one-line card descriptions, and a confirm sheet before spending scrap (no log number); the two tap bugs, the supersonic missile that made shells fly off course and a power-up that could not be picked up with an empty rack (log v81); and Strait waves 9 and 10 toned down for new players (log v82). Still needs you: the Delta bridge, the tools setting and skips with five small calls, the spotter pad, and the earlier plays.',
+  headline: 'All three builds from your Dec 2 notes are merged: the Armory has same-size cards that scroll sideways, one short line saying what each card is, a second line for its current level, and a confirm sheet before scrap is spent (no log number); the supersonic missile no longer pulls shells off course and a tap with an empty rack takes the pickup under your finger (log v81); and The Strait’s waves 9 and 10 are easier for a new player (log v82). Saved runs from before this update cannot be continued. Needs you: play these three, and four small calls on new players, wave 8, the skips and the spotter pad.',
   phases: [
     { id: 'rules', name: 'Map and wave rules', state: 'done', detail: '31 rules: 26 approved; 6 rewritten from your notes and answers (marked in “The plan”). Round 1 questions all answered.' },
     { id: 'bots', name: 'Bots that play like you', state: 'done', detail: 'Refit from your 18 runs, each replayed by the bot with your own setup and Armory upgrades. Boss rounds: 1.37 ships a round before, 1.03 now (you: 0.52). Waves 1–5: 1.19 before, 0.69 now (you: 0.50). The fix: you grab pickups faster as the stakes rise (0.4–0.8 s in boss rounds); the bot only looked between bursts. It also plays at 1× with your Armory now. Still off: the Strait’s and Harbor’s boss rounds read harder to the bot than to you (about 1.3 a round where you lose 0), so their targets are set on the bot’s scale.' },
@@ -181,9 +181,15 @@ export const STATUS = {
     { n: 258, title: 'Saltgate boss up a little; old pause-menu Done is “Rate this run” (log v78)', state: 'merged' },
     { n: 259, title: 'Rollout, chapter 1: the campaign plays the rebuilt maps; Test Lab tools setting and a wave skip (log v79)', state: 'merged' },
     { n: 260, title: 'The Delta’s boss is a bridge: any weapon cuts a span, one full Lance cuts one whole (log v80)', state: 'merged' },
+    { n: 261, title: 'Hub: #258, #259, #260 merged', state: 'merged' },
+    { n: 262, title: 'Hub: 2026-12-02 notes read', state: 'merged' },
+    { n: 263, title: 'Armory: same-size scrolling cards, one-statement text, confirm before spending', state: 'merged' },
+    { n: 264, title: 'Shells stay on a supersonic; an empty tap takes the pickup in reach (log v81)', state: 'merged' },
+    { n: 265, title: 'The Strait: waves 9 and 10 eased for a new player (log v82)', state: 'merged' },
     { n: 165, title: 'After your playtest: Harbor round 3, the supersonic, the iOS check (play log v27)', state: 'merged' },
   ],
   log: [
+    { date: '2026-12-02', what: 'Merged #263, #264 and #265, the three builds from your notes. #263 (UI only, no log number): the Armory’s cards are all one size and each bay scrolls sideways; a card says in one short line what it is and in a second line what its current level does; Level up opens a sheet that shows the new level and the scrap cost and asks you to confirm before anything is spent, for all 15 cards. #264 (log v81): a supersonic missile’s shells are now aimed at the ship it is about to hit, not past it (they flew 125–175 px off in your wave 6 run); and when the rack is empty a tap takes the weapon or power-up in reach even if a drone is nearer (your wave 4 run had three such taps lose a pickup). #265 (log v82): The Strait’s wave 9 loses about 30% fewer ships and wave 10 about 20–35% fewer, for the bot with no Armory, with the usual Armory and with the campaign’s weapons; the usual-Armory bot still wins the map 56% (band 50–70%). Runs saved before this update cannot be continued (only logs from v81 on replay). Open: a bot with no Armory wins The Strait only 1–5%, nearly all from the boss rounds; about a quarter of its loss in waves 9–10 is running out of rounds, the rest is the number of threats.', },
     { date: '2026-12-02', what: 'Your notes read (6 new items: 3 menu notes, 3 Strait campaign runs; saved in review-2026-12-02.json). The three Armory menu notes: same-size cards with a sideways scroll; one short statement of what a card is, a second for what its current level does; a confirm sheet that shows the new level before scrap is spent, for all cards. The runs: two lost at wave 10 and one won on the Strait (new rebuilt waves), difficulty 5 at wave 9 in all three with fun 4–5; the supersonic missile made normal shells fly wildly off course (twice); with an empty rack a tap on the water could not pick up a power-up; and “wave 9 and 10 are hard for a new player”. Building, three at once: L the Armory cards (UI only, no log number); M the two tap bugs (log v81); N Strait waves 9 and 10 for new players (log v82).', },
     { date: '2026-11-29', what: 'Merged #258, #259 and #260, the three builds from your decisions. #258 (log v78): Saltgate’s boss raised a little (stray launches 3/3/1 to 6/9/4, missiles per truck 3/4/4 to 4/5/6); the bot now wins the map 59% (was 78%, band 50–70%) with boss rounds losing 0.76 / 1.39 / 1.88 ships; the plating Armory still wins 90%. The old pause-menu Done now reads “Rate this run”; “Done testing this map” is unchanged. #259 (log v79): chapter 1 (Strait, Kesh Hook, Lee of Marrow, Gauntlet, Harbor Mouth) plays the rebuilt waves, boss rounds and convoy in the campaign; old saves still continue on the waves they started with; a switch in Test Lab, Tools plays the campaign with the lab Armory, notes and ratings, nothing banked, with Skip wave (straight to the next draft, no record) and Skip map. The campaign and the card with the chapter’s weapons are the same game, run for run. #260 (log v80): the Delta’s boss is the Sharra Bridge: spans drop across the river (1, 2, 3 a round), hold the ships and send guard drones until cut; a span takes 6 shots, any weapon cuts it, a full Charge Lance cuts one whole. The bot wins the Delta 55% (53% with no Lance, 61% with one from the start). The Delta bridge is lab-only until chapter 4 rolls out.', },
     { date: '2026-11-29', what: 'Your six decisions read (decisions page, saved in review-2026-11-29.json): Delta bridge boss, any weapon can cut it (your note), Saltgate boss up a little, rollout chapter 1 first with a Test Lab tools setting and a level skip, rename the old Done to “Rate this run”, keep the map width as built, leave Coves with plating. Building three at once: I log v77 the Delta bridge boss; J log v78 Saltgate boss up and the Done rename; K log v79 chapter 1 into the campaign, the Test Lab tools setting and the level skip.' },
@@ -264,6 +270,26 @@ export const STATUS = {
 
 // ---- What needs the player now. Only new things; new ids each round.
 export const NEEDS = [
+  {
+    id: 'r24-play-new-build',
+    kind: 'item',
+    title: 'Play the three new builds: the Armory, the supersonic missile and tap fixes, and The Strait’s waves 9 and 10',
+    text: 'Armory (menu): are the cards one size, does the row scroll sideways, is each card one clear line plus a second line for its current level, and does Level up show the new level and ask you to confirm before spending? (The Armory only opens sideways; in portrait the game shows its turn-the-phone notice.) Supersonic (wave 6 on any map): do shells now go at the missile and not off into the water? Empty rack: tap beside a power-up with no ammo, does it take the pickup? The Strait: are waves 9 and 10 fair for a first map, and does it still build into the boss rounds?',
+  },
+  {
+    id: 'r24-new-player',
+    kind: 'question',
+    title: 'A new player with no Armory wins The Strait only 1–5% of the time. What now?',
+    text: 'Waves 9 and 10 are easier now, but the bot with no Armory still mostly loses in the boss rounds. About a quarter of its loss in waves 9 and 10 is running out of rounds, the rest is the number of threats; either ammo upgrades or hull upgrades alone would fix it. A real new player is not a bot, so I would watch one first.',
+    options: ['Leave it for now and watch real new-player runs (recommended)', 'Give the first map a free early Armory level or a bigger rack', 'Ease The Strait’s three boss rounds for a player with no Armory', 'Something else (note)'],
+  },
+  {
+    id: 'r24-wave8',
+    kind: 'question',
+    title: 'The Strait’s wave 8 is a spike: wave 7 loses 0.4 ships, wave 8 loses 0.8, and wave 9 now sits just under it. Smooth it?',
+    text: 'Moving a little of wave 8 into wave 7 would make waves 7 to 10 climb steadily. It changes waves you did not ask me to touch, so it is your call.',
+    options: ['Yes, smooth waves 7 and 8 in a small separate change (recommended)', 'No, leave waves 1 to 8 as they are', 'Something else (note)'],
+  },
   {
     id: 'r23-play-delta-bridge',
     kind: 'item',
