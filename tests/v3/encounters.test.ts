@@ -1013,12 +1013,12 @@ describe('the ten-wave arc, and what it leaves alone', () => {
 
   it('Harbor Mouth (rev 4): the Breakout comes to the neck, round 3 a salvo short of round 2 (log v27); a rev 3 log and the campaign play it as it was', () => {
     const opts = { persona: PERSONAS.tryhard, armory: { warhead: 3 }, firstWave: 11 };
-    const off = playMimic('harbor', 201, opts);
-    const old = playMimic('harbor', 201, { ...opts, encounters: { rev: 3, version: 'v1' } });
+    const off = playMimic('harbor', 207, opts);
+    const old = playMimic('harbor', 207, { ...opts, encounters: { rev: 3, version: 'v1' } });
     expect(old.game.eventLog).toEqual(off.game.eventLog);
     expect(old.log.commands).toEqual(off.log.commands);
     expect(off.game.eventLog.map((e) => e.sent.ballistic ?? 0)).toEqual([0, 0, 0]);
-    const on = playMimic('harbor', 201, { ...opts, encounters: VER('v1') });
+    const on = playMimic('harbor', 207, { ...opts, encounters: VER('v1') });
     const tune = MAP_BOSS.harbor!;
     expect(on.game.eventLog.map((e) => [e.id, e.run])).toEqual([['breakout', 1], ['breakout', 2], ['breakout', 3]]);
     // Its salvos into the neck: one salvo, then two, then (log v27, the

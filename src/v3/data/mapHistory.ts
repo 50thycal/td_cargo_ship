@@ -72,8 +72,15 @@ const ROUND12 = (what: string): MapIteration => ({
 
 export const MAP_HISTORY: Record<MapId, MapNotes> = {
   strait: {
-    look: 'Does the quiet first third read as a warm-up, not dead time? Is each Afterburner Rush round bigger than the last, and is wave 10 the top of a climb? Trucks keep off each other now: do any still pile up? Played in the campaign now too (chapter 1): does it play as the card did?',
+    look: 'Does the quiet first third read as a warm-up, not dead time? Is each Afterburner Rush round bigger than the last, and is wave 10 the top of a climb? Tap a supersonic that will land on a ship anyway: do the shells now go to the ship, not off over open water? With the rack empty, does a tap near a power-up take it? Trucks keep off each other now: do any still pile up?',
     history: [
+      {
+        date: '2026-12-02',
+        log: 81,
+        title: 'Shells stay on a supersonic; an empty tap takes the pickup',
+        what: 'A shell led at a supersonic is aimed no further than the ship the missile is landing on (it used to run on past the ship, over open water, and fly there). A tap with an empty rack takes a power-up or weapon in reach even when a drone is nearer your finger, instead of a dry click.',
+        why: 'Your wave 5 and wave 6 notes: “the normal shells would fire wildly off course if the missile was for sure going to hit the cargo ship”; “when I was tapping the water and had no ammo that I could not pickup my power up”.',
+      },
       ROLLOUT_CH1,
       NO_OVERLAP,
       {

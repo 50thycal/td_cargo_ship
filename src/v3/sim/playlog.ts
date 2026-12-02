@@ -707,14 +707,29 @@ import type { EncounterSetup } from '../data/encounters';
  *      A Test Lab Delta card log of v78 or v79 that reached the boss no
  *      longer replays to the same game; every other log of v78 and v79 (the
  *      campaign, the other maps, a Delta card log that ended before the
- *      boss) replays unchanged, so both stay in LOG_REPLAYS. */
-export const LOG_VERSION = 80;
+ *      boss) replays unchanged, so both stay in LOG_REPLAYS.
+ *  81: two tap fixes from the 2026-12-02 playtest (The Strait, log v80;
+ *      docs/design/v3-playtest-fixes.md, "Log v81"). (1) "the normal shells
+ *      would fire wildly off course if the missile was for sure going to hit
+ *      the cargo ship": a shell is led at a supersonic no further than the
+ *      point the missile is steering for (game.ts predictShot), not on along
+ *      its line past the ship. (2) "when I was tapping the water and had no
+ *      ammo that I could not pickup my power up": a tap that cannot fire
+ *      (empty rack, or only the Laser Cutter loaded) takes a pickup in reach
+ *      even when a threat is nearer the finger (game.ts tapShoots; the
+ *      Grapnel's press the same). Any log that tapped at a supersonic about
+ *      to land, or tapped dry with a pickup in reach and a threat nearer, no
+ *      longer replays to the same game: that is most of the campaign (a
+ *      supersonic comes from wave 6, every dry tap near a pickup), so 78-80
+ *      leave LOG_REPLAYS (the two player logs of this report, a wave-5 and a
+ *      wave-13 run of v80, both replay differently now). */
+export const LOG_VERSION = 81;
 /** The log versions this build replays exactly. Tools that replay logs
- *  (Map Analytics, the map lab) take any of these. 78 and 79: the rollout
- *  and the bridge change nothing for a log that has no rollout setup and
- *  never reaches the Delta's boss under the encounter layer (tests/v3/
- *  rollout.test.ts replays two v78 saves). */
-export const LOG_REPLAYS: readonly number[] = [78, 79, 80];
+ *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
+ *  the supersonic's lead and a dry tap on a pickup change a hand-played
+ *  run almost anywhere, so a log of 80 or before is not replayed (the
+ *  rollout is the game's own: tests/v3/rollout.test.ts). */
+export const LOG_REPLAYS: readonly number[] = [81];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {
