@@ -2949,7 +2949,13 @@ export class App {
     // card, else its first one held.
     const heldHere = bayItems(bay).filter((id) => armoryLevel(p.armory, id) > 0);
     const pick = this.armoryPick && heldHere.includes(this.armoryPick) ? this.armoryPick : (p.equipped[bay] ?? heldHere[0] ?? null);
-    const row = el('div', `v3-armory-cards n${bayItems(bay).length}`);
+    // The cards are all one size and the row scrolls sideways (the player:
+    // "the sizes of all the armory upgrades should be the same size cards
+    // and you should just scroll to the side to see more").
+    const prevRow = this.overlay.dataset.screen === 'armory' ? this.overlay.querySelector<HTMLElement>('.v3-armory-cards') : null;
+    const keepScroll = prevRow && prevRow.dataset.bay === bay ? prevRow.scrollLeft : 0;
+    const row = el('div', 'v3-armory-cards');
+    row.dataset.bay = bay;
     row.append(
       ...bayItems(bay).map((id) => {
         const lv = armoryLevel(p.armory, id);
@@ -2973,11 +2979,23 @@ export class App {
     count.innerHTML = `<b>${p.scrap.toLocaleString()}</b> scrap<i>·</i><b class="v3-cards-n">${p.cards}</b> card${p.cards === 1 ? '' : 's'} found`;
     const bar = pick ? this.armoryBar(pick, again) : el('p', 'v3-hint', `Clear ${CARD_DROPS.minWaves} waves in a run to find a card. A card found again pays ${SCRAP.duplicate} scrap; spend scrap here to level the cards you hold.`);
     this.showOverlay('v3-armory', [this.screenHead('Armory', back, count), tabs, row, bar]);
+    // The row keeps its place across a redraw (a tap, a level); the card
+    // picked scrolls into view if it is not all there.
+    row.scrollLeft = keepScroll;
+    const picked = row.querySelector<HTMLElement>('.picked');
+    if (picked) {
+      // (Lined up at the row's start, where the row's scroll-snap rests.)
+      const pad = 12;
+      const left = picked.offsetLeft;
+      if (left - pad < row.scrollLeft || left + picked.offsetWidth + pad > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, left - pad);
+    }
   }
 
-  /** The bar under the Armory's cards for the card picked: its level now
-   *  and next, Equip (or take it off), and Level up with its Scrap cost
-   *  (greyed, with what is missing, when the bank is short or it is maxed). */
+  /** The bar under the Armory's cards for the card picked: its name and
+   *  level, Equip (or take it off), and Level up with its Scrap cost
+   *  (greyed, with what is missing, when the bank is short or it is maxed).
+   *  Level up asks first (armoryConfirm); what the next level gives is said
+   *  there, not here. */
   private armoryBar(id: ArmoryId, again: () => void): HTMLElement {
     const p = this.progress;
     const def = ARMORY[id];
@@ -2988,7 +3006,8 @@ export class App {
     bar.dataset.armoryBar = id;
     bar.style.setProperty('--card-color', BAYS[def.bay].color);
     const what = el('div', 'v3-armory-bar-what');
-    what.append(el('strong', '', `${def.name} · LV ${lv}`), el('span', '', cost === null ? `${def.show(lv)} · max level` : `Next: ${def.show(lv + 1)}`));
+    what.append(el('strong', '', `${def.name} · LV ${lv}`));
+    if (cost === null) what.append(el('span', '', 'Max level'));
     const equip = button(on ? 'Take off' : 'Equip', `v2-btn${on ? '' : ' primary'}`, () => {
       if (equipArmory(p, on ? null : id, def.bay)) {
         this.audio.ui(on ? 'ui.back' : 'armory.equip');
@@ -2998,10 +3017,9 @@ export class App {
     equip.dataset.armoryEquip = id;
     const short = cost === null ? 0 : Math.max(0, cost - p.scrap);
     const level = button('', 'v2-btn v3-level-btn', () => {
-      if (!levelUp(p, id)) return;
-      this.audio.ui(armoryLevel(p.armory, id) >= def.max ? 'card.max' : 'card.won');
-      haptic('success');
-      again();
+      if (cost === null || p.scrap < cost) return;
+      this.audio.ui('ui.tap');
+      this.armoryConfirm(id, again);
     });
     level.dataset.armoryLevel = id;
     if (cost === null) {
@@ -3020,6 +3038,85 @@ export class App {
     return bar;
   }
 
+  /** The Armory's confirm sheet (the player: "when the player hits the
+   *  upgrade it will show what the new upgrade is and ask the player to
+   *  confirm to spend scraps", every card). A sheet over the Armory: the
+   *  card, LV n → LV n+1, what the level does now and what the next one
+   *  does, the cost against the bank, Cancel and Confirm. Cancel, Escape
+   *  and a tap outside close it without spending. One Confirm is one level
+   *  (the keys lock at the first tap). */
+  private armoryConfirm(id: ArmoryId, again: () => void): void {
+    const p = this.progress;
+    const def = ARMORY[id];
+    const lv = armoryLevel(p.armory, id);
+    const cost = levelCost(id, lv);
+    if (cost === null || p.scrap < cost) return;
+    this.overlay.querySelector('.v3-armory-sheet')?.remove();
+    const sheet = el('div', 'v3-armory-sheet');
+    sheet.dataset.armorySheet = id;
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.setAttribute('aria-label', `Level up ${def.name}`);
+    sheet.style.setProperty('--card-color', BAYS[def.bay].color);
+    let closed = false;
+    const onKey = (e: KeyboardEvent) => {
+      if (!sheet.isConnected) return close(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close(true);
+      }
+    };
+    const close = (cancel: boolean) => {
+      if (closed) return;
+      closed = true;
+      window.removeEventListener('keydown', onKey, true);
+      sheet.remove();
+      if (cancel) this.audio.ui('ui.back');
+    };
+    window.addEventListener('keydown', onKey, true);
+    const scrim = el('div', 'v3-armory-sheet-scrim');
+    scrim.addEventListener('click', () => close(true));
+    const panel = el('section', 'v3-armory-sheet-panel');
+    const art = el('span', 'v3-armory-sheet-art');
+    art.innerHTML = armoryArtSvg(id);
+    const head = el('div', 'v3-armory-sheet-head');
+    head.append(el('h2', '', def.name), el('p', 'v3-armory-sheet-lv', `LV ${lv} → LV ${lv + 1}`));
+    const top = el('div', 'v3-armory-sheet-top');
+    top.append(art, head);
+    const line = (tag: string, text: string, extra: string, cls: string) => {
+      const row = el('div', `v3-armory-sheet-line ${cls}`);
+      row.append(el('span', 'v3-armory-sheet-tag', tag), el('b', '', text));
+      if (extra) row.append(el('small', '', extra));
+      return row;
+    };
+    const lines = el('div', 'v3-armory-sheet-lines');
+    lines.append(line(`Now · LV ${lv}`, def.show(lv), '', 'now'), line(`New · LV ${lv + 1}`, def.show(lv + 1), def.detail?.(lv + 1) ?? '', 'new'));
+    const bank = el('p', 'v3-armory-sheet-cost');
+    bank.innerHTML = `<b>${cost.toLocaleString()} scrap</b><span>you have ${p.scrap.toLocaleString()} · ${(p.scrap - cost).toLocaleString()} left</span>`;
+    const acts = el('div', 'v3-armory-sheet-acts');
+    const cancel = button('Cancel', 'v2-btn', () => close(true));
+    cancel.dataset.armoryCancel = id;
+    const confirm = button('', 'v2-btn primary', () => {
+      if (closed) return;
+      // One tap, one level: lock both keys before anything else runs.
+      confirm.disabled = true;
+      cancel.disabled = true;
+      const ok = levelUp(p, id);
+      close(false);
+      if (!ok) return;
+      this.audio.ui(armoryLevel(p.armory, id) >= def.max ? 'card.max' : 'card.won');
+      haptic('success');
+      again();
+    });
+    confirm.dataset.armoryConfirm = id;
+    confirm.innerHTML = `<b>Confirm</b><span>spend ${cost.toLocaleString()} scrap</span>`;
+    acts.append(cancel, confirm);
+    panel.append(top, lines, bank, acts);
+    sheet.append(scrim, panel);
+    this.overlay.append(sheet);
+    confirm.focus({ preventScroll: true });
+  }
+
   /** Can any card held take a level with the Scrap banked? */
   private canLevel(): boolean {
     const p = this.progress;
@@ -3030,8 +3127,10 @@ export class App {
   }
 
   /** One Armory card, drawn like a weapon card: a badge, the art, its
-   *  name, its level pips, what it does and the number now and next (with
-   *  the Scrap the next level costs).
+   *  name, its level pips, and TWO statements: what the card is (its
+   *  blurb), then what its level does now ("Now: ..."; "First card: ..."
+   *  for one not found yet). What the next level gives and costs is the
+   *  confirm sheet's (armoryConfirm).
    *  `bayTag`: name its bay (on the result screen; in the Armory the tab
    *  already does). */
   private armoryCard(id: ArmoryId, lv: number, badge: string, onTap?: () => void, bayTag = true): HTMLButtonElement {
@@ -3048,22 +3147,17 @@ export class App {
     const art = el('span', 'v2-card-art', '');
     art.innerHTML = armoryArtSvg(id);
     const stat = el('span', 'v3-card-stat');
+    const now = el('span', 'v3-card-now');
+    now.append(el('i', '', lv ? 'Now: ' : 'First card: '), document.createTextNode(def.show(lv || 1)));
+    stat.append(now);
+    const text = el('span', 'v2-card-text', def.blurb);
     if (lv) {
       const pips = el('span', 'v2-card-level', '');
       for (let k = 1; k <= def.max; k++) pips.append(el('i', k <= lv ? 'had' : ''));
       pips.append(el('span', '', lv >= def.max ? 'MAX' : `LV ${lv}/${def.max}`));
-      stat.append(el('b', '', def.show(lv)));
-      const cost = levelCost(id, lv);
-      if (cost !== null) {
-        const next = el('span', 'v3-card-next', `Next: ${def.show(lv + 1)}`);
-        if (!bayTag) next.append(el('em', `v3-card-cost${cost <= this.progress.scrap ? ' ok' : ''}`, `${cost.toLocaleString()} scrap`));
-        stat.append(next);
-      }
-      card.append(top, art, el('strong', 'v2-card-name', def.name), pips, el('span', 'v2-card-text', def.blurb), stat);
+      card.append(top, art, el('strong', 'v2-card-name', def.name), pips, text, stat);
     } else {
-      // Not found yet: what it does, and what the first card would give.
-      stat.append(el('span', 'v3-card-next', `First card: ${def.show(1)}`));
-      card.append(top, art, el('strong', 'v2-card-name', def.name), el('span', 'v2-card-text', def.blurb), stat);
+      card.append(top, art, el('strong', 'v2-card-name', def.name), text, stat);
     }
     return card;
   }

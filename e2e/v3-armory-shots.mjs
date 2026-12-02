@@ -54,7 +54,7 @@ const browser = await chromium.launch({ executablePath: findChromium(), args: ['
 const errors = [];
 const fits = (page) => page.evaluate(() => {
   const o = document.querySelector('.v2-overlay.open');
-  const els = [...(o?.querySelectorAll('.v3-armory-bar, .v3-armory-card, .v3-bay-tab') ?? [])];
+  const els = [...(o?.querySelectorAll('.v3-armory-bar, .v3-armory-cards, .v3-bay-tab') ?? [])];
   return els.every((e) => { const b = e.getBoundingClientRect(); return b.right <= innerWidth + 1 && b.left >= -1; }) && document.documentElement.scrollWidth <= innerWidth;
 });
 

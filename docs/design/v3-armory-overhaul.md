@@ -513,3 +513,32 @@ A published artifact with a database (capability `db`), made by `node tools/v3/a
 | `answers/{questionId}` | `choice` (option index), `note`, `at` | `ar1-q-lift`, `ar1-q-longload`, `ar1-q-earn`, `ar1-q-lost`, `ar1-q-save`, `ar1-q-bays`, `ar1-q-pdname`, `ar1-q-next`, `ar1-q-new`, `ar1-q-drops`, `ar1-q-else` |
 
 When the player has marked it: `ArtifactData` `list` both collections, save them as `tools/v3/armory-ideas/review-<date>.json`, and count from that file.
+
+## 2026-12-02: same-size cards, two statements, a confirm before spending
+
+The player, from the menu on an iPhone: "all the armory upgrades should be the same size cards and you should just scroll to the side to see more"; "audit the descriptions … easy to read and it is just one statement what it is"; "one statement for what it does and what it is and then a second statement for what the current upgrade does. Then when the player hits the upgrade it will show what the new upgrade is and ask the player to confirm to spend scraps … all armory cards". UI and text only: no sim number, save or log version changed.
+
+- **Same size, scroll sideways.** Every card in every bay is one size (170 × 176 px on a landscape phone, 170 × 262 on a taller screen); the row scrolls sideways (snap, momentum, no scrollbar). 170 px is chosen so that on 667, 812 and 874 px wide phones the next card peeks in at the edge; the card picked (or the equipped one) is scrolled into view, and the row keeps its place when a card is tapped or levelled. The per-count `n3`-`n6` shrinking rules are gone.
+- **Two statements on the card.** Statement 1 is the blurb, one short plain sentence (four to six words, no level maths). Statement 2 is "Now: " and what the current level does (for a card not found yet, "First card: " and what its first level gives). The "Next:" line and the cost left the card face; so did the repeated "Next:" in the bar under the row (name, level, Equip, Level up).
+- **Confirm before spending.** Level up opens a sheet over the Armory: the card, `LV n → LV n+1`, what this level does and what the new one does, the cost against the Scrap held, and two 44 px keys, Cancel and Confirm. Cancel, Escape and a tap outside spend nothing; Confirm spends once (a second tap does nothing). Level up stays greyed, with what is missing, while the bank is short, so the sheet is only reachable when the level can be paid for.
+- **Detail that does not fit a card** lives in the sheet only (`ArmoryDef.detail`), for the level about to be bought: Lifeboats' life card every three waves, Quartermaster's golden bomb, fourth card and free level-up, Boilers' Full Steam, Proximity Fuse's 2 damage. The level-5 extras are also in the card's "Now" line at level 5.
+
+| Card | Blurb |
+| --- | --- |
+| Quick Reload | Loads each round faster |
+| Wide Warhead | Makes interceptor blasts wider |
+| Fast Motors | Interceptors fly faster |
+| Proximity Fuse | Interceptors burst from farther away |
+| Armor Plating | Some hits on your hulls glance off |
+| Deck Guns | The carrier shoots threats on its own |
+| Damage Control | Crews patch damaged hulls |
+| Boilers | The convoy sails faster |
+| Lifeboats | Mends hulls and adds lives |
+| Deep Magazine | Holds more rounds in the rack |
+| Long Loads | Weapons last longer and refill rounds |
+| Supply Lines | Weapons drop more often |
+| Stockpile | Power-ups drop more and last longer |
+| Quartermaster | Re-roll the cards in a draft |
+| Salvage Crews | Earn more scrap from every run |
+
+Screenshots (landscape phones, 2x): ![Hull bay, 874 x 402](img/armory/cards-874-hull.png) ![Supply bay scrolled, 667 x 375](img/armory/cards-667-supply-scrolled.png) ![Confirm sheet, 667 x 375](img/armory/cards-667-confirm.png) ![Result screen card, 667 x 375](img/armory/cards-667-result.png)
