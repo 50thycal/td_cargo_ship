@@ -737,15 +737,28 @@ import type { EncounterSetup } from '../data/encounters';
  *      every other log of 81 (the other 19 maps, a Strait log
  *      that ended before wave 9) replays unchanged (the map-lab baseline
  *      checks the other chapter-1 maps), so 81 stays in LOG_REPLAYS beside
- *      82 (the tap-bug build, 81, dropped 78-80). */
-export const LOG_VERSION = 82;
+ *      82 (the tap-bug build, 81, dropped 78-80).
+ *  83: The Strait's wave 8 smoothed (the player said yes to "Moving a
+ *      little of wave 8 into wave 7 would make waves 7 to 10 climb
+ *      steadily"; encounters.ts, STRAIT_R4, docs/design/v3-p4-strait.md "Log
+ *      83"): the far-east sub's salvo of three shells moves from wave 8 to
+ *      late in wave 7, and wave 8's sweep sends one shell fewer from the
+ *      middle silo and the sub two instead of three. Bot, 96 seeds from 900,
+ *      the map report's w-cliff on wave 8 clears. A log of 81 or 82 on The
+ *      Strait (the Test Lab card or the campaign) that reaches wave 7 no
+ *      longer replays to the same game; every other log of 81 and 82 (the
+ *      other 19 maps, a Strait log that ended before wave 7) replays
+ *      unchanged (the map-lab baseline checks the other chapter-1 maps), so
+ *      81 and 82 stay in LOG_REPLAYS beside 83. */
+export const LOG_VERSION = 83;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
  *  run almost anywhere, so a log of 80 or before is not replayed (the
- *  rollout is the game's own: tests/v3/rollout.test.ts). 81 stays with 82:
- *  only a Strait log that reaches wave 9 differs (the eased waves 9 and 10). */
-export const LOG_REPLAYS: readonly number[] = [81, 82];
+ *  rollout is the game's own: tests/v3/rollout.test.ts). 81 and 82 stay with 83:
+ *  only a Strait log that reaches wave 7 differs (81: the eased waves 9 and
+ *  10 and the smoothed 7 and 8; 82: the smoothed 7 and 8). */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

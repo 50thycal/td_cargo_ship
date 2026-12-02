@@ -713,7 +713,7 @@ export interface ReadyToTest {
 }
 
 export const READY_TO_TEST: ReadyToTest[] = [
-  { map: 'strait', log: 82, tag: 'Polished', note: 'Waves 9-10 eased for new players: missiles come one at a time. Still a climb?' },
+  { map: 'strait', log: 83, tag: 'Polished', note: 'Wave 7 now has a sub salvo, wave 8 a little less: do waves 7-10 climb steadily?' },
   { map: 'delta', log: 80, tag: 'Polished', note: 'Boss: spans drop across the river and hold the ships. Any gun cuts them, a Lance in one.' },
   { map: 'saltgate', log: 78, tag: 'Polished', note: 'Boss raised a little: more stray missiles, a denser last round. Shoot the missiles. Right?' },
   { map: 'harbor', log: 76, tag: 'Polished', note: 'Trucks never pile up now (another road or lane); call-outs rise off the silos. Clean?' },
