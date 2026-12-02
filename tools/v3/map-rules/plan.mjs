@@ -70,7 +70,7 @@ export const SETTLED = [
 // ---- Where the build stands. Sessions update this.
 export const STATUS = {
   updated: '2026-12-02',
-  headline: 'All three builds from your Dec 2 notes are merged: the Armory has same-size cards that scroll sideways, one short line saying what each card is, a second line for its current level, and a confirm sheet before scrap is spent (no log number); the supersonic missile no longer pulls shells off course and a tap with an empty rack takes the pickup under your finger (log v81); and The Strait’s waves 9 and 10 are easier for a new player (log v82). Saved runs from before this update cannot be continued. Needs you: play these three, and four small calls on new players, wave 8, the skips and the spotter pad.',
+  headline: 'Your answers are in: keep both skips as built, the Test Lab Tools panel and the iPhone first-load size are approved, and yes to smoothing The Strait’s wave 8 spike, which is building now (log v83, a small change to waves 7 and 8). Everything from your Dec 2 notes is merged: Armory cards, the supersonic and empty-rack tap fixes, and the easier waves 9 and 10. Still needs you: play the Delta bridge, the tools setting and skips, the three new builds and the earlier maps, and two questions: the new-player question and the Saltgate spotter pad.',
   phases: [
     { id: 'rules', name: 'Map and wave rules', state: 'done', detail: '31 rules: 26 approved; 6 rewritten from your notes and answers (marked in “The plan”). Round 1 questions all answered.' },
     { id: 'bots', name: 'Bots that play like you', state: 'done', detail: 'Refit from your 18 runs, each replayed by the bot with your own setup and Armory upgrades. Boss rounds: 1.37 ships a round before, 1.03 now (you: 0.52). Waves 1–5: 1.19 before, 0.69 now (you: 0.50). The fix: you grab pickups faster as the stakes rise (0.4–0.8 s in boss rounds); the bot only looked between bursts. It also plays at 1× with your Armory now. Still off: the Strait’s and Harbor’s boss rounds read harder to the bot than to you (about 1.3 a round where you lose 0), so their targets are set on the bot’s scale.' },
@@ -189,6 +189,7 @@ export const STATUS = {
     { n: 165, title: 'After your playtest: Harbor round 3, the supersonic, the iOS check (play log v27)', state: 'merged' },
   ],
   log: [
+    { date: '2026-12-02', what: 'Your hub answers read (saved in review-2026-12-02-hub.json): keep both skips and everything as built (nothing banked); the Test Lab Tools panel and the iPhone first-load size approved; yes, smooth The Strait’s wave 8 spike. Building: O log v83, a small change moving some of wave 8 into wave 7 so waves 7 to 10 climb steadily.', },
     { date: '2026-12-02', what: 'Merged #263, #264 and #265, the three builds from your notes. #263 (UI only, no log number): the Armory’s cards are all one size and each bay scrolls sideways; a card says in one short line what it is and in a second line what its current level does; Level up opens a sheet that shows the new level and the scrap cost and asks you to confirm before anything is spent, for all 15 cards. #264 (log v81): a supersonic missile’s shells are now aimed at the ship it is about to hit, not past it (they flew 125–175 px off in your wave 6 run); and when the rack is empty a tap takes the weapon or power-up in reach even if a drone is nearer (your wave 4 run had three such taps lose a pickup). #265 (log v82): The Strait’s wave 9 loses about 30% fewer ships and wave 10 about 20–35% fewer, for the bot with no Armory, with the usual Armory and with the campaign’s weapons; the usual-Armory bot still wins the map 56% (band 50–70%). Runs saved before this update cannot be continued (only logs from v81 on replay). Open: a bot with no Armory wins The Strait only 1–5%, nearly all from the boss rounds; about a quarter of its loss in waves 9–10 is running out of rounds, the rest is the number of threats.', },
     { date: '2026-12-02', what: 'Your notes read (6 new items: 3 menu notes, 3 Strait campaign runs; saved in review-2026-12-02.json). The three Armory menu notes: same-size cards with a sideways scroll; one short statement of what a card is, a second for what its current level does; a confirm sheet that shows the new level before scrap is spent, for all cards. The runs: two lost at wave 10 and one won on the Strait (new rebuilt waves), difficulty 5 at wave 9 in all three with fun 4–5; the supersonic missile made normal shells fly wildly off course (twice); with an empty rack a tap on the water could not pick up a power-up; and “wave 9 and 10 are hard for a new player”. Building, three at once: L the Armory cards (UI only, no log number); M the two tap bugs (log v81); N Strait waves 9 and 10 for new players (log v82).', },
     { date: '2026-11-29', what: 'Merged #258, #259 and #260, the three builds from your decisions. #258 (log v78): Saltgate’s boss raised a little (stray launches 3/3/1 to 6/9/4, missiles per truck 3/4/4 to 4/5/6); the bot now wins the map 59% (was 78%, band 50–70%) with boss rounds losing 0.76 / 1.39 / 1.88 ships; the plating Armory still wins 90%. The old pause-menu Done now reads “Rate this run”; “Done testing this map” is unchanged. #259 (log v79): chapter 1 (Strait, Kesh Hook, Lee of Marrow, Gauntlet, Harbor Mouth) plays the rebuilt waves, boss rounds and convoy in the campaign; old saves still continue on the waves they started with; a switch in Test Lab, Tools plays the campaign with the lab Armory, notes and ratings, nothing banked, with Skip wave (straight to the next draft, no record) and Skip map. The campaign and the card with the chapter’s weapons are the same game, run for run. #260 (log v80): the Delta’s boss is the Sharra Bridge: spans drop across the river (1, 2, 3 a round), hold the ships and send guard drones until cut; a span takes 6 shots, any weapon cuts it, a full Charge Lance cuts one whole. The bot wins the Delta 55% (53% with no Lance, 61% with one from the start). The Delta bridge is lab-only until chapter 4 rolls out.', },
@@ -284,13 +285,6 @@ export const NEEDS = [
     options: ['Leave it for now and watch real new-player runs (recommended)', 'Give the first map a free early Armory level or a bigger rack', 'Ease The Strait’s three boss rounds for a player with no Armory', 'Something else (note)'],
   },
   {
-    id: 'r24-wave8',
-    kind: 'question',
-    title: 'The Strait’s wave 8 is a spike: wave 7 loses 0.4 ships, wave 8 loses 0.8, and wave 9 now sits just under it. Smooth it?',
-    text: 'Moving a little of wave 8 into wave 7 would make waves 7 to 10 climb steadily. It changes waves you did not ask me to touch, so it is your call.',
-    options: ['Yes, smooth waves 7 and 8 in a small separate change (recommended)', 'No, leave waves 1 to 8 as they are', 'Something else (note)'],
-  },
-  {
     id: 'r23-play-delta-bridge',
     kind: 'item',
     title: 'Play the Delta boss (the Sharra Bridge) once with a Lance and once without',
@@ -301,13 +295,6 @@ export const NEEDS = [
     kind: 'item',
     title: 'Try the campaign with Test Lab tools, and the skips',
     text: 'Test Lab, Tools, turn on the campaign setting, then start chapter 1 from the campaign. You get the lab Armory, notes and ratings, every map open, and nothing is saved to your real progress. Pause menu: Skip wave goes straight to the next weapon draft; Skip map goes to the next map. Does it speed testing up the way you wanted?',
-  },
-  {
-    id: 'r23-skip-questions',
-    kind: 'question',
-    title: 'Skips and the tools setting: five small calls',
-    text: '1) “Level” skip: both are built, Skip wave (to the next draft) and Skip map. Keep both or drop one? 2) Should a tools run or a skip count toward real progress (Scrap, unlocks, cleared marks)? Today nothing is banked. 3) Show a marker on the main menu while the tools setting is on? 4) Should there be an option to play your own Armory with the skips instead of the lab Armory? 5) Offer the lab’s Skip to boss in the campaign too (boss rounds cannot be skipped today)?',
-    options: ['Keep both skips and everything as built (nothing banked)', 'Keep both, and add a main-menu marker and an own-Armory option', 'Something else (note: for example drop Skip map, or bank progress)'],
   },
   {
     id: 'r23-spotter-pad',
@@ -328,24 +315,16 @@ export const NEEDS = [
     title: 'Play the rebuilt maps: Tide, Sowers, Lantern, Blackout, Dreadnought, Citadel, Coves, Delta (Test Lab → Ready to test)',
     text: 'Each Ready card says what changed and what to look for. Tide: does the whole sea move, and do ships get stuck at low water? Sowers: does the ship pause by itself before a mine? Lantern and Blackout: is it dark all the time, and does the new lamp read? Dreadnought: do the turrets read as the artillery? Citadel: is 70 shots too grindy? Coves: do the three boats read apart? Delta: is the long river fun, or just long? Watch mode works for all of them; your pause notes count.',
   },
-  {
-    id: 'r18-sizing',
-    kind: 'item',
-    title: 'Check the first-load screen size on your iPhone',
-    text: 'I could not make the “rotate my screen” bug happen here, so the fix is a hardening: a third size check and measuring for 6 s after launch. Open the game from a fresh load in landscape (and from portrait, then turn). Does it fit the first time?',
-  },
 
-  {
-    id: 'r17-lab-tools',
-    kind: 'item',
-    title: 'Check the cleaned-up Test Lab and its Tools panel',
-    text: 'Only Ready to test and the maps by chapter are left on the hub; Tools (top right) holds the Armory, Call-outs and the logs. Anything from the old testing section you miss? Is there a setting you want in Tools?',
-  },
 ];
 
 // ---- Answered after round 1 (out of NEEDS; the marks are in
 // review-2026-11-17-r2.json). The archive shows each with the player's call.
 export const ANSWERED = [
+  { id: 'r24-wave8', kind: 'question', choice: 0, note: '', at: '2026-12-02', title: 'The Strait’s wave 8 is a spike: smooth it?', text: '' },
+  { id: 'r23-skip-questions', kind: 'question', choice: 0, note: '', at: '2026-12-02', title: 'Skips and the tools setting: five small calls (keep both skips, nothing banked, as built)', text: '' },
+  { id: 'r18-sizing', kind: 'item', verdict: 'approve', note: '', at: '2026-12-02', title: 'Check the first-load screen size on your iPhone', text: '' },
+  { id: 'r17-lab-tools', kind: 'item', verdict: 'approve', note: '', at: '2026-12-02', title: 'Check the cleaned-up Test Lab and its Tools panel', text: '' },
   { id: 'r20-delta-boss', kind: 'question', choice: 0, note: 'A bridge, but not only the Lance: “What if a player goes in without one? Should be any [weapon].” Building (log v77): any weapon can cut it, the Lance cuts best.', at: '2026-11-29', title: 'The Delta boss: which weapon should it showcase?', text: '' },
   { id: 'r19-saltgate-band', kind: 'question', choice: 1, note: 'Raise the boss a little. Building (log v78).', at: '2026-11-29', title: 'Saltgate boss is easier now, so the map is too easy for the bot. Which way?', text: '' },
   { id: 'r19-rollout-chapter', kind: 'question', choice: 0, note: 'Chapter 1 first, one chapter at a time, plus: play the campaign with the Test Lab tools as a setting, and a level skip that goes straight to the next draft screen. Building (log v79).', at: '2026-11-29', title: 'Rollout: start with chapter 1, then in order?', text: '' },

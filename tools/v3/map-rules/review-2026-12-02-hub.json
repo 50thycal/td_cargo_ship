@@ -1,0 +1,10 @@
+{
+  "source": "https://claude.ai/artifact/LeZK1fL9QFusN5qQNAoAmb",
+  "collections": ["answers", "reviews"],
+  "marks": {
+    "r23-skip-questions": { "collection": "answers", "at": "2026-12-02T09:09:11.704Z", "choice": 0, "note": "" },
+    "r24-wave8": { "collection": "answers", "at": "2026-12-02T09:08:03.902Z", "choice": 0, "note": "" },
+    "r17-lab-tools": { "collection": "reviews", "at": "2026-12-02T09:10:14.173Z", "verdict": "approve", "note": "" },
+    "r18-sizing": { "collection": "reviews", "at": "2026-12-02T09:10:02.621Z", "verdict": "approve", "note": "" }
+  }
+}
