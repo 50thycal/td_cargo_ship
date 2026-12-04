@@ -10,8 +10,8 @@ const DT = 1 / 60;
 
 /** A strait game with `n` still guided missiles (2 hp) in a row away from the
  *  carrier, `gap` px apart on the line from it, and one shell on the first. */
-function lined(pierce: number, n: number, gap: number, side = 0): { g: Game; ths: Threat[] } {
-  const g = createGame('strait', 1, 1, undefined, pierce ? { pierce } : {});
+function lined(pierce: number, n: number, gap: number, side = 0, heavy = 0): { g: Game; ths: Threat[] } {
+  const g = createGame('strait', 1, 1, undefined, { ...(pierce ? { pierce } : {}), ...(heavy ? { heavy } : {}) });
   g.threats.length = 0;
   const c = g.map.carrier;
   const ths: Threat[] = [];
@@ -20,7 +20,7 @@ function lined(pierce: number, n: number, gap: number, side = 0): { g: Game; ths
     th.speed = 0;
     th.x = c.x + (k ? side : 0);
     th.y = c.y - 300 - k * gap;
-    th.hp = 2;
+    th.hp = heavy ? 8 : 2;
     ths.push(th);
   }
   g.interceptors.push({ id: g.nextId++, x: c.x, y: c.y - 6, target: ths[0].id, tx: ths[0].x, ty: ths[0].y, life: 0, src: 'gun', tap: true });
@@ -33,6 +33,17 @@ function fly(g: Game, seconds = 3): void {
     step(g, DT);
   }
 }
+
+describe('Armor Piercing with Heavy Shells (log v88)', () => {
+  it('the first target takes the Heavy damage, and each pierced leg that damage times the pierce share', () => {
+    const full = lined(5, 4, 80, 0, 3);
+    fly(full.g);
+    expect(full.ths.map((t) => t.hp)).toEqual([5, 5, 5, 5]);
+    const half = lined(1, 3, 80, 0, 3);
+    fly(half.g);
+    expect(half.ths.map((t) => t.hp)).toEqual([5, 6.5, 8]);
+  });
+});
 
 describe('Armor Piercing', () => {
   it('without the card a shell stops at the first threat', () => {
@@ -69,8 +80,9 @@ describe('Armor Piercing', () => {
   });
 
   it('is a replayable version, and a save with no pierce key reads level 0', () => {
-    expect(LOG_VERSION).toBe(87);
+    expect(LOG_VERSION).toBe(88);
     expect(LOG_REPLAYS).toContain(86);
+    expect(LOG_REPLAYS).toContain(87);
     expect(loadProgress().armory.pierce ?? 0).toBe(0);
   });
 });
