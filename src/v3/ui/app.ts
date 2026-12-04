@@ -486,6 +486,9 @@ export class App {
   private settleUntil = 0;
   private acc = 0;
   private last = 0;
+  // Test hook (__v3.clock): the frame loop waits for tick() calls, so a browser
+  // test steps the game and its call-outs by exact amounts, not by wall time.
+  private manualClock = false;
   private lastPhase: Phase | null = null;
   private ripples: Ripple[] = [];
   private shake = 0;
@@ -990,6 +993,16 @@ export class App {
       // audit reads the corner as it was before log v76 with it off).
       dodge: (on: boolean) => {
         this.dodging = on;
+      },
+      // Hand the frame loop to the test: on, it runs only as tick(ms) is
+      // called (one frame of that many real milliseconds, as a 60 Hz device would
+      // see in total), so what a run does no longer depends on the machine's timing.
+      clock: (on: boolean) => {
+        this.manualClock = on;
+        this.last = 0;
+      },
+      tick: (ms: number) => {
+        this.tickFrame((this.last || 0) + ms);
       },
       // Run the sim on by `seconds` at once, no inputs (screenshots of a
       // special event in progress).
@@ -1876,6 +1889,11 @@ export class App {
   // Loop
 
   private frame(now: number): void {
+    if (!this.manualClock) this.tickFrame(now);
+    requestAnimationFrame((t) => this.frame(t));
+  }
+
+  private tickFrame(now: number): void {
     const raw = now - (this.last || now);
     const real = Math.min(0.1, raw / 1000);
     this.last = now;
@@ -1938,7 +1956,6 @@ export class App {
     this.renderFocus(g);
     this.syncSound(g);
     this.draw();
-    requestAnimationFrame((t) => this.frame(t));
   }
 
   /** Play the cues the sim has asked for since the last drain. `fromStep`:

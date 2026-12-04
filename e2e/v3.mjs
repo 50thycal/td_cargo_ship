@@ -327,7 +327,7 @@ try {
     const log = window.__v3.log();
     return { v: log.v, acts: log.commands.filter((c) => c[1] === 'a').length, game: log.game, armory: log.armory };
   });
-  check(logged.v === 84 && logged.acts === 0 && logged.game === 'v3' && logged.armory.warhead === 2 && logged.armory.pointdef === 1 && logged.armory.magazine === 2, `log v${logged.v}: taps only, the armory recorded`);
+  check(logged.v === 85 && logged.acts === 0 && logged.game === 'v3' && logged.armory.warhead === 2 && logged.armory.pointdef === 1 && logged.armory.magazine === 2, `log v${logged.v}: taps only, the armory recorded`);
 
   // ---- Defend to the draft ----
   await equip(page, []);
@@ -622,8 +622,20 @@ try {
     await tp.reload({ waitUntil: 'networkidle' });
     // Twenty maps sit in four chapter tabs of five on the menu.
     await tp.locator(`[data-chapter="${Math.floor(ORDER.indexOf(map) / 5) + 1}"]`).tap();
+    await tp.evaluate(() => window.__v3.clock(true));
+    // CSS transitions run on the wall clock (the stack's slide to a new stand,
+    // a card's fade in): off, so a sample sees where the game put things.
+    await tp.addStyleTag({ content: '.v2-alerts, .v2-alert { transition: none !important; animation: none !important; }' });
     await tp.locator(`[data-map="${map}"]`).tap();
     await tp.waitForSelector('.playing');
+    await tp.evaluate(() => {
+      for (let f = 0; f < 30; f++) window.__v3.tick(1000 / 60);
+    });
+    // Wall-clock frames made this sweep flaky (the bot's run, and which call-outs
+    // stand over a launcher at a sample, shifted with the machine's frame
+    // timing: delta 667×375 failed in about one run in four, before and after
+    // the Flak nerf). The test now drives the frame loop: 7 frames of 1/60 s a
+    // sample, the same ground every run.
     let most = 0;
     let samples = 0;
     let hiddenSamples = 0;
@@ -683,7 +695,10 @@ try {
       for (const b of bad) fail(`${map} ${w}×${h}: ${b}`);
       if (bad.length) break;
       if (r.hidden || (r.onCarrier && r.moved)) hiddenSamples++;
-      await tp.waitForTimeout(120);
+      await tp.evaluate(() => {
+        for (let f = 0; f < 7; f++) window.__v3.tick(1000 / 60);
+      });
+      await tp.waitForTimeout(20);
     }
     // Log v76: a card is not left over a launcher (a few frames while the stack
     // moves off one that has just come under it are allowed).
@@ -1364,7 +1379,7 @@ try {
       const e = p.results.diveBomber?.at(-1);
       return { verdict: e?.verdict, note: e?.note, round: e?.round, rev: e?.rev, logVerdict: log?.labResult?.verdict, logRound: log?.labResult?.round, v: log?.v, old: !!document.querySelector('[data-card="diveBomber"]') };
     });
-    check(saved.verdict === 'keep' && saved.note === 'reads fine' && saved.round === 13 && saved.rev === 5 && saved.logVerdict === 'keep' && saved.logRound === 13 && saved.v === 84 && !saved.old, `the verdict is kept on the device, with its round and the card's version, and rides in the test's log; back on the hub, which lists no old card (${JSON.stringify(saved)})`);
+    check(saved.verdict === 'keep' && saved.note === 'reads fine' && saved.round === 13 && saved.rev === 5 && saved.logVerdict === 'keep' && saved.logRound === 13 && saved.v === 85 && !saved.old, `the verdict is kept on the device, with its round and the card's version, and rides in the test's log; back on the hub, which lists no old card (${JSON.stringify(saved)})`);
     // An event card starts straight into its event on its own map, its card
     // shown; Run it again (in place of Bring one) starts it over.
     await tp.goto(`${BASE_URL}/v3.html?lab=ev-drone-storm`, { waitUntil: 'networkidle' });

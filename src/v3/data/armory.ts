@@ -100,6 +100,9 @@ const MOTOR = [1, 1.2, 1.4, 1.6, 1.8, 2];
  *  at −40% is still short of round 6's mash line (11 rounds at −55%). */
 const MAGAZINE = [0, 1, 2, 3, 4, 5];
 const CONTACT = [0, 5, 10, 14, 17, 20];
+/** Proximity Fuse (log v85): how close a shell in flight passes a threat to pop
+ *  on it, px. Its own target it bursts on at 14 + CONTACT. */
+const SNAP = [0, 24, 34, 42, 48, 54];
 // The Hull and Supply numbers were tuned on the average bot, each upgrade
 // alone (round 7). Carrier hull alone changed nothing (runs are lost to
 // sunk ships, not to the carrier), and nor did patching one hull every
@@ -227,12 +230,12 @@ export const ARMORY: Record<ArmoryId, ArmoryDef> = {
     id: 'fuse',
     bay: 'gun',
     name: 'Proximity Fuse',
-    blurb: 'Interceptors burst from farther away',
+    blurb: 'Shells pop on threats they pass',
     max: ARMORY_MAX,
     // As a share of the plain fuse, like its neighbours' "140% blast" (it
     // used to say "19 px fuse": a developer's unit, playthrough round).
-    show: (l) => `${Math.round((100 * (INTERCEPTOR.contact + CONTACT[l])) / INTERCEPTOR.contact)}% burst range${l >= ARMORY_MAX ? ', 2 damage' : ''}`,
-    detail: (l) => (l >= ARMORY_MAX ? 'Each interceptor hit does 2 damage instead of 1.' : ''),
+    show: (l) => `Pops what it passes, ${Math.round((100 * SNAP[l]) / INTERCEPTOR.contact)}% range${l >= ARMORY_MAX ? ', 2 damage' : ''}`,
+    detail: (l) => (l ? 'A shell bursts on any threat it passes close by, then flies on to its target.' + (l >= ARMORY_MAX ? ' Each interceptor hit does 2 damage instead of 1.' : '') : ''),
   },
   plating: {
     id: 'plating',
@@ -361,6 +364,9 @@ export interface ArmoryStats {
   reload: number;
   blast: number;
   contact: number;
+  /** Proximity Fuse: a shell in flight pops on any other threat it passes
+   *  this close (0: none). Log v85. */
+  snap: number;
   hitDamage: number;
   holdRepeat: number;
   /** Hits a ship and the carrier take (fixed; kept here so one place says it). */
@@ -417,6 +423,7 @@ export function armoryStats(a: ArmoryLevels = {}): ArmoryStats {
     reload: INTERCEPTOR.reload * RELOAD[lv('reload')],
     blast: INTERCEPTOR.blast * WARHEAD[lv('warhead')],
     contact: INTERCEPTOR.contact + CONTACT[lv('fuse')],
+    snap: SNAP[lv('fuse')],
     hitDamage: lv('fuse') >= ARMORY_MAX ? 2 : 1,
     holdRepeat: HOLD_REPEAT,
     shipHp: SHIP.hp,
