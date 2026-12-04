@@ -110,7 +110,9 @@ import {
   waveRateRow,
 } from './notes';
 import { waveScores } from '../data/scorecard';
-import { downloadLog, downloadTelemetry, flushUnsent, localLogs, logChannel, storeLog, type Channel, type UploadState } from '../platform/playlogStore';
+import { downloadLog, downloadTelemetry, flushUnsent, localLogs, logChannel, storeLog, uploadJournalSoon, type Channel, type UploadState } from '../platform/playlogStore';
+import { heldLevels, journalAdd } from '../platform/journal';
+import { CAMPAIGN_LABEL } from '../data/campaign';
 import { reconcile, sidecarDigest, type TelemetrySidecar } from '../sim/telemetry';
 import type { MapLabMemory } from './mapLab';
 import { COMMANDS, CONVOY, type CommandId, type ConvoySetup } from '../data/convoy';
@@ -601,8 +603,28 @@ export class App {
    *  replaying a slice a frame under the Restoring overlay. */
   private restoring: { save: RunSave<RunUI>; rest: Restorer; since: number; bar: HTMLElement; count: HTMLElement } | null = null;
 
+  /** The campaign run in play, as far as the journal has it (no run_ended yet). */
+  private journalRun: string | null = null;
+  /** The briefing is being shown again on the way back from the Armory. */
+  private fromArmory = false;
+
+  /** Tell the journal (platform/journal.ts) something happened outside a run,
+   *  and send it on soon, unless a run is being played (its log carries it). */
+  private journal(input: Parameters<typeof journalAdd>[0]): void {
+    journalAdd(input);
+    if (input.kind !== 'run_started' && input.kind !== 'run_ended') {
+      uploadJournalSoon(() => ({ build: __BUILD__, device: this.deviceInfo() }), () => !!this.rec && this.journalRun !== null);
+    }
+  }
+
   private endRun(end: 'won' | 'lost' | 'quit'): PlayLog | null {
     if (!this.rec) return null;
+    // A campaign run left without a result screen: the journal still closes it.
+    if (end === 'quit' && this.journalRun === this.rec.log.id) {
+      const g = this.rec.game;
+      this.journalRun = null;
+      this.journal({ kind: 'run_ended', runId: this.rec.log.id, map: g.map.id, result: 'quit', wave: g.wave, cards: [], firstClear: false, scrapEarned: null, scrapAfter: this.progress.scrap });
+    }
     const log = this.rec.finish(end);
     const g = this.rec.game;
     if (g.tel) {
@@ -2896,7 +2918,12 @@ export class App {
     const title = el('div', 'v3-title');
     title.innerHTML = MARK_SVG;
     const words = el('div', 'v3-title-words');
-    words.append(el('h1', '', 'STRAITWATCH'), el('span', 'v3-title-sub', 'Convoy defence · combat information centre'));
+    const sub = el('span', 'v3-title-sub', 'Convoy defence · combat information centre');
+    const tag = el('i', 'v3-campaign-tag', CAMPAIGN_LABEL);
+    tag.dataset.campaign = CAMPAIGN_LABEL;
+    tag.setAttribute('aria-label', `Campaign playthrough ${CAMPAIGN_LABEL}`);
+    sub.append(tag);
+    words.append(el('h1', '', 'STRAITWATCH'), sub);
     title.append(words);
     const maps = el('div', 'v3-menu-maps');
     // The locked-map line shows just above the tabs, under the title, where
@@ -2919,10 +2946,11 @@ export class App {
    *  button, greyed with what is missing) and equips it, ONE card a bay.
    *  Menus round: each fact once (the bay is the tab, not a label on every
    *  card; a card not found is greyed with a lock, not told three times). */
-  private showArmory(back: () => void = () => this.showMenu()): void {
+  private showArmory(back: () => void = () => this.showMenu(), reopen = false): void {
     const p = this.progress;
+    if (!reopen) this.journal({ kind: 'armory_opened', scrap: p.scrap, cards: p.cards, held: heldLevels(p.armory) });
     const bay = this.armoryBay;
-    const again = () => this.showArmory(back);
+    const again = () => this.showArmory(back, true);
     const tabs = el('div', 'v3-bay-tabs');
     tabs.setAttribute('role', 'tablist');
     for (const b of BAY_ORDER) {
@@ -3101,9 +3129,11 @@ export class App {
       // One tap, one level: lock both keys before anything else runs.
       confirm.disabled = true;
       cancel.disabled = true;
+      const was = armoryLevel(p.armory, id);
       const ok = levelUp(p, id);
       close(false);
       if (!ok) return;
+      this.journal({ kind: 'level_up', card: id, from: was, to: armoryLevel(p.armory, id), cost, scrapAfter: p.scrap });
       this.audio.ui(armoryLevel(p.armory, id) >= def.max ? 'card.max' : 'card.won');
       haptic('success');
       again();
@@ -3705,6 +3735,10 @@ export class App {
    *  there is no loadout to change. Watch mode and the dev gun override
    *  skip it. */
   private prepare(id: MapId, brief = true): void {
+    // The map the player picked from the menu (not Try again, not the way
+    // back from the Armory, not a developer's or a tool's run).
+    if (brief && !this.dev && !this.fromArmory) this.journal({ kind: 'map_chosen', map: id });
+    this.fromArmory = false;
     this.menuChapter = chapterOf(id);
     this.leaveRun();
     this.setBackdrop(id);
@@ -3743,7 +3777,7 @@ export class App {
     const kitHead = el('div', 'v3-kit-head');
     kitHead.append(el('span', 'v3-eyebrow', 'Loadout'));
     if (bays.length) {
-      const toArmory = button('', 'v3-text-btn', () => this.showArmory(() => this.prepare(id, brief)));
+      const toArmory = button('', 'v3-text-btn', () => this.showArmory(() => { this.fromArmory = true; this.prepare(id, brief); }));
       toArmory.innerHTML = `<span>Armory</span>${chromeSvg('arrow', 14)}`;
       kitHead.append(toArmory);
     }
@@ -4324,6 +4358,14 @@ export class App {
       device: this.deviceInfo(),
     });
     this.lastTel = null;
+    // The campaign journal: a real campaign run (not Free Play, the Test Lab,
+    // a retry or a developer run) opens an entry with the Armory it took and
+    // the scrap banked.
+    this.journalRun = null;
+    if (!free && !lab && !jump && !this.dev && !toolsRun) {
+      this.journalRun = this.rec.log.id;
+      this.journal({ kind: 'run_started', runId: this.rec.log.id, map: id, armory: heldLevels(this.game.armory), held: heldLevels(this.progress.armory), scrap: this.progress.scrap });
+    }
     // A skip is not a whole run: no Map & Convoy Lab telemetry for it.
     if (!jump && this.telWanted(!!lab)) {
       this.rec.telemetry(lab ? 'lab' : watch ? 'watch' : free ? 'freePlay' : 'campaign', watch ? botId : 'human', {
@@ -4980,6 +5022,20 @@ export class App {
     const paid = this.banked.has(g);
     const res = this.dev || free || this.tools ? null : recordResult(this.progress, g.map.id, { score: g.score, wave: g.wave, cleared: g.cleared, wavesCleared, ...tally, paid, salvage: armoryLevel(g.armory, 'salvage') });
     if (res) this.banked.add(g);
+    if (res && this.rec) {
+      this.journalRun = null;
+      this.journal({
+        kind: 'run_ended',
+        runId: this.rec.log.id,
+        map: g.map.id,
+        result: won ? 'won' : 'lost',
+        wave: g.wave,
+        cards: res.cards.map((c) => ({ id: c.id, dup: c.dup, scrap: c.dup ? SCRAP.duplicate : 0 })),
+        firstClear: res.firstClear,
+        scrapEarned: { ...res.scrap },
+        scrapAfter: this.progress.scrap,
+      });
+    }
     if (res) {
       submitBest(g.map.id, g.score);
       for (const a of earned(this.progress, g.endless ? g.wave : 0)) unlock(a);
