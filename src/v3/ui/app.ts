@@ -33,7 +33,8 @@ import {
   type CardId,
 } from '../data/abilities';
 import { ARMORY, ARMORY_MAX, ownedFindText, ARMORY_ORDER, BAY_ORDER, BAYS, CARD_DROPS, SCRAP, armoryLevel, bayItems, levelCost, scrapFor, scrapTally, type ArmoryId, type ArmoryLevels, type BayId, type CardFind, type ScrapEarned } from '../data/armory';
-import { equipArmory, isUnlocked, levelUp, loadProgress, recordResult, runLoadout, unlockNext, type Progress } from '../platform/save';
+import { REBASE_NOTICE } from '../platform/economy';
+import { equipArmory, isUnlocked, levelUp, loadProgress, recordResult, runLoadout, saveProgress, unlockNext, type Progress } from '../platform/save';
 import { campaignToolsOn, setCampaignTools } from '../platform/campaignTools';
 import {
   applyFreePlay,
@@ -2845,6 +2846,15 @@ export class App {
     }
     const toast = el('div', 'v3-menu-toast');
     toast.setAttribute('role', 'status');
+    // The one-time Armory rebase says so once, in the menu's own toast.
+    if (p.economyNotice) {
+      p.economyNotice = false;
+      saveProgress(p);
+      toast.textContent = REBASE_NOTICE;
+      toast.classList.add('show', 'long');
+      toast.dataset.economyRebased = '1';
+      uploadJournalSoon(() => ({ build: __BUILD__, device: this.deviceInfo() }), () => !!this.rec && this.journalRun !== null);
+    }
     const shown = MAP_ORDER.map((id, i) => ({ id, i })).filter(({ id }) => chapterOf(id) === this.menuChapter);
     const cards = shown.map(({ id, i }, k) => {
       const m = MAPS[id];

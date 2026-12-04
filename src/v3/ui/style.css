@@ -3207,6 +3207,18 @@ body {
   animation: v3-toast 2.2s ease both;
 }
 
+/* The one-time Armory rebase line: longer, so it can be read. */
+.v3-menu-toast.long {
+  white-space: normal;
+  width: max-content;
+  max-width: 90vw;
+  text-align: center;
+}
+
+.v3-menu-toast.show.long {
+  animation-duration: 7s;
+}
+
 @keyframes v3-toast {
   10%,
   80% {
