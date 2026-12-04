@@ -14,7 +14,7 @@ describe('Armory economy: the projection', () => {
     expect(LEVEL_COST.slice(1).reduce((a, b) => a + b, 0)).toBe(7000);
   });
 
-  it('one card is not maxed in chapter 1, the second is about halfway at the end of chapter 2, and not all 15 are held until well into chapter 3', () => {
+  it('one card is not maxed in chapter 1, the second is about halfway at the end of chapter 2, and not all of the cards are held until well into chapter 3', () => {
     expect(at(5).top).toBeLessThan(5); // end of chapter 1
     expect(at(10).top).toBeGreaterThanOrEqual(4.9); // end of chapter 2
     expect(at(10).second).toBeGreaterThan(2.5); // a few others about halfway

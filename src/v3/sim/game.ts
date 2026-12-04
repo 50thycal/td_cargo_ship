@@ -7333,7 +7333,9 @@ function updateInterceptors(g: Game, dt: number): void {
       const bx = th ? th.x : it.tx;
       const by = th ? th.y : it.ty;
       const radius = it.blast ?? g.stats.blast;
-      addFx(g, 'burst', bx, by, { life: 0.35, r: radius });
+      // Heavy Shells (log v88): a heavy burst carries the shell's size, so
+      // the renderer draws it thicker (and the app gives it a little shake).
+      addFx(g, 'burst', bx, by, { life: 0.35, r: radius, ...(it.src === 'gun' && g.stats.shell > 1 ? { size: g.stats.shell } : {}) });
       // The burst pops on its own only when it kills nothing: a kill's
       // explosion covers it (two sounds for one flash muddied the mix).
       if (!th || th.hp - (it.dmg ?? g.stats.hitDamage) > 1e-6) cue(g, 'gun.burst', bx, by, it.src === 'seeker' ? { gain: 0.6 } : undefined);

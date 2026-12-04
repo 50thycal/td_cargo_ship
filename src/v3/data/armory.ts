@@ -37,6 +37,7 @@ export type ArmoryId =
   | 'motor'
   | 'magazine'
   | 'fuse'
+  | 'heavy'
   | 'plating'
   | 'pointdef'
   | 'repair'
@@ -103,6 +104,17 @@ const CONTACT = [0, 5, 10, 14, 17, 20];
 /** Proximity Fuse (log v85): how close a shell in flight passes a threat to pop
  *  on it, px. Its own target it bursts on at 14 + CONTACT. */
 const SNAP = [0, 24, 34, 42, 48, 54];
+/** Heavy Shells (log v88; the player: "a heavier hitting round... it looks
+ *  larger... 2 damage and then 3... it starts with your round slowing down,
+ *  and then other levels could be increasing the speed of the round to be
+ *  more normal"). A main-gun shell that hits harder and flies slower, the
+ *  slowness easing off a level at a time. Hits for, flight speed (× the
+ *  plain gun's; Fast Motors multiplies on top), how big it is drawn (×),
+ *  and how much wider its burst radius is, px. */
+const HEAVY_DMG = [1, 2, 3, 3, 4, 5];
+const HEAVY_SPEED = [1, 0.75, 0.82, 0.9, 0.96, 1];
+const HEAVY_SIZE = [1, 2.4, 2.55, 2.7, 2.85, 3];
+const HEAVY_CONTACT = [0, 4, 5, 6, 7, 8];
 // The Hull and Supply numbers were tuned on the average bot, each upgrade
 // alone (round 7). Carrier hull alone changed nothing (runs are lost to
 // sunk ships, not to the carrier), and nor did patching one hull every
@@ -237,6 +249,18 @@ export const ARMORY: Record<ArmoryId, ArmoryDef> = {
     show: (l) => `Pops what it passes, ${Math.round((100 * SNAP[l]) / INTERCEPTOR.contact)}% range${l >= ARMORY_MAX ? ', 2 damage' : ''}`,
     detail: (l) => (l ? 'A shell bursts on any threat it passes close by, then flies on to its target.' + (l >= ARMORY_MAX ? ' Each interceptor hit does 2 damage instead of 1.' : '') : ''),
   },
+  heavy: {
+    id: 'heavy',
+    bay: 'gun',
+    name: 'Heavy Shells',
+    blurb: 'Bigger shells that hit harder',
+    max: ARMORY_MAX,
+    show: (l) => `Hits for ${HEAVY_DMG[l]}, ${HEAVY_SPEED[l] >= 1 ? 'normal flight speed' : `${pct(HEAVY_SPEED[l])} flight speed`}`,
+    detail: (l) =>
+      l
+        ? `Each shell hits for ${HEAVY_DMG[l]} instead of 1, which matters against tough targets: most drones and missiles still fall to one.` + (HEAVY_SPEED[l] < 1 ? ' Heavy shells fly slower.' : '')
+        : '',
+  },
   plating: {
     id: 'plating',
     bay: 'hull',
@@ -343,8 +367,10 @@ export const ARMORY: Record<ArmoryId, ArmoryDef> = {
   },
 };
 
-/** In bay order: Gun (4), Hull (5), Supply (6). */
-export const ARMORY_ORDER: ArmoryId[] = ['reload', 'warhead', 'motor', 'fuse', 'plating', 'pointdef', 'repair', 'boilers', 'lifeboats', 'magazine', 'longload', 'drops', 'stockpile', 'quartermaster', 'salvage'];
+/** Gun (4, then Heavy Shells, log v88), Hull (5), Supply (6). Heavy Shells
+ *  stands last so a card pick that reads this list (a seeded find) keeps
+ *  every card before it where it was. */
+export const ARMORY_ORDER: ArmoryId[] = ['reload', 'warhead', 'motor', 'fuse', 'plating', 'pointdef', 'repair', 'boilers', 'lifeboats', 'magazine', 'longload', 'drops', 'stockpile', 'quartermaster', 'salvage', 'heavy'];
 
 /** The upgrades in one bay, in order. */
 export function bayItems(bay: BayId): ArmoryId[] {
@@ -368,6 +394,8 @@ export interface ArmoryStats {
    *  this close (0: none). Log v85. */
   snap: number;
   hitDamage: number;
+  /** Heavy Shells: how big a main-gun shell is drawn (×; render only). */
+  shell: number;
   holdRepeat: number;
   /** Hits a ship and the carrier take (fixed; kept here so one place says it). */
   shipHp: number;
@@ -418,13 +446,14 @@ export function armoryLevel(a: ArmoryLevels, id: ArmoryId): number {
 export function armoryStats(a: ArmoryLevels = {}): ArmoryStats {
   const lv = (id: ArmoryId) => armoryLevel(a, id);
   return {
-    interceptorSpeed: INTERCEPTOR.speed * MOTOR[lv('motor')],
+    interceptorSpeed: INTERCEPTOR.speed * MOTOR[lv('motor')] * HEAVY_SPEED[lv('heavy')],
     rack: INTERCEPTOR.rack + MAGAZINE[lv('magazine')],
     reload: INTERCEPTOR.reload * RELOAD[lv('reload')],
     blast: INTERCEPTOR.blast * WARHEAD[lv('warhead')],
-    contact: INTERCEPTOR.contact + CONTACT[lv('fuse')],
+    contact: INTERCEPTOR.contact + CONTACT[lv('fuse')] + HEAVY_CONTACT[lv('heavy')],
     snap: SNAP[lv('fuse')],
-    hitDamage: lv('fuse') >= ARMORY_MAX ? 2 : 1,
+    hitDamage: Math.max(lv('fuse') >= ARMORY_MAX ? 2 : 1, HEAVY_DMG[lv('heavy')]),
+    shell: HEAVY_SIZE[lv('heavy')],
     holdRepeat: HOLD_REPEAT,
     shipHp: SHIP.hp,
     carrierHp: CARRIER.hp,

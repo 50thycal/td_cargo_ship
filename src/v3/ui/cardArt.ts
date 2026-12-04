@@ -379,6 +379,11 @@ const ARMORY_SCENES: Record<ArmoryId, Scene> = {
   fuse: (c) =>
     threat(78, 30, 200, 1.4) + `<circle cx="62" cy="34" r="17" fill="none" stroke="${c}" stroke-width="1.6" stroke-dasharray="3 2"/>` +
     burst(62, 34, 9, c) + interceptor(36, 58, -40, 1.1) + `<text x="90" y="62" font-size="11" font-weight="800" fill="${INK}" font-family="system-ui">×2</text>`,
+  // A big dark shell, slow trail behind it, hitting a heavy missile.
+  heavy: (c) =>
+    `<path d="M10 38 H48" stroke="${c}" stroke-width="7" stroke-linecap="round" opacity="0.35"/>` +
+    `<circle cx="58" cy="38" r="12" fill="${c}"/><circle cx="58" cy="38" r="9.5" fill="#0b1a26"/><circle cx="55" cy="36" r="4" fill="${c}"/>` +
+    threat(98, 30, 180, 1.2) + `<text x="92" y="58" font-size="12" font-weight="800" fill="${INK}" font-family="system-ui">×5</text>`,
   // A ship with plating; a missile glancing off it in sparks.
   plating: (c) =>
     sea(62) + ship(56, 56, 1.8) +

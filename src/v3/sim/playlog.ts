@@ -793,8 +793,18 @@ import type { EncounterSetup } from '../data/encounters';
  *      a torpedo sub (chapter 2 on, the Test Lab's cards and Free Play), no
  *      longer replays to the same game; every other log of 81-85 (the five
  *      chapter-1 maps that the campaign plays, with no Carpet Strike fired)
- *      replays unchanged, so 81-85 stay in LOG_REPLAYS beside 86. */
-export const LOG_VERSION = 86;
+ *      replays unchanged, so 81-85 stay in LOG_REPLAYS beside 86.
+ *  88: Heavy Shells (the player: "a heavier hitting round... it looks
+ *      larger... 2 damage and then 3... slowing down, then the speed back
+ *      to normal"), a new Gun card, id `heavy` (armory.ts HEAVY_*). A
+ *      main-gun shell hits for 2 / 3 / 3 / 4 / 5 (level 1-5), flies at
+ *      75 / 82 / 90 / 96 / 100% of the plain speed (Fast Motors multiplies
+ *      on top; the shot's lead already reads the shell's own speed), bursts
+ *      4 to 8 px further out, and is drawn 2.4 to 3 times as big with a
+ *      thicker burst flash and a little screen shake (render only). No log
+ *      has Heavy Shells, so 81-86 all replay unchanged and stay in
+ *      LOG_REPLAYS (87, Armor Piercing, is another branch's). */
+export const LOG_VERSION = 88;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -805,8 +815,9 @@ export const LOG_VERSION = 86;
  *  fires Flak differs from 84 (its cloud ticks half as often), and a log
  *  whose Armory has Proximity Fuse differs from 85. 86 (Napalm hits the
  *  ground only; torpedoes hit the carrier): a log that fired Napalm or met
- *  a torpedo sub differs, the rest of 81-85 does not. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86];
+ *  a torpedo sub differs, the rest of 81-85 does not. 88 (Heavy Shells, a new
+ *  card no earlier log holds): 81-86 replay unchanged. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 88];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

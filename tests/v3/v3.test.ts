@@ -116,9 +116,9 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
     expect(s.glance).toBe(0);
   });
 
-  it('three bays (the overhaul, and the four new upgrades): Gun 4, Hull 5, Supply 6, Deep Magazine in Supply', () => {
+  it('three bays (the overhaul, and the four new upgrades): Gun 5, Hull 5, Supply 6, Deep Magazine in Supply', () => {
     expect(BAY_ORDER).toEqual(['gun', 'hull', 'supply']);
-    expect(GUN).toEqual(['reload', 'warhead', 'motor', 'fuse']);
+    expect(GUN).toEqual(['reload', 'warhead', 'motor', 'fuse', 'heavy']);
     expect(bayItems('hull')).toEqual(['plating', 'pointdef', 'repair', 'boilers', 'lifeboats']);
     expect(bayItems('supply')).toEqual(['magazine', 'longload', 'drops', 'stockpile', 'quartermaster', 'salvage']);
     expect(BAYS.supply.name).toBe('Supply');
@@ -130,7 +130,7 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
     const field = {
       reload: 'reload', warhead: 'blast', motor: 'interceptorSpeed', magazine: 'rack', fuse: 'contact',
       plating: 'glance', pointdef: 'pdRange', repair: 'repairEvery', longload: 'weaponTime', drops: 'dropShare', stockpile: 'powerShare',
-      boilers: 'convoySpeed', lifeboats: 'mendCarrier', quartermaster: 'rerolls', salvage: 'salvage',
+      boilers: 'convoySpeed', lifeboats: 'mendCarrier', quartermaster: 'rerolls', salvage: 'salvage', heavy: 'hitDamage',
     } as const;
     const fields = Object.values(field);
     for (const id of ARMORY_ORDER) {
@@ -144,7 +144,7 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
         prev = v;
         // Deck Guns also set their gap, Long Loads the rack refill.
         // (Lifeboats and Quartermaster, reworked in log 44, set several.)
-        const also: Partial<Record<string, string[]>> = { pointdef: ['pdGap'], drops: ['dropPity'], stockpile: ['powerTime'], longload: ['refill'], boilers: ['steamTime'], quartermaster: ['draftCards', 'goldBombs', 'freeLevels'], lifeboats: ['mendShips', 'lifeCard', 'startLives'] };
+        const also: Partial<Record<string, string[]>> = { heavy: ['interceptorSpeed', 'contact'], fuse: ['hitDamage'], pointdef: ['pdGap'], drops: ['dropPity'], stockpile: ['powerTime'], longload: ['refill'], boilers: ['steamTime'], quartermaster: ['draftCards', 'goldBombs', 'freeLevels'], lifeboats: ['mendShips', 'lifeCard', 'startLives'] };
         for (const f of fields) if (f !== field[id] && !also[id]?.includes(f)) expect(s[f]).toBe(base[f]);
       }
     }

@@ -9,7 +9,7 @@ import { ARMORY, ARMORY_MAX, ARMORY_ORDER, armoryStats } from '../../src/v3/data
 
 describe('the Armory card text', () => {
   it('every blurb is one short, plain statement (no level maths, no digits)', () => {
-    expect(ARMORY_ORDER).toHaveLength(15);
+    expect(ARMORY_ORDER).toHaveLength(16);
     for (const id of ARMORY_ORDER) {
       const b = ARMORY[id].blurb;
       expect(b, id).not.toMatch(/[;:\d%]/);
@@ -40,6 +40,26 @@ describe('the Armory card text', () => {
     expect(snaps[0]).toBe(0);
     for (let l = 2; l <= 5; l++) expect(snaps[l]).toBeGreaterThan(snaps[l - 1]);
     expect(ARMORY.fuse.show(3)).toMatch(/passes/);
+  });
+
+  it('Heavy Shells (log v88): more damage a level, slower at first, the speed coming back to normal, bigger shells', () => {
+    expect(ARMORY.heavy.bay).toBe('gun');
+    expect(ARMORY.heavy.blurb).toMatch(/hit harder/);
+    const st = [0, 1, 2, 3, 4, 5].map((l) => armoryStats({ heavy: l }));
+    expect(st.map((x) => x.hitDamage)).toEqual([1, 2, 3, 3, 4, 5]);
+    expect(st[0].shell).toBe(1);
+    const speed = st.map((x) => x.interceptorSpeed / armoryStats({}).interceptorSpeed);
+    expect(speed[1]).toBeLessThan(1);
+    for (let l = 2; l <= 5; l++) expect(speed[l]).toBeGreaterThan(speed[l - 1]);
+    expect(speed[5]).toBe(1);
+    for (let l = 2; l <= 5; l++) expect(st[l].shell).toBeGreaterThan(st[l - 1].shell);
+    expect(ARMORY.heavy.show(1)).toBe('Hits for 2, 75% flight speed');
+    expect(ARMORY.heavy.show(5)).toBe('Hits for 5, normal flight speed');
+    // It is about the shell: nothing about the rack or the reload moves.
+    expect(st[5].rack).toBe(armoryStats({}).rack);
+    expect(st[5].reload).toBe(armoryStats({}).reload);
+    // Fast Motors multiplies on top of the slowdown.
+    expect(armoryStats({ heavy: 1, motor: 5 }).interceptorSpeed).toBeCloseTo(armoryStats({}).interceptorSpeed * 2 * 0.75, 6);
   });
 
   it('the level-5 extras are still said on the card and in the confirm sheet', () => {
