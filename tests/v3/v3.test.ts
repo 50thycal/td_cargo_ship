@@ -89,6 +89,11 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
   const fresh = (): Progress => ({ unlocked: 1, best: {}, cards: 0, armory: {}, equipped: { gun: null, hull: null, supply: null }, cleared: [], armoryV: ARMORY_VERSION, scrap: 0, scrapEarned: 0 });
   /** A fixed card draw: always the k-th open upgrade. */
   const draw = (k: number) => (n: number) => Math.min(k, n - 1);
+  /** A pick that answers with each value in turn (clamped), then 0. */
+  const seq = (...vals: number[]) => {
+    let i = 0;
+    return (n: number) => Math.min(vals[i++] ?? 0, n - 1);
+  };
 
   it('with no levels it is exactly the base gun and the base drop rules', () => {
     const s = armoryStats({});
@@ -211,30 +216,66 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
     expect(g.ammo).toBe(INTERCEPTOR.rack + 2);
   });
 
-  it('cards are won at the end of a run: one for clearing enough waves, more for a clear and a first clear', () => {
+  it('cards are won at the end of a run: one for clearing enough waves, one more the first time a map is cleared', () => {
     expect(cardsFor({ wavesCleared: 0, cleared: false }, false)).toBe(0); // quit at once: nothing
     expect(cardsFor({ wavesCleared: CARD_DROPS.minWaves - 1, cleared: false }, false)).toBe(0);
     expect(cardsFor({ wavesCleared: CARD_DROPS.minWaves, cleared: false }, false)).toBe(1);
-    expect(cardsFor({ wavesCleared: 10, cleared: true }, false)).toBe(2);
-    expect(cardsFor({ wavesCleared: 10, cleared: true }, true)).toBe(3);
+    expect(cardsFor({ wavesCleared: 10, cleared: true }, false)).toBe(1); // a repeat clear: one card, as a loss
+    expect(cardsFor({ wavesCleared: 10, cleared: true }, true)).toBe(2); // a first clear: two
   });
 
-  it('a card found is a random upgrade: a new one joins at level 1, one already held is a duplicate (no level)', () => {
+  it('from chapter 3 a card found is a random upgrade: a new one joins at level 1, one already held is a duplicate (no level)', () => {
     const levels: Record<string, number> = {};
-    expect(findCards(levels, 1, draw(0))).toEqual([{ id: 'reload', dup: false }]);
-    expect(findCards(levels, 2, draw(0))).toEqual([{ id: 'reload', dup: true }, { id: 'reload', dup: true }]);
+    expect(findCards(levels, 1, draw(0), 3)).toEqual([{ id: 'reload', dup: false }]);
+    expect(findCards(levels, 2, draw(0), 3)).toEqual([{ id: 'reload', dup: true }, { id: 'reload', dup: true }]);
     expect(levels).toEqual({ reload: 1 });
     // A maxed card can still be found: it pays Scrap.
     levels.reload = 5;
-    expect(findCards(levels, 1, draw(0))).toEqual([{ id: 'reload', dup: true }]);
+    expect(findCards(levels, 1, draw(0), 4)).toEqual([{ id: 'reload', dup: true }]);
     expect(levels.reload).toBe(5);
     // Finds spread over the whole Armory.
     const many = {};
     let seed = 7;
     const rnd = (n: number) => ((seed = (seed * 16807) % 2147483647), seed % n);
-    findCards(many, 30, rnd);
+    findCards(many, 30, rnd, 3);
     expect(Object.keys(many).length).toBeGreaterThan(6);
     expect(Object.values(many).every((lv) => lv === 1)).toBe(true);
+  });
+
+  it('in chapters 1 and 2 a find is a NEW card only 1 time in 3; the rest pay Scrap as repeats, even with cards left to find', () => {
+    for (const ch of [1, 2]) {
+      const levels: Record<string, number> = { reload: 2, warhead: 1 };
+      // The roll (pick(3)) is 0: new, from the cards not held (the first of them).
+      const roll = (vals: number[]) => {
+        let i = 0;
+        return (k: number) => Math.min(vals[i++] ?? 0, k - 1);
+      };
+      expect(findCards(levels, 1, roll([0, 0]), ch)).toEqual([{ id: 'motor', dup: false }]);
+      expect(levels.motor).toBe(1);
+      // The roll is 1 or 2: a repeat of a card held, the level untouched.
+      expect(findCards(levels, 1, roll([1, 1]), ch)).toEqual([{ id: 'warhead', dup: true }]);
+      expect(findCards(levels, 1, roll([2, 0]), ch)).toEqual([{ id: 'reload', dup: true }]);
+      expect(levels).toEqual({ reload: 2, warhead: 1, motor: 1 });
+    }
+    // The very first card is always new (nothing to repeat).
+    const none: Record<string, number> = {};
+    expect(findCards(none, 1, draw(2), 1)).toEqual([{ id: 'motor', dup: false }]);
+    // Every card held: every find is a repeat.
+    const all: Record<string, number> = Object.fromEntries(ARMORY_ORDER.map((id) => [id, 1]));
+    expect(findCards(all, 3, draw(0), 2).every((f) => f.dup)).toBe(true);
+    // About one find in three is new while cards are missing (a seeded run).
+    let seed = 11;
+    const rnd = (n: number) => ((seed = (seed * 16807) % 2147483647), Math.floor(((seed / 2147483647) * n)));
+    let fresh = 0;
+    let n = 0;
+    for (let i = 0; i < 300; i++) {
+      const lv: Record<string, number> = { reload: 1 };
+      const f = findCards(lv, 1, rnd, 1)[0];
+      n++;
+      if (!f.dup) fresh++;
+    }
+    expect(fresh / n).toBeGreaterThan(0.25);
+    expect(fresh / n).toBeLessThan(0.42);
   });
 
   it('every finished run is recorded, and the cards it found go into the Armory, the first one in a bay equipped', () => {
@@ -244,15 +285,17 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
     const lost = recordResult(p, 'strait', { score: 900, wave: 5, cleared: false, wavesCleared: 4 }, draw(5));
     expect(lost.cards).toEqual([{ id: 'pointdef', dup: false }]);
     expect(p.equipped.hull).toBe('pointdef');
-    const won = recordResult(p, 'strait', { score: 9000, wave: 10, cleared: true, wavesCleared: 10 }, draw(0));
+    // A first clear in chapter 1: two cards. The first roll is new (a 0), the second a repeat (a 1).
+    const won = recordResult(p, 'strait', { score: 9000, wave: 10, cleared: true, wavesCleared: 10 }, seq(0, 0, 1, 0));
     expect(won.firstClear).toBe(true);
-    expect(won.cards).toEqual([{ id: 'reload', dup: false }, { id: 'reload', dup: true }, { id: 'reload', dup: true }]);
+    expect(won.cards).toEqual([{ id: 'reload', dup: false }, { id: 'reload', dup: true }]);
     expect(p.armory).toEqual({ pointdef: 1, reload: 1 });
     expect(p.equipped.gun).toBe('reload');
-    expect(p.cards).toBe(4);
-    const again = recordResult(p, 'strait', { score: 9000, wave: 10, cleared: true, wavesCleared: 10 }, draw(0));
+    expect(p.cards).toBe(3);
+    // A repeat clear finds one card.
+    const again = recordResult(p, 'strait', { score: 9000, wave: 10, cleared: true, wavesCleared: 10 }, seq(1, 0));
     expect(again.firstClear).toBe(false);
-    expect(again.cards).toHaveLength(2);
+    expect(again.cards).toEqual([{ id: 'reload', dup: true }]);
     expect(p.unlocked).toBe(2);
   });
 
@@ -263,20 +306,21 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
     expect(lost.scrap).toEqual({ waves: 240, boss: 0, clear: 0, firstClear: 0, duplicates: 0, salvage: 0, total: 240 });
     expect(p.scrap).toBe(240);
     // Lost in the second boss round: 10 waves and one boss round.
-    const boss = recordResult(p, 'kesh', { score: 900, wave: 12, cleared: false, wavesCleared: 11, waves: 10, boss: 1 }, draw(0));
+    const boss = recordResult(p, 'kesh', { score: 900, wave: 12, cleared: false, wavesCleared: 11, waves: 10, boss: 1 }, seq(1, 0));
     expect(boss.scrap.waves + boss.scrap.boss).toBe(450);
     expect(boss.scrap.duplicates).toBe(100); // Quick Reload again
-    // A first clear of a map with an ending: 400 + 150 + 150 + 250, three cards (two duplicates).
-    const won = recordResult(p, 'marrow', { score: 9000, wave: 13, cleared: true, wavesCleared: 13, waves: 10, boss: 3 }, draw(0));
-    expect(won.scrap).toEqual({ waves: 400, boss: 150, clear: 150, firstClear: 250, duplicates: 300, salvage: 0, total: 1250 });
-    expect(p.scrap).toBe(240 + 550 + 1250);
+    // A first clear of a map with an ending: 400 + 150 + 150 + 250, two cards (both repeats).
+    const won = recordResult(p, 'marrow', { score: 9000, wave: 13, cleared: true, wavesCleared: 13, waves: 10, boss: 3 }, seq(1, 0, 1, 0));
+    expect(won.scrap).toEqual({ waves: 400, boss: 150, clear: 150, firstClear: 250, duplicates: 200, salvage: 0, total: 1150 });
+    expect(p.scrap).toBe(240 + 550 + 1150);
     expect(p.scrapEarned).toBe(p.scrap);
     // The same map again: no first-clear bonus.
-    const again = recordResult(p, 'marrow', { score: 9000, wave: 13, cleared: true, wavesCleared: 13, waves: 10, boss: 3 }, draw(0));
+    const again = recordResult(p, 'marrow', { score: 9000, wave: 13, cleared: true, wavesCleared: 13, waves: 10, boss: 3 }, seq(1, 0));
     expect(again.scrap.firstClear).toBe(0);
     expect(again.scrap.total - again.scrap.duplicates).toBe(700);
     // Played on into endless: the waves were banked at the win.
-    const endless = recordResult(p, 'marrow', { score: 9500, wave: 16, cleared: true, wavesCleared: 16, waves: 10, boss: 3, paid: true }, draw(0));
+    const endless = recordResult(p, 'marrow', { score: 9500, wave: 16, cleared: true, wavesCleared: 16, waves: 10, boss: 3, paid: true }, seq(1, 0));
+    expect(endless.scrap.duplicates).toBe(100);
     expect(endless.scrap.total).toBe(endless.scrap.duplicates);
   });
 
@@ -289,14 +333,14 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
     expect(scrapFor({ waves: 10, boss: 3 }, true, false).total).toBe(700);
   });
 
-  it('levels 2-5 are bought with Scrap (150 / 300 / 500 / 800), only for a card held, with the Scrap banked', () => {
-    expect(LEVEL_COST.slice(1)).toEqual([150, 300, 500, 800]);
+  it('levels 2-5 are bought with Scrap (600 / 1200 / 2000 / 3200), only for a card held, with the Scrap banked', () => {
+    expect(LEVEL_COST.slice(1)).toEqual([600, 1200, 2000, 3200]);
     const p = fresh();
     p.armory = { reload: 1 };
-    p.scrap = 149;
+    p.scrap = 599;
     expect(levelUp(p, 'reload')).toBe(false); // short by 1
     expect(levelUp(p, 'warhead')).toBe(false); // not held
-    p.scrap = 1750;
+    p.scrap = 7000;
     for (const lv of [2, 3, 4, 5]) {
       expect(levelUp(p, 'reload')).toBe(true);
       expect(p.armory.reload).toBe(lv);
@@ -307,11 +351,11 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
     expect(p.scrap).toBe(5000);
     expect(levelCost('reload', 0)).toBeNull();
     expect(levelCost('reload', 5)).toBeNull();
-    expect(levelCost('reload', 3)).toBe(500);
+    expect(levelCost('reload', 3)).toBe(2000);
     // A tool's career: spend on the loadout first.
     const lv: Record<string, number> = { reload: 1, plating: 1 };
-    expect(spendScrap(lv, 500, ['plating', 'reload'])).toBe(50);
-    expect(lv).toEqual({ reload: 1, plating: 3 });
+    expect(spendScrap(lv, 2500, ['plating', 'reload'])).toBe(100);
+    expect(lv).toEqual({ reload: 2, plating: 3 });
   });
 
   it('a run takes ONE upgrade from each bay: only held cards can be equipped, nothing else rides along', () => {

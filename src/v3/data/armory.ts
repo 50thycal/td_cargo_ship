@@ -445,13 +445,15 @@ export function armoryStats(a: ArmoryLevels = {}): ArmoryStats {
   };
 }
 
-/** Armory cards a finished run finds: one for any run that cleared enough
- *  waves to count (a run quit at once finds nothing), one more for clearing
- *  the map, one more the first time it is cleared. */
+/** Armory cards a finished run finds (the economy round, 2026-12-04, the
+ *  player: "make the actual fact of a new card coming more rare"): one for
+ *  any run that cleared enough waves to count (a run quit at once finds
+ *  nothing), and one more, the first time a map is cleared. A clear on its
+ *  own finds nothing more: a normal run finds one card, a first clear two. */
 export const CARD_DROPS = {
   minWaves: 3,
   run: 1,
-  clear: 1,
+  clear: 0,
   firstClear: 1,
 } as const;
 
@@ -467,17 +469,37 @@ export interface CardFind {
   dup: boolean;
 }
 
-/** Find `n` Armory cards at random from every upgrade (the overhaul: a card
- *  is a FIND, not a level). A new one joins `levels` at level 1; one already
- *  held (or found earlier in the same draw) is a duplicate. `pick(k)`
- *  returns an integer in [0, k). */
-export function findCards(levels: ArmoryLevels, n: number, pick: (k: number) => number): CardFind[] {
+/** Chapters 1 and 2 (the first two worlds) find a NEW card only one find in
+ *  NEW_CARD_ODDS; the rest pay Scrap as a repeat. From NEW_CARD_FROM_CHAPTER
+ *  on a find is a uniform pick from all the cards. */
+export const NEW_CARD_ODDS = 3;
+export const NEW_CARD_FROM_CHAPTER = 3;
+
+/** Find `n` Armory cards at random (the overhaul: a card is a FIND, not a
+ *  level). A new one joins `levels` at level 1; one already held (or found
+ *  earlier in the same draw) is a duplicate. `chapter` is the chapter of the
+ *  map just finished: before chapter 3 a find is new only 1 time in 3 (one
+ *  roll of `pick`); the other finds are repeats of a card you hold, even
+ *  with cards still to find (the first card ever is always new: nothing to
+ *  repeat). From chapter 3 a find is a uniform pick from every card.
+ *  `pick(k)` returns an integer in [0, k). */
+export function findCards(levels: ArmoryLevels, n: number, pick: (k: number) => number, chapter: number): CardFind[] {
   const found: CardFind[] = [];
   for (let i = 0; i < n; i++) {
-    const id = ARMORY_ORDER[pick(ARMORY_ORDER.length)];
-    const dup = armoryLevel(levels, id) > 0;
-    if (!dup) levels[id] = 1;
-    found.push({ id, dup });
+    if (chapter >= NEW_CARD_FROM_CHAPTER) {
+      const id = ARMORY_ORDER[pick(ARMORY_ORDER.length)];
+      const dup = armoryLevel(levels, id) > 0;
+      if (!dup) levels[id] = 1;
+      found.push({ id, dup });
+      continue;
+    }
+    const held = ARMORY_ORDER.filter((id) => armoryLevel(levels, id) > 0);
+    const fresh = ARMORY_ORDER.filter((id) => armoryLevel(levels, id) <= 0);
+    const isNew = fresh.length > 0 && (held.length === 0 || pick(NEW_CARD_ODDS) === 0);
+    const pool = isNew ? fresh : held;
+    const id = pool[pick(pool.length)];
+    if (isNew) levels[id] = 1;
+    found.push({ id, dup: !isNew });
   }
   return found;
 }
@@ -513,8 +535,10 @@ export function ownedFindText(level: number, max: number = ARMORY_MAX): { badge:
 }
 
 /** Scrap to take a card from level `l` to `l + 1` (index = the level now;
- *  level 1 comes with the find). 1750 takes a card from 1 to 5. */
-export const LEVEL_COST: readonly number[] = [0, 150, 300, 500, 800];
+ *  level 1 comes with the find). 7000 takes a card from 1 to 5. (The first
+ *  build, V1, charged 150 / 300 / 500 / 800: 1750 to 5. The economy round,
+ *  2026-12-04, made it x4; levels already held are kept.) */
+export const LEVEL_COST: readonly number[] = [0, 600, 1200, 2000, 3200];
 
 /** The Scrap for the next level of a card at level `lv`, or null when there
  *  is none to buy (not held, or maxed). */

@@ -136,7 +136,7 @@ try {
     // Some Scrap to spend.
     await page.evaluate(() => {
       const p = JSON.parse(localStorage.getItem('straitwatch.v3.progress'));
-      localStorage.setItem('straitwatch.v3.progress', JSON.stringify({ ...p, scrap: 400 }));
+      localStorage.setItem('straitwatch.v3.progress', JSON.stringify({ ...p, scrap: 1000 }));
     });
     await page.reload({ waitUntil: 'networkidle' });
   }
@@ -149,7 +149,7 @@ try {
   check((await page.locator('.v3-campaign-tag').textContent()) === 'V1', 'the menu carries the campaign tag (V1)');
   await page.click('.v3-armory-btn');
   await page.waitForSelector('[data-screen="armory"]');
-  check((await page.locator('.v3-scrap-count').getAttribute('data-scrap')) === '400', 'the Armory shows the Scrap banked');
+  check((await page.locator('.v3-scrap-count').getAttribute('data-scrap')) === '1000', 'the Armory shows the Scrap banked');
   // Every upgrade is a card; the ones not found yet are greyed out.
   check((await page.locator('.v3-armory-card').count()) === 4, 'the Gun bay shows its four cards (Deep Magazine moved to Supply)');
   check(await page.locator('.v3-armory-card[data-armory="reload"]').isDisabled(), 'a card not found yet cannot be picked');
@@ -166,7 +166,7 @@ try {
   // The equipped card's bar is open: level it with Scrap.
   await page.click('.v3-armory-card[data-armory="warhead"]');
   const lvBtn = page.locator('[data-armory-bar="warhead"] [data-armory-level]');
-  check((await lvBtn.getAttribute('data-cost')) === '150' && !(await lvBtn.isDisabled()) && /150 scrap/.test(await lvBtn.textContent()), 'Level up shows its cost (150 Scrap for level 2)');
+  check((await lvBtn.getAttribute('data-cost')) === '600' && !(await lvBtn.isDisabled()) && /600 scrap/.test(await lvBtn.textContent()), 'Level up shows its cost (600 Scrap for level 2)');
   const saveNow = () => page.evaluate(() => JSON.parse(localStorage.getItem('straitwatch.v3.progress')));
   // Level up asks first: the sheet says what the new level gives; nothing is spent until Confirm.
   await lvBtn.click();
@@ -174,37 +174,37 @@ try {
   {
     const sheet = await page.locator('[data-armory-sheet="warhead"]').textContent();
     const p0 = await saveNow();
-    check(/Wide Warhead/.test(sheet) && /LV 1 → LV 2/.test(sheet) && /140% blast size/.test(sheet) && /180% blast size/.test(sheet) && /150 scrap/.test(sheet) && /you have 400/.test(sheet), `the confirm sheet names the card, LV 1 → LV 2, now and new, the cost and the bank (${sheet})`);
-    check(p0.armory.warhead === 1 && p0.scrap === 400, 'opening the sheet spends nothing');
+    check(/Wide Warhead/.test(sheet) && /LV 1 → LV 2/.test(sheet) && /140% blast size/.test(sheet) && /180% blast size/.test(sheet) && /600 scrap/.test(sheet) && /you have 1,000/.test(sheet), `the confirm sheet names the card, LV 1 → LV 2, now and new, the cost and the bank (${sheet})`);
+    check(p0.armory.warhead === 1 && p0.scrap === 1000, 'opening the sheet spends nothing');
     const keys = await page.evaluate(() => [...document.querySelectorAll('[data-armory-confirm], [data-armory-cancel]')].map((b) => b.getBoundingClientRect().height));
     check(keys.length === 2 && keys.every((h) => h >= 44), `Confirm and Cancel are 44 px keys (${keys})`);
   }
   // Cancel, Escape and a tap outside leave the Scrap alone.
   await page.click('[data-armory-cancel]');
-  check(!(await page.locator('.v3-armory-sheet').count()) && (await saveNow()).scrap === 400, 'Cancel closes the sheet and spends nothing');
+  check(!(await page.locator('.v3-armory-sheet').count()) && (await saveNow()).scrap === 1000, 'Cancel closes the sheet and spends nothing');
   await lvBtn.click();
   await page.waitForSelector('[data-armory-sheet]');
   await page.keyboard.press('Escape');
-  check(!(await page.locator('.v3-armory-sheet').count()) && (await saveNow()).scrap === 400, 'Escape closes the sheet and spends nothing');
+  check(!(await page.locator('.v3-armory-sheet').count()) && (await saveNow()).scrap === 1000, 'Escape closes the sheet and spends nothing');
   await lvBtn.click();
   await page.waitForSelector('[data-armory-sheet]');
   await page.mouse.click(5, 5);
-  check(!(await page.locator('.v3-armory-sheet').count()) && (await saveNow()).scrap === 400, 'a tap outside closes the sheet and spends nothing');
+  check(!(await page.locator('.v3-armory-sheet').count()) && (await saveNow()).scrap === 1000, 'a tap outside closes the sheet and spends nothing');
   await lvBtn.click();
   await page.waitForSelector('[data-armory-confirm]');
   // Two quick taps on Confirm are one level.
   await page.evaluate(() => { const b = document.querySelector('[data-armory-confirm]'); b.click(); b.click(); });
   {
     const p = await saveNow();
-    check(p.armory.warhead === 2 && p.scrap === 250, `Confirm spends the Scrap and adds ONE level, even tapped twice (${p.armory.warhead}, ${p.scrap} left)`);
+    check(p.armory.warhead === 2 && p.scrap === 400, `Confirm spends the Scrap and adds ONE level, even tapped twice (${p.armory.warhead}, ${p.scrap} left)`);
     check(!(await page.locator('.v3-armory-sheet').count()), 'Confirm closes the sheet');
     // The campaign journal: the Armory opened once, and the level bought once (not once per tap).
     const j = await page.evaluate(() => JSON.parse(localStorage.getItem('straitwatch.v3.journal')).entries);
     const ups = j.filter((e) => e.kind === 'level_up');
-    check(j.filter((e) => e.kind === 'armory_opened').length === 1 && ups.length === 1 && ups[0].card === 'warhead' && ups[0].from === 1 && ups[0].to === 2 && ups[0].cost === 150 && ups[0].scrapAfter === 250 && !!ups[0].at, `the journal has the Armory opened once and the level bought once (${JSON.stringify(ups)})`);
+    check(j.filter((e) => e.kind === 'armory_opened').length === 1 && ups.length === 1 && ups[0].card === 'warhead' && ups[0].from === 1 && ups[0].to === 2 && ups[0].cost === 600 && ups[0].scrapAfter === 400 && !!ups[0].at, `the journal has the Armory opened once and the level bought once (${JSON.stringify(ups)})`);
   }
   const lvBtn3 = page.locator('[data-armory-bar="warhead"] [data-armory-level]');
-  check((await lvBtn3.getAttribute('data-cost')) === '300' && (await lvBtn3.isDisabled()) && /need 50 more/.test(await lvBtn3.textContent()), 'the next level is greyed with what is missing (300, need 50 more)');
+  check((await lvBtn3.getAttribute('data-cost')) === '1200' && (await lvBtn3.isDisabled()) && /need 800 more/.test(await lvBtn3.textContent()), 'the next level is greyed with what is missing (1200, need 800 more)');
   check(!/Next:|blast/.test(await page.locator('[data-armory-bar="warhead"]').textContent()), 'the bar stays small: no "Next:" line (the sheet says what the next level gives)');
   await page.screenshot({ path: `${SHOT_DIR}/02-armory.png` });
   await page.click('[data-bay="hull"]');
@@ -510,9 +510,9 @@ try {
     const { j, log } = await page.evaluate(() => ({ j: JSON.parse(localStorage.getItem('straitwatch.v3.journal')).entries, log: JSON.parse(localStorage.getItem('straitwatch.v3.playlogs') ?? '[]').at(-1) }));
     const started = j.find((e) => e.kind === 'run_started');
     const ended = j.find((e) => e.kind === 'run_ended');
-    check(j.some((e) => e.kind === 'map_chosen' && e.map === 'strait') && started?.map === 'strait' && started.armory.warhead === 2 && started.scrap === 250, `the journal has the map chosen and the run's start with its Armory and Scrap (${JSON.stringify(started)})`);
+    check(j.some((e) => e.kind === 'map_chosen' && e.map === 'strait') && started?.map === 'strait' && started.armory.warhead === 2 && started.scrap === 400, `the journal has the map chosen and the run's start with its Armory and Scrap (${JSON.stringify(started)})`);
     check(ended?.runId === started?.runId && ended.result === 'lost' && ended.cards.length === 1 && ended.scrapEarned.total === after.scrap - beforeP.scrap && ended.scrapAfter === after.scrap, `the journal closes the run with its result, the card found and the Scrap earned (${JSON.stringify(ended)})`);
-    check(log?.campaign?.label === 'V1' && log.campaign.scrapStart === 250 && log.campaign.scrapEnd === after.scrap && log.campaign.cards?.length === 1 && log.campaign.journal?.some((e) => e.kind === 'level_up'), `the stored play log carries the campaign label, the Scrap at start and end, the cards and the journal (${JSON.stringify(log?.campaign?.label)} ${log?.campaign?.scrapStart}→${log?.campaign?.scrapEnd})`);
+    check(log?.campaign?.label === 'V1' && log.campaign.scrapStart === 400 && log.campaign.scrapEnd === after.scrap && log.campaign.cards?.length === 1 && log.campaign.journal?.some((e) => e.kind === 'level_up'), `the stored play log carries the campaign label, the Scrap at start and end, the cards and the journal (${JSON.stringify(log?.campaign?.label)} ${log?.campaign?.scrapStart}→${log?.campaign?.scrapEnd})`);
   }
 
   // ---- Free Play (round 7): any map, wave, weapons and Armory; nothing counts ----

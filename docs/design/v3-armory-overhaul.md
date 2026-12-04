@@ -31,8 +31,8 @@ No level of any upgrade got worse (a test checks each level against the old numb
 ### Scrap
 
 - **Earning:** 40 a wave cleared (waves 1–10), 50 a boss round survived, 150 for clearing the map, 250 for a first clear, 100 for a card found that you already hold. A lost run keeps all of it. A cleared map played on into endless banks its waves once.
-- **Cards:** still found at random at the end of a run (1, +1 for a clear, +1 for a first clear; from all 11 upgrades). A new card joins at level 1; a duplicate pays 100 Scrap, never a level.
-- **Levels 2–5:** bought in the Armory: 150 / 300 / 500 / 800 Scrap.
+- **Cards:** still found at random at the end of a run: one for any run past wave 3, and one more the first time a map is cleared (a normal run finds one card, a first clear two; 2026-12-04, see "The economy round" below; it was 1, +1 for a clear, +1 for a first clear). A new card joins at level 1; a duplicate pays 100 Scrap, never a level. In chapters 1 and 2 a find is a new card only 1 time in 3.
+- **Levels 2–5:** bought in the Armory: 600 / 1200 / 2000 / 3200 Scrap (it was 150 / 300 / 500 / 800; 2026-12-04).
 - **In the run:** a SCRAP read-out in the HUD under the score (nothing to tap). **At the end:** "+N scrap" beside the score, and a line by line ledger (waves, boss rounds, map cleared, first clear, repeat cards, banked).
 - **The Armory screen:** the bank in the head ("420 scrap · 14 cards found"). Tap a card you hold: the bar under the row shows its level and next level, **Equip** (or Take off), and **Level up · LV n** with its cost; greyed with "need N more" when short, "Max level" at 5. Each held card also shows its next cost (amber when you can pay). The menu's Armory count glows amber when a level can be bought.
 - **Saves:** Armory save version 3. A version 2 save (round 7's cards) keeps every level and card count, Scrap starts at 0. A Deep Magazine equipped in the Gun bay moves to Supply if Supply is free (Supply's own card wins otherwise), and an emptied Gun bay takes the best gun card held. Saves older than version 2 are cleared as before. Broken Scrap values read as 0.
@@ -287,7 +287,7 @@ In Survivor.io, gear drops at random from chests, and you level the gear you own
 **The loop**
 
 1. In the run: every wave you clear and every boss round you survive pays Scrap (a counter by the score; nothing to tap, so it adds no work in a busy wave).
-2. End of the run: the Scrap is banked, win or lose. The card drop stays (1, +1 for a clear, +1 for a first clear), but a card is now a FIND: a new card joins the Armory at level 1; a card you already hold turns into 100 Scrap.
+2. End of the run: the Scrap is banked, win or lose. The card drop was (1, +1 for a clear, +1 for a first clear; now 1, +1 for a first clear), but a card is now a FIND: a new card joins the Armory at level 1; a card you already hold turns into 100 Scrap.
 3. In the Armory: tap a card you hold to level it, if you have the Scrap. You choose which cards grow, so the three you equip can reach level 5 long before the rest.
 
 | Scrap earned | |
@@ -302,12 +302,12 @@ A cleared map pays 700 Scrap (+250 the first time).
 
 | Scrap to level a card | |
 | --- | --- |
-| Level 1 → 2 | 150 |
-| Level 2 → 3 | 300 |
-| Level 3 → 4 | 500 |
-| Level 4 → 5 | 800 |
+| Level 1 → 2 | 600 |
+| Level 2 → 3 | 1200 |
+| Level 3 → 4 | 2000 |
+| Level 4 → 5 | 3200 |
 
-1750 Scrap takes one card from level 1 to 5; all 11 take 19250.
+7000 Scrap takes one card from level 1 to 5 (the build of 2026-11-20 charged 150 / 300 / 500 / 800: 1750; see "The economy round"). The Pacing model below was made with those first numbers and is kept as the record.
 
 **Pacing** (a model, not a playtest: 2000 simulated careers a player type with today’s card drops; a lost run ends near wave 8, 6 and 4; first clears are the first five wins):
 
@@ -542,3 +542,26 @@ The player, from the menu on an iPhone: "all the armory upgrades should be the s
 | Salvage Crews | Earn more scrap from every run |
 
 Screenshots (landscape phones, 2x): ![Hull bay, 874 x 402](img/armory/cards-874-hull.png) ![Supply bay scrolled, 667 x 375](img/armory/cards-667-supply-scrolled.png) ![Confirm sheet, 667 x 375](img/armory/cards-667-confirm.png) ![Result screen card, 667 x 375](img/armory/cards-667-result.png)
+
+## 2026-12-04: the economy round (plan A: x4 costs, one find a run, new cards rarer)
+
+The player, with a level 3 card taken all the way up in the Armory: "it's way too easy to level a card so either make it harder get scrap or require more for a level up. I would say you shouldn't have a max level until at least towards the end of the second campaign if you're really focusing on one that you like and then a few others about halfway there"; and "I have all the cards unlocked so … just make the actual fact of a new card coming more rare." They chose plan A. No sim change: `LOG_VERSION` is unchanged, replays are as before, and a saved game keeps its cards, levels and Scrap (only level-ups bought from now on cost the new amounts).
+
+- **Level costs x4:** 600 / 1200 / 2000 / 3200 (`LEVEL_COST`), 7000 from level 1 to 5.
+- **One find a run:** `CARD_DROPS` is run 1, clear 0, first clear 1: a run past wave 3 finds one card, a first clear of a map finds two. A repeat clear finds one.
+- **New cards rarer until chapter 3:** `findCards(levels, n, pick, chapter)`. While the map just finished is in chapter 1 or 2 (`chapterOf`), a find is new only when `pick(3)` is 0; it is then drawn from the cards not held. Any other find is a repeat of a card held (drawn from the held cards, so the end screen can say "Owned. Still level N") and pays 100 Scrap, even with cards left to find. The first card a new save ever finds is always new (nothing to repeat). From chapter 3 a find is a uniform pick from all 15, new if unowned, as before. When all 15 are held every find is a repeat.
+- **Journal (`platform/journal.ts`):** unchanged. A repeat find is `dup: true, scrap: 100` and a bought level logs its new cost, so the journal follows the new rules by itself.
+- **Tools:** `tools/v3/sweep.ts` and `tools/v3/maps-plan/campaign.ts` pass the chapter to `findCards`. Their Armory numbers change with the economy.
+
+**Projection** (`npm run v3:armory-economy`, `tools/v3/armory-economy/`; the real `SCRAP`, `LEVEL_COST`, `cardsFor`, `findCards`; mean of 2000 careers; a player who clears each map once, first try, and saves all Scrap for one card at a time: the first card held to level 5, then the second, then the third):
+
+| After | Scrap earned | Cards found | Cards held | Levels of the top three cards | All 15 held |
+| --- | --- | --- | --- | --- | --- |
+| Chapter 1 (5 maps) | 5354 | 10 | 4.0 | 4 / 1.0 / 0.8 | 0% |
+| Chapter 2 (10 maps) | 10769 | 20 | 7.3 | 5 / 3.5 / 1.0 | 0% |
+| Chapter 3 (15 maps) | 16137 | 30 | 11.1 | 5 / 5 / 3 | 1% |
+| Chapter 4 (20 maps) | 21695 | 40 | 13.0 | 5 / 5 / 5 | 9% |
+
+With one lost run (6 waves) before each win: chapter 1 ends at 6888 Scrap, 15 cards found, 5.6 held, top three 4.3 / 1.0 / 1.0; chapter 2 at 13838 Scrap, 10.6 held, 5 / 4.3 / 1.0; chapter 3 at 21006 Scrap, 13.4 held, 5 / 5 / 4.5, 23% with all 15.
+
+Against the player's target: the first card reaches level 5 on the 7th map (the middle of chapter 2), a bit before "towards the end of the second campaign" (map 10); the second card is about halfway (level 3.5) at the end of chapter 2, as asked; all 15 cards are not held until deep in chapter 3 or later (1% at the end of chapter 3 with one clear a map, 23% with a loss a map, about half after 19 maps). The model is the strict focus case (a player spreading Scrap over several cards reaches a first level 5 later) and counts no Salvage Crews. Not retuned beyond plan A: if the first level 5 should land nearer map 10, the next step is level costs x5 or x6, for the player to decide.

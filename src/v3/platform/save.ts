@@ -24,7 +24,7 @@ import {
   type ScrapEarned,
 } from '../data/armory';
 import { RULES } from '../data/config';
-import { MAP_ORDER, OLD_ORDER, type MapId } from '../data/maps';
+import { MAP_ORDER, OLD_ORDER, chapterOf, type MapId } from '../data/maps';
 import { kv } from './store';
 
 export interface Best {
@@ -215,7 +215,7 @@ export function recordResult(
     p.unlocked = Math.max(p.unlocked, Math.min(MAP_ORDER.length, MAP_ORDER.indexOf(map) + 2));
     if (firstClear) p.cleared.push(map);
   }
-  const cards = findCards(p.armory, cardsFor(run, firstClear), pick);
+  const cards = findCards(p.armory, cardsFor(run, firstClear), pick, chapterOf(map));
   p.cards += cards.length;
   // A first card in a bay with nothing equipped goes straight in.
   for (const c of cards) if (!c.dup && !p.equipped[ARMORY[c.id].bay]) p.equipped[ARMORY[c.id].bay] = c.id;
