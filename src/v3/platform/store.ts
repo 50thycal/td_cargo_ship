@@ -39,6 +39,8 @@ export const KEYS = [
   'straitwatch.v3.lab.armory',
   // The run in progress, to continue after leaving (platform/runSave.ts).
   'straitwatch.v3.run',
+  // The campaign journal (platform/journal.ts).
+  'straitwatch.v3.journal',
 ] as const;
 
 /** Set once the localStorage → Preferences copy has run. */

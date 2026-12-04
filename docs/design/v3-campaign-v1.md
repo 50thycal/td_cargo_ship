@@ -149,3 +149,52 @@ ramp is even.
   snapshot a run), but not the scrap balance, the cards found, what each reward
   screen showed, or the level-ups you buy in the menu. That is the gap the
   next build closes (the V1 campaign journal).
+
+## What a V1 record contains
+
+Built after the first pass (it records from the build it ships in onward; the
+Dec 2-4 logs above predate it). The label is one constant,
+`CAMPAIGN_LABEL` in `src/v3/data/campaign.ts`: bump it to `'V2'` to start the
+next playthrough. A small tag on the menu (beside the subtitle) shows it.
+
+Every stored play log and note carries `campaign: { label }`. It is optional
+metadata like `notes` or `rating`: replay never reads it, a log without it
+replays as before, and `LOG_VERSION` did not change.
+
+**A campaign run's log** (not Free Play, Test Lab, tools or dev runs, which
+carry the label alone) also has, in `campaign`:
+
+| Field | Meaning |
+|---|---|
+| `scrapStart`, `scrapEnd` | scrap banked when the run started and after it ended |
+| `cards` | `[{ id, dup, scrap }]`: the Armory cards the run found; `dup` a repeat, `scrap` what it paid (100; 0 for a new card) |
+| `scrapEarned` | `{ waves, boss, clear, firstClear, duplicates, salvage, total }`, the end-of-run ledger |
+| `firstClear` | the run was the first clear of its map |
+| `journal` | the journal entries since the previous run ended, up to this run's end (at most 60; `journalTrimmed` counts any left out) |
+
+The run's own `armory` field is still the levels it took.
+
+**The journal** is kept on the device (`straitwatch.v3.journal`, last 300
+entries, about 250 bytes each) by `src/v3/platform/journal.ts`. Each entry has
+`n` (running number), `at` (ISO time) and a `kind`:
+
+- `armory_opened`: `scrap`, `cards`, `held` (levels above 0).
+- `level_up`: `card`, `from`, `to`, `cost`, `scrapAfter`.
+- `map_chosen`: `map` (picked from the menu or a result screen, not Try again).
+- `run_started`: `runId`, `map`, `armory` (levels taken), `held`, `scrap`.
+- `run_ended`: `runId`, `map`, `result` (won, lost or quit), `wave`, `cards`,
+  `firstClear`, `scrapEarned` (null on a quit), `scrapAfter`.
+
+**The journal as its own record**: after a level-up, an Armory visit or a map
+choice outside a run (debounced 15 s, not while a run is in play) the whole
+journal is sent as a note-style record: id `v3-journal-V1-<yyyymmdd>` (one a
+day, overwritten as it grows), `notesOnly: true`, `commands: []`, and
+`campaign: { label, kind: 'journal', journal: [...] }`. Under 240 KB, so far
+below the 1 MB limit. It is not kept in the device's run list.
+
+**Reading it**: fetch `api/playlog?all=1&limit=50` from a protected deployment
+URL, save the JSON, then
+`npm run v3:campaign -- logs.json --label=V1` prints one timeline (the journal
+entries from the journal records and every run log, merged by `n` and time)
+and a line a run; `--json` gives the merged entries. Notes stay in each log's
+`notes` (and the `v3-note-<time>` records), with the same `campaign.label`.

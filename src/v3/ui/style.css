@@ -6933,6 +6933,17 @@ a.v3-lab-page {
   opacity: 0.8;
 }
 
+.v3-campaign-tag {
+  font-style: normal;
+  margin-left: 1.1em;
+  padding: 1px 5px 0 calc(5px + 0.2em);
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 0.85em;
+  letter-spacing: 0.16em;
+  opacity: 0.75;
+}
+
 .v3-title.with-continue .v3-title-sub {
   font-size: 9px;
   letter-spacing: 0.24em;

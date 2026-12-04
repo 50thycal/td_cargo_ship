@@ -5,8 +5,11 @@
 // Anything that doesn't get through is resent on the next launch. Local dev
 // has neither, so the result screen offers "Download log" instead.
 
-import type { PlayLog } from '../sim/playlog';
+import { CAMPAIGN_LABEL } from '../data/campaign';
+import { MAP_ORDER } from '../data/maps';
+import { LOG_GAME, LOG_VERSION, type PlayLog } from '../sim/playlog';
 import type { TelemetrySidecar } from '../sim/telemetry';
+import { campaignFor, journalEntries } from './journal';
 import { kv } from './store';
 
 const LOCAL_KEY = 'straitwatch.v3.playlogs';
@@ -126,8 +129,15 @@ async function send(log: PlayLog): Promise<boolean> {
   }
 }
 
+/** The log with its campaign label and, for a campaign run, the Armory
+ *  context from the journal (platform/journal.ts). Never read by replay. */
+export function withCampaign(log: PlayLog): PlayLog {
+  return { ...log, campaign: campaignFor(log.id) };
+}
+
 /** Keep the log on the device and send it on if this build can. */
-export async function storeLog(log: PlayLog): Promise<UploadState> {
+export async function storeLog(raw: PlayLog): Promise<UploadState> {
+  const log = withCampaign(raw);
   writeJson(LOCAL_KEY, [...localLogs().filter((l) => l.id !== log.id), log].slice(-KEEP));
   if (!(await logChannel())) return 'local-only';
   const ok = await send(log);
@@ -136,6 +146,58 @@ export async function storeLog(log: PlayLog): Promise<UploadState> {
   // arrived while the next run's log did).
   if (ok) void flushUnsent();
   return ok ? 'sent' : 'failed';
+}
+
+// ---------------------------------------------------------------------------
+// The journal as a record of its own, for what happens outside a run (a level
+// bought, the Armory opened, a map chosen). Same style as a menu note
+// (`notesOnly`, no commands) so api/playlog.ts takes it. One record a day
+// (the id carries the date), overwritten as the journal grows: the journal is
+// cumulative and capped, so it stays far under the 1 MB limit. It is not kept
+// in the device's log list (that is for runs); a failed send goes again with
+// the next change.
+
+export const JOURNAL_DEBOUNCE_MS = 15_000;
+
+/** The journal's record: what the player did, the last JOURNAL_KEEP entries. */
+export function journalRecord(base: { build: string; device: PlayLog['device'] }, now = new Date()): PlayLog {
+  const at = now.toISOString();
+  return {
+    v: LOG_VERSION,
+    game: LOG_GAME,
+    id: `v3-journal-${CAMPAIGN_LABEL}-${at.replace(/[^0-9]/g, '').slice(0, 8)}`,
+    armory: {},
+    build: base.build,
+    startedAt: at,
+    endedAt: at,
+    map: MAP_ORDER[0],
+    seed: 0,
+    firstWave: 1,
+    device: base.device,
+    commands: [],
+    notesOnly: true,
+    campaign: { label: CAMPAIGN_LABEL, kind: 'journal', journal: journalEntries() },
+  };
+}
+
+let journalTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Send the journal record soon (debounced: a burst of level-ups goes once).
+ *  `inRun` is checked when the timer fires: a run's own log carries what
+ *  happened, so nothing goes while one is being played. */
+export function uploadJournalSoon(make: () => { build: string; device: PlayLog['device'] }, inRun: () => boolean = () => false, ms = JOURNAL_DEBOUNCE_MS): void {
+  if (journalTimer) clearTimeout(journalTimer);
+  journalTimer = setTimeout(() => {
+    journalTimer = null;
+    if (inRun()) return;
+    void logChannel().then((ch) => (ch ? send(journalRecord(make())) : false));
+  }, ms);
+}
+
+/** Tests: drop a pending journal send. */
+export function _resetJournalUploadForTests(): void {
+  if (journalTimer) clearTimeout(journalTimer);
+  journalTimer = null;
 }
 
 /** On start-up, retry any kept log that never made it to Claude. */

@@ -8,6 +8,7 @@ import type { FormationId } from '../data/formations';
 import type { MapId } from '../data/maps';
 import { ABILITY_MAX, type AbilityId, type CardId } from '../data/abilities';
 import type { ArmoryLevels } from '../data/armory';
+import type { CampaignRecord } from '../platform/journal';
 import type { LabSetup, LabStats } from './lab';
 import type { Scorecard } from '../data/scorecard';
 import type { EventRecord } from './events';
@@ -977,6 +978,10 @@ export interface PlayLog {
   notes?: PlayNote[];
   /** A note made on the menu: a log with no run in it, only `notes`. */
   notesOnly?: boolean;
+  /** Which playthrough this belongs to (data/campaign.ts) and, on a campaign
+   *  run, its Armory context (platform/journal.ts). Added as the log is
+   *  stored; never read by replay. */
+  campaign?: CampaignRecord;
   volleys?: Volley[];
   moments?: Moment[];
   rating?: Rating;

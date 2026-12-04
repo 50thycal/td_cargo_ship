@@ -35,3 +35,7 @@ export function downloadLog(_log: PlayLog): void {
 export function downloadTelemetry(_sc: unknown): void {
   // nothing leaves the app (and the store build never records telemetry)
 }
+
+export function uploadJournalSoon(_make?: unknown, _inRun?: () => boolean, _ms?: number): void {
+  // the campaign journal stays on the device: nothing is sent
+}
