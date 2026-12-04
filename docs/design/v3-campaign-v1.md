@@ -145,6 +145,14 @@ ramp is even.
 - A level costs 150 / 300 / 500 / 800 (1750 to take a card from 1 to 5), so
   about two clears buy a card up to maximum. All 15 cards are unlocked after
   about five maps, and one card is maxed after two.
+- **Changed 2026-12-04 (the economy round, docs/design/v3-armory-overhaul.md):
+  V1 used the old numbers above; from this build on:** a level costs 600 /
+  1200 / 2000 / 3200 (7000 from 1 to 5); a run finds one card past wave 3 and a
+  first clear finds two (a repeat clear finds one); and in chapters 1 and 2 a
+  find is a new card only 1 time in 3, the rest are repeats that pay 100
+  scrap, even with cards still to find. From chapter 3 a find is a uniform
+  pick from all 15. Scrap earned is unchanged. Logs and journal entries from
+  before this build used the old numbers.
 - What the logs did not carry: the Armory levels per run are there (one
   snapshot a run), but not the scrap balance, the cards found, what each reward
   screen showed, or the level-ups you buy in the menu. That is the gap the

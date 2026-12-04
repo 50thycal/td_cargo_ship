@@ -3022,7 +3022,7 @@ export class App {
     const count = el('span', 'v3-head-count v3-scrap-count');
     count.dataset.scrap = String(p.scrap);
     count.innerHTML = `<b>${p.scrap.toLocaleString()}</b> scrap<i>·</i><b class="v3-cards-n">${p.cards}</b> card${p.cards === 1 ? '' : 's'} found`;
-    const bar = pick ? this.armoryBar(pick, again) : el('p', 'v3-hint', `Clear ${CARD_DROPS.minWaves} waves in a run to find a card. A card found again pays ${SCRAP.duplicate} scrap; spend scrap here to level the cards you hold.`);
+    const bar = pick ? this.armoryBar(pick, again) : el('p', 'v3-hint', `Clear ${CARD_DROPS.minWaves} waves in a run to find a card (a first clear finds two). A card found again pays ${SCRAP.duplicate} scrap; spend scrap here to level the cards you hold.`);
     this.showOverlay('v3-armory', [this.screenHead('Armory', back, count), tabs, row, bar]);
     // The row keeps its place across a redraw (a tap, a level); the card
     // picked scrolls into view if it is not all there.
