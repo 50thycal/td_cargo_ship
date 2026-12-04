@@ -793,8 +793,23 @@ import type { EncounterSetup } from '../data/encounters';
  *      a torpedo sub (chapter 2 on, the Test Lab's cards and Free Play), no
  *      longer replays to the same game; every other log of 81-85 (the five
  *      chapter-1 maps that the campaign plays, with no Carpet Strike fired)
- *      replays unchanged, so 81-85 stay in LOG_REPLAYS beside 86. */
-export const LOG_VERSION = 86;
+ *      replays unchanged, so 81-85 stay in LOG_REPLAYS beside 86.
+ *  87: Armor Piercing, a new Gun card (the player: "another gun feature ...
+ *      armor piercing. So like the interceptors you shoot, it'll go through
+ *      and then do damage to the next one behind it, and then as the levels
+ *      increase, it does more and more. So not splash damage, but piercing
+ *      damage"). A main-gun shell that hits a threat flies on along its line
+ *      to the nearest threat behind it (260 px on, 50 px either side of the
+ *      line) and hits it for a share of the hit, a single hit with no burst
+ *      (armory.ts PIERCE_THREATS 1 / 1 / 1 / 2 / 3 threats, PIERCE_DAMAGE
+ *      50 / 75 / 100 / 100 / 100%; game.ts pierceOn; a 'pierce' fx in
+ *      render.ts). Bot, 96 seeds from 900, the usual Armory plus the card at
+ *      level 0 / 3 / 5, wins: strait 47 / 65 / 74%, kesh 31 / 66 / 86%,
+ *      marrow 89 / 94 / 95%, gauntlet 44 / 60 / 63%, harbor 22 / 40 / 46%.
+ *      The usual Armory (no Armor Piercing) is unchanged. A log whose Armory
+ *      has no 'pierce' key replays unchanged (a save without it reads level
+ *      0), so 81-86 stay in LOG_REPLAYS beside 87. */
+export const LOG_VERSION = 87;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -806,7 +821,7 @@ export const LOG_VERSION = 86;
  *  whose Armory has Proximity Fuse differs from 85. 86 (Napalm hits the
  *  ground only; torpedoes hit the carrier): a log that fired Napalm or met
  *  a torpedo sub differs, the rest of 81-85 does not. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86];
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

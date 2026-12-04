@@ -9,7 +9,7 @@ import { ARMORY, ARMORY_MAX, ARMORY_ORDER, armoryStats } from '../../src/v3/data
 
 describe('the Armory card text', () => {
   it('every blurb is one short, plain statement (no level maths, no digits)', () => {
-    expect(ARMORY_ORDER).toHaveLength(15);
+    expect(ARMORY_ORDER).toHaveLength(16);
     for (const id of ARMORY_ORDER) {
       const b = ARMORY[id].blurb;
       expect(b, id).not.toMatch(/[;:\d%]/);
@@ -40,6 +40,19 @@ describe('the Armory card text', () => {
     expect(snaps[0]).toBe(0);
     for (let l = 2; l <= 5; l++) expect(snaps[l]).toBeGreaterThan(snaps[l - 1]);
     expect(ARMORY.fuse.show(3)).toMatch(/passes/);
+  });
+
+  it('Armor Piercing says what it does, more each level (log v87)', () => {
+    expect(ARMORY.pierce.bay).toBe('gun');
+    expect(ARMORY.pierce.blurb).toMatch(/through/);
+    const ns = [0, 1, 2, 3, 4, 5].map((l) => armoryStats({ pierce: l }).pierce);
+    const ds = [0, 1, 2, 3, 4, 5].map((l) => armoryStats({ pierce: l }).pierceDmg);
+    expect(ns).toEqual([0, 1, 1, 1, 2, 3]);
+    expect(ds).toEqual([0, 0.5, 0.75, 1, 1, 1]);
+    expect(ARMORY.pierce.show(1)).toContain('50%');
+    expect(ARMORY.pierce.show(3)).toContain('full hit');
+    expect(ARMORY.pierce.show(5)).toContain('3 threats');
+    expect(ARMORY.pierce.detail?.(2)).toMatch(/not blasts/);
   });
 
   it('the level-5 extras are still said on the card and in the confirm sheet', () => {
