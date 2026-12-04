@@ -258,7 +258,7 @@ Fix the three reference maps to the rules first. Then rebuild the other maps one
 
 ## Status
 
-Play-log storage is back and your two Dec 3 runs are read (Kesh won, fun 4; a short Marrow run). Three builds from your notes are running: Flak nerfed (log v84), the Overdrive ring, boss-round wording (“ship lives reset”) and end-of-run rewards fixed (UI only), and Proximity Fuse made noticeable (log v85). Still needs you: the chapter 1 ramp question and your V1 note, which was not in either log.
+Your first full chapter 1 playthrough is recorded as Campaign V1 (docs/design/v3-campaign-v1.md): Kesh, Marrow, Gauntlet and Harbor all won with 4 to 8 ships lost, ratings climbing evenly to difficulty 4, plus every note in order. Three builds are running (Flak nerf, UI fixes with the duplicate-card flip, Proximity Fuse); next up are the sub and torpedo fixes, Napalm, the map-preview spoiler fix, the Wave 13 slowdown and the V1 campaign journal that logs your Armory and menu actions. One decision for you: how much harder cards should be to level.
 
 - **Done: Map and wave rules.** 31 rules: 26 approved; 6 rewritten from your notes and answers (marked in “The plan”). Round 1 questions all answered.
 - **Done: Bots that play like you.** Refit from your 18 runs, each replayed by the bot with your own setup and Armory upgrades. Boss rounds: 1.37 ships a round before, 1.03 now (you: 0.52). Waves 1–5: 1.19 before, 0.69 now (you: 0.50). The fix: you grab pickups faster as the stakes rise (0.4–0.8 s in boss rounds); the bot only looked between bursts. It also plays at 1× with your Armory now. Still off: the Strait’s and Harbor’s boss rounds read harder to the bot than to you (about 1.3 a round where you lose 0), so their targets are set on the bot’s scale.

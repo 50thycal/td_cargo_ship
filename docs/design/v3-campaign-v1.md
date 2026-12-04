@@ -1,0 +1,151 @@
+# Campaign V1: the first full playthrough of chapter 1 (Dec 2-4, 2026)
+
+The player's first time through the campaign start to finish. They asked for
+this to be labelled V1 and for every note, every map and the Armory data to be
+kept together, so later playthroughs (V2, ...) can be compared against it.
+Saved marks: `tools/v3/map-rules/review-2026-12-04.json` and
+`review-2026-12-04-v1.json`. Play logs are on the Vercel Blob store (ids below).
+
+Build under test: log v83 (build 2026-12-02T10:52), iPhone 874x402, touch.
+
+## Results by map (player)
+
+| Map | Log | Result | Ships lost | Carrier | Weapons at the end | Armory held | Final rating |
+|---|---|---|---|---|---|---|---|
+| The Strait | v3-20261202040648-68018 (Dec 2, v82) | won | see hub | | | | notes: tone down waves 9-10 (done, log v82/83) |
+| Kesh | v3-20261203035846-37674 | won, wave 13 | 8 (W8 1, W10 2, W12 5 drone storm) | 12/12 | Flak 3, Boomerang 3, Overdrive 3 | Proximity Fuse 3, Damage Control 2, Long Loads 3 | difficulty 3, fun 4, intensity 3, effort 3 |
+| Lee of Marrow | v3-20261203171129-53802 | won, wave 13 (paused 9 h) | 7 (W6 1, W7 1, W9 1, W12 1, W13 3) | 12/12 (8 at the low) | Gravity Well 3, Shrapnel 3, Airstrike 3 | Proximity Fuse 3, Damage Control 2, Big Magazine 5 | none saved |
+| The Gauntlet | v3-20261204022231-91721 | won, wave 13 | 4 (W6, W7, W8, W9 one each) | 12/12 | Aegis 3, Shrapnel 3, Airstrike 3 | same as Marrow | none saved |
+| Harbor Mouth | v3-20261204023938-91722 | won, wave 13 | 8 (W7 1, W8 1, W10 2, W11 1, W13 3) | 12/12 | Drone Screen 3, Seeker 3, Overdrive 3 | Wide Warhead 5, Armor Plating 2, Big Magazine 5 | none saved |
+| (chapter 2) The Island | v3-20261204030804-72090 | quit at wave 10 | 3 | 12/12 | Airstrike 3, Shield 2, Railgun 3 | Wide Warhead 5, Armor Plating 2, Big Magazine 5 | none (quit) |
+
+Four of four chapter 1 maps played this pass were won, with 4 to 8 ships lost.
+
+## How hard each wave felt (player's wave ratings: difficulty / fun)
+
+| Wave | Kesh | Marrow | Gauntlet | Harbor | Island |
+|---|---|---|---|---|---|
+| 1-4 | 1-2 / 2-3 | 1-2 / 3 | 1-2 / 3-4 | 1 / 3-4 | 1-2 / 3-4 |
+| 5 | 2 / 3 | 2 / 3 | 2 / 4 | 2 / 5 | 2 / 5 |
+| 6 | 3 / 3 | 3 / 4 | 2 / 4 | 3 / 4 | 2 / 5 |
+| 7 | 3 / 3 | 3 / 4 | 2 / 4 | 1 / n/a | 3 / 4 |
+| 8 | 3 / 4 | 4 / 5 | 2 / 4 | 3 / 5 | 4 / 5 |
+| 9 | 2 / 3 | 4 / 5 | 4 / 5 | 4 / 5 | 4 / 5 |
+| 10 | 3 / 3 | 4 / 5 | 4 / 5 | 4 / 5 | n/a |
+| 11-13 | not rated | not rated | not rated | not rated | |
+
+Reading: a steady climb from 1 to 4 across every map, fun 4-5 in the hard
+waves. Waves 11-13 (the boss rounds) were never rated: the prompt seems to
+stop after wave 10 (to check). Only Kesh has a final rating.
+
+The bot disagrees on three maps (usual-Armory bot wins, 24 seeds: Strait 54%,
+Kesh 29%, Marrow 96%, Gauntlet 33%, Harbor 33%). The bot reads Marrow as very
+easy; the player rated Marrow's waves 8-10 as hard as the others and lost 7
+ships. The bot is the weaker guide here (as with boss rounds): the player's
+ramp is even.
+
+## Notes, in order, verbatim
+
+### Menu (Dec 4, before the run)
+1. "so note on the card levels, you can see my level three already leveled one
+   up all the way in the armory so since I did that it's way too easy to level
+   a card so either make it harder get scrap or require more for a level up I
+   would say you shouldn't have a max level until at least like towards the
+   end of the second campaign if you're really focusing on one that you like
+   and then like a few other others like halfway there and then also make sure
+   that with this plate test, the V one that I was talking about on the other
+   note that we are also keeping track of like what I'm doing outside of the
+   game like look at the whole list of view of the campaign so make sure all
+   that's Being" (cut off)
+2. "all right so for the round end when the player wins and you get to show
+   them the cards if it's a P card that they just get scrap for have an
+   animation where the card flips over and shows the amount of scrap you got
+   for that one"
+3. "also, another note we need to make cards more rare than others or at least
+   make it less rare for new parts to show up almost through the first world.
+   I have all the cards unlocked so making a little bit more rare here I guess
+   doesn't need to be a different rarity of each of them just make the actual
+   fact of a new card coming more rare."
+
+### Kesh (won)
+- Wave 4: "I think the flack weapon does a little bit too much damage. We
+  should have it be like a cloud of damage like it is but it shouldn't be one
+  hit like per second or whatever it is it should be like either half or
+  quarter of that because you could just park it on top like one shot and it
+  would just really shut down the laundry here so let's explore being
+  nerfingthat a bit."
+- Wave 8: "The ring that shows the duration of the overcharge, is it showing up
+  correctly around the carrier and check it on the side of a bar on the right
+  too, but the timer goes down with the ring doesn't deteriorate like that was
+  a overlook when we increase the duration of it"
+- Wave 11 (boss round): "instead of saying, six ships can be lost on the
+  introduction of the boss round just say ship lives reset"
+- End of run: "I think we need to review the rewards at the end of the round.
+  It was confusing cause they're showing me cards that already unlocked for
+  the armory and the new ones if they are existing ones I should I guess just
+  get them and then I can scrap them later I think that would make more sense
+  here. because the weight showing it seems like I unlocked another level of
+  it, but that's not the case."
+
+### Lee of Marrow (won)
+- Wave 1 (Dec 3): "I don't think the proximity fuse does anything at least
+  anything noticeable"
+- Wave 7: "there is a weird circle that shows up when the gravity weapon fires"
+- Wave 9: "all right so this whole plate that we're doing for the beginning of
+  the campaign to the end we should make sure this is like labeled full like
+  test to be one or something like that to make sure that we have this
+  reference back to because pretty much it's a full game at this point we're
+  just doing the finishing touches" (the V1 note)
+- Wave 10: "for the aircraft attack or weapon pick up the Napal from the level
+  three destroy missiles and drone like flying projectiles. It should only
+  hurt like vehicles like things on the ground or like submarine."
+
+### The Gauntlet (won): no notes.
+
+### Harbor Mouth (won)
+- Wave 13: "right at this moment of the game really slowed down and there's too
+  much going on on the screen so take a look and do that performance there"
+  (three Rocket Trucks and a hydra on screen)
+
+### The Island (quit at wave 10, chapter 2)
+- Wave 1: "also, the map preview where it shows the new enemy attacks and the
+  new player attacks it should show? If they have not been revealed yet, so
+  you have to actually see it in the game over that to be shown."
+- Wave 3: "The attack submarine shot the torpedoes and they did not hit my
+  carrier. They just overlapped and crossed over it. They should explode it"
+- Wave 3: "also make sure those attack submarines are aware where the carrier
+  is and aiming for it though aiming around it if they need"
+
+## What each note became
+
+| Note | Where it stands |
+|---|---|
+| Flak too strong | Build P (log v84) |
+| Overdrive ring does not shrink | Build Q (UI) |
+| Boss round: "ship lives reset" | Build Q (UI) |
+| End-of-run rewards confusing; duplicate cards flip to show scrap | Build Q (UI) |
+| Proximity Fuse unnoticeable | Build R (log v85) |
+| V1 label and one record of the campaign, Armory and outside-the-game actions | next build (campaign journal in the play log, a V1 tag) |
+| Cards too easy to level; no max until late campaign 2 | hub question (numbers below) |
+| New cards too common | hub question (numbers below) |
+| Weird circle when Gravity Well fires | to look at (visual) |
+| Napalm (Airstrike level 3) should hit only ground and sea targets | to build (sim, own log number) |
+| Torpedoes cross the carrier without hitting; subs should aim at it | to build (sim, own log number) |
+| Map preview should hide enemies and weapons not yet met | to build (UI) |
+| Wave 13 slowdown on Harbor | to measure, then fix |
+
+## The Armory economy today (src/v3/data/armory.ts)
+
+- Scrap a run: 40 a cleared wave (waves 1-10), 50 a boss round (11-13), 150 for
+  clearing the map, 250 more for the first clear; 100 for a duplicate card.
+  A first clear of a map pays 950 scrap plus 100 per duplicate.
+- Cards found at the end of a run: 1 for any run past wave 3, +1 for clearing,
+  +1 for a first clear (up to 3 a map), from 15 cards. After about four first
+  clears nearly every find is a duplicate.
+- A level costs 150 / 300 / 500 / 800 (1750 to take a card from 1 to 5), so
+  about two clears buy a card up to maximum. All 15 cards are unlocked after
+  about five maps, and one card is maxed after two.
+- What the logs did not carry: the Armory levels per run are there (one
+  snapshot a run), but not the scrap balance, the cards found, what each reward
+  screen showed, or the level-ups you buy in the menu. That is the gap the
+  next build closes (the V1 campaign journal).
