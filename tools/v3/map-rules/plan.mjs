@@ -70,7 +70,7 @@ export const SETTLED = [
 // ---- Where the build stands. Sessions update this.
 export const STATUS = {
   updated: '2026-12-04',
-  headline: 'Two new play logs (Dec 3) could not be read: the Vercel Blob store that holds the play logs is suspended, so your runs are not uploading either (the game keeps them to resend). I need you to bring the store back (first item below). Meanwhile I swept all five chapter 1 maps with the bots: the campaign ramp is jagged, and Lee of Marrow, the third map, is by far the easiest (see the question). Nothing is building until your Dec 3 notes can be read.',
+  headline: 'Play-log storage is back and your two Dec 3 runs are read (Kesh won, fun 4; a short Marrow run). Three builds from your notes are running: Flak nerfed (log v84), the Overdrive ring, boss-round wording (“ship lives reset”) and end-of-run rewards fixed (UI only), and Proximity Fuse made noticeable (log v85). Still needs you: the chapter 1 ramp question and your V1 note, which was not in either log.',
   phases: [
     { id: 'rules', name: 'Map and wave rules', state: 'done', detail: '31 rules: 26 approved; 6 rewritten from your notes and answers (marked in “The plan”). Round 1 questions all answered.' },
     { id: 'bots', name: 'Bots that play like you', state: 'done', detail: 'Refit from your 18 runs, each replayed by the bot with your own setup and Armory upgrades. Boss rounds: 1.37 ships a round before, 1.03 now (you: 0.52). Waves 1–5: 1.19 before, 0.69 now (you: 0.50). The fix: you grab pickups faster as the stakes rise (0.4–0.8 s in boss rounds); the bot only looked between bursts. It also plays at 1× with your Armory now. Still off: the Strait’s and Harbor’s boss rounds read harder to the bot than to you (about 1.3 a round where you lose 0), so their targets are set on the bot’s scale.' },
@@ -190,6 +190,7 @@ export const STATUS = {
     { n: 165, title: 'After your playtest: Harbor round 3, the supersonic, the iOS check (play log v27)', state: 'merged' },
   ],
   log: [
+    { date: '2026-12-04', what: 'Storage restored (you upgraded Vercel usage); read your Dec 3 runs (saved in review-2026-12-04.json). Kesh (won, 8 ships lost, carrier never hit, Flak 3 / Boomerang 3 / Overdrive 3; final difficulty 3, fun 4): four notes. Flak does too much (park one on a spot and it shuts the lane; nerf to half or a quarter), the Overdrive ring does not shrink with its timer, boss rounds should say “ship lives reset” instead of “six ships can be lost”, and the end-of-run rewards show cards you already own as if they were new levels (make owned cards just scrap). Marrow (quit after wave 3, rated difficulty 1): “I don’t think the proximity fuse does anything”. Building now: P Flak nerf (log v84), Q the UI three (no log number), R Proximity Fuse made visible and worth it (log v85). Your V1 note was in neither log.' },
     { date: '2026-12-04', what: 'Two new play logs found in the index (v3-20261203035846-37674, v3-20261203171129-53802) but unreadable: reading any log, and every upload since, fails with “Vercel Blob: This store has been suspended.” Nothing was built from them. Chapter 1 bot sweep (24 seeds, wins, bot with the Armory marked): The Strait 54% (Quick Reload 5, Damage Control 4, Stockpile 5), 63% (Wide Warhead 5, Point Defense 4, Supply Lines 3), 0% with no Armory; Kesh 29%, 50%, 4%; Lee of Marrow 96%, 88%, 8%; The Gauntlet 33%, 42%, 4%; Harbor Mouth 33%, 8%, 0%. Campaign order is Strait, Kesh, Marrow, Gauntlet, Harbor, so the ramp runs 54, 29, 96, 33, 33 on your usual Armory.' },
     { date: '2026-12-02', what: 'Merged #268 (log v83): The Strait’s wave 8 spike smoothed, as you answered. Wave 7 now carries the far-east sub’s 3-shell salvo (late, at 0.7); wave 8’s middle silo sweeps 2 shells instead of 3 and the far-east sub fires 2. The map report’s curve check went from FLAG (wave 8 doubled, 0.41 to 0.82) to PASS (biggest step +0.25 at wave 10, nothing doubles). Bot, usual Armory, campaign pool: wave 7 loses 0.58 ships (was 0.48), wave 8 0.56 (was 0.68), wave 9 0.56, wave 10 0.72, wins 57% (band 50–70%). No Armory: 3% wins (was 1%), waves 7–10 down 3%. Waves 9 and 10 left as the last build set them. Saved logs from v81 and v82 still replay; only Strait logs that reach wave 7 change.' },
     { date: '2026-12-02', what: 'Your hub answers read (saved in review-2026-12-02-hub.json): keep both skips and everything as built (nothing banked); the Test Lab Tools panel and the iPhone first-load size approved; yes, smooth The Strait’s wave 8 spike. Building: O log v83, a small change moving some of wave 8 into wave 7 so waves 7 to 10 climb steadily.', },
@@ -275,10 +276,11 @@ export const STATUS = {
 // ---- What needs the player now. Only new things; new ids each round.
 export const NEEDS = [
   {
-    id: 'r26-blob-store',
-    kind: 'item',
-    title: 'Bring the play-log storage back (the Vercel Blob store is suspended)',
-    text: 'Vercel’s dashboard, project td-cargo-ship, Storage: the Blob store says “This store has been suspended”, which stops every upload and every read of play logs. I cannot change it from here (no access to the project’s storage settings). Once it is back, the two Dec 3 runs (and the game’s kept copies of anything since) can be read, including your note about calling this V1. If it stays down, send the logs another way: the game’s “Download game log” and paste the file into a chat, or type the note on this page.',
+    id: 'r27-v1-note',
+    kind: 'question',
+    title: 'You mentioned calling this a V1 because you are playing the campaign through for the first time. What should that change?',
+    text: 'Your note about V1 was not in the two logs I could read (the Kesh win and the short Marrow run). Please type it here or say what you meant: a label on the build and the menu (“V1”), freezing the campaign as it is for a first full playthrough, or something else. I have not changed anything for it.',
+    options: ['A visible “V1” label on the menu and in logs', 'Treat the current build as the V1 baseline: no more wave changes until I finish the campaign', 'Something else (note)'],
   },
   {
     id: 'r26-ch1-ramp',
