@@ -258,7 +258,7 @@ Fix the three reference maps to the rules first. Then rebuild the other maps one
 
 ## Status
 
-Two new play logs (Dec 3) could not be read: the Vercel Blob store that holds the play logs is suspended, so your runs are not uploading either (the game keeps them to resend). I need you to bring the store back (first item below). Meanwhile I swept all five chapter 1 maps with the bots: the campaign ramp is jagged, and Lee of Marrow, the third map, is by far the easiest (see the question). Nothing is building until your Dec 3 notes can be read.
+Play-log storage is back and your two Dec 3 runs are read (Kesh won, fun 4; a short Marrow run). Three builds from your notes are running: Flak nerfed (log v84), the Overdrive ring, boss-round wording (“ship lives reset”) and end-of-run rewards fixed (UI only), and Proximity Fuse made noticeable (log v85). Still needs you: the chapter 1 ramp question and your V1 note, which was not in either log.
 
 - **Done: Map and wave rules.** 31 rules: 26 approved; 6 rewritten from your notes and answers (marked in “The plan”). Round 1 questions all answered.
 - **Done: Bots that play like you.** Refit from your 18 runs, each replayed by the bot with your own setup and Armory upgrades. Boss rounds: 1.37 ships a round before, 1.03 now (you: 0.52). Waves 1–5: 1.19 before, 0.69 now (you: 0.50). The fix: you grab pickups faster as the stakes rise (0.4–0.8 s in boss rounds); the bot only looked between bursts. It also plays at 1× with your Armory now. Still off: the Strait’s and Harbor’s boss rounds read harder to the bot than to you (about 1.3 a round where you lose 0), so their targets are set on the bot’s scale.
