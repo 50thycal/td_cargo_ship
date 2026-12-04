@@ -499,6 +499,19 @@ export const SCRAP = {
   duplicate: 100,
 } as const;
 
+/** What the end-of-run screen says of a card found that is already held
+ *  (the player, 2026-12-04: it looked like a new level was unlocked). It
+ *  gains no level: it turns into Scrap, and the card stays at the level
+ *  it has ("Still level 3"). `level` is the level held. */
+export function ownedFindText(level: number, max: number = ARMORY_MAX): { badge: string; held: string; line: string } {
+  const held = `Still ${level >= max ? 'MAX' : `level ${level}`}`;
+  return {
+    badge: 'OWNED',
+    held,
+    line: `${held}. Scrapped for +${SCRAP.duplicate}.`,
+  };
+}
+
 /** Scrap to take a card from level `l` to `l + 1` (index = the level now;
  *  level 1 comes with the find). 1750 takes a card from 1 to 5. */
 export const LEVEL_COST: readonly number[] = [0, 150, 300, 500, 800];
