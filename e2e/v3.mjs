@@ -327,7 +327,7 @@ try {
     const log = window.__v3.log();
     return { v: log.v, acts: log.commands.filter((c) => c[1] === 'a').length, game: log.game, armory: log.armory };
   });
-  check(logged.v === 83 && logged.acts === 0 && logged.game === 'v3' && logged.armory.warhead === 2 && logged.armory.pointdef === 1 && logged.armory.magazine === 2, `log v${logged.v}: taps only, the armory recorded`);
+  check(logged.v === 84 && logged.acts === 0 && logged.game === 'v3' && logged.armory.warhead === 2 && logged.armory.pointdef === 1 && logged.armory.magazine === 2, `log v${logged.v}: taps only, the armory recorded`);
 
   // ---- Defend to the draft ----
   await equip(page, []);
@@ -483,6 +483,11 @@ try {
     const dup = (await page.locator('.v3-won-cards .v2-card.dup').count()) * 100;
     const shown = await page.locator('[data-screen="result"] .v3-scrap-stat').getAttribute('data-scrap');
     check(after.scrap === beforeP.scrap + 120 + dup && shown === String(120 + dup) && /\+\d+ scrap/.test(await page.locator('.v3-scrap-ledger').textContent()), `a lost run banks its Scrap, shown at the end (${beforeP.scrap} → ${after.scrap}, shown +${shown})`);
+  }
+  {
+    // 2026-12-04: a card found again says OWNED and scrapped, never a level up; a new one says NEW.
+    const faces = await page.locator('.v3-won-cards .v3-armory-card').evaluateAll((cs) => cs.map((c) => ({ dup: c.classList.contains('dup'), text: c.textContent ?? '' })));
+    check(faces.every((f) => (f.dup ? /OWNED/.test(f.text) && /Still (MAX|level \d)\. Scrapped for \+100/.test(f.text) && /\+100SCRAP/.test(f.text) && !/LV \d|Now:/.test(f.text) : /NEW/.test(f.text))), `a card found again reads OWNED and scrapped, a new one NEW (${JSON.stringify(faces.map((f) => f.text.slice(0, 80)))})`);
   }
   // The run's review shows wave 1's rating from the draft on its band.
   await page.click('[data-screen="result"] .v3-review-btn');
@@ -1359,7 +1364,7 @@ try {
       const e = p.results.diveBomber?.at(-1);
       return { verdict: e?.verdict, note: e?.note, round: e?.round, rev: e?.rev, logVerdict: log?.labResult?.verdict, logRound: log?.labResult?.round, v: log?.v, old: !!document.querySelector('[data-card="diveBomber"]') };
     });
-    check(saved.verdict === 'keep' && saved.note === 'reads fine' && saved.round === 13 && saved.rev === 5 && saved.logVerdict === 'keep' && saved.logRound === 13 && saved.v === 83 && !saved.old, `the verdict is kept on the device, with its round and the card's version, and rides in the test's log; back on the hub, which lists no old card (${JSON.stringify(saved)})`);
+    check(saved.verdict === 'keep' && saved.note === 'reads fine' && saved.round === 13 && saved.rev === 5 && saved.logVerdict === 'keep' && saved.logRound === 13 && saved.v === 84 && !saved.old, `the verdict is kept on the device, with its round and the card's version, and rides in the test's log; back on the hub, which lists no old card (${JSON.stringify(saved)})`);
     // An event card starts straight into its event on its own map, its card
     // shown; Run it again (in place of Bring one) starts it over.
     await tp.goto(`${BASE_URL}/v3.html?lab=ev-drone-storm`, { waitUntil: 'networkidle' });
@@ -1622,7 +1627,7 @@ try {
     }
     const seq = cards.map((c) => `${c.n} ${c.key}: ${c.eyebrow ? `${c.eyebrow} / ` : ''}${c.name}${c.sub ? ` / ${c.sub}` : ''} @${c.t}s`).join(' | ');
     check(cards.map((c) => c.key).join() === 'boss,restore,name,round', `round 11 (log v30): four cards pop up in turn, boss round, the convoy, the boss, the round (${seq})`);
-    check(/^Boss round$/i.test(cards[0]?.name ?? '') && /convoy restored/i.test(cards[1]?.name ?? '') && /\d ships? can still be lost/i.test(cards[1]?.sub ?? '') && cards[2]?.name === 'Afterburner Rush' && /^Boss 1\/3$/.test(cards[3]?.name ?? '') && /Survive the next 3 rounds/.test(cards[3]?.sub ?? ''), `the cards read BOSS ROUND, Convoy restored (the ships that can still be lost), the boss's name, Boss 1/3 (${seq})`);
+    check(/^Boss round$/i.test(cards[0]?.name ?? '') && /^ship lives reset$/i.test(cards[1]?.name ?? '') && /^Back to \d ships?$/i.test(cards[1]?.sub ?? '') && cards[2]?.name === 'Afterburner Rush' && /^Boss 1\/3$/.test(cards[3]?.name ?? '') && /Survive the next 3 rounds/.test(cards[3]?.sub ?? ''), `the cards read BOSS ROUND, Ship lives reset (the ships you have again), the boss's name, Boss 1/3 (${seq})`);
     check(cards.every((c) => c.pop && c.launched === 0), `each card pops in, and nothing flies while they read (${seq})`);
     // Rounds 2 and 3: one short card each, Boss 2/3 and Boss 3/3 (round 12).
     const later = new Set();

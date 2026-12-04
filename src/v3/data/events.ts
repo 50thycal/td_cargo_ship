@@ -548,8 +548,9 @@ export interface IntroCard {
 
 /** The boss intro (log v30, replacing v29's single banner): cards popping
  *  up one after another through the calm before a boss round. Round 1:
- *  "BOSS ROUND", then the convoy restored and the ships that can still be
- *  lost (`left`; `restored` false: no restore, only the ships left), then
+ *  "BOSS ROUND", then "Ship lives reset" and the ships you have again
+ *  (the player, 2026-12-04; `left`; `restored` false: no restore, only the
+ *  ships left, which carry over), then
  *  the boss's name, then "Boss 1/3". Rounds 2 and 3: "Boss 2/3" (round 12:
  *  was "Round 1 of 3"). */
 export function bossIntroCards(id: EventId, run: number, runs: number, left: number, restored: boolean, name: string = EVENTS[id].name): IntroCard[] {
@@ -559,7 +560,7 @@ export function bossIntroCards(id: EventId, run: number, runs: number, left: num
   if (run !== 1) return [{ ...round, at: 0, until: d * 1.5 }];
   const cards: Omit<IntroCard, 'at' | 'until'>[] = [
     { key: 'boss', title: 'Boss round' },
-    restored ? { key: 'restore', title: 'Convoy restored', sub: `${ships} can still be lost` } : { key: 'restore', title: `${ships} left`, sub: 'can still be lost' },
+    restored ? { key: 'restore', title: 'Ship lives reset', sub: `Back to ${ships}` } : { key: 'restore', title: `${ships} left`, sub: 'lives carry over' },
     { key: 'name', eyebrow: 'The boss', title: name },
     { ...round, sub: `Survive the next ${runs} rounds` },
   ];
