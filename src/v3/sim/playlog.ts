@@ -778,17 +778,35 @@ import type { EncounterSetup } from '../data/encounters';
  *      (no fuse) is unchanged. A log of 81 to 83 whose Armory has Proximity
  *      Fuse above 0 no longer replays to the same game; every log with none
  *      (the usual Armory, a no-Armory Test Lab card) replays unchanged, so
- *      81 to 84 stay in LOG_REPLAYS beside 85. */
-export const LOG_VERSION = 85;
+ *      81 to 84 stay in LOG_REPLAYS beside 85.
+ *  86: two fixes from the 2026-12-04 campaign playthrough
+ *      (docs/design/v3-playtest-fixes.md, "Log v86"). (1) Napalm (Carpet
+ *      Strike, Air Strike level 3) burns only what is on the ground or the
+ *      water (game.ts NAPALM_BURNS): missiles, drones and aircraft over the
+ *      burning row are no longer hit by it. (2) A torpedo that reaches the
+ *      carrier explodes on it for 3 (foes.ts: it used to cross the carrier,
+ *      hitting hulls only), the subs count the carrier among the marks they
+ *      aim at (the last torpedo of a sub within FOE.torpedoSub.carrierReach
+ *      of it goes for it), a torpedo is run round a shore by a corner when
+ *      the straight line is land, and a sub on a map with no sub spots no
+ *      longer surfaces on top of the carrier. A log that fired Napalm, or met
+ *      a torpedo sub (chapter 2 on, the Test Lab's cards and Free Play), no
+ *      longer replays to the same game; every other log of 81-85 (the five
+ *      chapter-1 maps that the campaign plays, with no Carpet Strike fired)
+ *      replays unchanged, so 81-85 stay in LOG_REPLAYS beside 86. */
+export const LOG_VERSION = 86;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
  *  run almost anywhere, so a log of 80 or before is not replayed (the
  *  rollout is the game's own: tests/v3/rollout.test.ts). 81 to 83 stay with 84:
  *  only a Strait log that reaches wave 7 differs (81: the eased waves 9 and
- *  10 and the smoothed 7 and 8; 82: the smoothed 7 and 8), and a log that
- *  fires Flak differs from 84 (its cloud ticks half as often). */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85];
+ *  10 and the smoothed 7 and 8; 82: the smoothed 7 and 8), a log that
+ *  fires Flak differs from 84 (its cloud ticks half as often), and a log
+ *  whose Armory has Proximity Fuse differs from 85. 86 (Napalm hits the
+ *  ground only; torpedoes hit the carrier): a log that fired Napalm or met
+ *  a torpedo sub differs, the rest of 81-85 does not. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

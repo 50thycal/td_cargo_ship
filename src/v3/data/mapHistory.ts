@@ -42,6 +42,25 @@ const NO_OVERLAP: MapIteration = {
   why: 'Your Coves Watch run: “Trucks should not overlap each other… the rocket truck and ballistic missile truck were just on top of each other,” and “make sure [the notices] do not go in a place that is on top of enemy launchers so it isn’t hidden.”',
 };
 
+/** Torpedoes hit the carrier, and the subs aim at it (log v86): on every map
+ *  with torpedo subs. */
+const TORPEDO_CARRIER: MapIteration = {
+  date: '2026-12-04',
+  log: 86,
+  title: 'Torpedoes hit the carrier',
+  what: 'A torpedo that reaches the carrier explodes on it and costs it 3 hit points, like any other hit on it (they used to cross it without a mark). A sub within reach of the carrier sends its last torpedo at it, round a headland by a corner if one is in the way.',
+  why: 'Your Island run, wave 3: “The attack submarine shot the torpedoes and they did not hit my carrier. They just overlapped and crossed over it. They should explode it,” and “make sure those attack submarines are aware where the carrier is and aiming for it though aiming around it if they need.”',
+};
+
+/** Napalm burns only the ground and the water (log v86). */
+const NAPALM_GROUND: MapIteration = {
+  date: '2026-12-04',
+  log: 86,
+  title: 'Napalm leaves the sky alone',
+  what: 'The Carpet Strike’s burning row (Air Strike at level 3) hurts only what is on the ground or the water: trucks, boats, mines, rigs and the like. Missiles, drones and aircraft flying over it are no longer hit by the fire (the jet’s own guns still are).',
+  why: 'Your Lee of Marrow run, wave 10: the Napalm “destroy missiles and drone like flying projectiles. It should only hurt like vehicles like things on the ground or like submarine.”',
+};
+
 /** The rollout, chapter 1 (log v80): the campaign plays these five maps'
  *  rebuilt waves and bosses, not only the Test Lab. */
 const ROLLOUT_CH1: MapIteration = {
@@ -136,8 +155,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   marrow: {
-    look: 'Does the radar tower last into the late waves now? Are losses spread over waves 4–8, with no cliff at the end? Trucks keep off each other now: do any still pile up? Played in the campaign now too (chapter 1): does it play as the card did?',
+    look: 'Does the Carpet Strike’s napalm now leave missiles and drones alone and burn only the ground? Does the radar tower last into the late waves now? Are losses spread over waves 4–8, with no cliff at the end? Trucks keep off each other now: do any still pile up? Played in the campaign now too (chapter 1): does it play as the card did?',
     history: [
+      NAPALM_GROUND,
       ROLLOUT_CH1,
       NO_OVERLAP,
       BUSY,
@@ -207,8 +227,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   island: {
-    look: 'Attack helicopters off the island from wave 6, as in the boss: does the map feel like its own? Your last run lost in boss round 2. Trucks keep off each other now: do any still pile up?',
+    look: 'Torpedoes that reach the carrier now explode on it (3 hit points): shoot them down, and do the subs aim at it? Attack helicopters off the island from wave 6, as in the boss: does the map feel like its own? Your last run lost in boss round 2. Trucks keep off each other now: do any still pile up?',
     history: [
+      TORPEDO_CARRIER,
       NO_OVERLAP,
       BUSY,
       ROUND12('Torpedo subs surface only on clear water with a torpedo line to a lane. Your Gunship Pair’s helicopters fly 270 px apart.'),
@@ -243,8 +264,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   behemoth: {
-    look: 'Jets and heavies go for the tanker from wave 4; the boss is a jet strike the Shield can’t stop. Do the early waves still hit you harder than they should? Trucks keep off each other now: do any still pile up? Do the call-out cards stay off the silos?',
+    look: 'Subs may now send a torpedo at the carrier too. Jets and heavies go for the tanker from wave 4; the boss is a jet strike the Shield can’t stop. Do the early waves still hit you harder than they should? Trucks keep off each other now: do any still pile up? Do the call-out cards stay off the silos?',
     history: [
+      TORPEDO_CARRIER,
       NO_OVERLAP,
       BUSY,
       ROUND12('Cluster missiles can’t split for their first 1.3 s, so one fired next to the ships can be shot. The Shield bubble fits the supertanker.'),
@@ -357,8 +379,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   battery: {
-    look: 'The Blackout boss is always dark now (no star shell at 6 s). Can you still read the jets and the shore guns in the dark on your phone? Trucks keep off each other now: do any still pile up?',
+    look: 'A sub may now send a torpedo at the carrier. The Blackout boss is always dark now (no star shell at 6 s). Can you still read the jets and the shore guns in the dark on your phone? Trucks keep off each other now: do any still pile up?',
     history: [
+      TORPEDO_CARRIER,
       NO_OVERLAP,
       {
         date: '2026-11-24',

@@ -40,6 +40,7 @@ import {
   switchLane,
   atLock,
   lobBallistic,
+  onCarrier,
 } from './game';
 import { ROCKET_SCALE } from './overlap';
 import { TRUCK_RETRY, driveStep, roadPose, startClear } from './trucks';
@@ -162,6 +163,10 @@ export interface FoeData {
    *  the dive bomber's point off screen). */
   sx?: number;
   sy?: number;
+  /** Log v86: a torpedo's bend (the corner it runs to first, round a shore
+   *  that is in the way, before the run to its mark). */
+  wx?: number;
+  wy?: number;
   // ---- Special events (sim/events.ts): how one behaves in an event ----
   /** A Rocket Truck: where along its road it stops, seconds it waits there
    *  before raising, seconds it stands stalled, and its speed driving in
@@ -592,7 +597,10 @@ export function siegeSpotAt(g: Game, b: Point, inward: 1 | -1 = 1): Point {
 function waterSpot(g: Game, rng: RNG): Point {
   if (g.map.subSpots.length) return rng.pick(g.map.subSpots);
   const y = g.map.bomberLines.length ? rng.pick(g.map.bomberLines) : VIEW.height * 0.3;
-  return { x: rng.range(260, VIEW.width - 260), y };
+  // Log v86: never on the carrier (a sub's torpedoes would start inside it).
+  let p = { x: rng.range(260, VIEW.width - 260), y };
+  for (let k = 0; k < 8 && onCarrier(g, p.x, p.y, 120); k++) p = { x: rng.range(260, VIEW.width - 260), y };
+  return p;
 }
 
 /** Round 12 (the player: "sometimes they kinda overlap on the land and
@@ -905,12 +913,34 @@ export function updateFoe(g: Game, th: Threat, dt: number, aim: (th: Threat) => 
       // Straight down its line; anything in the way is hit.
       th.x += Math.cos(th.heading) * th.speed * dt;
       th.y += Math.sin(th.heading) * th.speed * dt;
+      // Log v86 (the 2026-12-04 playtest, The Island: "they did not hit my
+      // carrier. They just overlapped and crossed over it. They should
+      // explode it"): the carrier is hit like any hull.
+      if (onCarrier(g, th.x, th.y, FOE.torpedoSub.carrierPad)) {
+        th.dead = true;
+        addFx(g, 'splash', th.x, th.y, { life: 0.8, r: 34 });
+        cue(g, 'impact.splash', th.x, th.y);
+        damageCarrier(g, THREATS.torpedo.damage, 'torpedoSub', g.tel?.impact(th.id, th.x, th.y));
+        return;
+      }
       const hull = g.ships.find((s) => dist(s.x, s.y, th.x, th.y) <= FOE.torpedoSub.hitRadius);
       if (hull) {
         th.dead = true;
         addFx(g, 'splash', th.x, th.y, { life: 0.8, r: 34 });
         cue(g, 'impact.splash', th.x, th.y);
         damageShip(g, hull, THREATS.torpedo.damage, 'torpedoSub', true, g.tel?.impact(th.id, th.x, th.y));
+        return;
+      }
+      // Round its bend: at the corner it turns on to its mark.
+      if (f.wx !== undefined && f.wy !== undefined && dist(th.x, th.y, f.wx, f.wy) <= th.speed * dt + 1) {
+        th.x = f.wx;
+        th.y = f.wy;
+        th.heading = Math.atan2(f.py - f.wy, f.px - f.wx);
+        f.sx = f.wx;
+        f.sy = f.wy;
+        f.along = wetReach(g, { x: f.wx, y: f.wy }, th.heading, dist(f.wx, f.wy, f.px, f.py) + FOE.torpedoSub.run);
+        f.wx = undefined;
+        f.wy = undefined;
         return;
       }
       if (dist(th.x, th.y, f.sx ?? th.x, f.sy ?? th.y) >= (f.along ?? 0)) th.dead = true;
@@ -1662,37 +1692,87 @@ export function torpedoWet(g: Game, from: Point, to: Point): boolean {
   return wetReach(g, from, Math.atan2(to.y - from.y, to.x - from.x), d) >= d;
 }
 
+/** What a torpedo can be aimed at: a ship (`id` its own), or the carrier
+ *  (`id` CARRIER_TARGET, log v86: the subs used to look for ships only), `at`
+ *  where it is now, `p` where the torpedo meets it, `via` a corner to run to
+ *  first when a shore is in the way. */
+interface TorpedoMark {
+  id: number;
+  at: Point;
+  p: Point;
+  via?: Point;
+}
+
 /** Launch a torpedo from `sub` toward `p` (its X), `target` the ship it
  *  is at (or the carrier's mark for none), running `run` px past it at
- *  most and never onto land. */
-function launchTorpedo(g: Game, sub: Threat, p: Point, target: number, speed: number, fast: boolean, over: number): number {
-  const heading = Math.atan2(p.y - sub.y, p.x - sub.x);
-  const along = wetReach(g, sub, heading, dist(sub.x, sub.y, p.x, p.y) + over);
+ *  most and never onto land. `via`: round a corner first (log v86). */
+function launchTorpedo(g: Game, sub: Threat, p: Point, target: number, speed: number, fast: boolean, over: number, via?: Point): number {
+  const first = via ?? p;
+  const heading = Math.atan2(first.y - sub.y, first.x - sub.x);
+  const along = via ? dist(sub.x, sub.y, via.x, via.y) + 20 : wetReach(g, sub, heading, dist(sub.x, sub.y, p.x, p.y) + over);
   const m = spawnThreat(g, 'torpedo', sub.x, sub.y, 'sub');
   m.src = sub.id;
   m.speed = speed;
   m.heading = heading;
   m.target = target;
-  m.foe = data({ sx: sub.x, sy: sub.y, along, px: p.x, py: p.y, ...(fast ? { fast: 1 } : {}) });
+  m.foe = data({ sx: sub.x, sy: sub.y, along, px: p.x, py: p.y, ...(via ? { wx: via.x, wy: via.y } : {}), ...(fast ? { fast: 1 } : {}) });
   cue(g, 'foe.torpedo', sub.x, sub.y);
   if (g.event) g.event.sent.torpedo = (g.event.sent.torpedo ?? 0) + 1;
   return heading;
 }
 
-/** The ships a torpedo from `sub` can be aimed at: those it meets down a
- *  line of open water (round 8), with where it meets each. */
-function torpedoTargets(g: Game, sub: Point, speed: number): { s: Ship; p: Point }[] {
-  return targetable(g)
+/** Log v86 (the 2026-12-04 playtest: "make sure those attack submarines
+ *  are aware where the carrier is and aiming for it though aiming around it
+ *  if they need"): how a torpedo gets from `from` to `to` over open water:
+ *  straight if it can, else round the nearest corner on a 100 px grid with
+ *  open water both ways; null when there is none. */
+export function torpedoRoute(g: Game, from: Point, to: Point): { via?: Point } | null {
+  if (torpedoWet(g, from, to)) return {};
+  let best: Point | null = null;
+  let bl = Infinity;
+  for (let x = 50; x < VIEW.width; x += 100) {
+    for (let y = 50; y < VIEW.height; y += 100) {
+      const L = dist(from.x, from.y, x, y) + dist(x, y, to.x, to.y);
+      if (L >= bl || onLand(g, x, y)) continue;
+      const w = { x, y };
+      if (torpedoWet(g, from, w) && torpedoWet(g, w, to)) {
+        bl = L;
+        best = w;
+      }
+    }
+  }
+  return best ? { via: best } : null;
+}
+
+/** The carrier as a mark for a torpedo from `sub` (it does not move: no
+ *  lead needed), or null with no water to it (`direct`: no corner). */
+function carrierMark(g: Game, sub: Point, direct = false): TorpedoMark | null {
+  const c = g.map.carrier;
+  const p = { x: c.x, y: c.y };
+  const route = direct ? (torpedoWet(g, sub, p) ? {} : null) : torpedoRoute(g, sub, p);
+  return route ? { id: CARRIER_TARGET, at: p, p, via: route.via } : null;
+}
+
+/** The marks a torpedo from `sub` can be aimed at: the ships it meets down
+ *  a line of open water (round 8), with where it meets each, and the
+ *  carrier (log v86). */
+function torpedoTargets(g: Game, sub: Point, speed: number): TorpedoMark[] {
+  const out: TorpedoMark[] = targetable(g)
     .map((s) => ({ s, p: torpedoMeet(g, sub, s, speed) }))
-    .filter(({ p }) => torpedoWet(g, sub, p));
+    .filter(({ p }) => torpedoWet(g, sub, p))
+    .map(({ s, p }) => ({ id: s.id, at: { x: s.x, y: s.y }, p }));
+  const c = carrierMark(g, sub);
+  if (c) out.push(c);
+  return out;
 }
 
 /** The lone torpedo (a sub with no spread): at a ship it can reach over
  *  water, or (`aim`) at this ship or down this heading. Returns its
  *  heading, or null when it had nowhere to go over water (not fired). */
-function fireTorpedo(g: Game, sub: Threat, aim?: { ship?: Ship | null; heading?: number }, fast = false): number | null {
+function fireTorpedo(g: Game, sub: Threat, aim?: { ship?: Ship | null; mark?: TorpedoMark; heading?: number }, fast = false): number | null {
   const S = FOE.torpedoSub;
   const speed = torpedoSpeed(g, fast);
+  if (aim?.mark) return launchTorpedo(g, sub, aim.mark.p, aim.mark.id, speed, fast, S.run, aim.mark.via);
   if (aim?.heading !== undefined && !aim.ship) {
     // Down a heading: as far as a torpedo at a ship would run, short of
     // any shore.
@@ -1705,33 +1785,45 @@ function fireTorpedo(g: Game, sub: Threat, aim?: { ship?: Ship | null; heading?:
   }
   const pool = torpedoTargets(g, sub, speed);
   if (!pool.length) return null;
-  const { s, p } = g.rng.foes.pick(pool);
-  return launchTorpedo(g, sub, p, s.id, speed, fast, S.run);
+  const m = g.rng.foes.pick(pool);
+  return launchTorpedo(g, sub, m.p, m.id, speed, fast, S.run, m.via);
 }
 
-/** A sub's next torpedo, one by one (round 8): at the ship it has fired at
+/** A sub's next torpedo, one by one (round 8): at the mark it has fired at
  *  least at so far, of those it can reach over water (the nearest of those
  *  breaking a tie), so a spread goes round the convoy before it comes back
- *  to a ship. None reachable: that torpedo isn't fired. */
+ *  to a ship. The carrier counts as one of them (log v86). None reachable:
+ *  that torpedo isn't fired. */
 function fireAimed(g: Game, sub: Threat, f: FoeData, fast: boolean): void {
   const pool = torpedoTargets(g, sub, torpedoSpeed(g, fast));
   if (!pool.length) return;
   const used = (f.aimedAt ??= []);
   const times = (id: number) => used.filter((o) => o === id).length;
-  const pick = pool.reduce((m, o) => (times(o.s.id) < times(m.s.id) || (times(o.s.id) === times(m.s.id) && dist(o.s.x, o.s.y, sub.x, sub.y) < dist(m.s.x, m.s.y, sub.x, sub.y)) ? o : m));
-  used.push(pick.s.id);
-  launchTorpedo(g, sub, pick.p, pick.s.id, torpedoSpeed(g, fast), fast, FOE.torpedoSub.run);
+  // Log v86 ("make sure those attack submarines are aware where the carrier
+  // is and aiming for it"): the last torpedo of a sub within `carrierReach`
+  // of the carrier goes for it, if none has yet.
+  const carrier = pool.find((o) => o.id === CARRIER_TARGET);
+  const last = f.spread !== undefined && f.n === f.spread - 1;
+  if (carrier && last && !used.includes(CARRIER_TARGET) && dist(sub.x, sub.y, carrier.p.x, carrier.p.y) <= FOE.torpedoSub.carrierReach) {
+    used.push(CARRIER_TARGET);
+    launchTorpedo(g, sub, carrier.p, CARRIER_TARGET, torpedoSpeed(g, fast), fast, FOE.torpedoSub.run, carrier.via);
+    return;
+  }
+  const pick = pool.reduce((m, o) => (times(o.id) < times(m.id) || (times(o.id) === times(m.id) && dist(o.at.x, o.at.y, sub.x, sub.y) < dist(m.at.x, m.at.y, sub.x, sub.y)) ? o : m));
+  used.push(pick.id);
+  launchTorpedo(g, sub, pick.p, pick.id, torpedoSpeed(g, fast), fast, FOE.torpedoSub.run, pick.via);
 }
 
 /** A sub's spread, all at once (the Wolf Pack's, Test Lab round 6: "shoot
  *  multiple torpedoes each in different directions"): `n` torpedoes; the
- *  first `aimed` each at a different ship where one lies on a heading clear
- *  of the others (`fan` rad) down open water, the rest (and any with no
- *  such ship) fanned out round the first, over water; the `fast`th of them
- *  is a fast one. A heading with no open water left to fan onto isn't
- *  fired (round 8: never up a beach). */
+ *  first `aimed` each at a different ship (or the carrier, log v86) where
+ *  one lies on a heading clear of the others (`fan` rad) down open water,
+ *  the rest (and any with no such mark) fanned out round the first, over
+ *  water; the `fast`th of them is a fast one. A heading with no open water
+ *  left to fan onto isn't fired (round 8: never up a beach). */
 function fireSpread(g: Game, sub: Threat, n: number, fast: number, aimed: number, fan: number): void {
-  const pool = g.rng.foes.shuffle([...targetable(g)]);
+  const pool: (Ship | 'carrier')[] = g.rng.foes.shuffle([...targetable(g)] as (Ship | 'carrier')[]);
+  if (carrierMark(g, sub, true)) pool.splice(g.rng.foes.int(pool.length + 1), 0, 'carrier');
   const gap = (a: number, b: number) => Math.abs(angleDiff(a, b));
   const used: number[] = [];
   for (let k = 0; k < n; k++) {
@@ -1739,14 +1831,22 @@ function fireSpread(g: Game, sub: Threat, n: number, fast: number, aimed: number
     // come out a rounding error short of it.)
     const clear = (h: number) => used.every((u) => gap(u, h) >= fan - 1e-6);
     const speed = torpedoSpeed(g, k === fast);
-    const ship = k < aimed ? pool.find((o) => clear(Math.atan2(o.y - sub.y, o.x - sub.x)) && torpedoWet(g, sub, torpedoMeet(g, sub, o, speed))) : undefined;
-    if (ship) {
-      pool.splice(pool.indexOf(ship), 1);
-      const h = fireTorpedo(g, sub, { ship }, k === fast);
+    const markOf = (o: Ship | 'carrier'): TorpedoMark | null => {
+      if (o === 'carrier') return carrierMark(g, sub, true);
+      const p = torpedoMeet(g, sub, o, speed);
+      return torpedoWet(g, sub, p) ? { id: o.id, at: { x: o.x, y: o.y }, p } : null;
+    };
+    const found = k < aimed ? pool.find((o) => {
+      const m = markOf(o);
+      return m !== null && clear(Math.atan2(m.p.y - sub.y, m.p.x - sub.x));
+    }) : undefined;
+    if (found) {
+      pool.splice(pool.indexOf(found), 1);
+      const h = found === 'carrier' ? fireTorpedo(g, sub, { mark: carrierMark(g, sub, true)! }, k === fast) : fireTorpedo(g, sub, { ship: found }, k === fast);
       if (h !== null) used.push(h);
       continue;
     }
-    // No ship on a clear heading: fanned out round the first, on the
+    // No mark on a clear heading: fanned out round the first, on the
     // nearest heading clear of the others that runs over water to its mark
     // (round 7: a fan of five off a sub by the shore sent some up the beach).
     const h0 = used[0] ?? Math.atan2(g.map.carrier.y - sub.y, g.map.carrier.x - sub.x);

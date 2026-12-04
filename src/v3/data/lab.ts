@@ -713,6 +713,9 @@ export interface ReadyToTest {
 }
 
 export const READY_TO_TEST: ReadyToTest[] = [
+  { map: 'island', log: 86, tag: 'Polished', note: 'Torpedoes now explode on the carrier (3 hp); subs aim at it. Shoot them. Fair?' },
+  { map: 'behemoth', log: 86, tag: 'Polished', note: 'Subs may send a torpedo at the carrier, and it now hits (3 hp). Shootable in time?' },
+  { map: 'marrow', log: 86, tag: 'Polished', note: 'Napalm (Air Strike level 3) burns only the ground and sea, not missiles or drones.' },
   { map: 'strait', log: 83, tag: 'Polished', note: 'Wave 7 now has a sub salvo, wave 8 a little less: do waves 7-10 climb steadily?' },
   { map: 'delta', log: 80, tag: 'Polished', note: 'Boss: spans drop across the river and hold the ships. Any gun cuts them, a Lance in one.' },
   { map: 'saltgate', log: 78, tag: 'Polished', note: 'Boss raised a little: more stray missiles, a denser last round. Shoot the missiles. Right?' },
@@ -729,8 +732,5 @@ export const READY_TO_TEST: ReadyToTest[] = [
   { map: 'rigs', log: 55, tag: 'Polished', note: 'Rigs now take shots, not damage (the count is on each); a better tow. Sturdy enough?' },
   { map: 'archipelago', log: 37, tag: 'New', note: 'Fire from the islets, the gaps and behind; drone motherships from wave 4. Fair?' },
   { map: 'needle', log: 35, tag: 'New', note: 'The convoy queues single file at the mouth; armored drone walls from wave 4. Fair?' },
-  { map: 'behemoth', log: 34, tag: 'Polished', note: 'Jets and heavies go for the tanker from wave 4; the boss is a jet strike. Shield no help?' },
-  { map: 'island', log: 34, tag: 'Polished', note: 'Attack helicopters off the island from wave 6, as in the boss. Does the map feel its own?' },
-  { map: 'marrow', log: 32, tag: 'Polished', note: 'The radar tower takes 3 hits now, not 2, and waves 7–10 send more. Does it last?' },
   { map: 'kesh', log: 30, tag: 'Polished', note: 'Shells hit the ship in the turn from wave 3; wave 10 is lighter. Does it climb now?' },
 ];
