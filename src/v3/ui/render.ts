@@ -1932,6 +1932,34 @@ function drawFx(ctx: CanvasRenderingContext2D, g: Game): void {
         ctx.arc(f.x, f.y, Math.max(2, f.r * Math.min(1, u * 1.6)), 0, Math.PI * 2);
         ctx.stroke();
         break;
+      case 'prox': {
+        // Proximity Fuse: the shell's own flash where the fuse tripped, a
+        // dashed amber ring and four spokes, and a thin line to what it popped.
+        const a = 1 - u;
+        ctx.strokeStyle = `rgba(255,214,90,${0.9 * a})`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, Math.max(6, f.r * (0.5 + u * 0.7)), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const s0 = 5 + u * 6;
+        const s1 = 13 + u * 10;
+        ctx.beginPath();
+        for (let k = 0; k < 4; k++) {
+          const an = Math.PI / 4 + (k * Math.PI) / 2;
+          ctx.moveTo(f.x + Math.cos(an) * s0, f.y + Math.sin(an) * s0);
+          ctx.lineTo(f.x + Math.cos(an) * s1, f.y + Math.sin(an) * s1);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(255,214,90,${0.5 * a})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(f.x, f.y);
+        ctx.lineTo(f.x2, f.y2);
+        ctx.stroke();
+        break;
+      }
       case 'splash':
         ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - u)})`;
         ctx.lineWidth = 4;
