@@ -682,6 +682,12 @@ function drawFields(ctx: CanvasRenderingContext2D, g: Game, kind: Field['kind'])
         }
         ctx.stroke();
       }
+      // Its pull radius, faint (the haze alone faded out before an edge).
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = `rgba(216,180,254,${0.35 * a})`;
+      ctx.beginPath();
+      ctx.arc(f.x1, f.y1, f.hw, 0, Math.PI * 2);
+      ctx.stroke();
       dot(ctx, f.x1, f.y1, 5, `rgba(250,245,255,${a})`);
     }
   }
@@ -2243,6 +2249,19 @@ function drawFx(ctx: CanvasRenderingContext2D, g: Game): void {
         ctx.arc(f.x, f.y, f.r * u, 0, Math.PI * 2);
         ctx.stroke();
         break;
+      case 'implode': {
+        // Gravity Well closing: the core it hits, drawn at that size and
+        // pulled in on itself as it fades (it was a thick ring snapping
+        // out past the core).
+        ctx.fillStyle = `rgba(216,180,254,${0.2 * (1 - u)})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r * (1 - 0.6 * u), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(233,213,255,${0.8 * (1 - u)})`;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        break;
+      }
       case 'text':
         ctx.fillStyle = `rgba(244,241,232,${1 - u})`;
         ctx.font = 'bold 22px system-ui, sans-serif';
