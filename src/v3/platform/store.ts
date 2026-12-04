@@ -43,6 +43,8 @@ export const KEYS = [
   'straitwatch.v3.run',
   // The campaign journal (platform/journal.ts).
   'straitwatch.v3.journal',
+  // The save as it was before the one-time Armory rebase (platform/economy.ts).
+  'straitwatch.v3.progress.pre-economy2',
 ] as const;
 
 /** Set once the localStorage → Preferences copy has run. */

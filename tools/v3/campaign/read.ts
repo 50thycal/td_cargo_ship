@@ -39,6 +39,8 @@ function line(e: JournalEntry): string {
       return `Armory opened: ${e.scrap} scrap, ${e.cards} cards found; holds ${levels(e.held)}`;
     case 'level_up':
       return `level up ${e.card} ${e.from} -> ${e.to} for ${e.cost}; scrap after ${e.scrapAfter}`;
+    case 'economy_rebased':
+      return `Armory rebased to the new economy: ${levels(e.before.armory)} (${e.before.scrap} scrap) -> ${levels(e.after.armory)} (${e.after.scrap} scrap); ${e.finds} finds, ${e.newCards} new cards, budget ${e.budget}, focus ${e.focus ?? 'none'}`;
     case 'map_chosen':
       return `map chosen: ${e.map}`;
     case 'run_started':

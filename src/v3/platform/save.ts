@@ -25,6 +25,7 @@ import {
 } from '../data/armory';
 import { RULES } from '../data/config';
 import { MAP_ORDER, OLD_ORDER, chapterOf, type MapId } from '../data/maps';
+import { ECONOMY_VERSION, rebaseEconomy } from './economy';
 import { kv } from './store';
 
 export interface Best {
@@ -55,6 +56,11 @@ export interface Progress {
   open?: MapId[];
   /** Which map order `unlocked` counts in (MAPS_VERSION). */
   mapsV?: number;
+  /** Which Armory economy the levels were earned under (ECONOMY_VERSION). A
+   *  save below it is rebased once, on load (platform/economy.ts). */
+  economyV?: number;
+  /** The rebase has happened and the menu has not said so yet. */
+  economyNotice?: boolean;
 }
 
 /** The map order's save version. 2: the 20-map plan's order. A save from
@@ -82,7 +88,7 @@ const KEY = 'straitwatch.v3.progress';
 export const ARMORY_VERSION = 3;
 
 function fresh(): Progress {
-  return { unlocked: 1, best: {}, cards: 0, armory: {}, equipped: noneEquipped(), cleared: [], armoryV: ARMORY_VERSION, scrap: 0, scrapEarned: 0, open: [], mapsV: MAPS_VERSION };
+  return { unlocked: 1, best: {}, cards: 0, armory: {}, equipped: noneEquipped(), cleared: [], armoryV: ARMORY_VERSION, scrap: 0, scrapEarned: 0, open: [], mapsV: MAPS_VERSION, economyV: ECONOMY_VERSION };
 }
 
 function noneEquipped(): Record<BayId, ArmoryId | null> {
@@ -129,9 +135,15 @@ export function loadProgress(): Progress {
         scrapEarned: current ? scrapOf(p.scrapEarned) : 0,
         open,
         mapsV: MAPS_VERSION,
+        economyV: typeof p.economyV === 'number' ? p.economyV : undefined,
+        ...(p.economyNotice ? { economyNotice: true } : {}),
       };
+      // The one-time Armory rebase to the economy round's numbers (never for a
+      // save already at the version, a fresh one, or the Test Lab's Armory).
+      const economy0 = loaded.economyV ?? 1;
+      const rebased = rebaseEconomy(loaded, raw);
       // An old Armory or map order is converted for good, not on every load.
-      if (!current || oldMaps) saveProgress(loaded);
+      if (!current || oldMaps || rebased || (loaded.economyV ?? 1) !== economy0) saveProgress(loaded);
       return loaded;
     }
   } catch {

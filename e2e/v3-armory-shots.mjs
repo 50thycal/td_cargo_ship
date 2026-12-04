@@ -44,6 +44,7 @@ const SAVE = {
   equipped: { gun: 'reload', hull: 'repair', supply: 'stockpile' },
   cleared: ['strait', 'kesh', 'marrow', 'gauntlet'],
   armoryV: 3,
+  economyV: 2,
   scrap: 420,
   scrapEarned: 3870,
   open: [],
