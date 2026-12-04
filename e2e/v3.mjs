@@ -608,8 +608,20 @@ try {
     await tp.reload({ waitUntil: 'networkidle' });
     // Twenty maps sit in four chapter tabs of five on the menu.
     await tp.locator(`[data-chapter="${Math.floor(ORDER.indexOf(map) / 5) + 1}"]`).tap();
+    await tp.evaluate(() => window.__v3.clock(true));
+    // CSS transitions run on the wall clock (the stack's slide to a new stand,
+    // a card's fade in): off, so a sample sees where the game put things.
+    await tp.addStyleTag({ content: '.v2-alerts, .v2-alert { transition: none !important; animation: none !important; }' });
     await tp.locator(`[data-map="${map}"]`).tap();
     await tp.waitForSelector('.playing');
+    await tp.evaluate(() => {
+      for (let f = 0; f < 30; f++) window.__v3.tick(1000 / 60);
+    });
+    // Wall-clock frames made this sweep flaky (the bot's run, and which call-outs
+    // stand over a launcher at a sample, shifted with the machine's frame
+    // timing: delta 667×375 failed in about one run in four, before and after
+    // the Flak nerf). The test now drives the frame loop: 7 frames of 1/60 s a
+    // sample, the same ground every run.
     let most = 0;
     let samples = 0;
     let hiddenSamples = 0;
@@ -669,7 +681,10 @@ try {
       for (const b of bad) fail(`${map} ${w}×${h}: ${b}`);
       if (bad.length) break;
       if (r.hidden || (r.onCarrier && r.moved)) hiddenSamples++;
-      await tp.waitForTimeout(120);
+      await tp.evaluate(() => {
+        for (let f = 0; f < 7; f++) window.__v3.tick(1000 / 60);
+      });
+      await tp.waitForTimeout(20);
     }
     // Log v76: a card is not left over a launcher (a few frames while the stack
     // moves off one that has just come under it are allowed).
