@@ -129,7 +129,7 @@ import { SOUNDS } from '../audio/manifest';
 import { activeLoops, battleMusic } from '../audio/state';
 import { chromeSvg, MARK_SVG } from './chrome';
 import { calm, mapThumb, quietGame, thumbNow } from './thumbs';
-import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RAID_LOOK, RIPPLE_LIFE, drawFrame, loadedFill, type Ripple } from './render';
+import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RAID_LOOK, RIPPLE_LIFE, drawFrame, loadedFill, setStaticLayers, type Ripple } from './render';
 import { clearAll, kv } from '../platform/store';
 import { clearSeen, isRevealed, meet, reveal, seenTypes, type SeenId } from '../platform/seen';
 import { mapDebutsFoe } from '../data/mapRules';
@@ -984,6 +984,8 @@ export class App {
         this.paused = on;
       },
       control: () => this.control,
+      // Paint the map's fixed layers directly (off) or from their cache.
+      staticLayers: (on: boolean) => setStaticLayers(on),
       // The call-out stack's rise off the launchers, off or on (the overlap
       // audit reads the corner as it was before log v76 with it off).
       dodge: (on: boolean) => {
