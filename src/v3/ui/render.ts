@@ -67,8 +67,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Rippl
   if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
   drawWater(ctx, g);
   if (g.map.tide) drawTideSea(ctx, g);
-  for (const land of g.map.land) drawLand(ctx, land);
-  drawRoads(ctx, g);
+  drawGround(ctx, g);
   drawLanes(ctx, g);
   drawMapUnder(ctx, g);
   drawBases(ctx, g);
@@ -204,13 +203,91 @@ export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Rippl
   ctx.restore();
 }
 
-function drawWater(ctx: CanvasRenderingContext2D, g: Game): void {
-  const grad = ctx.createLinearGradient(0, 0, 0, VIEW.height);
-  grad.addColorStop(0, C.waterShallow);
-  grad.addColorStop(0.5, C.waterDeep);
-  grad.addColorStop(1, C.waterShallow);
-  ctx.fillStyle = grad;
+/** A layer that never changes while a map is played (the sea's gradient, the
+ *  land and the roads), painted once into its own canvas at the screen's own
+ *  scale and then blitted: the vector paint of it was most of a frame's
+ *  raster cost on a phone (Harbor Mouth wave 13: "really slowed down").
+ *  Built only after the same scale has been drawn for a while, so a
+ *  thumbnail, a zoom or a resize paints directly as before; never in a
+ *  host without a DOM (the sim's tests). */
+interface StaticLayer {
+  owner: unknown;
+  canvas: HTMLCanvasElement | null;
+  /** The transform it was drawn under. It is built with that transform's
+   *  sub-pixel offset and blitted at the whole pixel, so it matches a direct
+   *  paint exactly; any other transform (a shake, a zoom, a resize) paints
+   *  directly. */
+  lastKey: string;
+  stable: number;
+}
+const staticLayers: Record<string, StaticLayer> = {};
+const LAYER_STABLE_FRAMES = 20;
+let staticLayersOn = true;
+/** Test hook: paint the fixed layers directly again (to compare a frame
+ *  with and without the cache). */
+export function setStaticLayers(on: boolean): void {
+  staticLayersOn = on;
+}
+
+function drawStatic(ctx: CanvasRenderingContext2D, name: string, owner: unknown, paint: (c: CanvasRenderingContext2D) => void): void {
+  if (!staticLayersOn || typeof document === 'undefined' || typeof ctx.getTransform !== 'function') {
+    paint(ctx);
+    return;
+  }
+  const m = ctx.getTransform();
+  const key = `${m.a.toFixed(5)}:${m.d.toFixed(5)}:${m.e.toFixed(4)}:${m.f.toFixed(4)}`;
+  const L = (staticLayers[name] ??= { owner: null, canvas: null, lastKey: '', stable: 0 });
+  if (L.owner !== owner) {
+    L.owner = owner;
+    L.canvas = null;
+    L.stable = 0;
+  }
+  if (L.canvas && L.lastKey === key && m.b === 0 && m.c === 0) {
+    // A plain pixel copy at a whole-pixel position is far cheaper than a
+    // resampled draw.
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, Math.floor(m.e), Math.floor(m.f));
+    ctx.drawImage(L.canvas, 0, 0);
+    ctx.restore();
+    return;
+  }
+  paint(ctx);
+  if (L.lastKey !== key) {
+    L.lastKey = key;
+    L.canvas = null;
+    L.stable = 0;
+  } else if (!L.canvas && m.b === 0 && m.c === 0 && ++L.stable >= LAYER_STABLE_FRAMES && m.a > 0 && m.d > 0) {
+    const fx = m.e - Math.floor(m.e);
+    const fy = m.f - Math.floor(m.f);
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(VIEW.width * m.a + fx) + 1;
+    c.height = Math.ceil(VIEW.height * m.d + fy) + 1;
+    const cx = c.getContext('2d');
+    if (cx) {
+      cx.setTransform(m.a, 0, 0, m.d, fx, fy);
+      paint(cx);
+      L.canvas = c;
+    }
+  }
+}
+
+let seaGradient: CanvasGradient | null = null;
+
+function paintSea(ctx: CanvasRenderingContext2D): void {
+  // (One gradient, kept: not one per frame.)
+  if (!seaGradient) {
+    const grad = ctx.createLinearGradient(0, 0, 0, VIEW.height);
+    grad.addColorStop(0, C.waterShallow);
+    grad.addColorStop(0.5, C.waterDeep);
+    grad.addColorStop(1, C.waterShallow);
+    seaGradient = grad;
+  }
+  ctx.fillStyle = seaGradient;
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+}
+
+function drawWater(ctx: CanvasRenderingContext2D, g: Game): void {
+  drawStatic(ctx, 'sea', null, paintSea);
   ctx.strokeStyle = C.waveLine;
   ctx.lineWidth = 2;
   const drift = (g.t * 12) % 120;
@@ -222,6 +299,21 @@ function drawWater(ctx: CanvasRenderingContext2D, g: Game): void {
     }
     ctx.stroke();
   }
+}
+
+/** The land and the truck roads: fixed for the map (see drawStatic). */
+function drawGround(ctx: CanvasRenderingContext2D, g: Game): void {
+  drawStatic(ctx, 'ground', g.map, (c) => {
+    for (const land of g.map.land) drawLand(c, land);
+    drawRoads(c, g);
+  });
+  // What painting them directly leaves in the context, as the next layers
+  // were drawn after it.
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'butt';
+  ctx.setLineDash([]);
+  ctx.strokeStyle = 'rgba(30,22,16,0.35)';
+  ctx.lineWidth = 1.5;
 }
 
 function drawLand(ctx: CanvasRenderingContext2D, land: Landmass): void {
@@ -682,6 +774,12 @@ function drawFields(ctx: CanvasRenderingContext2D, g: Game, kind: Field['kind'])
         }
         ctx.stroke();
       }
+      // Its pull radius, faint (the haze alone faded out before an edge).
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = `rgba(216,180,254,${0.35 * a})`;
+      ctx.beginPath();
+      ctx.arc(f.x1, f.y1, f.hw, 0, Math.PI * 2);
+      ctx.stroke();
       dot(ctx, f.x1, f.y1, 5, `rgba(250,245,255,${a})`);
     }
   }
@@ -2243,6 +2341,19 @@ function drawFx(ctx: CanvasRenderingContext2D, g: Game): void {
         ctx.arc(f.x, f.y, f.r * u, 0, Math.PI * 2);
         ctx.stroke();
         break;
+      case 'implode': {
+        // Gravity Well closing: the core it hits, drawn at that size and
+        // pulled in on itself as it fades (it was a thick ring snapping
+        // out past the core).
+        ctx.fillStyle = `rgba(216,180,254,${0.2 * (1 - u)})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r * (1 - 0.6 * u), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(233,213,255,${0.8 * (1 - u)})`;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        break;
+      }
       case 'text':
         ctx.fillStyle = `rgba(244,241,232,${1 - u})`;
         ctx.font = 'bold 22px system-ui, sans-serif';

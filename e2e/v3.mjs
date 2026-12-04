@@ -1296,8 +1296,28 @@ try {
     await ep.click('[data-chapter="1"]');
     await ep.click('[data-map]:not(.locked)');
     await ep.waitForSelector('[data-start]');
+    // (The chips name the enemies once they are met: the first-marked check
+    // runs with all three revealed, then the hidden ones below with none.)
+    const hid0 = await ep.evaluate(() => [...document.querySelectorAll('.v3-brief-foes [data-hidden]')].map((c) => c.dataset.hidden).join(' '));
+    await ep.evaluate(() => localStorage.setItem('straitwatch.v3.revealed', JSON.stringify({ v: 1, ids: ['threat:sprinter', 'threat:hydra', 'threat:rocketTruck'] })));
+    await ep.reload({ waitUntil: 'networkidle' });
+    await ep.click('[data-chapter="1"]');
+    await ep.click('[data-map]:not(.locked)');
+    await ep.waitForSelector('[data-start]');
     const foes = await ep.evaluate(() => ({ list: document.querySelector('[data-new-enemies]')?.dataset.newEnemies ?? null, first: document.querySelectorAll('.v3-foe-chip.first').length }));
     check(foes.list === 'sprinter hydra rocketTruck' && foes.first === 1, `the briefing names the enemies a chapter brings, the map's first marked (${foes.list}, ${foes.first} first)`);
+    // The preview shows only what the player has seen in a game (the Island
+    // note): a fresh save's briefing hides every new enemy and weapon behind a
+    // "?"; one met in a run is named from then on.
+    const hid = hid0;
+    check(hid === 'enemy:sprinter enemy:hydra enemy:rocketTruck', `a fresh save's briefing hides the enemies it has not met (${hid})`);
+    await ep.evaluate(() => localStorage.setItem('straitwatch.v3.revealed', JSON.stringify({ v: 1, ids: ['threat:hydra'] })));
+    await ep.reload({ waitUntil: 'networkidle' });
+    await ep.click('[data-chapter="1"]');
+    await ep.click('[data-map]:not(.locked)');
+    await ep.waitForSelector('[data-start]');
+    const shown = await ep.evaluate(() => ({ hidden: document.querySelectorAll('.v3-brief-foes [data-hidden]').length, names: [...document.querySelectorAll('.v3-brief-foes .v3-new-chip:not([data-hidden]) b')].map((b) => b.textContent).join(',') }));
+    check(shown.hidden === 2 && shown.names === 'Hydra Missile', `a met enemy is named in the briefing, the others stay hidden (${JSON.stringify(shown)})`);
     // Free Play: the Enemies line, then every new enemy brought in, drawn, no errors.
     await ep.evaluate(() => localStorage.setItem('straitwatch.v3.freeplay', JSON.stringify({ map: 'strait', wave: 5, weapons: [{ id: 'flak', level: 1 }], armory: { gun: null, hull: null, supply: null }, frequentDrops: false, enemies: 'all' })));
     await ep.goto(`${BASE_URL}/v3.html?seed=7`, { waitUntil: 'networkidle' });

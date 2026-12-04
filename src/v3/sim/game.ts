@@ -402,7 +402,7 @@ export interface Pickup {
   age: number;
 }
 
-export type FxKind = 'fireball' | 'boom' | 'splash' | 'tracer' | 'launch' | 'burst' | 'text' | 'sink' | 'wreck' | 'spout' | 'spray' | 'flak' | 'block' | 'beam' | 'arc' | 'emp' | 'frag' | 'thermo' | 'prox'
+export type FxKind = 'fireball' | 'boom' | 'splash' | 'tracer' | 'launch' | 'burst' | 'text' | 'sink' | 'wreck' | 'spout' | 'spray' | 'flak' | 'block' | 'beam' | 'arc' | 'emp' | 'implode' | 'frag' | 'thermo' | 'prox'
   // The weapons plan, phase 0–1.
   | 'nuke' | 'lance' | 'cut' | 'chain' | 'beat'
   // Phase 2.
@@ -7559,7 +7559,7 @@ function updateFields(g: Game, dt: number): void {
       if (f.t >= f.life) {
         const k = f.level - 1;
         for (const th of [...g.threats]) if (released(th) && dist(th.x, th.y, f.x1, f.y1) <= AB.well.core[k]) damageThreat(g, th, AB.well.damage[k], true, 'well');
-        addFx(g, 'emp', f.x1, f.y1, { life: 0.5, r: AB.well.core[k] * 1.4 });
+        addFx(g, 'implode', f.x1, f.y1, { life: 0.4, r: AB.well.core[k] });
         cue(g, 'well.implode', f.x1, f.y1);
       }
       continue;

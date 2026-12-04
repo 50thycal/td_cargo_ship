@@ -120,3 +120,43 @@ export function clearSeen(): void {
     // nothing stored to clear
   }
 }
+
+// Map previews (the player, The Island wave 1: the briefing's "new enemy
+// attacks and new player attacks" should show only "if they have not been
+// revealed yet, so you have to actually see it in the game"). The briefing
+// names a chapter's new enemies and weapons; one the player has not met in
+// play shows as a hidden "?" chip. Revealed = met in a run (recorded here
+// the moment it appears or is loaded, whatever the Call-outs setting) or
+// already met as a tip card (a save from before this memory). Settings →
+// Show tips again does not hide previews again.
+
+/** Where the revealed list lives. */
+export const REVEALED_KEY = 'straitwatch.v3.revealed';
+
+function revealedSet(): Set<string> {
+  try {
+    const raw = kv.getItem(REVEALED_KEY);
+    if (raw === null) return new Set();
+    const r = JSON.parse(raw) as { ids?: unknown } | null;
+    return new Set(r && Array.isArray(r.ids) ? r.ids.filter((x): x is string => typeof x === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/** The player has now seen this type in a run. Remembered once. */
+export function reveal(id: SeenId): void {
+  try {
+    const ids = revealedSet();
+    if (ids.has(id)) return;
+    ids.add(id);
+    kv.setItem(REVEALED_KEY, JSON.stringify({ v: 1, ids: [...ids].sort() }));
+  } catch {
+    // no storage: the preview stays hidden
+  }
+}
+
+/** May a map preview name this type? */
+export function isRevealed(id: SeenId): boolean {
+  return revealedSet().has(id) || hasSeen(id);
+}
