@@ -749,8 +749,25 @@ import type { EncounterSetup } from '../data/encounters';
  *      longer replays to the same game; every other log of 81 and 82 (the
  *      other 19 maps, a Strait log that ended before wave 7) replays
  *      unchanged (the map-lab baseline checks the other chapter-1 maps), so
- *      81 and 82 stay in LOG_REPLAYS beside 83. */
-export const LOG_VERSION = 83;
+ *      81 and 82 stay in LOG_REPLAYS beside 83.
+ *  85: the Proximity Fuse does something you can see (the player, Lee of
+ *      Marrow, Fuse 3, Damage Control 2, Big Magazine 5: "I don't think the
+ *      proximity fuse does anything at least anything noticeable"). Its old
+ *      "burst range" only widened the distance at which a shell that already
+ *      homed on its target burst on it (a shell leads and tracks, so it never
+ *      missed: no outcome moved). Now (armory.ts SNAP 24 / 34 / 42 / 48 /
+ *      54 px, game.ts updateInterceptors) a main-gun shell pops once on every
+ *      other threat it passes within that range and flies on, for a full hit
+ *      (2 at level 5) and an amber flash ('prox' fx, render.ts). Bot, 96
+ *      seeds from 900, Armory fuse 3 + Damage Control 2 + Big Magazine 5 vs
+ *      fuse 0: wins strait 24 -> 48%, kesh 17 -> 34%, marrow 76 -> 94%,
+ *      gauntlet 42 -> 45%; ships lost 1-10 down 0.2 to 0.9. The usual Armory
+ *      (no fuse) is unchanged. A log of 81 to 83 whose Armory has Proximity
+ *      Fuse above 0 no longer replays to the same game; every log with none
+ *      (the usual Armory, a no-Armory Test Lab card) replays unchanged, so
+ *      81 to 83 stay in LOG_REPLAYS beside 85 (84, the Flak build, is its
+ *      own builder's to add). */
+export const LOG_VERSION = 85;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -758,7 +775,7 @@ export const LOG_VERSION = 83;
  *  rollout is the game's own: tests/v3/rollout.test.ts). 81 and 82 stay with 83:
  *  only a Strait log that reaches wave 7 differs (81: the eased waves 9 and
  *  10 and the smoothed 7 and 8; 82: the smoothed 7 and 8). */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83];
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 85];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {
