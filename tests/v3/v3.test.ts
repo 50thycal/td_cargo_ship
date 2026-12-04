@@ -9,6 +9,7 @@ import { ARMORY, ARMORY_MAX, ARMORY_ORDER, BAY_ORDER, BAYS, CARD_DROPS, LEVEL_CO
 import { CARRIER, INTERCEPTOR, PICKUPS, PICKUP_KINDS, SHIP, VIEW } from '../../src/v3/data/config';
 import { MAP_ORDER } from '../../src/v3/data/maps';
 import { ARMORY_VERSION, equipArmory, levelUp, loadProgress, recordResult, runLoadout, type Progress } from '../../src/v3/platform/save';
+import { ECONOMY_VERSION } from '../../src/v3/platform/economy';
 import { Bot, runBot, SKILLS } from '../../src/v3/sim/bot';
 import { playMimic } from '../../src/v3/sim/mimic';
 import { replay } from '../../src/v3/sim/playlog';
@@ -409,7 +410,7 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
         expect(JSON.parse(store['straitwatch.v3.progress']).armoryV).toBe(ARMORY_VERSION); // cleared for good
       }
       // A current save keeps its cards and its Scrap.
-      store['straitwatch.v3.progress'] = JSON.stringify({ unlocked: 1, best: {}, cards: 1, armory: { reload: 1 }, equipped: { gun: 'reload', hull: null, supply: null }, cleared: [], armoryV: ARMORY_VERSION, scrap: 420, scrapEarned: 900 });
+      store['straitwatch.v3.progress'] = JSON.stringify({ unlocked: 1, best: {}, cards: 1, armory: { reload: 1 }, equipped: { gun: 'reload', hull: null, supply: null }, cleared: [], armoryV: ARMORY_VERSION, economyV: ECONOMY_VERSION, scrap: 420, scrapEarned: 900 });
       const p = loadProgress();
       expect(p.armory).toMatchObject({ reload: 1 });
       expect(runLoadout(p)).toEqual({ reload: 1 });
@@ -431,7 +432,7 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
       const best = { strait: { score: 9000, wave: 10 } };
       const armory = { reload: 5, warhead: 2, magazine: 3, repair: 4, stockpile: 5, drops: 1 };
       // The player's usual build: kept exactly.
-      store['straitwatch.v3.progress'] = JSON.stringify({ unlocked: 4, best, cards: 20, armory, equipped: { gun: 'reload', hull: 'repair', supply: 'stockpile' }, cleared: ['strait'], armoryV: 2, open: [], mapsV: 2 });
+      store['straitwatch.v3.progress'] = JSON.stringify({ unlocked: 4, best, cards: 20, armory, equipped: { gun: 'reload', hull: 'repair', supply: 'stockpile' }, cleared: ['strait'], armoryV: 2, economyV: ECONOMY_VERSION, open: [], mapsV: 2 });
       let p = loadProgress();
       expect(p.armory).toMatchObject(armory);
       expect(p.equipped).toEqual({ gun: 'reload', hull: 'repair', supply: 'stockpile' });
