@@ -40,11 +40,11 @@ describe('the boss intro (log v29, cards since v30)', () => {
     }
   });
 
-  it('the intro (log v30): BOSS ROUND, the convoy restored, the boss, Round 1 of 3, each card readable before the first launch', () => {
+  it('the intro (log v30): BOSS ROUND, ship lives reset, the boss, Round 1 of 3, each card readable before the first launch', () => {
     const cards = bossIntroCards('drone-storm', 1, 3, 6, true);
     expect(cards.map((c) => c.key)).toEqual(['boss', 'restore', 'name', 'round']);
-    expect(cards.map((c) => c.title)).toEqual(['Boss round', 'Convoy restored', EVENTS['drone-storm'].name, 'Boss 1/3']);
-    expect(cards[1].sub).toBe('6 ships can still be lost');
+    expect(cards.map((c) => c.title)).toEqual(['Boss round', 'Ship lives reset', EVENTS['drone-storm'].name, 'Boss 1/3']);
+    expect(cards[1].sub).toBe('Back to 6 ships');
     expect(cards[3].sub).toBe('Survive the next 3 rounds');
     // One after another, each held EVENT.introCard s (at least 1.5 s to
     // read), the last until the first launch: the breather and the calm.
@@ -57,7 +57,7 @@ describe('the boss intro (log v29, cards since v30)', () => {
     expect(cards[3].until).toBeCloseTo(EVENT.breather + EVENT.bossCalm, 5);
     // No restore: the second card reads the losses left as they are.
     const none = bossIntroCards('drone-storm', 1, 3, 1, false);
-    expect([none[1].title, none[1].sub]).toEqual(['1 ship left', 'can still be lost']);
+    expect([none[1].title, none[1].sub]).toEqual(['1 ship left', 'lives carry over']);
     // Rounds 2 and 3: one short card.
     for (const run of [2, 3]) {
       const later = bossIntroCards('hydra-bloom', run, 3, 4, true);

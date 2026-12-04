@@ -32,7 +32,7 @@ import {
   type AbilityId,
   type CardId,
 } from '../data/abilities';
-import { ARMORY, ARMORY_MAX, ARMORY_ORDER, BAY_ORDER, BAYS, CARD_DROPS, SCRAP, armoryLevel, bayItems, levelCost, scrapFor, scrapTally, type ArmoryId, type ArmoryLevels, type BayId, type CardFind, type ScrapEarned } from '../data/armory';
+import { ARMORY, ARMORY_MAX, ownedFindText, ARMORY_ORDER, BAY_ORDER, BAYS, CARD_DROPS, SCRAP, armoryLevel, bayItems, levelCost, scrapFor, scrapTally, type ArmoryId, type ArmoryLevels, type BayId, type CardFind, type ScrapEarned } from '../data/armory';
 import { equipArmory, isUnlocked, levelUp, loadProgress, recordResult, runLoadout, type Progress } from '../platform/save';
 import {
   applyFreePlay,
@@ -127,7 +127,7 @@ import { SOUNDS } from '../audio/manifest';
 import { activeLoops, battleMusic } from '../audio/state';
 import { chromeSvg, MARK_SVG } from './chrome';
 import { calm, mapThumb, quietGame, thumbNow } from './thumbs';
-import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RAID_LOOK, RIPPLE_LIFE, drawFrame, type Ripple } from './render';
+import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RAID_LOOK, RIPPLE_LIFE, drawFrame, loadedFill, type Ripple } from './render';
 import { clearAll, kv } from '../platform/store';
 import { clearSeen, meet, seenTypes, type SeenId } from '../platform/seen';
 import { mapDebutsFoe } from '../data/mapRules';
@@ -1122,7 +1122,7 @@ export class App {
       for (const k of ['empty', 'held', 'loaded']) c.classList.toggle(k, k === state);
       c.classList.toggle('boost', !!id && isBoost(id));
       if (id) {
-        c.style.setProperty('--left', w ? Math.min(1, w.t / g.stats.weaponTime).toFixed(3) : '0');
+        c.style.setProperty('--left', w ? loadedFill(g, w).toFixed(3) : '0');
         const tag = c.querySelector<HTMLElement>('.v3-weapon-tag')!;
         const gesture = w && g.weapon === w ? gestureOf(w.id) : undefined;
         const secs = w ? `${Math.ceil(w.t)}s` : '';
@@ -2016,8 +2016,8 @@ export class App {
           // "have it say 'boss round', then 'live reset', then what it is,
           // like 'drone swarm', then 'round one', so each text is like a new
           // card pop up"): the event card itself plays a sequence through
-          // the calm (bossIntroCards): BOSS ROUND, Convoy restored (the
-          // ships that can still be lost), the boss's name, Round 1 of 3;
+          // the calm (bossIntroCards): BOSS ROUND, Ship lives reset (the
+          // ships you have again; the player, 2026-12-04), the boss's name, Round 1 of 3;
           // rounds 2 and 3 one card, Round 2 of 3. The convoy restore is
           // round 7's (restoreConvoy, under ENDING.threeRuns): with it off,
           // the second card reads the losses left as they are.
@@ -2042,7 +2042,7 @@ export class App {
           // Round 7's experiment: the convoy back to full before the ending
           // (said on the boss intro's second card when the first boss round
           // starts with it, log v30).
-          if (!g.events.some((e) => e.kind === 'special' && !e.bonus && e.run === 1)) this.showBanner('CONVOY RESTORED', 'Every ship back, and the carrier\'s hull repaired, for the boss rounds.', { icon: 'info' }, null);
+          if (!g.events.some((e) => e.kind === 'special' && !e.bonus && e.run === 1)) this.showBanner('SHIP LIVES RESET', 'Every ship back, and the carrier\'s hull repaired, for the boss rounds.', { icon: 'info' }, null);
           break;
         case 'wave': {
           // A special event's wave has its own card instead.
@@ -3133,7 +3133,7 @@ export class App {
    *  confirm sheet's (armoryConfirm).
    *  `bayTag`: name its bay (on the result screen; in the Armory the tab
    *  already does). */
-  private armoryCard(id: ArmoryId, lv: number, badge: string, onTap?: () => void, bayTag = true): HTMLButtonElement {
+  private armoryCard(id: ArmoryId, lv: number, badge: string, onTap?: () => void, bayTag = true, owned = false): HTMLButtonElement {
     const def = ARMORY[id];
     const card = button('', 'v2-card v3-armory-card', () => onTap?.());
     card.dataset.armory = id;
@@ -3148,10 +3148,13 @@ export class App {
     art.innerHTML = armoryArtSvg(id);
     const stat = el('span', 'v3-card-stat');
     const now = el('span', 'v3-card-now');
-    now.append(el('i', '', lv ? 'Now: ' : 'First card: '), document.createTextNode(def.show(lv || 1)));
+    // A card found again (result screen): no level shown as "Now", it only says
+    // it was scrapped, so it can't be read as a level up.
+    if (owned) now.append(document.createTextNode(ownedFindText(lv, def.max).line));
+    else now.append(el('i', '', lv ? 'Now: ' : 'First card: '), document.createTextNode(def.show(lv || 1)));
     stat.append(now);
     const text = el('span', 'v2-card-text', def.blurb);
-    if (lv) {
+    if (lv && !owned) {
       const pips = el('span', 'v2-card-level', '');
       for (let k = 1; k <= def.max; k++) pips.append(el('i', k <= lv ? 'had' : ''));
       pips.append(el('span', '', lv >= def.max ? 'MAX' : `LV ${lv}/${def.max}`));
@@ -3193,10 +3196,24 @@ export class App {
     row.append(
       ...cards.map((c, i) => {
         const lv = armoryLevel(p.armory, c.id);
-        const card = this.armoryCard(c.id, c.dup ? lv : 1, c.dup ? `+${SCRAP.duplicate} SCRAP` : 'NEW');
+        const card = this.armoryCard(c.id, c.dup ? lv : 1, c.dup ? 'OWNED' : 'NEW', undefined, true, c.dup);
         card.classList.toggle('dup', c.dup);
         card.tabIndex = -1;
         card.style.setProperty('--deal', `${i * 260}ms`);
+        if (c.dup) {
+          // The player, 2026-12-04: a card already held flips over and shows
+          // the Scrap it turned into (style.css: v3-flip, after it is dealt).
+          const back = el('span', 'v3-flip-back');
+          back.dataset.flipBack = String(SCRAP.duplicate);
+          back.append(
+            el('span', 'v3-flip-name', ARMORY[c.id].name),
+            el('b', 'v3-flip-amt', `+${SCRAP.duplicate}`),
+            el('span', 'v3-flip-unit', 'SCRAP'),
+            el('span', 'v3-flip-note', `Owned. ${ownedFindText(lv, ARMORY[c.id].max).held}.`),
+          );
+          card.append(back);
+          card.style.setProperty('--flip', `${i * 260 + 700}ms`);
+        }
         // Each card's sound lands as it is dealt in (style.css: the deal
         // starts at --deal).
         setTimeout(() => {

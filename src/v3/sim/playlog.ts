@@ -750,6 +750,18 @@ import type { EncounterSetup } from '../data/encounters';
  *      other 19 maps, a Strait log that ended before wave 7) replays
  *      unchanged (the map-lab baseline checks the other chapter-1 maps), so
  *      81 and 82 stay in LOG_REPLAYS beside 83.
+ *  84: Flak Cannon nerfed (the player, a won Kesh run, Flak L3 + Boomerang L3
+ *      + Overdrive L3: "it shouldn't be one hit like per second ... either
+ *      half or quarter of that because you could just park it on top ... and
+ *      it would just really shut down the lane"; abilities.ts AB.flak.tick,
+ *      docs/design/v3-playtest-fixes.md "Log v84"): a flak cloud hits what is
+ *      in it every 0.7 s, not every 0.35 s (half the damage rate; the cloud's
+ *      size and life, the first hit on a shell's burst and the weapon's
+ *      pickup are as they were). Bot, 96 seeds from 900, usual Armory: wins
+ *      within noise on all five chapter-1 maps; with a Flak + Boomerang +
+ *      Overdrive kit the Strait goes 51% -> 44%. Any log that fires a Flak
+ *      shell no longer replays to the same game; every log that never holds
+ *      Flak replays unchanged, so 81-83 stay in LOG_REPLAYS beside 84.
  *  85: the Proximity Fuse does something you can see (the player, Lee of
  *      Marrow, Fuse 3, Damage Control 2, Big Magazine 5: "I don't think the
  *      proximity fuse does anything at least anything noticeable"). Its old
@@ -765,17 +777,17 @@ import type { EncounterSetup } from '../data/encounters';
  *      (no fuse) is unchanged. A log of 81 to 83 whose Armory has Proximity
  *      Fuse above 0 no longer replays to the same game; every log with none
  *      (the usual Armory, a no-Armory Test Lab card) replays unchanged, so
- *      81 to 83 stay in LOG_REPLAYS beside 85 (84, the Flak build, is its
- *      own builder's to add). */
+ *      81 to 84 stay in LOG_REPLAYS beside 85. */
 export const LOG_VERSION = 85;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
  *  run almost anywhere, so a log of 80 or before is not replayed (the
- *  rollout is the game's own: tests/v3/rollout.test.ts). 81 and 82 stay with 83:
+ *  rollout is the game's own: tests/v3/rollout.test.ts). 81 to 83 stay with 84:
  *  only a Strait log that reaches wave 7 differs (81: the eased waves 9 and
- *  10 and the smoothed 7 and 8; 82: the smoothed 7 and 8). */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 85];
+ *  10 and the smoothed 7 and 8; 82: the smoothed 7 and 8), and a log that
+ *  fires Flak differs from 84 (its cloud ticks half as often). */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {
