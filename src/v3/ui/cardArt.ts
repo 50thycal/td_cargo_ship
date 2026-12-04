@@ -379,6 +379,11 @@ const ARMORY_SCENES: Record<ArmoryId, Scene> = {
   fuse: (c) =>
     threat(78, 30, 200, 1.4) + `<circle cx="62" cy="34" r="17" fill="none" stroke="${c}" stroke-width="1.6" stroke-dasharray="3 2"/>` +
     burst(62, 34, 9, c) + interceptor(36, 58, -40, 1.1) + `<text x="90" y="62" font-size="11" font-weight="800" fill="${INK}" font-family="system-ui">×2</text>`,
+  // One shell through two missiles in a line: a burst on the first, the
+  // trail running on to the second.
+  pierce: (c) =>
+    `<path d="M14 54 L104 18" stroke="${c}" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.7"/>` +
+    threat(48, 38, 200, 1.2) + threat(88, 22, 200, 1.2) + burst(48, 38, 7, c) + burst(88, 22, 5, c) + interceptor(22, 50, -22, 1.1),
   // A big dark shell, slow trail behind it, hitting a heavy missile.
   heavy: (c) =>
     `<path d="M10 38 H48" stroke="${c}" stroke-width="7" stroke-linecap="round" opacity="0.35"/>` +

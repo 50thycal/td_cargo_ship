@@ -93,7 +93,7 @@ The player's latest Armory (Wide Warhead 5, Deck Guns 4, Supply Lines 3) plays e
 
 ## The four new upgrades (2026-11-20, LOG_VERSION 40)
 
-The player on the review page: "Do life boat, salvage crew, boiler and quarter master". Branch `claude/v3-armory-new`. The Armory is now 15 cards: **Gun** 4, **Hull** 5 (+ Boilers, Lifeboats), **Supply** 6 (+ Quartermaster, Salvage Crews). Each has five levels, is found like any card and levelled with the same Scrap (150 / 300 / 500 / 800). Measured in `tools/v3/armory-ideas/new-upgrades.md`.
+The player on the review page: "Do life boat, salvage crew, boiler and quarter master". Branch `claude/v3-armory-new`. The Armory was then 15 cards (it is 16 since Armor Piercing, below): **Gun** 4, **Hull** 5 (+ Boilers, Lifeboats), **Supply** 6 (+ Quartermaster, Salvage Crews). Each has five levels, is found like any card and levelled with the same Scrap (150 / 300 / 500 / 800). Measured in `tools/v3/armory-ideas/new-upgrades.md`.
 
 | Upgrade | Bay | Level 1 → 5 | Ships saved at level 5 (alone; on the player's Armory) |
 | --- | --- | --- | --- |
@@ -549,7 +549,7 @@ The player, with a level 3 card taken all the way up in the Armory: "it's way to
 
 - **Level costs x4:** 600 / 1200 / 2000 / 3200 (`LEVEL_COST`), 7000 from level 1 to 5.
 - **One find a run:** `CARD_DROPS` is run 1, clear 0, first clear 1: a run past wave 3 finds one card, a first clear of a map finds two. A repeat clear finds one.
-- **New cards rarer until chapter 3:** `findCards(levels, n, pick, chapter)`. While the map just finished is in chapter 1 or 2 (`chapterOf`), a find is new only when `pick(3)` is 0; it is then drawn from the cards not held. Any other find is a repeat of a card held (drawn from the held cards, so the end screen can say "Owned. Still level N") and pays 100 Scrap, even with cards left to find. The first card a new save ever finds is always new (nothing to repeat). From chapter 3 a find is a uniform pick from all 15, new if unowned, as before. When all 15 are held every find is a repeat.
+- **New cards rarer until chapter 3:** `findCards(levels, n, pick, chapter)`. While the map just finished is in chapter 1 or 2 (`chapterOf`), a find is new only when `pick(3)` is 0; it is then drawn from the cards not held. Any other find is a repeat of a card held (drawn from the held cards, so the end screen can say "Owned. Still level N") and pays 100 Scrap, even with cards left to find. The first card a new save ever finds is always new (nothing to repeat). From chapter 3 a find is a uniform pick from all 17, new if unowned, as before. When all 17 are held every find is a repeat.
 - **Journal (`platform/journal.ts`):** unchanged. A repeat find is `dup: true, scrap: 100` and a bought level logs its new cost, so the journal follows the new rules by itself.
 - **Tools:** `tools/v3/sweep.ts` and `tools/v3/maps-plan/campaign.ts` pass the chapter to `findCards`. Their Armory numbers change with the economy.
 
@@ -566,10 +566,25 @@ With one lost run (6 waves) before each win: chapter 1 ends at 6888 Scrap, 15 ca
 
 Against the player's target: the first card reaches level 5 on the 7th map (the middle of chapter 2), a bit before "towards the end of the second campaign" (map 10); the second card is about halfway (level 3.5) at the end of chapter 2, as asked; all 15 cards are not held until deep in chapter 3 or later (1% at the end of chapter 3 with one clear a map, 23% with a loss a map, about half after 19 maps). The model is the strict focus case (a player spreading Scrap over several cards reaches a first level 5 later) and counts no Salvage Crews. Not retuned beyond plan A: if the first level 5 should land nearer map 10, the next step is level costs x5 or x6, for the player to decide.
 
+## Armor Piercing (2026-12-04, LOG_VERSION 87)
+
+The player, on the Gun bay being thin next to the others: "another gun feature ... armor piercing. So like the interceptors you shoot, it'll go through and then do damage to the next one behind it, and then as the levels increase, it does more and more. So not splash damage, but piercing damage there." The Armory is now **16 cards**: **Gun** 5 (Quick Reload, Wide Warhead, Fast Motors, Proximity Fuse, Armor Piercing), **Hull** 5, **Supply** 6.
+
+A main-gun shell that hits a threat flies on along its line to the nearest threat behind it (up to 260 px on, 50 px either side of the line) and hits it for a share of the hit: a single hit with no burst, no splash and no weapon effect (`pierceOn` in game.ts, `PIERCE_THREATS`, `PIERCE_DAMAGE`, `PIERCE_REACH`, `PIERCE_LANE` in armory.ts). Spark on the first hit, a thin cool trail to the second (`pierce` fx in render.ts).
+
+| Level | Threats after the first | Share of a hit each |
+|---|---|---|
+| 1 | 1 | 50% |
+| 2 | 1 | 75% |
+| 3 | 1 | 100% |
+| 4 | 2 | 100% |
+| 5 | 3 | 100% |
+
+The Proximity Fuse stays the card for pops on passers-by (it hits what a shell passes near); Armor Piercing is for lines of tough targets. A save with no `pierce` key reads level 0.
 
 ## Heavy Shells (2026-12-04, LOG_VERSION 88)
 
-The player: "How about just like a heavier hitting round?... the round, like physically, it looks larger... each one does like 2 damage and then 3 and then so on... it starts with your round slowing down, and then other levels could be increasing the speed of the round to be more normal... this is the shells thing, not like, oh, 1 hit reloads." Branch `claude/v3-heavy-shells`. A new Gun card, id `heavy` (the Gun bay now has five cards; the Armory is 16 cards, 17 once Armor Piercing lands). It is about the shell and nothing else: no refund, nothing about the rack or the reload.
+The player: "How about just like a heavier hitting round?... the round, like physically, it looks larger... each one does like 2 damage and then 3 and then so on... it starts with your round slowing down, and then other levels could be increasing the speed of the round to be more normal... this is the shells thing, not like, oh, 1 hit reloads." Branch `claude/v3-heavy-shells`. A new Gun card, id `heavy` (the Gun bay now has six cards: Quick Reload, Wide Warhead, Fast Motors, Proximity Fuse, Armor Piercing, Heavy Shells; the Armory is 17 cards). It is about the shell and nothing else: no refund, nothing about the rack or the reload.
 
 | Level | Hits for | Flight speed (x the plain gun's) | Drawn (x the plain shell) | Burst reach |
 | --- | --- | --- | --- | --- |

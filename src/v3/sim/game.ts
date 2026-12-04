@@ -76,7 +76,7 @@ import {
   type CardId,
   type Levels,
 } from '../data/abilities';
-import { armoryStats, type ArmoryLevels, type ArmoryStats } from '../data/armory';
+import { PIERCE_LANE, PIERCE_REACH, armoryStats, type ArmoryLevels, type ArmoryStats } from '../data/armory';
 import { draftPool, gestureOf, isBoost, knownWeapon, newInChapter, ROSTER } from '../data/roster';
 import { CHAPTERS, chapterOf } from '../data/maps';
 import { waveSpec } from '../data/waves';
@@ -369,6 +369,10 @@ export interface Interceptor {
   retarget?: boolean;
   /** Proximity Fuse: the threats it has already popped on the way. */
   px?: number[];
+  /** Armor Piercing (log v87): the threats it has gone through so far (the
+   *  first it hit included). A shell with any is on a pierced leg: it hits
+   *  for the pierce share and does not burst. */
+  pz?: number[];
   blast?: number;
   dmg?: number;
   /** The weapon loaded when it was fired: its burst does what that weapon
@@ -402,7 +406,7 @@ export interface Pickup {
   age: number;
 }
 
-export type FxKind = 'fireball' | 'boom' | 'splash' | 'tracer' | 'launch' | 'burst' | 'text' | 'sink' | 'wreck' | 'spout' | 'spray' | 'flak' | 'block' | 'beam' | 'arc' | 'emp' | 'implode' | 'frag' | 'thermo' | 'prox'
+export type FxKind = 'fireball' | 'boom' | 'splash' | 'tracer' | 'launch' | 'burst' | 'text' | 'sink' | 'wreck' | 'spout' | 'spray' | 'flak' | 'block' | 'beam' | 'arc' | 'emp' | 'implode' | 'frag' | 'thermo' | 'prox' | 'pierce'
   // The weapons plan, phase 0–1.
   | 'nuke' | 'lance' | 'cut' | 'chain' | 'beat'
   // Phase 2.
@@ -7283,6 +7287,49 @@ function reload(g: Game, dt: number): void {
   if (g.ammo >= g.stats.rack) g.reloadT = 0;
 }
 
+/** Armor Piercing (log v87): a shell that has hit `th` at (bx, by) goes on
+ *  along its line to the nearest threat behind it (up to PIERCE_REACH on, and
+ *  PIERCE_LANE either side of the line), until it has gone through
+ *  `stats.pierce` of them. True when it flies on (its target is now that
+ *  threat); the spark and trail ('pierce' fx) show it. */
+function pierceOn(g: Game, it: Interceptor, th: Threat, bx: number, by: number): boolean {
+  const gone = it.pz ?? [th.id];
+  if (gone.length > g.stats.pierce) return false;
+  let hx = bx - it.x;
+  let hy = by - it.y;
+  const len = Math.hypot(hx, hy);
+  if (len < 1) {
+    // On top of it: the line from the muzzle.
+    hx = bx - g.map.carrier.x;
+    hy = by - g.map.carrier.y;
+  }
+  const hl = Math.hypot(hx, hy) || 1;
+  hx /= hl;
+  hy /= hl;
+  let next: Threat | undefined;
+  let best = Infinity;
+  for (const o of g.threats) {
+    if (!released(o) || o.dead || o.id === th.id || gone.includes(o.id)) continue;
+    const dx = o.x - bx;
+    const dy = o.y - by;
+    const along = dx * hx + dy * hy;
+    if (along <= 0 || along > PIERCE_REACH || Math.abs(dx * hy - dy * hx) > PIERCE_LANE) continue;
+    if (along < best) {
+      best = along;
+      next = o;
+    }
+  }
+  if (!next) return false;
+  it.pz = [...gone, next.id];
+  it.target = next.id;
+  it.tx = next.x;
+  it.ty = next.y;
+  it.x = bx;
+  it.y = by;
+  addFx(g, 'pierce', bx, by, { life: 0.6, r: 16, x2: next.x, y2: next.y });
+  return true;
+}
+
 function updateInterceptors(g: Game, dt: number): void {
   const live: Interceptor[] = [];
   for (const it of g.interceptors) {
@@ -7332,6 +7379,17 @@ function updateInterceptors(g: Game, dt: number): void {
       g.foe.byTap = !!it.tap;
       const bx = th ? th.x : it.tx;
       const by = th ? th.y : it.ty;
+      // Log v87 (Armor Piercing): a pierced leg is a single hit, no burst.
+      if (it.pz) {
+        if (th) {
+          const dmg = (it.dmg ?? g.stats.hitDamage) * g.stats.pierceDmg;
+          if (!absorbs(g, th, it, dmg)) damageThreat(g, th, dmg, true, it.by ?? it.src, it.weapon?.id);
+          g.foe.byTap = false;
+          if (pierceOn(g, it, th, bx, by)) live.push(it);
+        }
+        g.foe.byTap = false;
+        continue;
+      }
       const radius = it.blast ?? g.stats.blast;
       // Heavy Shells (log v88): a heavy burst carries the shell's size, so
       // the renderer draws it thicker (and the app gives it a little shake).
@@ -7351,6 +7409,8 @@ function updateInterceptors(g: Game, dt: number): void {
       if (it.weapon) burstWeapon(g, it.weapon, bx, by);
       for (const o of it.also ?? []) burstWeapon(g, o, bx, by);
       g.foe.byTap = false;
+      // Log v87 (Armor Piercing): a gun shell that hit a threat flies on.
+      if (th && it.src === 'gun' && g.stats.pierce > 0 && pierceOn(g, it, th, bx, by)) live.push(it);
       continue;
     }
     it.x += ((it.tx - it.x) / d) * stepLen;

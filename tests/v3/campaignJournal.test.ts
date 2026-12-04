@@ -106,7 +106,7 @@ describe('the journal', () => {
   });
 
   it('stays small: a full journal of the largest entries is far under the db and 1 MB limits', () => {
-    const held = Object.fromEntries(['reload', 'warhead', 'motor', 'fuse', 'plating', 'pointdef', 'repair', 'boilers', 'lifeboats', 'magazine', 'longload', 'drops', 'stockpile', 'quartermaster', 'salvage', 'heavy'].map((k) => [k, 5]));
+    const held = Object.fromEntries(['reload', 'warhead', 'motor', 'fuse', 'pierce', 'plating', 'pointdef', 'repair', 'boilers', 'lifeboats', 'magazine', 'longload', 'drops', 'stockpile', 'quartermaster', 'salvage', 'heavy'].map((k) => [k, 5]));
     for (let i = 0; i < JOURNAL_KEEP; i++) {
       journalAdd({ kind: 'run_started', runId: 'v3-20261204000000-12345', map: 'harbor-mouth', armory: held, held, scrap: 123456 });
     }

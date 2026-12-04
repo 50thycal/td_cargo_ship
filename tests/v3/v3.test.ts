@@ -119,7 +119,7 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
 
   it('three bays (the overhaul, and the four new upgrades): Gun 5, Hull 5, Supply 6, Deep Magazine in Supply', () => {
     expect(BAY_ORDER).toEqual(['gun', 'hull', 'supply']);
-    expect(GUN).toEqual(['reload', 'warhead', 'motor', 'fuse', 'heavy']);
+    expect(GUN).toEqual(['reload', 'warhead', 'motor', 'fuse', 'pierce', 'heavy']);
     expect(bayItems('hull')).toEqual(['plating', 'pointdef', 'repair', 'boilers', 'lifeboats']);
     expect(bayItems('supply')).toEqual(['magazine', 'longload', 'drops', 'stockpile', 'quartermaster', 'salvage']);
     expect(BAYS.supply.name).toBe('Supply');
@@ -129,7 +129,7 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
   it('each upgrade makes only its own number better, level by level', () => {
     const base = armoryStats({});
     const field = {
-      reload: 'reload', warhead: 'blast', motor: 'interceptorSpeed', magazine: 'rack', fuse: 'contact',
+      reload: 'reload', warhead: 'blast', motor: 'interceptorSpeed', magazine: 'rack', fuse: 'contact', pierce: 'pierce',
       plating: 'glance', pointdef: 'pdRange', repair: 'repairEvery', longload: 'weaponTime', drops: 'dropShare', stockpile: 'powerShare',
       boilers: 'convoySpeed', lifeboats: 'mendCarrier', quartermaster: 'rerolls', salvage: 'salvage', heavy: 'hitDamage',
     } as const;
@@ -284,13 +284,13 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
     const quit = recordResult(p, 'strait', { score: 300, wave: 2, cleared: false, wavesCleared: 1 }, draw(0));
     expect(quit.cards).toEqual([]);
     const lost = recordResult(p, 'strait', { score: 900, wave: 5, cleared: false, wavesCleared: 4 }, draw(5));
-    expect(lost.cards).toEqual([{ id: 'pointdef', dup: false }]);
-    expect(p.equipped.hull).toBe('pointdef');
+    expect(lost.cards).toEqual([{ id: 'plating', dup: false }]);
+    expect(p.equipped.hull).toBe('plating');
     // A first clear in chapter 1: two cards. The first roll is new (a 0), the second a repeat (a 1).
     const won = recordResult(p, 'strait', { score: 9000, wave: 10, cleared: true, wavesCleared: 10 }, seq(0, 0, 1, 0));
     expect(won.firstClear).toBe(true);
     expect(won.cards).toEqual([{ id: 'reload', dup: false }, { id: 'reload', dup: true }]);
-    expect(p.armory).toEqual({ pointdef: 1, reload: 1 });
+    expect(p.armory).toEqual({ plating: 1, reload: 1 });
     expect(p.equipped.gun).toBe('reload');
     expect(p.cards).toBe(3);
     // A repeat clear finds one card.

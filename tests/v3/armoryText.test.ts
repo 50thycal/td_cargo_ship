@@ -9,7 +9,7 @@ import { ARMORY, ARMORY_MAX, ARMORY_ORDER, armoryStats } from '../../src/v3/data
 
 describe('the Armory card text', () => {
   it('every blurb is one short, plain statement (no level maths, no digits)', () => {
-    expect(ARMORY_ORDER).toHaveLength(16);
+    expect(ARMORY_ORDER).toHaveLength(17);
     for (const id of ARMORY_ORDER) {
       const b = ARMORY[id].blurb;
       expect(b, id).not.toMatch(/[;:\d%]/);
@@ -42,6 +42,19 @@ describe('the Armory card text', () => {
     expect(ARMORY.fuse.show(3)).toMatch(/passes/);
   });
 
+  it('Armor Piercing says what it does, more each level (log v87)', () => {
+    expect(ARMORY.pierce.bay).toBe('gun');
+    expect(ARMORY.pierce.blurb).toMatch(/through/);
+    const ns = [0, 1, 2, 3, 4, 5].map((l) => armoryStats({ pierce: l }).pierce);
+    const ds = [0, 1, 2, 3, 4, 5].map((l) => armoryStats({ pierce: l }).pierceDmg);
+    expect(ns).toEqual([0, 1, 1, 1, 2, 3]);
+    expect(ds).toEqual([0, 0.5, 0.75, 1, 1, 1]);
+    expect(ARMORY.pierce.show(1)).toContain('50%');
+    expect(ARMORY.pierce.show(3)).toContain('full hit');
+    expect(ARMORY.pierce.show(5)).toContain('3 threats');
+    expect(ARMORY.pierce.detail?.(2)).toMatch(/not blasts/);
+  });
+
   it('Heavy Shells (log v88): more damage a level, slower at first, the speed coming back to normal, bigger shells', () => {
     expect(ARMORY.heavy.bay).toBe('gun');
     expect(ARMORY.heavy.blurb).toMatch(/hit harder/);
@@ -60,6 +73,11 @@ describe('the Armory card text', () => {
     expect(st[5].reload).toBe(armoryStats({}).reload);
     // Fast Motors multiplies on top of the slowdown.
     expect(armoryStats({ heavy: 1, motor: 5 }).interceptorSpeed).toBeCloseTo(armoryStats({}).interceptorSpeed * 2 * 0.75, 6);
+    // Heavy Shells and Armor Piercing keep their own rules side by side.
+    const both = armoryStats({ heavy: 3, pierce: 5 });
+    expect(both.hitDamage).toBe(3);
+    expect(both.pierce).toBe(3);
+    expect(both.pierceDmg).toBe(1);
   });
 
   it('the level-5 extras are still said on the card and in the confirm sheet', () => {
