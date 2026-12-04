@@ -93,7 +93,7 @@ The player's latest Armory (Wide Warhead 5, Deck Guns 4, Supply Lines 3) plays e
 
 ## The four new upgrades (2026-11-20, LOG_VERSION 40)
 
-The player on the review page: "Do life boat, salvage crew, boiler and quarter master". Branch `claude/v3-armory-new`. The Armory is now 15 cards: **Gun** 4, **Hull** 5 (+ Boilers, Lifeboats), **Supply** 6 (+ Quartermaster, Salvage Crews). Each has five levels, is found like any card and levelled with the same Scrap (150 / 300 / 500 / 800). Measured in `tools/v3/armory-ideas/new-upgrades.md`.
+The player on the review page: "Do life boat, salvage crew, boiler and quarter master". Branch `claude/v3-armory-new`. The Armory was then 15 cards (it is 16 since Armor Piercing, below): **Gun** 4, **Hull** 5 (+ Boilers, Lifeboats), **Supply** 6 (+ Quartermaster, Salvage Crews). Each has five levels, is found like any card and levelled with the same Scrap (150 / 300 / 500 / 800). Measured in `tools/v3/armory-ideas/new-upgrades.md`.
 
 | Upgrade | Bay | Level 1 → 5 | Ships saved at level 5 (alone; on the player's Armory) |
 | --- | --- | --- | --- |
@@ -565,3 +565,19 @@ The player, with a level 3 card taken all the way up in the Armory: "it's way to
 With one lost run (6 waves) before each win: chapter 1 ends at 6888 Scrap, 15 cards found, 5.6 held, top three 4.3 / 1.0 / 1.0; chapter 2 at 13838 Scrap, 10.6 held, 5 / 4.3 / 1.0; chapter 3 at 21006 Scrap, 13.4 held, 5 / 5 / 4.5, 23% with all 15.
 
 Against the player's target: the first card reaches level 5 on the 7th map (the middle of chapter 2), a bit before "towards the end of the second campaign" (map 10); the second card is about halfway (level 3.5) at the end of chapter 2, as asked; all 15 cards are not held until deep in chapter 3 or later (1% at the end of chapter 3 with one clear a map, 23% with a loss a map, about half after 19 maps). The model is the strict focus case (a player spreading Scrap over several cards reaches a first level 5 later) and counts no Salvage Crews. Not retuned beyond plan A: if the first level 5 should land nearer map 10, the next step is level costs x5 or x6, for the player to decide.
+
+## Armor Piercing (2026-12-04, LOG_VERSION 87)
+
+The player, on the Gun bay being thin next to the others: "another gun feature ... armor piercing. So like the interceptors you shoot, it'll go through and then do damage to the next one behind it, and then as the levels increase, it does more and more. So not splash damage, but piercing damage there." The Armory is now **16 cards**: **Gun** 5 (Quick Reload, Wide Warhead, Fast Motors, Proximity Fuse, Armor Piercing), **Hull** 5, **Supply** 6.
+
+A main-gun shell that hits a threat flies on along its line to the nearest threat behind it (up to 260 px on, 50 px either side of the line) and hits it for a share of the hit: a single hit with no burst, no splash and no weapon effect (`pierceOn` in game.ts, `PIERCE_THREATS`, `PIERCE_DAMAGE`, `PIERCE_REACH`, `PIERCE_LANE` in armory.ts). Spark on the first hit, a thin cool trail to the second (`pierce` fx in render.ts).
+
+| Level | Threats after the first | Share of a hit each |
+|---|---|---|
+| 1 | 1 | 50% |
+| 2 | 1 | 75% |
+| 3 | 1 | 100% |
+| 4 | 2 | 100% |
+| 5 | 3 | 100% |
+
+The Proximity Fuse stays the card for pops on passers-by (it hits what a shell passes near); Armor Piercing is for lines of tough targets. A save with no `pierce` key reads level 0.

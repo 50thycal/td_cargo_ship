@@ -37,6 +37,7 @@ export type ArmoryId =
   | 'motor'
   | 'magazine'
   | 'fuse'
+  | 'pierce'
   | 'plating'
   | 'pointdef'
   | 'repair'
@@ -103,6 +104,15 @@ const CONTACT = [0, 5, 10, 14, 17, 20];
 /** Proximity Fuse (log v85): how close a shell in flight passes a threat to pop
  *  on it, px. Its own target it bursts on at 14 + CONTACT. */
 const SNAP = [0, 24, 34, 42, 48, 54];
+/** Armor Piercing (log v87): threats a shell goes on through after the one it
+ *  hits (it hits the next one in its path), and the share of a full hit each
+ *  of those takes. */
+export const PIERCE_THREATS = [0, 1, 1, 1, 2, 3];
+export const PIERCE_DAMAGE = [0, 0.5, 0.75, 1, 1, 1];
+/** How far behind a hit threat a shell looks for the next, and how far to
+ *  either side of its line a threat can sit and still be hit, px. */
+export const PIERCE_REACH = 260;
+export const PIERCE_LANE = 50;
 // The Hull and Supply numbers were tuned on the average bot, each upgrade
 // alone (round 7). Carrier hull alone changed nothing (runs are lost to
 // sunk ships, not to the carrier), and nor did patching one hull every
@@ -237,6 +247,20 @@ export const ARMORY: Record<ArmoryId, ArmoryDef> = {
     show: (l) => `Pops what it passes, ${Math.round((100 * SNAP[l]) / INTERCEPTOR.contact)}% range${l >= ARMORY_MAX ? ', 2 damage' : ''}`,
     detail: (l) => (l ? 'A shell bursts on any threat it passes close by, then flies on to its target.' + (l >= ARMORY_MAX ? ' Each interceptor hit does 2 damage instead of 1.' : '') : ''),
   },
+  pierce: {
+    id: 'pierce',
+    bay: 'gun',
+    name: 'Armor Piercing',
+    blurb: 'Shells go through to the next threat',
+    max: ARMORY_MAX,
+    show: (l) => {
+      if (!l) return 'none';
+      const n = PIERCE_THREATS[l];
+      const hit = PIERCE_DAMAGE[l] >= 1 ? 'a full hit' : `${pct(PIERCE_DAMAGE[l])} damage`;
+      return n === 1 ? `The next threat takes ${hit}` : `The next ${n} threats take ${hit}`;
+    },
+    detail: (l) => (l ? 'A shell that hits a threat flies on along its line and hits the one behind it. Only the first hit bursts: the rest are single hits, not blasts.' : ''),
+  },
   plating: {
     id: 'plating',
     bay: 'hull',
@@ -343,8 +367,8 @@ export const ARMORY: Record<ArmoryId, ArmoryDef> = {
   },
 };
 
-/** In bay order: Gun (4), Hull (5), Supply (6). */
-export const ARMORY_ORDER: ArmoryId[] = ['reload', 'warhead', 'motor', 'fuse', 'plating', 'pointdef', 'repair', 'boilers', 'lifeboats', 'magazine', 'longload', 'drops', 'stockpile', 'quartermaster', 'salvage'];
+/** In bay order: Gun (5), Hull (5), Supply (6). */
+export const ARMORY_ORDER: ArmoryId[] = ['reload', 'warhead', 'motor', 'fuse', 'pierce', 'plating', 'pointdef', 'repair', 'boilers', 'lifeboats', 'magazine', 'longload', 'drops', 'stockpile', 'quartermaster', 'salvage'];
 
 /** The upgrades in one bay, in order. */
 export function bayItems(bay: BayId): ArmoryId[] {
@@ -367,6 +391,10 @@ export interface ArmoryStats {
   /** Proximity Fuse: a shell in flight pops on any other threat it passes
    *  this close (0: none). Log v85. */
   snap: number;
+  /** Armor Piercing: threats a shell goes on through (0: none), and the
+   *  share of a hit each takes. Log v87. */
+  pierce: number;
+  pierceDmg: number;
   hitDamage: number;
   holdRepeat: number;
   /** Hits a ship and the carrier take (fixed; kept here so one place says it). */
@@ -424,6 +452,8 @@ export function armoryStats(a: ArmoryLevels = {}): ArmoryStats {
     blast: INTERCEPTOR.blast * WARHEAD[lv('warhead')],
     contact: INTERCEPTOR.contact + CONTACT[lv('fuse')],
     snap: SNAP[lv('fuse')],
+    pierce: PIERCE_THREATS[lv('pierce')],
+    pierceDmg: PIERCE_DAMAGE[lv('pierce')],
     hitDamage: lv('fuse') >= ARMORY_MAX ? 2 : 1,
     holdRepeat: HOLD_REPEAT,
     shipHp: SHIP.hp,

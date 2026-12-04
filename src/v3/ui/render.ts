@@ -2077,6 +2077,44 @@ function drawFx(ctx: CanvasRenderingContext2D, g: Game): void {
         ctx.fill();
         break;
       }
+      case 'pierce': {
+        // Armor Piercing: a ring and sparks thrown out of the hit along the
+        // shell's line, a bright trail to the threat behind it, and a head that
+        // runs down the trail.
+        const a = 1 - u;
+        const ang = Math.atan2(f.y2 - f.y, f.x2 - f.x);
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = `rgba(150,225,255,${0.9 * a})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, 10 + u * 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(220,245,255,${a})`;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        for (const off of [-0.6, 0, 0.6]) {
+          const an = ang + off;
+          const l0 = 8 + u * 8;
+          const l1 = (off === 0 ? 40 : 26) + u * 18;
+          ctx.moveTo(f.x + Math.cos(an) * l0, f.y + Math.sin(an) * l0);
+          ctx.lineTo(f.x + Math.cos(an) * l1, f.y + Math.sin(an) * l1);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(120,215,255,${0.85 * a})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(f.x, f.y);
+        ctx.lineTo(f.x2, f.y2);
+        ctx.stroke();
+        const hx = f.x + (f.x2 - f.x) * Math.min(1, u * 2);
+        const hy = f.y + (f.y2 - f.y) * Math.min(1, u * 2);
+        ctx.fillStyle = `rgba(245,252,255,${a})`;
+        ctx.beginPath();
+        ctx.arc(hx, hy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineCap = 'butt';
+        break;
+      }
       case 'splash':
         ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - u)})`;
         ctx.lineWidth = 4;
