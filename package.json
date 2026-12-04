@@ -39,6 +39,7 @@
     "v3:campaign": "vite-node tools/v3/campaign/read.ts --",
     "v3:map-lab": "vite-node tools/v3/map-lab/run.ts --",
     "v3:map-report": "vite-node tools/v3/map-report/report.ts --",
+    "v3:armory-rebase": "vite-node tools/v3/armory-economy/rebase.ts --",
     "v3:combo-sweep": "vite-node tools/v3/combo-sweep/sweep.ts --",
     "build:store": "tsc --noEmit && vite build --mode store",
     "ios:sync": "npm run build:store && cap sync ios"

@@ -158,6 +158,29 @@ ramp is even.
   screen showed, or the level-ups you buy in the menu. That is the gap the
   next build closes (the V1 campaign journal).
 
+## The one-time Armory rebase (Dec 4)
+
+The player's ask (Dec 4): "extrapolate what I would currently be at for my armory right now if the new implementation of the more rare cards and the slower unlocks was applied right now ... just take your best guess ... that's a one-time change ... I just want to experience the game from that perspective moving on forward." The save was earned under the old economy (one card at level 5 and many cards held after only chapter 1).
+
+`src/v3/platform/economy.ts`, run on load when the save's `economyV` is below 2 (a fresh save starts at 2, so it is never rebased; the Test Lab's own Armory is a separate record and is never touched; nothing under `src/v3/sim` changed, no LOG_VERSION):
+
+- **Kept:** every map result (unlocked, cleared, best, open, mapsV). The save as it was is copied byte for byte to `straitwatch.v3.progress.pre-economy2`, once, never overwritten (put it back as `straitwatch.v3.progress` by hand to undo; if storage cannot hold the backup the rebase waits for the next load). A `economy_rebased` journal entry records the levels and Scrap before and after.
+- **Budget** = lifetime Scrap: the larger of `scrapEarned` and the old-cost value of the levels held (150 / 300 / 500 / 800) plus the bank; less 100 for every old repeat find (finds recorded minus cards held), plus 100 for every repeat the new rules would have paid.
+- **Finds under the new rules:** a first clear found 3 then, 2 now; any other run found 1 or 2 (a loss or a repeat win) and finds 1 now. Not told apart in a save, so `new finds = 2 x maps cleared + 0.75 x (old finds - 3 x maps cleared)`, never above the finds recorded.
+- **New cards** = finds x 1/3 (chapters 1 and 2; from chapter 3 on a find is the larger of 1/3 and the share of the 15 cards not held), rounded; at least the cards equipped and the focus, at least 1, never more than held now.
+- **Rebuild:** keep the equipped cards, then the focus (the highest level, the most Scrap put in), then the rest by level, highest first. Every kept card starts at level 1; the budget buys levels at the NEW costs (600 / 1200 / 2000 / 3200), the focus first and one card at a time, never above the level a card has now. Scrap that cannot buy the next level goes to the bank.
+- **Menu:** one line, once: "Armory re-balanced to the new economy. Your old save is kept as a backup."
+
+Example saves modelled on the player's Armories from their logs (`npm run v3:armory-rebase`; `tools/v3/armory-economy/examples.ts`; Scrap earned taken as the old-cost value of the levels plus the bank, the lower bound; a real save may carry more):
+
+| Example | Before | Finds (old / new) | Budget | After |
+| --- | --- | --- | --- | --- |
+| (a) 4 maps cleared: fuse 3, repair 2, magazine 5, reload 5, plus 6 more at 1-3 (10 cards, bank 120) | reload 5, magazine 5, fuse 3, plating 3, warhead 2, motor 2, repair 2, pointdef 1, longload 1, drops 1 | 22 / 16 | 4870 | 5 cards: reload 4, fuse 1, plating 1, repair 1, magazine 1; bank 1070 |
+| (b) 3 maps cleared: warhead 5, plating 2, magazine 5 (7 cards, bank 80) | warhead 5, magazine 5, reload 2, plating 2, motor 1, fuse 1, repair 1 | 14 / 10 | 3880 | 3 cards: warhead 4, plating 1, magazine 1; bank 80 |
+| (c) chapter 1 completionist: 5 maps cleared, 12 cards held, one at 5 (bank 250) | reload 5, warhead 3, motor 2, fuse 2, plating 2, repair 2, pointdef 1, boilers 1, magazine 1, longload 1, drops 1, stockpile 1 | 30 / 21 | 2650 | 7 cards: reload 3, warhead 1, motor 1, fuse 1, plating 1, repair 1, magazine 1; bank 850 |
+
+It is a guess, not a replay: the Armory ends with fewer cards, one card still strong, and Scrap in the bank to spend as they like.
+
 ## What a V1 record contains
 
 Built after the first pass (it records from the build it ships in onward; the

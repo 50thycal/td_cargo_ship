@@ -74,10 +74,25 @@ export type RunStarted = Base & {
   tools?: true;
 };
 
+/** The one-time Armory rebase (platform/economy.ts): the Armory and the bank
+ *  before and after, and what the estimator used. */
+export type EconomyRebased = Base & {
+  kind: 'economy_rebased';
+  before: { armory: ArmoryLevels; scrap: number; cards: number };
+  after: { armory: ArmoryLevels; scrap: number; cards: number };
+  /** Card finds under the new rules, the new cards they make, and the
+   *  lifetime Scrap the levels were rebuilt from. */
+  finds: number;
+  newCards: number;
+  budget: number;
+  focus: ArmoryId | null;
+};
+
 export type JournalEntry =
   | (Base & { kind: 'armory_opened'; scrap: number; cards: number; held: ArmoryLevels })
   | (Base & { kind: 'level_up'; card: ArmoryId; from: number; to: number; cost: number; scrapAfter: number })
   | (Base & { kind: 'map_chosen'; map: string })
+  | EconomyRebased
   | RunStarted
   | RunEnded;
 

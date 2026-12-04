@@ -521,7 +521,7 @@ describe('an old save', () => {
     (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => (store[k] = v), removeItem: (k: string) => delete store[k] };
     try {
       const armory = { reload: 5, warhead: 2, repair: 4, stockpile: 5, magazine: 3 };
-      store['straitwatch.v3.progress'] = JSON.stringify({ unlocked: 3, best: {}, cards: 19, armory, equipped: { gun: 'reload', hull: 'repair', supply: 'stockpile' }, cleared: ['strait'], armoryV: ARMORY_VERSION, scrap: 640, scrapEarned: 3000, open: [], mapsV: 2 });
+      store['straitwatch.v3.progress'] = JSON.stringify({ unlocked: 3, best: {}, cards: 19, armory, equipped: { gun: 'reload', hull: 'repair', supply: 'stockpile' }, cleared: ['strait'], armoryV: ARMORY_VERSION, economyV: 2, scrap: 640, scrapEarned: 3000, open: [], mapsV: 2 });
       const p = loadProgress();
       expect(p.armory).toMatchObject(armory);
       for (const id of NEW) expect(p.armory[id]).toBe(0);
@@ -529,7 +529,7 @@ describe('an old save', () => {
       expect([p.scrap, p.scrapEarned, p.cards]).toEqual([640, 3000, 19]);
       // A save from log 40-43 holding the reworked cards keeps their ids and
       // levels: the levels now mean the new effects.
-      store['straitwatch.v3.progress'] = JSON.stringify({ unlocked: 3, best: {}, cards: 19, armory: { ...armory, lifeboats: 5, quartermaster: 3 }, equipped: { gun: 'reload', hull: 'lifeboats', supply: 'quartermaster' }, cleared: ['strait'], armoryV: ARMORY_VERSION, scrap: 640, scrapEarned: 3000, open: [], mapsV: 2 });
+      store['straitwatch.v3.progress'] = JSON.stringify({ unlocked: 3, best: {}, cards: 19, armory: { ...armory, lifeboats: 5, quartermaster: 3 }, equipped: { gun: 'reload', hull: 'lifeboats', supply: 'quartermaster' }, cleared: ['strait'], armoryV: ARMORY_VERSION, economyV: 2, scrap: 640, scrapEarned: 3000, open: [], mapsV: 2 });
       const q = loadProgress();
       expect(runLoadout(q)).toEqual({ reload: 5, lifeboats: 5, quartermaster: 3 });
       const s = armoryStats(runLoadout(q));

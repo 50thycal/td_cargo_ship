@@ -111,7 +111,7 @@ try {
   // A save holding a few Armory cards.
   await page.evaluate(() => {
     localStorage.clear();
-    localStorage.setItem('straitwatch.v3.progress', JSON.stringify({ unlocked: 1, best: {}, cards: 4, armory: { warhead: 1, magazine: 2, pointdef: 1 }, equipped: { gun: 'magazine', hull: null, supply: null }, cleared: [], armoryV: 2 }));
+    localStorage.setItem('straitwatch.v3.progress', JSON.stringify({ unlocked: 1, best: {}, cards: 4, armory: { warhead: 1, magazine: 2, pointdef: 1 }, equipped: { gun: 'magazine', hull: null, supply: null }, cleared: [], armoryV: 2, economyV: 2 }));
   });
   await page.reload({ waitUntil: 'networkidle' });
   // Round 7: a save from before the cards (salvage-era levels, no armoryV)
@@ -125,6 +125,23 @@ try {
   check((await page.locator('.v3-armory-btn').getAttribute('data-cards')) === '0' && !(await page.evaluate(() => JSON.parse(localStorage.getItem('straitwatch.v3.progress')).armory.warhead)), 'an old salvage-era save loads with its Armory cleared');
   await page.evaluate((keep) => localStorage.setItem('straitwatch.v3.progress', keep), legacy);
   await page.reload({ waitUntil: 'networkidle' });
+
+  // The one-time Armory rebase (the economy round): a save earned under the
+  // old economy is rebased once on load, the old save is kept as a backup,
+  // the menu says so once, and map progress is untouched.
+  {
+    const old = { unlocked: 6, best: { strait: { score: 900, wave: 13 } }, cards: 30, armory: { reload: 5, warhead: 3, motor: 2, fuse: 2, plating: 2, repair: 2, magazine: 1, longload: 1, drops: 1, stockpile: 1, boilers: 1, pointdef: 1 }, equipped: { gun: 'reload', hull: 'repair', supply: 'magazine' }, cleared: ['strait', 'kesh', 'marrow', 'gauntlet', 'harbor'], armoryV: 3, scrap: 250, scrapEarned: 2650, open: [], mapsV: 2 };
+    await page.evaluate((o) => { localStorage.removeItem('straitwatch.v3.progress.pre-economy2'); localStorage.setItem('straitwatch.v3.progress', JSON.stringify(o)); }, old);
+    await page.reload({ waitUntil: 'networkidle' });
+    const r = await page.evaluate(() => ({ p: JSON.parse(localStorage.getItem('straitwatch.v3.progress')), b: localStorage.getItem('straitwatch.v3.progress.pre-economy2'), t: document.querySelector('.v3-menu-toast')?.textContent }));
+    check(r.p.economyV === 2 && r.p.armory.reload > 1 && r.p.armory.reload < 5 && r.p.cleared.length === 5 && r.p.unlocked === 6 && r.p.best.strait.score === 900, `an old-economy save is rebased: reload ${r.p.armory.reload}, maps kept`);
+    check(JSON.parse(r.b).armory.reload === 5 && r.t === 'Armory re-balanced to the new economy. Your old save is kept as a backup.', `the backup holds the old save and the menu says so (${r.t})`);
+    await page.reload({ waitUntil: 'networkidle' });
+    const r2 = await page.evaluate(() => ({ p: JSON.parse(localStorage.getItem('straitwatch.v3.progress')), t: document.querySelector('.v3-menu-toast')?.textContent }));
+    check(r2.t === '' && JSON.stringify(r2.p.armory) === JSON.stringify(r.p.armory) && !r2.p.economyNotice, 'the second load does not rebase again or say it again');
+    await page.evaluate((keep) => localStorage.setItem('straitwatch.v3.progress', keep), legacy);
+    await page.reload({ waitUntil: 'networkidle' });
+  }
 
   // The Armory overhaul: the round 7 save above (Armory version 2, Deep
   // Magazine equipped in the Gun bay) keeps its levels, starts at 0 Scrap,
@@ -1187,7 +1204,7 @@ try {
       localStorage.clear();
       // A save from before the rework, holding both cards at level 5: they
       // load like any card, the levels meaning the new effects.
-      localStorage.setItem('straitwatch.v3.progress', JSON.stringify({ unlocked: 1, best: {}, cards: 3, armory: { warhead: 1, lifeboats: 5, quartermaster: 5 }, equipped: { gun: 'warhead', hull: 'lifeboats', supply: 'quartermaster' }, cleared: [], armoryV: 3, scrap: 0, scrapEarned: 0, open: [], mapsV: 2 }));
+      localStorage.setItem('straitwatch.v3.progress', JSON.stringify({ unlocked: 1, best: {}, cards: 3, armory: { warhead: 1, lifeboats: 5, quartermaster: 5 }, equipped: { gun: 'warhead', hull: 'lifeboats', supply: 'quartermaster' }, cleared: [], armoryV: 3, economyV: 2, scrap: 0, scrapEarned: 0, open: [], mapsV: 2 }));
     });
     await qp.reload({ waitUntil: 'networkidle' });
     await qp.locator('.v3-armory-btn').tap();
