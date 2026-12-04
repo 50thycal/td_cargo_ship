@@ -20,6 +20,8 @@ export const KEYS = [
   // once, to convert it).
   'straitwatch.v3.seen',
   'straitwatch.v3.tips',
+  // The enemies and weapons the map briefing may name (platform/seen.ts).
+  'straitwatch.v3.revealed',
   'straitwatch.v3.freeplay',
   'straitwatch.v3.notes',
   'straitwatch.v3.dev',

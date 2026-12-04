@@ -131,7 +131,7 @@ import { chromeSvg, MARK_SVG } from './chrome';
 import { calm, mapThumb, quietGame, thumbNow } from './thumbs';
 import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RAID_LOOK, RIPPLE_LIFE, drawFrame, loadedFill, type Ripple } from './render';
 import { clearAll, kv } from '../platform/store';
-import { clearSeen, meet, seenTypes, type SeenId } from '../platform/seen';
+import { clearSeen, isRevealed, meet, reveal, seenTypes, type SeenId } from '../platform/seen';
 import { mapDebutsFoe } from '../data/mapRules';
 import { PRIVACY_URL, STORE, VERSION } from '../platform/flavor';
 import { haptic, hapticForCue, hapticsAvailable, hapticsEnabled, setHapticsEnabled } from '../platform/haptics';
@@ -2138,6 +2138,8 @@ export class App {
         // campaign, Free Play and the Test Lab (the player, in the lab: "so
         // drones isn't said every time"); Settings → Show tips again.
         case 'debut': {
+          // The map briefing may name it from now on (platform/seen.ts).
+          if (!this.playback) reveal(`threat:${ev.threat}`);
           // Log v58 (Dunmar Crossing): a spotter beacon (a Lure Beacon that
           // calls shells, four hits) says so, not a plain beacon's two hits.
           const hint = ev.threat === 'lure' && g.threats.some((t) => t.kind === 'lure' && t.foe?.spot) ? SPOTTER_HINT : (DEBUT_HINT[ev.threat] ?? '');
@@ -2192,6 +2194,7 @@ export class App {
         case 'pickup':
           break;
         case 'weapon': {
+          if (!this.playback) reveal(`weapon:${ev.id}`);
           // Loaded: its name, its seconds and how to fire it, in one short
           // line (round 4: with what a shot does as well, the notice wrapped
           // to two lines and, on the Island's one-card tray, rose onto the
@@ -2206,6 +2209,7 @@ export class App {
           break;
         }
         case 'wild':
+          if (!this.playback) reveal(`weapon:${ev.id}`);
           // Wild Card's pickup brought a passive (Test Lab round 8): the
           // banner names both (it takes the plain one's place).
           if (this.explain(`weapon:wildCard+${ev.id}`, 'ack')) this.showBanner(`WILD CARD + ${abilityName(ev.id, ev.level).toUpperCase()} · ${Math.round(g.wildPassive?.t ?? g.stats.weaponTime * AB.wildCard.time)}s`, `Each tap is a random weapon; the ${ABILITIES[ev.id].name} works on its own.`, WEAPON_NOTE, null);
@@ -3886,12 +3890,26 @@ export class App {
     // the briefing names them, so a new chapter reads as new kit.
     const arrivals = newInChapter(chapterOf(id));
     const boxes: HTMLElement[] = [];
+    // The player's note (The Island, wave 1): the preview names only what
+    // has been seen in a game; the rest shows as a "?" (developer mode
+    // shows everything).
+    const showAll = this.dev;
+    const hiddenChip = (kind: 'weapon' | 'enemy', what: string): HTMLElement => {
+      const chip = el('span', `v3-new-chip v3-hidden-chip${kind === 'enemy' ? ' v3-foe-chip' : ''}`);
+      chip.dataset.hidden = `${kind}:${what}`;
+      chip.append(el('b', 'v3-hidden-mark', '?'), el('b', '', kind === 'weapon' ? 'New weapon' : 'New enemy'), el('i', '', 'not met yet'));
+      return chip;
+    };
     if (arrivals.length) {
       const box = el('div', 'v3-brief-new');
       box.dataset.newWeapons = arrivals.join(' ');
       box.append(el('span', 'v3-eyebrow', `New weapons in ${CHAPTERS[chapterOf(id) - 1].name}`));
       const list = el('div', 'v3-new-list');
       for (const a of arrivals) {
+        if (!showAll && !isRevealed(`weapon:${a}`)) {
+          list.append(hiddenChip('weapon', a));
+          continue;
+        }
         const chip = el('span', 'v3-new-chip');
         chip.style.setProperty('--card-color', ICON_COLOR[a]);
         chip.title = ABILITIES[a].levels[0];
@@ -3911,6 +3929,10 @@ export class App {
       box.append(el('span', 'v3-eyebrow', `New enemies in ${CHAPTERS[chapterOf(id) - 1].name}`));
       const list = el('div', 'v3-new-list');
       for (const f of foes) {
+        if (!showAll && !isRevealed(`threat:${FOES[f].kind}`)) {
+          list.append(hiddenChip('enemy', f));
+          continue;
+        }
         const chip = el('span', `v3-new-chip v3-foe-chip${f === first ? ' first' : ''}`);
         chip.title = FOES[f].blurb;
         chip.append(el('b', '', FOES[f].name), el('i', '', f === first ? 'first here' : FOES[f].cat));
@@ -3919,7 +3941,7 @@ export class App {
       box.append(list);
       // Test Lab round 1: what red means, where the enemies that fire red
       // shots are listed.
-      if (foes.some((f) => RED_FOES.includes(f))) box.append(el('p', 'v3-brief-red', 'Red shots can\'t be stopped: hit the launcher.'));
+      if (foes.some((f) => RED_FOES.includes(f) && (showAll || isRevealed(`threat:${FOES[f].kind}`)))) box.append(el('p', 'v3-brief-red', 'Red shots can\'t be stopped: hit the launcher.'));
       boxes.push(box);
     }
     side.prepend(...boxes);

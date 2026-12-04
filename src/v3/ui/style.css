@@ -3472,6 +3472,23 @@ body {
   padding-left: 9px;
 }
 
+.v3-hidden-chip {
+  --card-color: #8da2b0;
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.v3-hidden-chip .v3-hidden-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--card-color) 30%, transparent);
+  color: var(--ink);
+  font-size: 11px;
+}
+
 .v3-foe-chip.first {
   border-color: var(--card-color);
 }
