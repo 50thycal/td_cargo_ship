@@ -15,7 +15,7 @@ import { ROSTER } from '../../src/v3/data/roster';
 import { LAB_CHANGES, LAB_ROUNDS, labCard } from '../../src/v3/data/lab';
 import { launchFoe, onLand, pickupLocked, shellAt } from '../../src/v3/sim/foes';
 import { beaconMark, hydraDarts } from '../../src/v3/sim/events';
-import { addPickup, applyFreePlay, applyLab, createGame, damageThreat, step, tap, type Game, type Threat } from '../../src/v3/sim/game';
+import { CARRIER_TARGET, addPickup, applyFreePlay, applyLab, createGame, damageThreat, step, tap, type Game, type Threat } from '../../src/v3/sim/game';
 import { playMimic } from '../../src/v3/sim/mimic';
 import { Recorder, replay } from '../../src/v3/sim/playlog';
 import { Bot, SKILLS } from '../../src/v3/sim/bot';
@@ -106,10 +106,12 @@ describe('Torpedo Sub: "they should be targeted, and [fire] one by one, not all 
         expect(shots.length).toBeLessThanOrEqual(FOE.torpedoSub.spread[1]);
         for (let k = 1; k < shots.length; k++) expect(shots[k].t - shots[k - 1].t).toBeCloseTo(FOE.torpedoSub.stagger, 1);
         const ids = shots.map((s) => s.th.target);
-        for (const id of ids) expect(g.ships.some((s) => s.id === id) || id >= 0).toBe(true);
+        for (const id of ids) expect(g.ships.some((s) => s.id === id) || id >= CARRIER_TARGET).toBe(true);
         // Its X is where its ship will be: on the torpedo's own line.
         for (const { th } of shots) {
           const f = th.foe!;
+          // (A torpedo round a shore, log v86, runs to its corner first.)
+          if (f.wx !== undefined) continue;
           const h = Math.atan2(f.py - f.sy!, f.px - f.sx!);
           expect(Math.abs(Math.atan2(Math.sin(h - th.heading), Math.cos(h - th.heading)))).toBeLessThan(1e-6);
         }
@@ -164,7 +166,10 @@ describe('Torpedo Sub: "they should be targeted, and [fire] one by one, not all 
       // And they do fire (subs come up where there is water to the lanes):
       // at least one a sub (log v36: two a sub, slower, so a ship far along
       // its lane is out of a wet line more often).
-      expect(fired.size, map).toBeGreaterThanOrEqual(4);
+      // (Delta has no sub spots: its subs surface where they may, and since
+      // log v86 never on the carrier, so a torpedo from one may have no wet
+      // line at all.)
+      if (g.map.subSpots.length) expect(fired.size, map).toBeGreaterThanOrEqual(4);
     }
     for (const id of ['wolf-pack', 'run-the-canal'] as EventId[]) {
       for (const seed of [1, 2, 3]) {
@@ -467,7 +472,7 @@ describe('determinism and replay', () => {
       step(g, DT);
     }
     const log = rec.finish('quit');
-    expect(log.v).toBe(83);
+    expect(log.v).toBe(86);
     expect(log.events![0].id).toBe('beacon-strike');
     const again = replay(log);
     expect(again.steps).toBe(g.steps);

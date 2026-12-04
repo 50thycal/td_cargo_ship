@@ -1037,10 +1037,13 @@ describe('what each weapon does with a tap', () => {
     expect(row[0].x1).toBeLessThan(0.01); // from the screen edge
     expect(row[row.length - 1].x2).toBeGreaterThanOrEqual(VIEW.width - AB.airstrike.dropGap);
     for (let i = 1; i < row.length; i++) expect(row[i].x1).toBeCloseTo(row[i - 1].x2, 0); // edge to edge
-    // A drone on the row, past the jet's pass, still burns.
-    const d = addThreat(g, { x: 800, y, speed: 0, hp: 1 });
+    // A mine on the row, past the jet's pass, still burns; a drone flying
+    // over it does not (log v86: napalm burns the ground and the water only).
+    const d = addThreat(g, { kind: 'mine', x: 800, y, speed: 0, hp: 1 });
+    const fly = addThreat(g, { x: 700, y, speed: 0, hp: 1 });
     run(g, 0.6);
     expect(d.dead).toBe(true);
+    expect(fly.dead).toBe(false);
     // A plain Air Strike drops nothing.
     const g1 = quietGame();
     load(g1, 'airstrike', 2);

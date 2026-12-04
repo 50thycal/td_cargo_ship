@@ -664,6 +664,8 @@ function drawTorpedoLine(ctx: CanvasRenderingContext2D, g: Game, th: Threat): vo
   ctx.lineWidth = fast ? 3 : 2;
   ctx.beginPath();
   ctx.moveTo(th.x, th.y);
+  // Log v86: round a shore, by its corner.
+  if (f.wx !== undefined && f.wy !== undefined) ctx.lineTo(f.wx, f.wy);
   ctx.lineTo(f.px, f.py);
   ctx.stroke();
   ctx.strokeStyle = fast ? 'rgba(255,184,64,0.3)' : 'rgba(255,255,255,0.18)';

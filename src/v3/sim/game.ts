@@ -6006,7 +6006,7 @@ export function damageCarrier(g: Game, amount: number, by: ThreatKind, imp?: Tel
   cue(g, 'carrier.hit', g.map.carrier.x, g.map.carrier.y);
 }
 
-function onCarrier(g: Game, x: number, y: number, pad = 0): boolean {
+export function onCarrier(g: Game, x: number, y: number, pad = 0): boolean {
   const c = g.map.carrier;
   const dx = (x - c.x) / (CARRIER.halfLength + pad);
   const dy = (y - c.y) / (CARRIER.halfBeam + pad);
@@ -7554,6 +7554,8 @@ function updateFields(g: Game, dt: number): void {
     if (f.kind === 'flak') cue(g, 'flak.cloud', f.x1, f.y1);
     for (const th of [...g.threats]) {
       if (!released(th) || fieldDist(f, th.x, th.y) > f.hw) continue;
+      // Log v86: a burning row (napalm) scorches the ground and the water only.
+      if (f.kind === 'burn' && !NAPALM_BURNS.has(th.kind)) continue;
       // Log v55 (SHOT_RIGS): a cloud or a burning row is one shot a rig.
       if (th.kind === 'rig' && shotRigs(g)) {
         if (f.rigs?.includes(th.id)) continue;
@@ -7564,6 +7566,15 @@ function updateFields(g: Game, dt: number): void {
   }
   g.fields = g.fields.filter((f) => f.t < f.life);
 }
+
+/** What napalm burns (log v86, the 2026-12-04 playtest: "for the aircraft
+ *  attack ... the Napalm from level three destroy missiles and drone like
+ *  flying projectiles. It should only hurt ... things on the ground or like
+ *  submarine"): what is on the ground or the water, never what flies. */
+export const NAPALM_BURNS: ReadonlySet<ThreatKind> = new Set<ThreatKind>([
+  'mine', 'fastboat', 'rocketTruck', 'siege', 'tender', 'lure', 'torpedoSub',
+  'rig', 'generator', 'citadel', 'dreadnought', 'turret', 'span',
+]);
 
 /** Is this sub or truck up and able to fire (what a strike knocks out)? */
 function raiderUp(r: Raider): boolean {
