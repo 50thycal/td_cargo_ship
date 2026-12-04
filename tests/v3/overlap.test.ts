@@ -104,11 +104,11 @@ describe('trucks on the roads of every map', () => {
     LANES.on = false;
     try {
       let piled = 0;
-      // The Strait's seed is 903: from log v83 (wave 8's sub salvo moved into
+      // The Strait's seed is 902: from log v83 (wave 8's sub salvo moved into
       // wave 7) its seed 900 run no longer piles trucks up on the old lanes;
       // from log v84 (the bot's Flak ticks half as often) seed 909 does not
-      // either.
-      const maps: [MapId, number][] = [['kesh', 900], ['harbor', 900], ['marrow', 900], ['battery', 900], ['strait', 903]];
+      // either; from log v86 (napalm leaves the sky alone) seed 903 does not.
+      const maps: [MapId, number][] = [['kesh', 900], ['harbor', 900], ['marrow', 900], ['battery', 900], ['strait', 902]];
       for (const [map, seed] of maps) {
         const n = watched(map, seed).sustained.length;
         expect(n, `${map} piled up with the lanes off`).toBeGreaterThan(0);
