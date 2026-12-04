@@ -34,6 +34,14 @@ describe('the Armory card text', () => {
     }
   });
 
+  it('the Proximity Fuse says what it does: it pops on what a shell passes, wider a level', () => {
+    expect(ARMORY.fuse.blurb).toMatch(/pass/);
+    const snaps = [0, 1, 2, 3, 4, 5].map((l) => armoryStats({ fuse: l }).snap);
+    expect(snaps[0]).toBe(0);
+    for (let l = 2; l <= 5; l++) expect(snaps[l]).toBeGreaterThan(snaps[l - 1]);
+    expect(ARMORY.fuse.show(3)).toMatch(/passes/);
+  });
+
   it('the level-5 extras are still said on the card and in the confirm sheet', () => {
     expect(ARMORY.fuse.show(5)).toContain('2 damage');
     expect(ARMORY.fuse.detail?.(5)).toContain('2 damage');
