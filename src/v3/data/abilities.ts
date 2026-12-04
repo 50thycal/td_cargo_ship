@@ -96,7 +96,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Flak Curtain',
     answers: 'Swarms',
     levels: [
-      'Each shell leaves a flak cloud for 1.5 s; anything in it takes 1 hit every 0.35 s',
+      'Each shell leaves a flak cloud for 1.5 s; anything in it takes 1 hit every 0.7 s',
       'Cloud 21% wider; lasts 2 s',
       'Clouds last 4 s and are 17% wider: a wall the swarm must fly through',
     ],
@@ -489,8 +489,9 @@ export const WEAPON = {
  *  indexed by level − 1. */
 export const AB = {
   /** Flak: a cloud of radius `radius` for `time` s, hitting each threat in
-   *  it for 1 every `tick` s. */
-  flak: { radius: [95, 115, 135], time: [1.5, 2, 4], tick: 0.35 },
+   *  it for 1 every `tick` s. Log v84: `tick` 0.35 -> 0.7 (the player: one
+   *  cloud parked on a lane "would just really shut down the lane"). */
+  flak: { radius: [95, 115, 135], time: [1.5, 2, 4], tick: 0.7 },
   /** Seekers: `missiles` per tap at the threats nearest the tap (within
    *  `reach`), each hitting for 1 with a small blast. */
   seeker: { missiles: [3, 4, 5], reach: 360, speed: 900, blast: 14, damage: 1 / 3 },

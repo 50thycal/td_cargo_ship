@@ -146,6 +146,7 @@ try {
   await page.screenshot({ path: `${SHOT_DIR}/01-menu.png` });
   check((await page.locator('.v3-armory-btn').getAttribute('data-cards')) === '4' && (await page.locator('.v3-armory-btn .v3-count').textContent()) === '4', 'menu shows the Armory cards found');
   check((await page.locator('.v3-armory-btn.v3-can-level').count()) === 1, 'the menu\'s Armory key lights when a level can be bought');
+  check((await page.locator('.v3-campaign-tag').textContent()) === 'V1', 'the menu carries the campaign tag (V1)');
   await page.click('.v3-armory-btn');
   await page.waitForSelector('[data-screen="armory"]');
   check((await page.locator('.v3-scrap-count').getAttribute('data-scrap')) === '400', 'the Armory shows the Scrap banked');
@@ -197,6 +198,10 @@ try {
     const p = await saveNow();
     check(p.armory.warhead === 2 && p.scrap === 250, `Confirm spends the Scrap and adds ONE level, even tapped twice (${p.armory.warhead}, ${p.scrap} left)`);
     check(!(await page.locator('.v3-armory-sheet').count()), 'Confirm closes the sheet');
+    // The campaign journal: the Armory opened once, and the level bought once (not once per tap).
+    const j = await page.evaluate(() => JSON.parse(localStorage.getItem('straitwatch.v3.journal')).entries);
+    const ups = j.filter((e) => e.kind === 'level_up');
+    check(j.filter((e) => e.kind === 'armory_opened').length === 1 && ups.length === 1 && ups[0].card === 'warhead' && ups[0].from === 1 && ups[0].to === 2 && ups[0].cost === 150 && ups[0].scrapAfter === 250 && !!ups[0].at, `the journal has the Armory opened once and the level bought once (${JSON.stringify(ups)})`);
   }
   const lvBtn3 = page.locator('[data-armory-bar="warhead"] [data-armory-level]');
   check((await lvBtn3.getAttribute('data-cost')) === '300' && (await lvBtn3.isDisabled()) && /need 50 more/.test(await lvBtn3.textContent()), 'the next level is greyed with what is missing (300, need 50 more)');
@@ -479,6 +484,11 @@ try {
     const shown = await page.locator('[data-screen="result"] .v3-scrap-stat').getAttribute('data-scrap');
     check(after.scrap === beforeP.scrap + 120 + dup && shown === String(120 + dup) && /\+\d+ scrap/.test(await page.locator('.v3-scrap-ledger').textContent()), `a lost run banks its Scrap, shown at the end (${beforeP.scrap} → ${after.scrap}, shown +${shown})`);
   }
+  {
+    // 2026-12-04: a card found again says OWNED and scrapped, never a level up; a new one says NEW.
+    const faces = await page.locator('.v3-won-cards .v3-armory-card').evaluateAll((cs) => cs.map((c) => ({ dup: c.classList.contains('dup'), text: c.textContent ?? '' })));
+    check(faces.every((f) => (f.dup ? /OWNED/.test(f.text) && /Still (MAX|level \d)\. Scrapped for \+100/.test(f.text) && /\+100SCRAP/.test(f.text) && !/LV \d|Now:/.test(f.text) : /NEW/.test(f.text))), `a card found again reads OWNED and scrapped, a new one NEW (${JSON.stringify(faces.map((f) => f.text.slice(0, 80)))})`);
+  }
   // The run's review shows wave 1's rating from the draft on its band.
   await page.click('[data-screen="result"] .v3-review-btn');
   await page.waitForSelector('[data-screen="review"]');
@@ -495,6 +505,15 @@ try {
   const runRating = await page.evaluate(() => (JSON.parse(localStorage.getItem('straitwatch.v3.playlogs') ?? '[]').at(-1) ?? {}).rating ?? null);
   check(JSON.stringify(runRating) === '{"fun":3,"effort":2}', `the run's rating, Effort included, is in the stored log (${JSON.stringify(runRating)})`);
   await page.waitForSelector('[data-screen="result"]');
+  {
+    // The campaign journal and the stored log carry the run's Armory context.
+    const { j, log } = await page.evaluate(() => ({ j: JSON.parse(localStorage.getItem('straitwatch.v3.journal')).entries, log: JSON.parse(localStorage.getItem('straitwatch.v3.playlogs') ?? '[]').at(-1) }));
+    const started = j.find((e) => e.kind === 'run_started');
+    const ended = j.find((e) => e.kind === 'run_ended');
+    check(j.some((e) => e.kind === 'map_chosen' && e.map === 'strait') && started?.map === 'strait' && started.armory.warhead === 2 && started.scrap === 250, `the journal has the map chosen and the run's start with its Armory and Scrap (${JSON.stringify(started)})`);
+    check(ended?.runId === started?.runId && ended.result === 'lost' && ended.cards.length === 1 && ended.scrapEarned.total === after.scrap - beforeP.scrap && ended.scrapAfter === after.scrap, `the journal closes the run with its result, the card found and the Scrap earned (${JSON.stringify(ended)})`);
+    check(log?.campaign?.label === 'V1' && log.campaign.scrapStart === 250 && log.campaign.scrapEnd === after.scrap && log.campaign.cards?.length === 1 && log.campaign.journal?.some((e) => e.kind === 'level_up'), `the stored play log carries the campaign label, the Scrap at start and end, the cards and the journal (${JSON.stringify(log?.campaign?.label)} ${log?.campaign?.scrapStart}→${log?.campaign?.scrapEnd})`);
+  }
 
   // ---- Free Play (round 7): any map, wave, weapons and Armory; nothing counts ----
   await page.click('[data-screen="result"] .v2-btn:has-text("Menu")');
@@ -1608,7 +1627,7 @@ try {
     }
     const seq = cards.map((c) => `${c.n} ${c.key}: ${c.eyebrow ? `${c.eyebrow} / ` : ''}${c.name}${c.sub ? ` / ${c.sub}` : ''} @${c.t}s`).join(' | ');
     check(cards.map((c) => c.key).join() === 'boss,restore,name,round', `round 11 (log v30): four cards pop up in turn, boss round, the convoy, the boss, the round (${seq})`);
-    check(/^Boss round$/i.test(cards[0]?.name ?? '') && /convoy restored/i.test(cards[1]?.name ?? '') && /\d ships? can still be lost/i.test(cards[1]?.sub ?? '') && cards[2]?.name === 'Afterburner Rush' && /^Boss 1\/3$/.test(cards[3]?.name ?? '') && /Survive the next 3 rounds/.test(cards[3]?.sub ?? ''), `the cards read BOSS ROUND, Convoy restored (the ships that can still be lost), the boss's name, Boss 1/3 (${seq})`);
+    check(/^Boss round$/i.test(cards[0]?.name ?? '') && /^ship lives reset$/i.test(cards[1]?.name ?? '') && /^Back to \d ships?$/i.test(cards[1]?.sub ?? '') && cards[2]?.name === 'Afterburner Rush' && /^Boss 1\/3$/.test(cards[3]?.name ?? '') && /Survive the next 3 rounds/.test(cards[3]?.sub ?? ''), `the cards read BOSS ROUND, Ship lives reset (the ships you have again), the boss's name, Boss 1/3 (${seq})`);
     check(cards.every((c) => c.pop && c.launched === 0), `each card pops in, and nothing flies while they read (${seq})`);
     // Rounds 2 and 3: one short card each, Boss 2/3 and Boss 3/3 (round 12).
     const later = new Set();

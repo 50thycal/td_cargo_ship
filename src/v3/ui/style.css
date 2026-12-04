@@ -6140,7 +6140,7 @@ a.v3-lab-page {
 }
 
 /* Log v30: the boss intro, the event card as a sequence of cards (BOSS
-   ROUND, Convoy restored, the boss's name, Round 1 of 3), each popping in. */
+   ROUND, Ship lives reset, the boss's name, Round 1 of 3), each popping in. */
 .v3-event-card.boss-intro.pop {
   animation: v3-card-pop 0.42s cubic-bezier(0.2, 1.5, 0.4, 1);
 }
@@ -6931,6 +6931,17 @@ a.v3-lab-page {
   text-transform: uppercase;
   color: var(--accent);
   opacity: 0.8;
+}
+
+.v3-campaign-tag {
+  font-style: normal;
+  margin-left: 1.1em;
+  padding: 1px 5px 0 calc(5px + 0.2em);
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 0.85em;
+  letter-spacing: 0.16em;
+  opacity: 0.75;
 }
 
 .v3-title.with-continue .v3-title-sub {
@@ -8682,4 +8693,63 @@ html:root[data-theme='dark'] {
   .v3-armory-sheet-line small {
     font-size: 11px;
   }
+}
+
+/* A card found again flips over (the player, 2026-12-04) and shows the Scrap
+   it turned into: the card turns edge-on, the Scrap face is uncovered at the
+   turn, and it turns back. About half a second, after the card is dealt in. */
+.v3-won-cards .v2-card.dup {
+  animation:
+    v2-deal 0.45s cubic-bezier(0.2, 0.8, 0.25, 1) backwards,
+    v3-flip 0.5s cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation-delay: var(--deal, 0ms), var(--flip, 700ms);
+}
+.v3-flip-back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px;
+  text-align: center;
+  background: #14100a;
+  border: 2px solid var(--amber);
+  clip-path: inherit;
+  animation: v3-flip-show 0.5s step-end both;
+  animation-delay: var(--flip, 700ms);
+}
+.v3-flip-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.v3-flip-amt {
+  font-size: 34px;
+  line-height: 1;
+  color: var(--amber);
+}
+.v3-flip-unit {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  color: var(--amber);
+}
+.v3-flip-note {
+  font-size: 11px;
+  color: var(--ink-dim, #9fb3c0);
+}
+@keyframes v3-flip {
+  0% { transform: perspective(600px) rotateY(0); }
+  50% { transform: perspective(600px) rotateY(90deg); }
+  100% { transform: perspective(600px) rotateY(0); }
+}
+@keyframes v3-flip-show {
+  0% { opacity: 0; }
+  50%, 100% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v3-won-cards .v2-card.dup { animation: v2-deal 0.2s ease-out backwards; animation-delay: var(--deal, 0ms); }
+  .v3-flip-back { animation: none; opacity: 1; }
 }

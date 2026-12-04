@@ -425,7 +425,7 @@ function drawCarrier(ctx: CanvasRenderingContext2D, g: Game): void {
   // Overdrive: the whole ship glows and pulses, ringed by a timer that
   // drains as it runs out (round 3: "some type of hue or glow on the
   // carrier when that is active").
-  const od = g.overdriveT > 0 ? Math.min(1, g.overdriveT / PICKUPS.overdriveTime) : 0;
+  const od = g.overdriveT > 0 ? Math.min(1, g.overdriveT / (PICKUPS.overdriveTime * g.stats.powerTime)) : 0;
   if (od > 0) {
     const pulse = 0.5 + 0.5 * Math.sin(g.t * 10);
     const halo = ctx.createRadialGradient(0, 0, B, 0, 0, L + 48);
@@ -919,23 +919,38 @@ function drawWeaponPickup(ctx: CanvasRenderingContext2D, g: Game, p: Pickup): vo
 function drawLoaded(ctx: CanvasRenderingContext2D, g: Game): void {
   // Dual Wield: the second weapon's ring sits outside the first; a boost's
   // ring outside both.
-  if (g.weapon2) drawLoadedRing(ctx, g, g.weapon2.id, g.weapon2.t, 14);
-  if (g.boost) drawLoadedRing(ctx, g, g.boost.id, g.boost.t, g.weapon2 ? 28 : 14, true);
-  if (g.weapon) drawLoadedRing(ctx, g, g.weapon.id, g.weapon.t, 0);
+  if (g.weapon2) drawLoadedRing(ctx, g, g.weapon2, 14);
+  if (g.boost) drawLoadedRing(ctx, g, g.boost, g.weapon2 ? 28 : 14);
+  if (g.weapon) drawLoadedRing(ctx, g, g.weapon, 0);
 }
 
-function drawLoadedRing(ctx: CanvasRenderingContext2D, g: Game, id: AbilityId, t: number, out: number, boost = false): void {
+/** How full a loaded weapon's or boost's clock is, 0 to 1 (the ring around
+ *  the carrier and the right rail's chip). A boost runs for its own time
+ *  (Overdrive 1.2x, 1.4x the weapon time; Dual Wield, Full Steam, Shield
+ *  their own), so its full length is what it has run plus what is left:
+ *  measured against the plain weapon time, the ring sat full for the first
+ *  fifth of an 18 s Overdrive and then drained too fast (2026-12-04). */
+export function loadedFill(g: Game, w: { t: number; age?: number }): number {
+  // Dual Wield: both hands run on the boost's clock (updateWeapons), so their
+  // full length is the boost's too.
+  const own = g.boost && (g.boost === w || (g.boost.id === 'dualWield' && (g.weapon === w || g.weapon2 === w)));
+  const full = own && g.boost ? g.boost.t + g.boost.age : g.stats.weaponTime;
+  return full > 0 ? Math.max(0, Math.min(1, w.t / full)) : 0;
+}
+
+function drawLoadedRing(ctx: CanvasRenderingContext2D, g: Game, w: { id: AbilityId; t: number; age?: number }, out: number): void {
+  const { id, t } = w;
   if (t < 2 && Math.floor(g.t * 8) % 2) return;
   const { x, y } = g.map.carrier;
   const col = ICON_COLOR[id];
   const rx = CARRIER.halfLength + 34 + out;
   const ry = CARRIER.halfBeam + 30 + out;
-  const w = { t };
+  const fill = loadedFill(g, w);
   // The dash is set inside save() so restore() clears it. Set before save(),
   // restore() put the dash back and every outline drawn after it (the
   // ships, the carrier) came out dotted while a boost was loaded (round 11).
   ctx.save();
-  if (boost) ctx.setLineDash([10, 6]);
+  if (g.boost === w) ctx.setLineDash([10, 6]);
   ctx.strokeStyle = col;
   ctx.globalAlpha = 0.25;
   ctx.lineWidth = 6;
@@ -944,7 +959,7 @@ function drawLoadedRing(ctx: CanvasRenderingContext2D, g: Game, id: AbilityId, t
   ctx.stroke();
   ctx.globalAlpha = 0.95;
   ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, Math.min(1, w.t / g.stats.weaponTime)));
+  ctx.ellipse(x, y, rx, ry, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fill);
   ctx.stroke();
   ctx.restore();
 }
@@ -1932,6 +1947,38 @@ function drawFx(ctx: CanvasRenderingContext2D, g: Game): void {
         ctx.arc(f.x, f.y, Math.max(2, f.r * Math.min(1, u * 1.6)), 0, Math.PI * 2);
         ctx.stroke();
         break;
+      case 'prox': {
+        // Proximity Fuse: the shell's own flash where the fuse tripped, a
+        // dashed amber ring and four spokes, and a thin line to what it popped.
+        const a = 1 - u;
+        ctx.strokeStyle = `rgba(255,214,90,${0.9 * a})`;
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, Math.max(8, f.r * (0.7 + u * 0.5)), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const s0 = 6 + u * 8;
+        const s1 = 18 + u * 12;
+        ctx.beginPath();
+        for (let k = 0; k < 4; k++) {
+          const an = Math.PI / 4 + (k * Math.PI) / 2;
+          ctx.moveTo(f.x + Math.cos(an) * s0, f.y + Math.sin(an) * s0);
+          ctx.lineTo(f.x + Math.cos(an) * s1, f.y + Math.sin(an) * s1);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(255,214,90,${0.5 * a})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(f.x, f.y);
+        ctx.lineTo(f.x2, f.y2);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(255,248,210,${a})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, 5 * a + 2, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
       case 'splash':
         ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - u)})`;
         ctx.lineWidth = 4;

@@ -70,7 +70,7 @@ export const SETTLED = [
 // ---- Where the build stands. Sessions update this.
 export const STATUS = {
   updated: '2026-12-04',
-  headline: 'Your first full chapter 1 playthrough is recorded as Campaign V1 (docs/design/v3-campaign-v1.md): Kesh, Marrow, Gauntlet and Harbor all won with 4 to 8 ships lost, ratings climbing evenly to difficulty 4, plus every note in order. Three builds are running (Flak nerf, UI fixes with the duplicate-card flip, Proximity Fuse); next up are the sub and torpedo fixes, Napalm, the map-preview spoiler fix, the Wave 13 slowdown and the V1 campaign journal that logs your Armory and menu actions. One decision for you: how much harder cards should be to level.',
+  headline: 'Your answers are in: Armory economy plan A (level costs ×4, one card find a run, new cards only 1 in 3 until chapter 3), leave wave 10 and the new-player case for now, no spotter pad, and you want the Test Lab tools (skip wave, skip map, Armory) in the normal campaign for your V1 run. Merged so far: Flak nerf (v84) and the UI fixes (Overdrive ring, “ship lives reset”, owned cards flip to scrap). In review: the V1 campaign journal, Proximity Fuse (v85), the Napalm and torpedo fixes (v86) and a check on the Delta call-out layout test. Queued: the Armory economy build and the campaign tools.',
   phases: [
     { id: 'rules', name: 'Map and wave rules', state: 'done', detail: '31 rules: 26 approved; 6 rewritten from your notes and answers (marked in “The plan”). Round 1 questions all answered.' },
     { id: 'bots', name: 'Bots that play like you', state: 'done', detail: 'Refit from your 18 runs, each replayed by the bot with your own setup and Armory upgrades. Boss rounds: 1.37 ships a round before, 1.03 now (you: 0.52). Waves 1–5: 1.19 before, 0.69 now (you: 0.50). The fix: you grab pickups faster as the stakes rise (0.4–0.8 s in boss rounds); the bot only looked between bursts. It also plays at 1× with your Armory now. Still off: the Strait’s and Harbor’s boss rounds read harder to the bot than to you (about 1.3 a round where you lose 0), so their targets are set on the bot’s scale.' },
@@ -190,6 +190,7 @@ export const STATUS = {
     { n: 165, title: 'After your playtest: Harbor round 3, the supersonic, the iOS check (play log v27)', state: 'merged' },
   ],
   log: [
+    { date: '2026-12-04', what: 'Your hub answers read (review-2026-12-04-hub.json): Armory economy plan A; leave The Strait’s wave 10 and the no-Armory new-player case for now; no spotter pad on Saltgate; the new builds approved; and your note on the tools: “Yes but i want those tools in the normal campaign too so i can speed up v1 run through”. Merged since the last pass: #273 (Flak Cannon ticks every 0.7 s, half the damage rate, log v84) and #274 (the Overdrive ring drains with its own duration, boss rounds say “Ship lives reset”, owned cards flip over and show the scrap they turned into). In review: #275 (V1 label and campaign journal), #276 (Proximity Fuse pops what a shell passes, log v85, being merged onto the base), the Napalm and torpedo fixes (log v86), and a check on why the Delta phone-width call-out e2e test failed on three branches. Queued: the Armory economy build, the campaign tools build.' },
     { date: '2026-12-04', what: 'Your first full chapter 1 playthrough read (4 campaign logs, 1 chapter 2 run, 3 menu notes) and filed as Campaign V1 in docs/design/v3-campaign-v1.md: every run, rating and note in order, with the Armory economy. Won: Kesh (8 lost), Marrow (7), Gauntlet (4), Harbor Mouth (8); the Island quit at wave 10. Your ratings climb evenly (difficulty 1 in waves 1-4 to 4 in waves 8-10, fun 4-5), so the ramp question I raised from the bots (Marrow 96%) is withdrawn: the bot reads Marrow easy, you did not. New notes: Napalm should only hurt ground and sea targets; torpedoes cross the carrier without hitting and subs should aim at it; the map preview should hide enemies and weapons you have not met; a slowdown at wave 13 on Harbor (three Rocket Trucks and a hydra); a weird circle when Gravity Well fires; duplicate cards should flip and show their scrap (added to the UI build); cards too easy to level and new cards too common (question below). The play logs do not carry the scrap balance, cards found or menu actions, so a V1 campaign journal is queued.' },
     { date: '2026-12-04', what: 'Storage restored (you upgraded Vercel usage); read your Dec 3 runs (saved in review-2026-12-04.json). Kesh (won, 8 ships lost, carrier never hit, Flak 3 / Boomerang 3 / Overdrive 3; final difficulty 3, fun 4): four notes. Flak does too much (park one on a spot and it shuts the lane; nerf to half or a quarter), the Overdrive ring does not shrink with its timer, boss rounds should say “ship lives reset” instead of “six ships can be lost”, and the end-of-run rewards show cards you already own as if they were new levels (make owned cards just scrap). Marrow (quit after wave 3, rated difficulty 1): “I don’t think the proximity fuse does anything”. Building now: P Flak nerf (log v84), Q the UI three (no log number), R Proximity Fuse made visible and worth it (log v85). Your V1 note was in neither log.' },
     { date: '2026-12-04', what: 'Two new play logs found in the index (v3-20261203035846-37674, v3-20261203171129-53802) but unreadable: reading any log, and every upload since, fails with “Vercel Blob: This store has been suspended.” Nothing was built from them. Chapter 1 bot sweep (24 seeds, wins, bot with the Armory marked): The Strait 54% (Quick Reload 5, Damage Control 4, Stockpile 5), 63% (Wide Warhead 5, Point Defense 4, Supply Lines 3), 0% with no Armory; Kesh 29%, 50%, 4%; Lee of Marrow 96%, 88%, 8%; The Gauntlet 33%, 42%, 4%; Harbor Mouth 33%, 8%, 0%. Campaign order is Strait, Kesh, Marrow, Gauntlet, Harbor, so the ramp runs 54, 29, 96, 33, 33 on your usual Armory.' },
@@ -277,50 +278,16 @@ export const STATUS = {
 // ---- What needs the player now. Only new things; new ids each round.
 export const NEEDS = [
   {
-    id: 'r28-armory-economy',
-    kind: 'question',
-    title: 'Cards are too easy to level and new cards come too often. How should the Armory slow down?',
-    text: 'Today: a first clear of a map pays 950 scrap (+100 per duplicate), a card costs 150 / 300 / 500 / 800 to take from level 1 to 5 (1750 in all), and a map finds up to 3 cards from 15, so all 15 are held after about five maps and one card is maxed after two. You asked for: no max level until towards the end of campaign 2, one focus card nearly there and a few halfway, and new cards rarer through world 1. Proposal A: level costs ×4 (600 / 1200 / 2000 / 3200, 7000 per card), one card find a run (a bonus find only on a first clear), a find is new only 1 time in 3 until chapter 3. By the end of chapter 2 (10 first clears, about 10,500 scrap) that buys one maxed card and a second at level 3. Proposal B: costs ×3 (5250 per card), one find a run, no change to how often a find is new. Proposal C: only costs ×4; card finds as they are.',
-    options: ['A: costs ×4, one find a run, new only 1 in 3 until chapter 3 (recommended)', 'B: costs ×3, one find a run', 'C: costs ×4 only', 'Something else (note)'],
-  },
-  {
-    id: 'r25-strait-wave10',
-    kind: 'question',
-    title: 'The Strait now climbs steadily to wave 9, then wave 10 is the steepest step. Ease wave 10 a little more?',
-    text: 'After the smoothing, the bot loses about 0.56 ships on waves 8 and 9 and 0.72 on wave 10 (usual Armory, campaign pool); on the card pool the step from 9 to 10 is +0.25. Wave 10 is already 10% lighter than before and at the floor of how far a wave may be cut, and your note said 9 and 10 were too hard. Recommended: leave it and play it first.',
-    options: ['Leave it, play first (recommended)', 'Ease wave 10 a little more', 'Something else (note)'],
-  },
-  {
-    id: 'r24-play-new-build',
+    id: 'r29-play-dec4-builds',
     kind: 'item',
-    title: 'Play the new builds: the Armory, the supersonic missile and tap fixes, and The Strait’s waves 7 to 10',
-    text: 'Armory (menu): are the cards one size, does the row scroll sideways, is each card one clear line plus a second line for its current level, and does Level up show the new level and ask you to confirm before spending? (The Armory only opens sideways; in portrait the game shows its turn-the-phone notice.) Supersonic (wave 6 on any map): do shells now go at the missile and not off into the water? Empty rack: tap beside a power-up with no ammo, does it take the pickup? The Strait: is the climb from wave 7 to 10 steady and fair for a first map (the wave 8 spike is smoothed), and does it still build into the boss rounds?',
-  },
-  {
-    id: 'r24-new-player',
-    kind: 'question',
-    title: 'A new player with no Armory wins The Strait only 1–5% of the time. What now?',
-    text: 'Waves 9 and 10 are easier now, but the bot with no Armory still mostly loses in the boss rounds. About a quarter of its loss in waves 9 and 10 is running out of rounds, the rest is the number of threats; either ammo upgrades or hull upgrades alone would fix it. A real new player is not a bot, so I would watch one first.',
-    options: ['Leave it for now and watch real new-player runs (recommended)', 'Give the first map a free early Armory level or a bigger rack', 'Ease The Strait’s three boss rounds for a player with no Armory', 'Something else (note)'],
+    title: 'Play the merged fixes: Flak at half rate, the Overdrive ring, “Ship lives reset”, and owned cards flipping to scrap',
+    text: 'Flak: park an L3 cloud on Kesh against heavy targets; is half the damage enough, or do you want it nearer a quarter (0.9 to 1.0 s tick is the next step)? Overdrive: does the ring around the carrier and the chip on the right bar shrink together for an 18 s or 21 s boost? Boss round intro: the card reads “Ship lives reset” with “Back to 6 ships”; is that clear? End of a win: an owned card flips over and shows “+100 scrap”; a new card stays marked NEW.',
   },
   {
     id: 'r23-play-delta-bridge',
     kind: 'item',
     title: 'Play the Delta boss (the Sharra Bridge) once with a Lance and once without',
     text: 'Test Lab, Ready to test, Delta. Spans drop across the river and hold your ships while guards send drones; any weapon cuts a span (6 shots), a full Charge Lance cuts one in one shot. Bot: 53% without a Lance, 61% with one, so it is winnable either way. Is the Lance special enough? Is the thin bridge readable on your phone? Round 3’s first guard volley comes 0.9 s after the spans land: too harsh?',
-  },
-  {
-    id: 'r23-play-tools-skip',
-    kind: 'item',
-    title: 'Try the campaign with Test Lab tools, and the skips',
-    text: 'Test Lab, Tools, turn on the campaign setting, then start chapter 1 from the campaign. You get the lab Armory, notes and ratings, every map open, and nothing is saved to your real progress. Pause menu: Skip wave goes straight to the next weapon draft; Skip map goes to the next map. Does it speed testing up the way you wanted?',
-  },
-  {
-    id: 'r23-spotter-pad',
-    kind: 'question',
-    title: 'Saltgate boss: only the missiles can be shot. Add a spotter pad?',
-    text: 'You asked whether the boss gives you too little to do. A cheap idea with no new enemy: an ordinary pad on the bank with a shot count like the Rig Field’s rigs; knocking it out slows the trucks’ missile raise by 0.6 s for a while.',
-    options: ['Add the spotter pad (re-tune so the bot stays near 58–62%)', 'Leave the boss as it is', 'Something else (note)'],
   },
   {
     id: 'r21-play-new',
@@ -340,6 +307,10 @@ export const NEEDS = [
 // ---- Answered after round 1 (out of NEEDS; the marks are in
 // review-2026-11-17-r2.json). The archive shows each with the player's call.
 export const ANSWERED = [
+  { id: 'r28-armory-economy', kind: 'question', choice: 0, note: 'Plan A. Building: level costs ×4 (600 / 1200 / 2000 / 3200), one card find a run, new cards only 1 in 3 until chapter 3.', at: '2026-12-04', title: 'Cards are too easy to level and new cards come too often: how should the Armory slow down?', text: '' },
+  { id: 'r25-strait-wave10', kind: 'question', choice: 0, note: '', at: '2026-12-04', title: 'The Strait now climbs steadily to wave 9, then wave 10 is the steepest step: ease it more?', text: '' },
+  { id: 'r24-new-player', kind: 'question', choice: 0, note: '', at: '2026-12-04', title: 'A new player with no Armory wins The Strait only 1–5%: what now?', text: '' },
+  { id: 'r23-spotter-pad', kind: 'question', choice: 1, note: 'Leave the Saltgate boss as it is.', at: '2026-12-04', title: 'Saltgate boss: only the missiles can be shot. Add a spotter pad?', text: '' },
   { id: 'r27-v1-note', kind: 'question', choice: 0, note: 'Label this whole run V1 and keep every note, every map and the Armory data together, so later runs can be compared. Filed as docs/design/v3-campaign-v1.md; a campaign journal is queued.', at: '2026-12-04', title: 'What the “V1” note meant: label the first full playthrough and keep it all together', text: '' },
   { id: 'r24-wave8', kind: 'question', choice: 0, note: '', at: '2026-12-02', title: 'The Strait’s wave 8 is a spike: smooth it?', text: '' },
   { id: 'r23-skip-questions', kind: 'question', choice: 0, note: '', at: '2026-12-02', title: 'Skips and the tools setting: five small calls (keep both skips, nothing banked, as built)', text: '' },

@@ -367,6 +367,8 @@ export interface Interceptor {
   src: 'gun' | 'seeker';
   /** Swarm Pod: a seeker whose target is gone finds another. */
   retarget?: boolean;
+  /** Proximity Fuse: the threats it has already popped on the way. */
+  px?: number[];
   blast?: number;
   dmg?: number;
   /** The weapon loaded when it was fired: its burst does what that weapon
@@ -400,7 +402,7 @@ export interface Pickup {
   age: number;
 }
 
-export type FxKind = 'fireball' | 'boom' | 'splash' | 'tracer' | 'launch' | 'burst' | 'text' | 'sink' | 'wreck' | 'spout' | 'spray' | 'flak' | 'block' | 'beam' | 'arc' | 'emp' | 'frag' | 'thermo'
+export type FxKind = 'fireball' | 'boom' | 'splash' | 'tracer' | 'launch' | 'burst' | 'text' | 'sink' | 'wreck' | 'spout' | 'spray' | 'flak' | 'block' | 'beam' | 'arc' | 'emp' | 'frag' | 'thermo' | 'prox'
   // The weapons plan, phase 0–1.
   | 'nuke' | 'lance' | 'cut' | 'chain' | 'beat'
   // Phase 2.
@@ -7308,6 +7310,22 @@ function updateInterceptors(g: Game, dt: number): void {
     const stepLen = speed * dt;
     // Proximity Fuse (Armory): it bursts as soon as it is close to the target.
     const fused = th !== undefined && dist(it.x, it.y, th.x, th.y) <= g.stats.contact;
+    // Log v85: a fused shell also pops on every other threat it passes, once
+    // each, and flies on: a free hit on whatever it brushes (the flash shows
+    // the fuse working, not the aim).
+    if (g.stats.snap > 0 && it.src === 'gun' && !fused) {
+      for (const o of g.threats) {
+        if (!released(o) || o.dead || (th && o.id === th.id) || it.px?.includes(o.id)) continue;
+        if (dist(it.x, it.y, o.x, o.y) > g.stats.snap) continue;
+        (it.px ??= []).push(o.id);
+        const dmg = it.dmg ?? g.stats.hitDamage;
+        g.foe.byTap = !!it.tap;
+        addFx(g, 'prox', it.x, it.y, { life: 0.4, r: g.stats.snap, x2: o.x, y2: o.y });
+        cue(g, 'gun.burst', o.x, o.y, { gain: 0.6 });
+        if (!absorbs(g, o, it, dmg)) damageThreat(g, o, dmg, true, it.by ?? it.src, it.weapon?.id);
+        g.foe.byTap = false;
+      }
+    }
     if (fused || d <= stepLen + g.stats.contact || it.life > INTERCEPTOR.maxLife) {
       // A Bodyguard Ring: the shot meets a guard first.
       if (th) th = guardFor(g, th, it) ?? th;
