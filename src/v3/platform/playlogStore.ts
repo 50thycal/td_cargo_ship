@@ -9,7 +9,7 @@ import { CAMPAIGN_LABEL } from '../data/campaign';
 import { MAP_ORDER } from '../data/maps';
 import { LOG_GAME, LOG_VERSION, type PlayLog } from '../sim/playlog';
 import type { TelemetrySidecar } from '../sim/telemetry';
-import { campaignFor, journalEntries } from './journal';
+import { campaignFor, journalEntries, skipRecord } from './journal';
 import { kv } from './store';
 
 const LOCAL_KEY = 'straitwatch.v3.playlogs';
@@ -132,7 +132,8 @@ async function send(log: PlayLog): Promise<boolean> {
 /** The log with its campaign label and, for a campaign run, the Armory
  *  context from the journal (platform/journal.ts). Never read by replay. */
 export function withCampaign(log: PlayLog): PlayLog {
-  return { ...log, campaign: campaignFor(log.id) };
+  const tools = skipRecord(log);
+  return { ...log, campaign: { ...campaignFor(log.id), ...(tools ? { tools } : {}) } };
 }
 
 /** Keep the log on the device and send it on if this build can. */

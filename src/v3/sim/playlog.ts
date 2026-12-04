@@ -979,6 +979,13 @@ export interface PlayLog {
    *  skipping the map. Nothing of such a run is banked, and a run with a
    *  skip is not a whole run: the bot fit leaves it out. */
   tools?: { chapter: number; auto: boolean; skipped?: number[]; mapSkipped?: boolean };
+  /** A real campaign run (its progress is saved) played with the Campaign
+   *  tools switch on (Settings): the Skip keys were on its pause menu.
+   *  `waves` are the waves skipped (each is also a 'w' command: replay needs
+   *  those; this is for the readers) and `mapSkipped` the run was left by
+   *  skipping the map. Not read by replay, so no version of its own; the bot
+   *  fit leaves a run with a skip out. */
+  skips?: { waves: number[]; mapSkipped?: boolean };
   /** Dev ghost check: the watch-mode bot's run on this same seed and tempo. */
   ghost?: GhostResult;
   device: { w: number; h: number; dpr: number; touch: boolean; ua: string };
@@ -1121,6 +1128,7 @@ export class Recorder {
     rec.log.commands = [...commands];
     rec.log.resumes = [...(resumes ?? []), { at, step: game.steps, build }];
     if (rec.log.tools) rec.log.tools = { ...rec.log.tools, ...(rec.log.tools.skipped ? { skipped: [...rec.log.tools.skipped] } : {}) };
+    if (rec.log.skips) rec.log.skips = { ...rec.log.skips, waves: [...rec.log.skips.waves] };
     rec.drafts = (summary?.drafts ?? []).map((d) => ({ ...d, offered: [...d.offered] }));
     rec.mark = { ...mark };
     rec.watch.restore(game, volleys ?? [], moments ?? []);
@@ -1296,6 +1304,7 @@ export class Recorder {
     this.log.commands.push([g.steps, 'w']);
     const done = skipWave(g);
     if (done && this.log.tools) this.log.tools.skipped = [...(this.log.tools.skipped ?? []), wave];
+    if (done && this.log.skips) this.log.skips.waves = [...this.log.skips.waves, wave];
     return done;
   }
 
@@ -1372,6 +1381,7 @@ export class Recorder {
       ...(this.log.control ? { control: { ...this.log.control, segments: this.log.control.segments.map((x) => ({ ...x })) } } : {}),
       commands: [...this.log.commands],
       ...(this.log.tools ? { tools: { ...this.log.tools, ...(this.log.tools.skipped ? { skipped: [...this.log.tools.skipped] } : {}) } } : {}),
+      ...(this.log.skips ? { skips: { ...this.log.skips, waves: [...this.log.skips.waves] } } : {}),
       ...(this.log.notes ? { notes: this.log.notes.map((n) => ({ ...n })) } : {}),
       ...(this.log.waveRatings ? { waveRatings: this.log.waveRatings.map((w) => ({ ...w, rating: { ...w.rating } })) } : {}),
       ...(volleys.length ? { volleys: volleys.map((v) => ({ ...v, threats: { ...v.threats }, ...(v.rating ? { rating: { ...v.rating } } : {}) })) } : {}),

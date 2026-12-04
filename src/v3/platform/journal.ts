@@ -52,9 +52,27 @@ export type RunEnded = Base & {
   firstClear: boolean;
   scrapEarned: ScrapLines | null;
   scrapAfter: number;
+  /** The run was played with the Campaign tools on and used a skip: the
+   *  waves skipped, and the map if the run was left by skipping it. */
+  skips?: SkipRecord;
 };
 
-export type RunStarted = Base & { kind: 'run_started'; runId: string; map: string; armory: ArmoryLevels; held: ArmoryLevels; scrap: number };
+/** What a run skipped (the Campaign tools: docs/design/v3-campaign-v1.md). */
+export interface SkipRecord {
+  skippedWaves: number[];
+  skippedMaps: string[];
+}
+
+export type RunStarted = Base & {
+  kind: 'run_started';
+  runId: string;
+  map: string;
+  armory: ArmoryLevels;
+  held: ArmoryLevels;
+  scrap: number;
+  /** The Campaign tools (Skip wave, Skip map) were on for this run. */
+  tools?: true;
+};
 
 export type JournalEntry =
   | (Base & { kind: 'armory_opened'; scrap: number; cards: number; held: ArmoryLevels })
@@ -127,6 +145,10 @@ export interface CampaignRecord {
   /** The scrap the run earned, line by line, and whether it was a first clear. */
   scrapEarned?: ScrapLines | null;
   firstClear?: boolean;
+  /** The run was played with the Campaign tools on (its pause menu had Skip
+   *  wave and Skip map), and what it skipped: so a later reader can tell a
+   *  skipped run from a played one. */
+  tools?: SkipRecord;
   /** Journal entries since the run before this one, up to this run's end. */
   journal?: JournalEntry[];
   /** Older entries left out of `journal` to keep the log small. */
@@ -137,6 +159,10 @@ export interface CampaignRecord {
  *  has the run's start, the scrap, the cards found and the entries since the
  *  previous run ended. Without a start (Free Play, the Test Lab, a developer
  *  run) it is the label alone. */
+export function skipRecord(log: { skips?: { waves: number[]; mapSkipped?: boolean }; map: string }): SkipRecord | undefined {
+  return log.skips ? { skippedWaves: [...log.skips.waves], skippedMaps: log.skips.mapSkipped ? [log.map] : [] } : undefined;
+}
+
 export function campaignFor(runId: string, entries: JournalEntry[] = journalEntries()): CampaignRecord {
   const rec: CampaignRecord = { label: CAMPAIGN_LABEL };
   const start = entries.findIndex((e) => e.kind === 'run_started' && e.runId === runId);

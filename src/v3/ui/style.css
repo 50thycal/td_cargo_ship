@@ -8753,3 +8753,8 @@ html:root[data-theme='dark'] {
   .v3-won-cards .v2-card.dup { animation: v2-deal 0.2s ease-out backwards; animation-delay: var(--deal, 0ms); }
   .v3-flip-back { animation: none; opacity: 1; }
 }
+
+.v3-campaign-tag.v3-campaign-tag-tools {
+  margin-left: 0.5em;
+  color: var(--accent);
+}

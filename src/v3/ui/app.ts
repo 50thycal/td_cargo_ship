@@ -33,7 +33,8 @@ import {
   type CardId,
 } from '../data/abilities';
 import { ARMORY, ARMORY_MAX, ownedFindText, ARMORY_ORDER, BAY_ORDER, BAYS, CARD_DROPS, SCRAP, armoryLevel, bayItems, levelCost, scrapFor, scrapTally, type ArmoryId, type ArmoryLevels, type BayId, type CardFind, type ScrapEarned } from '../data/armory';
-import { equipArmory, isUnlocked, levelUp, loadProgress, recordResult, runLoadout, type Progress } from '../platform/save';
+import { equipArmory, isUnlocked, levelUp, loadProgress, recordResult, runLoadout, unlockNext, type Progress } from '../platform/save';
+import { campaignToolsOn, setCampaignTools } from '../platform/campaignTools';
 import {
   applyFreePlay,
   commandAdvised,
@@ -111,7 +112,7 @@ import {
 } from './notes';
 import { waveScores } from '../data/scorecard';
 import { downloadLog, downloadTelemetry, flushUnsent, localLogs, logChannel, storeLog, uploadJournalSoon, type Channel, type UploadState } from '../platform/playlogStore';
-import { heldLevels, journalAdd } from '../platform/journal';
+import { heldLevels, journalAdd, skipRecord, type SkipRecord } from '../platform/journal';
 import { CAMPAIGN_LABEL } from '../data/campaign';
 import { reconcile, sidecarDigest, type TelemetrySidecar } from '../sim/telemetry';
 import type { MapLabMemory } from './mapLab';
@@ -371,6 +372,8 @@ export class App {
    *  test running now (its card and setup; its commands are on the pause
    *  menu), and the setup to start the next one with. */
   private labProgress = loadLabProgress();
+  /** A real campaign run played with the Campaign tools on (platform/campaignTools.ts): Skip keys on its pause menu, its progress saved. */
+  private skips = false;
   private labRun: { card: LabCard; setup: LabRunSetup; watch?: boolean } | null = null;
   /** The verdict sheet's picks so far, for the test it is about. */
   private labDraft: { run: NonNullable<App['labRun']>; draft: VerdictDraft } | null = null;
@@ -626,7 +629,7 @@ export class App {
     if (end === 'quit' && this.journalRun === this.rec.log.id) {
       const g = this.rec.game;
       this.journalRun = null;
-      this.journal({ kind: 'run_ended', runId: this.rec.log.id, map: g.map.id, result: 'quit', wave: g.wave, cards: [], firstClear: false, scrapEarned: null, scrapAfter: this.progress.scrap });
+      this.journal({ kind: 'run_ended', runId: this.rec.log.id, map: g.map.id, result: 'quit', wave: g.wave, cards: [], firstClear: false, scrapEarned: null, scrapAfter: this.progress.scrap, ...skipsOf(this.rec.log) });
     }
     const log = this.rec.finish(end);
     const g = this.rec.game;
@@ -699,6 +702,7 @@ export class App {
         ...(this.free ? { free: structuredClone(this.free) } : {}),
         ...(this.labRun ? { lab: { card: this.labRun.card.id, setup: structuredClone(this.labRun.setup) } } : {}),
         ...(this.tools ? { tools: { ...this.tools } } : {}),
+        ...(this.skips ? { skips: true } : {}),
         speed: this.speed,
       },
       title: this.labRun ? this.labRun.card.name : g.map.name,
@@ -890,6 +894,7 @@ export class App {
     // A campaign run with the Test Lab's tools goes on with them (the log
     // says so too, tools).
     this.tools = save.kind === 'campaign' && ui.tools && this.rec.log.tools ? { ...ui.tools } : null;
+    this.skips = save.kind === 'campaign' && !this.tools && !!ui.skips && !!this.rec.log.skips;
     this.root.classList.toggle('tools-on', !!this.tools);
     if (card && ui.lab) {
       this.labRun = { card, setup: ui.lab.setup };
@@ -1244,7 +1249,7 @@ export class App {
     }
     // The campaign with the Test Lab's tools (log v79): its keys, and what
     // the run is played with.
-    const tools = this.tools && g && !run ? this.toolsActions(g) : [];
+    const tools = (this.tools || this.skips) && g && !run ? this.toolsActions(g) : [];
     // The encounter script is a tester's view: not in a plain campaign run
     // of a rolled-out map, where nothing of the script is told ahead.
     const script = g && (run || this.dev || this.tools) ? this.encounterScript(g) : null;
@@ -1261,15 +1266,20 @@ export class App {
     const head = run && lab && g ? labPauseHead(run.card, this.labStats(g), lab.waves, labWaves(lab), { plays: lab.setup.plays, wave: g.wave }) : el('h2', '', 'Paused');
     // Just continued from a save: say so, and where it stands.
     const back = this.restored && g ? [el('p', 'v3-restored', `Run restored · ${this.waveText(g)} · score ${g.score.toLocaleString()}`)] : [];
-    this.showOverlay('v2-pause-panel', [head, ...back, ...(this.tools ? [this.toolsLine()] : []), ...(script || lab || tools.length ? [row, ...(script ? [script] : [])] : buttons)]);
+    this.showOverlay('v2-pause-panel', [head, ...back, ...(this.tools || this.skips ? [this.toolsLine()] : []), ...(script || lab || tools.length ? [row, ...(script ? [script] : [])] : buttons)]);
     if (lab) this.overlay.querySelector('.v2-pause-panel')?.classList.add('v3-lab-pause');
-    if (this.tools) this.overlay.querySelector('.v2-pause-panel')?.classList.add('v3-tools-pause');
+    if (this.tools || this.skips) this.overlay.querySelector('.v2-pause-panel')?.classList.add('v3-tools-pause');
   }
 
   /** One line on the pause menu of a campaign run with the Test Lab's tools:
    *  which Armory it plays and that nothing is banked. */
   private toolsLine(): HTMLElement {
-    const t = this.tools!;
+    if (!this.tools) {
+      const own = el('p', 'v2-sub v3-tools-line', 'Campaign tools · your own progress is saved · a skipped wave or map pays nothing');
+      own.dataset.toolsLine = 'campaign';
+      return own;
+    }
+    const t = this.tools;
     const line = el('p', 'v2-sub v3-tools-line', `Lab tools · Test Lab Armory, chapter ${t.chapter} (${t.auto ? 'auto' : 'set by you'}) · nothing is banked`);
     line.dataset.toolsLine = '1';
     return line;
@@ -1304,7 +1314,7 @@ export class App {
   private skipWaveNow(): void {
     const g = this.game;
     const rec = this.rec;
-    if (!g || !rec || !this.tools || !canSkipWave(g)) return;
+    if (!g || !rec || !(this.tools || this.skips) || !canSkipWave(g)) return;
     this.paused = false;
     this.pauseBtn.textContent = 'II';
     this.hold = null;
@@ -1323,8 +1333,14 @@ export class App {
    *  no result, nothing banked) and the next map starts. */
   private skipMapNow(next: MapId): void {
     const rec = this.rec;
-    if (!rec || !this.tools) return;
+    if (!rec || !(this.tools || this.skips)) return;
     if (rec.log.tools) rec.log.tools.mapSkipped = true;
+    // The Campaign tools: the skipped map is neither cleared nor paid, but
+    // the next one opens so the campaign can go on.
+    if (rec.log.skips) {
+      rec.log.skips.mapSkipped = true;
+      unlockNext(this.progress, rec.game.map.id);
+    }
     clearRun(rec.log.id);
     this.paused = false;
     this.pauseBtn.textContent = 'II';
@@ -2540,6 +2556,7 @@ export class App {
       `<span class="v2-hud-lost" data-sunk="${sunk}" data-limit="${lossLimit(g)}"><b>SUNK</b><em>${pips}</em></span>` +
       (this.free || this.labRun ? `<span class="v2-hud-dev">${this.labRun ? 'TEST LAB' : 'FREE PLAY'}</span>` : '') +
       (this.tools ? '<span class="v2-hud-dev v3-hud-tools" data-tools-hud="1">LAB TOOLS</span>' : '') +
+      (this.skips ? '<span class="v2-hud-dev v3-hud-tools" data-skips-hud="1">SKIP KEYS</span>' : '') +
       (this.labWatch ? `<span class="v2-hud-dev v3-hud-watch" data-watch-hud="${this.control}">WATCH · ${this.control === 'bot' ? 'BOT' : 'YOU'}</span>` : '') +
       (this.playback ? '<span class="v2-hud-dev v3-hud-replay">▶ REPLAY</span>' : '') +
       (this.dev ? `<span class="v2-hud-dev">DEV ${DEV_PRESETS[this.devSettings.preset].label}${this.bot ? ` · WATCH${this.bot.persona.id === YOU.id ? '' : ` · ${(this.bot.persona.label ?? this.bot.persona.id).toUpperCase()}`}` : ''}</span>` : '');
@@ -2762,6 +2779,7 @@ export class App {
     if (this.rec) this.endRun(this.game?.phase === 'won' ? 'won' : 'quit');
     this.rec = null;
     this.tools = null;
+    this.skips = false;
     this.root.classList.remove('tools-on');
     this.game = null;
     this.lastPhase = null;
@@ -2940,6 +2958,12 @@ export class App {
     tag.dataset.campaign = CAMPAIGN_LABEL;
     tag.setAttribute('aria-label', `Campaign playthrough ${CAMPAIGN_LABEL}`);
     sub.append(tag);
+    if (campaignToolsOn()) {
+      const skipTag = el('i', 'v3-campaign-tag v3-campaign-tag-tools', 'SKIPS');
+      skipTag.dataset.campaignTools = '1';
+      skipTag.setAttribute('aria-label', 'Campaign tools on: Skip wave and Skip map in a run');
+      sub.append(skipTag);
+    }
     words.append(el('h1', '', 'STRAITWATCH'), sub);
     title.append(words);
     const maps = el('div', 'v3-menu-maps');
@@ -3944,13 +3968,14 @@ export class App {
       setNotesEnabled(on);
       this.root.classList.toggle('notes', on);
     });
+    const skipsRow = this.switchRow('campaign-tools', 'Campaign tools', 'Skip wave and Skip map on the pause menu, to speed up a playthrough. A skip pays nothing and is flagged in the log.', campaignToolsOn(), (on) => setCampaignTools(on));
     // Two columns that fit a phone held sideways: Audio and Playtest on the
     // left, Gameplay on the right.
     const play = this.setCard('Playtest', [notes]);
     const left = el('div', 'v3-set-col');
     left.append(this.setCard('Audio', this.soundRows()), play);
     const right = el('div', 'v3-set-col');
-    right.append(this.setCard('Gameplay', [this.calloutRow(), this.tipsRow()]));
+    right.append(this.setCard('Gameplay', [this.calloutRow(), this.tipsRow(), skipsRow]));
     const cards: HTMLElement[] = [left, right];
     const devRoute = new URLSearchParams(location.search).has('dev');
     if (this.dev || devRoute) {
@@ -4356,6 +4381,9 @@ export class App {
     // the chapter's Test Lab Armory in place of the player's, notes on, a
     // wave skip, and nothing banked. Off unless the player turned it on.
     const toolsRun = !free && !lab && !jump && !this.dev && this.toolsOn() ? { chapter: chapterOf(id), auto: labArmoryIsAuto(loadLabArmory(), chapterOf(id)) } : null;
+    // The Campaign tools switch (Settings): a real campaign run, its progress
+    // saved, with the Skip keys on its pause menu. Not the lab-tools run above.
+    const skipsRun = !free && !lab && !jump && !this.dev && !toolsRun && campaignToolsOn();
     const seed = !STORE && params.has('seed') ? Number(params.get('seed')) : this.seedCounter++;
     // A Test Lab Watch run (log v65) plays the card's own setup, with the
     // "you" bot at the controls; the dev watch mode stays the dev's.
@@ -4376,12 +4404,14 @@ export class App {
     if (convoy) applyConvoy(this.game, convoy);
     if (!lab) this.endLabRun();
     this.tools = toolsRun;
+    this.skips = skipsRun;
     this.root.classList.toggle('tools-on', !!toolsRun);
     this.rec = new Recorder(this.game, {
       build: __BUILD__,
       startedAt: new Date().toISOString(),
       firstWave: skip,
       ...(toolsRun ? { tools: { ...toolsRun } } : {}),
+      ...(skipsRun ? { skips: { waves: [] } } : {}),
       ...(freePlay ? { freePlay } : {}),
       ...(lab ? { lab } : {}),
       ...(encounters ? { encounters } : {}),
@@ -4398,7 +4428,7 @@ export class App {
     this.journalRun = null;
     if (!free && !lab && !jump && !this.dev && !toolsRun) {
       this.journalRun = this.rec.log.id;
-      this.journal({ kind: 'run_started', runId: this.rec.log.id, map: id, armory: heldLevels(this.game.armory), held: heldLevels(this.progress.armory), scrap: this.progress.scrap });
+      this.journal({ kind: 'run_started', runId: this.rec.log.id, map: id, armory: heldLevels(this.game.armory), held: heldLevels(this.progress.armory), scrap: this.progress.scrap, ...(skipsRun ? { tools: true as const } : {}) });
     }
     // A skip is not a whole run: no Map & Convoy Lab telemetry for it.
     if (!jump && this.telWanted(!!lab)) {
@@ -5068,6 +5098,7 @@ export class App {
         firstClear: res.firstClear,
         scrapEarned: { ...res.scrap },
         scrapAfter: this.progress.scrap,
+        ...skipsOf(this.rec.log),
       });
     }
     if (res) {
@@ -5622,11 +5653,19 @@ function speedButton(steps: readonly number[], initial: number, onChange: (step:
 
 /** What the screens need to put a saved run back (platform/runSave.ts):
  *  Free Play's form, a Test Lab card and its setup, the game speed. */
+/** The journal's record of what a run skipped (the Campaign tools), if it had them. */
+function skipsOf(log: PlayLog): { skips?: SkipRecord } {
+  const skips = skipRecord(log);
+  return skips ? { skips } : {};
+}
+
 interface RunUI {
   free?: FreeSetup;
   lab?: { card: string; setup: LabRunSetup };
   /** The campaign with the Test Lab's tools (log v79). */
   tools?: { chapter: number; auto: boolean };
+  /** The campaign with the Campaign tools (Skip keys, progress saved). */
+  skips?: boolean;
   speed?: number;
 }
 
