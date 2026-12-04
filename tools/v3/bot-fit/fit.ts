@@ -52,7 +52,7 @@ export const FIT_MAPS: MapId[] = ['strait', 'gauntlet', 'harbor'];
 /** Which of the player's logs the fit reads. */
 export function playerRun(l: PlayLog): 'card' | 'campaign' | null {
   // A Test Lab retry or skip (round 12) is not a whole run from wave 1.
-  if (!l.summary || l.device?.ua === 'mimic' || l.dev?.watch || l.retry || l.tools) return null;
+  if (!l.summary || l.device?.ua === 'mimic' || l.dev?.watch || l.retry || l.tools || l.skips?.waves.length || l.skips?.mapSkipped) return null;
   // A Test Lab Watch run (log v65) the bot played, all or part of: its
   // waves, losses and outcome are not the player's alone.
   if (!handPlayed(l)) return null;

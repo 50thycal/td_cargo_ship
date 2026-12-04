@@ -181,6 +181,17 @@ export function saveProgress(p: Progress): void {
   }
 }
 
+/** Skip map (the Campaign tools): open the map after `map` so the campaign
+ *  can go on, and nothing else: the skipped map is not cleared, no first
+ *  clear, no card, no scrap, no best. Saved. True if it opened one. */
+export function unlockNext(p: Progress, map: MapId): boolean {
+  const n = Math.min(MAP_ORDER.length, MAP_ORDER.indexOf(map) + 2);
+  if (n <= p.unlocked) return false;
+  p.unlocked = n;
+  saveProgress(p);
+  return true;
+}
+
 export interface RunResult {
   best: boolean;
   /** The Armory cards this run found, in order: new ones join at level 1, a

@@ -192,9 +192,45 @@ day, overwritten as it grows), `notesOnly: true`, `commands: []`, and
 `campaign: { label, kind: 'journal', journal: [...] }`. Under 240 KB, so far
 below the 1 MB limit. It is not kept in the device's run list.
 
+**Skips**: a run played with the Campaign tools on (below) is marked in the
+journal: `run_started.tools = true`, and `run_ended.skips = { skippedWaves,
+skippedMaps }`; the log's `campaign.tools` has the same two lists.
+
 **Reading it**: fetch `api/playlog?all=1&limit=50` from a protected deployment
 URL, save the JSON, then
 `npm run v3:campaign -- logs.json --label=V1` prints one timeline (the journal
 entries from the journal records and every run log, merged by `n` and time)
 and a line a run; `--json` gives the merged entries. Notes stay in each log's
 `notes` (and the `v3-note-<time>` records), with the same `campaign.label`.
+
+## Campaign tools (Skip wave, Skip map in a real run)
+
+The player: "i want those tools in the normal campaign too so i can speed up v1
+run through". A switch, **Settings, Gameplay, Campaign tools**, off until
+turned on (`straitwatch.v3.campaignTools`, `src/v3/platform/campaignTools.ts`;
+never in the store build). With it on, the menu shows a SKIPS tag beside V1
+and a normal campaign run (the briefing, the player's own Armory, its progress
+saved) has a SKIP KEYS mark in the HUD and the lab's **Skip wave** and **Skip
+map** on its pause menu (the same commands: `Recorder.skipWave`, `skipMapNow`).
+This is not "Campaign with Test Lab tools" (Test Lab, Tools), which swaps the
+Armory and banks nothing; the two never run together.
+
+- **Skip wave**: the wave is left unplayed and the draft opens. No score, no
+  wave record, so no scrap for it (the tally reads the wave history). Refused in
+  a boss round, a bonus event and the last wave, as in the lab.
+- **Skip map**: the run is sealed as a quit and the next map starts. The
+  skipped map is not cleared: no clear, no first clear, no card finds, no
+  scrap, no best score. It **does open the next map** (`unlockNext` in
+  `platform/save.ts`), so the campaign can go on. That is why "every map open"
+  is not needed here (it stays a lab-tools feature).
+- Everything actually played saves as usual: a run that skipped waves 1 to 10
+  and then won its boss rounds still pays the clear, first clear and cards.
+- **Flags**. The play log has `skips: { waves: [..], mapSkipped? }` (set from
+  the run's start when the switch is on, so an empty `waves` means "had the
+  keys, used none"); the stored record has `campaign.tools: { skippedWaves,
+  skippedMaps }`. The bot fit leaves a log with a skip out.
+- **Replay**: a skip is the log's existing `'w'` command, so no replay change
+  and no log version (still 84 here); older logs replay as they did.
+
+Shots: `img/campaign-tools/` (`settings-switch`, `menu-on`, `pause-on`,
+`pause-off`). E2E `e2e/v3-campaign-tools.mjs`; tests `tests/v3/campaignTools.test.ts`.
