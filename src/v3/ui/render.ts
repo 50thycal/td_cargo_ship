@@ -123,13 +123,22 @@ export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Rippl
     const col = it.twin ? ICON_COLOR.overdrive : it.weapon ? ICON_COLOR[it.weapon.id] : null;
     ctx.strokeStyle = col ?? 'rgba(127, 233, 255, 0.45)';
     ctx.globalAlpha = col ? 0.7 : 1;
-    ctx.lineWidth = 3;
+    // Heavy Shells (log v88): a bigger, darker round, a thicker and longer
+    // trail, a bright rim so it still reads over the sea.
+    const big = g.stats.shell;
+    ctx.lineWidth = big > 1 ? 3 + big * 1.6 : 3;
     ctx.beginPath();
-    ctx.moveTo(it.x - Math.cos(a) * 28, it.y - Math.sin(a) * 28);
+    ctx.moveTo(it.x - Math.cos(a) * 28 * (big > 1 ? 1.4 : 1), it.y - Math.sin(a) * 28 * (big > 1 ? 1.4 : 1));
     ctx.lineTo(it.x, it.y);
     ctx.stroke();
     ctx.globalAlpha = 1;
-    dot(ctx, it.x, it.y, col ? 6.5 : 5.5, col ?? C.interceptor);
+    if (big > 1) {
+      const r = 5.5 * big;
+      dot(ctx, it.x, it.y, r + 3.5, col ?? 'rgba(127, 233, 255, 0.95)');
+      dot(ctx, it.x, it.y, r, '#26394a');
+      dot(ctx, it.x, it.y, r * 0.62, '#0b1620');
+      dot(ctx, it.x + Math.cos(a) * r * 0.3, it.y + Math.sin(a) * r * 0.3, r * 0.25, col ?? C.interceptor);
+    } else dot(ctx, it.x, it.y, col ? 6.5 : 5.5, col ?? C.interceptor);
   }
   drawFoeShots(ctx, g);
   drawFx(ctx, g);
@@ -2040,10 +2049,17 @@ function drawFx(ctx: CanvasRenderingContext2D, g: Game): void {
         break;
       case 'burst':
         ctx.strokeStyle = `rgba(127,233,255,${0.8 * (1 - u)})`;
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = f.size ? 2.5 + f.size * 1.6 : 2.5;
         ctx.beginPath();
         ctx.arc(f.x, f.y, Math.max(2, f.r * Math.min(1, u * 1.6)), 0, Math.PI * 2);
         ctx.stroke();
+        if (f.size) {
+          // A heavy shell's flash: a short white core that collapses.
+          ctx.fillStyle = `rgba(255,248,220,${0.8 * Math.max(0, 1 - u * 3)})`;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, 5 * f.size * (1 - u * 0.6), 0, Math.PI * 2);
+          ctx.fill();
+        }
         break;
       case 'prox': {
         // Proximity Fuse: the shell's own flash where the fuse tripped, a

@@ -140,7 +140,7 @@ export function journalClear(): void {
   }
 }
 
-/** The Armory levels that are above 0 (a smaller record than all fifteen). */
+/** The Armory levels that are above 0 (a smaller record than all the cards). */
 export function heldLevels(a: ArmoryLevels): ArmoryLevels {
   const out: ArmoryLevels = {};
   for (const [k, v] of Object.entries(a)) if (typeof v === 'number' && v > 0) out[k as ArmoryId] = v;

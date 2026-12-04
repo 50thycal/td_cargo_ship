@@ -549,7 +549,7 @@ The player, with a level 3 card taken all the way up in the Armory: "it's way to
 
 - **Level costs x4:** 600 / 1200 / 2000 / 3200 (`LEVEL_COST`), 7000 from level 1 to 5.
 - **One find a run:** `CARD_DROPS` is run 1, clear 0, first clear 1: a run past wave 3 finds one card, a first clear of a map finds two. A repeat clear finds one.
-- **New cards rarer until chapter 3:** `findCards(levels, n, pick, chapter)`. While the map just finished is in chapter 1 or 2 (`chapterOf`), a find is new only when `pick(3)` is 0; it is then drawn from the cards not held. Any other find is a repeat of a card held (drawn from the held cards, so the end screen can say "Owned. Still level N") and pays 100 Scrap, even with cards left to find. The first card a new save ever finds is always new (nothing to repeat). From chapter 3 a find is a uniform pick from all 15, new if unowned, as before. When all 15 are held every find is a repeat.
+- **New cards rarer until chapter 3:** `findCards(levels, n, pick, chapter)`. While the map just finished is in chapter 1 or 2 (`chapterOf`), a find is new only when `pick(3)` is 0; it is then drawn from the cards not held. Any other find is a repeat of a card held (drawn from the held cards, so the end screen can say "Owned. Still level N") and pays 100 Scrap, even with cards left to find. The first card a new save ever finds is always new (nothing to repeat). From chapter 3 a find is a uniform pick from all 17, new if unowned, as before. When all 17 are held every find is a repeat.
 - **Journal (`platform/journal.ts`):** unchanged. A repeat find is `dup: true, scrap: 100` and a bought level logs its new cost, so the journal follows the new rules by itself.
 - **Tools:** `tools/v3/sweep.ts` and `tools/v3/maps-plan/campaign.ts` pass the chapter to `findCards`. Their Armory numbers change with the economy.
 
@@ -581,3 +581,37 @@ A main-gun shell that hits a threat flies on along its line to the nearest threa
 | 5 | 3 | 100% |
 
 The Proximity Fuse stays the card for pops on passers-by (it hits what a shell passes near); Armor Piercing is for lines of tough targets. A save with no `pierce` key reads level 0.
+
+## Heavy Shells (2026-12-04, LOG_VERSION 88)
+
+The player: "How about just like a heavier hitting round?... the round, like physically, it looks larger... each one does like 2 damage and then 3 and then so on... it starts with your round slowing down, and then other levels could be increasing the speed of the round to be more normal... this is the shells thing, not like, oh, 1 hit reloads." Branch `claude/v3-heavy-shells`. A new Gun card, id `heavy` (the Gun bay now has six cards: Quick Reload, Wide Warhead, Fast Motors, Proximity Fuse, Armor Piercing, Heavy Shells; the Armory is 17 cards). It is about the shell and nothing else: no refund, nothing about the rack or the reload.
+
+| Level | Hits for | Flight speed (x the plain gun's) | Drawn (x the plain shell) | Burst reach |
+| --- | --- | --- | --- | --- |
+| 1 | 2 | 75% | 2.4 | +4 px |
+| 2 | 3 | 82% | 2.55 | +5 px |
+| 3 | 3 | 90% | 2.7 | +6 px |
+| 4 | 4 | 96% | 2.85 | +7 px |
+| 5 | 5 | 100% | 3.0 | +8 px |
+
+In code: `HEAVY_DMG`, `HEAVY_SPEED`, `HEAVY_SIZE`, `HEAVY_CONTACT` in `armory.ts`; `armoryStats` multiplies the shell speed into `interceptorSpeed` (so the aim lead in `updateInterceptors` / `predictShot` already reads the slower shell: a heavy shell still lands where the target will be, nothing to fix), takes `max(Proximity Fuse's 2, HEAVY_DMG)` for `hitDamage`, and adds the burst reach to `contact` (a big shell that looked like it touched a target and burst short would feel wrong). Fast Motors multiplies on top of the slowdown. The splash on the neighbours stays one hit, and a rig, a bridge span or the Citadel still counts a shot as one (log v55's rule), so extra damage does nothing to those. Most drones and missiles fall to one hit already: the card pays on multi-hit targets (jets and bombers 3 to 6, armored drones, Rocket Trucks, subs, hydras' halves, the boss rounds).
+
+Render only: the shell is drawn 2.4 to 3 times as big (a gunmetal ball with a bright rim and a long thick trail), its burst is a thicker ring with a short white core, and each heavy burst gives the screen a small knock (`burst` fx carries `size`, app.ts). Screenshots at 874x402: `docs/design/img/heavy/`.
+
+Bot, 48 seeds from 900, `--armory=none --levels=repair:4,stockpile:5` plus the gun card named (one gun card, as a run takes). Won % and ships lost in waves 1-10:
+
+| Gun card | The Strait | Kesh | Marrow | Gauntlet | Harbor |
+| --- | --- | --- | --- | --- | --- |
+| none | 38% 3.33 | 13% 3.33 | 96% 2.21 | 29% 5.31 | 10% 5.60 |
+| Heavy 1 | 31% 3.63 | 15% 3.35 | 83% 2.52 | 35% 5.27 | 13% 5.46 |
+| Heavy 2 | 56% 3.19 | 17% 2.88 | 92% 2.23 | 42% 4.98 | 46% 4.73 |
+| Heavy 3 | 58% 2.83 | 19% 2.83 | 98% 1.58 | 58% 4.54 | 42% 4.48 |
+| Heavy 4 | 60% 2.67 | 15% 2.83 | 96% 1.81 | 73% 4.29 | 52% 4.15 |
+| Heavy 5 | 50% 2.56 | 23% 2.48 | 98% 1.19 | 63% 4.15 | 67% 3.90 |
+| Fast Motors 3 | 42% 2.48 | 25% 2.71 | 96% 1.46 | 40% 4.94 | 17% 4.90 |
+| Fast Motors 5 | 58% 2.15 | 21% 2.48 | 96% 1.23 | 42% 4.65 | 31% 4.48 |
+| Quick Reload 5 (the usual) | 52% 2.75 | 33% 2.96 | 96% 1.81 | 44% 4.88 | 25% 4.88 |
+
+(Quick standard error on a win rate at 48 seeds is about 7 points.) Level 1 is a wash: its second damage point is paid for by the slow shell (Marrow and The Strait a little worse, the rest a little better), the slowdown is a real cost at the bottom. From level 2 (3 damage kills the 3-hp jets and bombers in one shot) it is a clear step up on every map, and levels 4 and 5 climb on Gauntlet and Harbor. Nothing in chapter 1 goes trivial: the best is Gauntlet 73% and Harbor 67%, Marrow was at 96% without it. Heavy against the Motor: the slow hard hitter wins from level 2 on Gauntlet and Harbor, where there is more to hit twice; on Kesh the fast Motor (and Quick Reload) is as good or better. The usual Armory has no Heavy Shells, so its numbers are unchanged.
+
+Not equipped together in play (one card a bay), but the bot can stack Heavy 3 and Motor 3: The Strait 56%, Kesh 25%, Marrow 98%, Gauntlet 81%, Harbor 69% (ships lost 2.0 / 1.75 / 1.15 / 3.3 / 3.3).

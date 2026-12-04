@@ -64,7 +64,7 @@ try {
   const pausePlain = await page.evaluate(() => ({ script: !!document.querySelector('.v3-enc-script'), skip: !!document.querySelector('[data-tools-skip-wave]'), line: !!document.querySelector('[data-tools-line]') }));
   check(!pausePlain.script && !pausePlain.skip && !pausePlain.line, `the plain campaign's pause menu shows no encounter script and no skip (${JSON.stringify(pausePlain)})`);
   const log0 = await page.evaluate(() => window.__v3.log());
-  check(log0.encounters?.rev === 4 && log0.convoy?.policy === 'tactical' && !log0.tools && log0.v === 87, 'its log carries the encounters and convoy, and no tools');
+  check(log0.encounters?.rev === 4 && log0.convoy?.policy === 'tactical' && !log0.tools && log0.v === 88, 'its log carries the encounters and convoy, and no tools');
   await page.screenshot({ path: `${OUT_DIR}/pause-plain.png` });
   await page.evaluate(() => document.querySelector('.v2-pause-panel .v2-btn:last-child').click());
   await page.waitForSelector('[data-screen="quit"], .v3-quit');

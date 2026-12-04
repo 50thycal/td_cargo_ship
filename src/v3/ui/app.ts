@@ -493,6 +493,8 @@ export class App {
   private lastPhase: Phase | null = null;
   private ripples: Ripple[] = [];
   private shake = 0;
+  /** Heavy Shells: the bursts already given their knock. */
+  private knocked = new WeakSet<object>();
   private dpr = 1;
   /** Adaptive resolution: the canvas starts sharp and steps its pixel density
    *  down (2 → 1.5 → 1) if frames run slow for a sustained stretch. Playtest
@@ -1948,6 +1950,14 @@ export class App {
     for (const r of this.ripples) r.age += real;
     this.ripples = this.ripples.filter((r) => r.age < (r.impact ? IMPACT_LIFE : r.dry ? DRY_LIFE : RIPPLE_LIFE));
     this.shake = Math.max(0, this.shake - real * 40);
+    // Heavy Shells (log v88): each heavy burst gives the screen a little knock.
+    if (g) {
+      for (const f of g.fx) {
+        if (f.kind !== 'burst' || !f.size || this.knocked.has(f)) continue;
+        this.knocked.add(f);
+        this.shake = Math.max(this.shake, 3 + f.size);
+      }
+    }
     this.alerts.speed = this.speed;
     this.alerts.update(real);
     this.alerts.dodge(g && this.dodging ? this.launcherBoxes(g) : [], this.offY + 8, this.offX, real);

@@ -808,8 +808,20 @@ import type { EncounterSetup } from '../data/encounters';
  *      marrow 89 / 94 / 95%, gauntlet 44 / 60 / 63%, harbor 22 / 40 / 46%.
  *      The usual Armory (no Armor Piercing) is unchanged. A log whose Armory
  *      has no 'pierce' key replays unchanged (a save without it reads level
- *      0), so 81-86 stay in LOG_REPLAYS beside 87. */
-export const LOG_VERSION = 87;
+ *      0), so 81-86 stay in LOG_REPLAYS beside 87.
+ *  88: Heavy Shells (the player: "a heavier hitting round... it looks
+ *      larger... 2 damage and then 3... slowing down, then the speed back
+ *      to normal"), a new Gun card, id `heavy` (armory.ts HEAVY_*). A
+ *      main-gun shell hits for 2 / 3 / 3 / 4 / 5 (level 1-5), flies at
+ *      75 / 82 / 90 / 96 / 100% of the plain speed (Fast Motors multiplies
+ *      on top; the shot's lead already reads the shell's own speed), bursts
+ *      4 to 8 px further out, and is drawn 2.4 to 3 times as big with a
+ *      thicker burst flash and a little screen shake (render only). No log
+ *      has Heavy Shells, so 81-87 all replay unchanged and stay in
+ *      LOG_REPLAYS. A shell with both Armor Piercing and Heavy Shells hits
+ *      its first target for the Heavy damage; the legs after it hit for
+ *      the pierce share of that damage (the two rules stay separate). */
+export const LOG_VERSION = 88;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -820,8 +832,9 @@ export const LOG_VERSION = 87;
  *  fires Flak differs from 84 (its cloud ticks half as often), and a log
  *  whose Armory has Proximity Fuse differs from 85. 86 (Napalm hits the
  *  ground only; torpedoes hit the carrier): a log that fired Napalm or met
- *  a torpedo sub differs, the rest of 81-85 does not. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87];
+ *  a torpedo sub differs, the rest of 81-85 does not. 87 (Armor Piercing) and
+ *  88 (Heavy Shells) add cards no earlier log holds: 81-87 replay unchanged. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

@@ -384,6 +384,11 @@ const ARMORY_SCENES: Record<ArmoryId, Scene> = {
   pierce: (c) =>
     `<path d="M14 54 L104 18" stroke="${c}" stroke-width="1.4" stroke-dasharray="4 3" opacity="0.7"/>` +
     threat(48, 38, 200, 1.2) + threat(88, 22, 200, 1.2) + burst(48, 38, 7, c) + burst(88, 22, 5, c) + interceptor(22, 50, -22, 1.1),
+  // A big dark shell, slow trail behind it, hitting a heavy missile.
+  heavy: (c) =>
+    `<path d="M10 38 H48" stroke="${c}" stroke-width="7" stroke-linecap="round" opacity="0.35"/>` +
+    `<circle cx="58" cy="38" r="12" fill="${c}"/><circle cx="58" cy="38" r="9.5" fill="#0b1a26"/><circle cx="55" cy="36" r="4" fill="${c}"/>` +
+    threat(98, 30, 180, 1.2) + `<text x="92" y="58" font-size="12" font-weight="800" fill="${INK}" font-family="system-ui">×5</text>`,
   // A ship with plating; a missile glancing off it in sparks.
   plating: (c) =>
     sea(62) + ship(56, 56, 1.8) +
