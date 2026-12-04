@@ -69,8 +69,8 @@ export const SETTLED = [
 
 // ---- Where the build stands. Sessions update this.
 export const STATUS = {
-  updated: '2026-12-02',
-  headline: 'Wave 8 smoothing is merged (#268, log v83): The Strait’s climb no longer has a cliff. Wave 7 gets the far-east sub salvo, wave 8 loses a little fire, and the bot with your usual Armory still wins 57%. All your Dec 2 notes and answers are now built. Still needs you: play The Strait again, the Delta bridge, the tools setting and skips, the earlier maps, and three questions: the new-player question, the Saltgate spotter pad and whether wave 10 is now the steepest step.',
+  updated: '2026-12-04',
+  headline: 'Two new play logs (Dec 3) could not be read: the Vercel Blob store that holds the play logs is suspended, so your runs are not uploading either (the game keeps them to resend). I need you to bring the store back (first item below). Meanwhile I swept all five chapter 1 maps with the bots: the campaign ramp is jagged, and Lee of Marrow, the third map, is by far the easiest (see the question). Nothing is building until your Dec 3 notes can be read.',
   phases: [
     { id: 'rules', name: 'Map and wave rules', state: 'done', detail: '31 rules: 26 approved; 6 rewritten from your notes and answers (marked in “The plan”). Round 1 questions all answered.' },
     { id: 'bots', name: 'Bots that play like you', state: 'done', detail: 'Refit from your 18 runs, each replayed by the bot with your own setup and Armory upgrades. Boss rounds: 1.37 ships a round before, 1.03 now (you: 0.52). Waves 1–5: 1.19 before, 0.69 now (you: 0.50). The fix: you grab pickups faster as the stakes rise (0.4–0.8 s in boss rounds); the bot only looked between bursts. It also plays at 1× with your Armory now. Still off: the Strait’s and Harbor’s boss rounds read harder to the bot than to you (about 1.3 a round where you lose 0), so their targets are set on the bot’s scale.' },
@@ -190,6 +190,7 @@ export const STATUS = {
     { n: 165, title: 'After your playtest: Harbor round 3, the supersonic, the iOS check (play log v27)', state: 'merged' },
   ],
   log: [
+    { date: '2026-12-04', what: 'Two new play logs found in the index (v3-20261203035846-37674, v3-20261203171129-53802) but unreadable: reading any log, and every upload since, fails with “Vercel Blob: This store has been suspended.” Nothing was built from them. Chapter 1 bot sweep (24 seeds, wins, bot with the Armory marked): The Strait 54% (Quick Reload 5, Damage Control 4, Stockpile 5), 63% (Wide Warhead 5, Point Defense 4, Supply Lines 3), 0% with no Armory; Kesh 29%, 50%, 4%; Lee of Marrow 96%, 88%, 8%; The Gauntlet 33%, 42%, 4%; Harbor Mouth 33%, 8%, 0%. Campaign order is Strait, Kesh, Marrow, Gauntlet, Harbor, so the ramp runs 54, 29, 96, 33, 33 on your usual Armory.' },
     { date: '2026-12-02', what: 'Merged #268 (log v83): The Strait’s wave 8 spike smoothed, as you answered. Wave 7 now carries the far-east sub’s 3-shell salvo (late, at 0.7); wave 8’s middle silo sweeps 2 shells instead of 3 and the far-east sub fires 2. The map report’s curve check went from FLAG (wave 8 doubled, 0.41 to 0.82) to PASS (biggest step +0.25 at wave 10, nothing doubles). Bot, usual Armory, campaign pool: wave 7 loses 0.58 ships (was 0.48), wave 8 0.56 (was 0.68), wave 9 0.56, wave 10 0.72, wins 57% (band 50–70%). No Armory: 3% wins (was 1%), waves 7–10 down 3%. Waves 9 and 10 left as the last build set them. Saved logs from v81 and v82 still replay; only Strait logs that reach wave 7 change.' },
     { date: '2026-12-02', what: 'Your hub answers read (saved in review-2026-12-02-hub.json): keep both skips and everything as built (nothing banked); the Test Lab Tools panel and the iPhone first-load size approved; yes, smooth The Strait’s wave 8 spike. Building: O log v83, a small change moving some of wave 8 into wave 7 so waves 7 to 10 climb steadily.', },
     { date: '2026-12-02', what: 'Merged #263, #264 and #265, the three builds from your notes. #263 (UI only, no log number): the Armory’s cards are all one size and each bay scrolls sideways; a card says in one short line what it is and in a second line what its current level does; Level up opens a sheet that shows the new level and the scrap cost and asks you to confirm before anything is spent, for all 15 cards. #264 (log v81): a supersonic missile’s shells are now aimed at the ship it is about to hit, not past it (they flew 125–175 px off in your wave 6 run); and when the rack is empty a tap takes the weapon or power-up in reach even if a drone is nearer (your wave 4 run had three such taps lose a pickup). #265 (log v82): The Strait’s wave 9 loses about 30% fewer ships and wave 10 about 20–35% fewer, for the bot with no Armory, with the usual Armory and with the campaign’s weapons; the usual-Armory bot still wins the map 56% (band 50–70%). Runs saved before this update cannot be continued (only logs from v81 on replay). Open: a bot with no Armory wins The Strait only 1–5%, nearly all from the boss rounds; about a quarter of its loss in waves 9–10 is running out of rounds, the rest is the number of threats.', },
@@ -273,6 +274,19 @@ export const STATUS = {
 
 // ---- What needs the player now. Only new things; new ids each round.
 export const NEEDS = [
+  {
+    id: 'r26-blob-store',
+    kind: 'item',
+    title: 'Bring the play-log storage back (the Vercel Blob store is suspended)',
+    text: 'Vercel’s dashboard, project td-cargo-ship, Storage: the Blob store says “This store has been suspended”, which stops every upload and every read of play logs. I cannot change it from here (no access to the project’s storage settings). Once it is back, the two Dec 3 runs (and the game’s kept copies of anything since) can be read, including your note about calling this V1. If it stays down, send the logs another way: the game’s “Download game log” and paste the file into a chat, or type the note on this page.',
+  },
+  {
+    id: 'r26-ch1-ramp',
+    kind: 'question',
+    title: 'Chapter 1’s difficulty goes 54, 29, 96, 33, 33 (bot wins, your usual Armory). Even it out?',
+    text: 'Order is The Strait, Kesh, Lee of Marrow, The Gauntlet, Harbor Mouth. With your usual Armory (Quick Reload 5, Damage Control 4, Stockpile 5) the bot wins 54%, 29%, 96%, 33%, 33% (24 seeds each; the band is 50–70%). With your latest Armory (Wide Warhead, Point Defense, Supply Lines): 63%, 50%, 88%, 42%, 8%. Marrow, the third map, is the easiest by a lot; Kesh, Gauntlet and Harbor are all hard for the bot, and Harbor collapses with the latest Armory. With no Armory every map is 0–8%. Since you are playing the whole chapter for the first time as a V1, what should the climb feel like?',
+    options: ['Even it out: Marrow harder, Kesh, Gauntlet and Harbor easier, all near 55% (recommended)', 'Only make Marrow harder; leave the rest until I have played them', 'Leave it: wait for my notes from this playthrough', 'Something else (note)'],
+  },
   {
     id: 'r25-strait-wave10',
     kind: 'question',
