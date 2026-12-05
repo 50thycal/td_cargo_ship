@@ -70,7 +70,7 @@ export const SETTLED = [
 // ---- Where the build stands. Sessions update this.
 export const STATUS = {
   updated: '2026-12-05',
-  headline: 'Merged from your Behemoth notes: Overdrive 8 / 11 / 15 s (#290, log v89); a harder Behemoth boss with red boss subs, a big lead sub firing five torpedoes and faster boss torpedoes, and the intro now says “All ship lives restored” (#291, log v90); cluster bomblets fly straight and the Air Strike jet is slower and fires tracer rounds (#292, log v91). Also read your Dec 4-5 logs (Behemoth won, the rebase, three Needle losses, a Needle skip). Two new questions: the rebase’s spread, and Needle.',
+  headline: 'Read your notes from today’s runs (Needle, Archipelago and Saltgate cleared; The Battery lost twice). Building from them: enemy fixes (rocket trucks only fire ballistics or drones up close, a sub that never fired, the nuke kills every enemy, subs off the land: log v92); UI fixes (Effort in the wave rating, “Passive” renamed “Auto”, briefing errors, a full Lance aim line, The Battery’s white edge slots, Armory card count); and the Armory (scrap +15%, a recommended-loadout toggle, more detailed Battery guns). Your hub answers are in: rebase kept, Needle left, Heavy Shells as built, the Fuse waits on Heavy Shells, torpedoes kept, skipping stays free, and the first Armory card should max around map 5-6 (the scrap boost is tuned to that). Two new questions: the canal lock look, and The Battery.',
   phases: [
     { id: 'rules', name: 'Map and wave rules', state: 'done', detail: '31 rules: 26 approved; 6 rewritten from your notes and answers (marked in “The plan”). Round 1 questions all answered.' },
     { id: 'bots', name: 'Bots that play like you', state: 'done', detail: 'Refit from your 18 runs, each replayed by the bot with your own setup and Armory upgrades. Boss rounds: 1.37 ships a round before, 1.03 now (you: 0.52). Waves 1–5: 1.19 before, 0.69 now (you: 0.50). The fix: you grab pickups faster as the stakes rise (0.4–0.8 s in boss rounds); the bot only looked between bursts. It also plays at 1× with your Armory now. Still off: the Strait’s and Harbor’s boss rounds read harder to the bot than to you (about 1.3 a round where you lose 0), so their targets are set on the bot’s scale.' },
@@ -193,6 +193,7 @@ export const STATUS = {
     { n: 165, title: 'After your playtest: Harbor round 3, the supersonic, the iOS check (play log v27)', state: 'merged' },
   ],
   log: [
+    { date: '2026-12-05', what: 'Read 11 more runs and 14 notes (03:18 to 13:15 UTC). Cleared Needle, Archipelago and Saltgate (first clears; you used Skip wave on Needle and Archipelago), lost Saltgate three times before the clear and The Battery twice at waves 7-8 (44 and 70 dry taps). Bot on The Battery, 48 seeds: your Armory (Quick Reload 5, Plating 3, Magazine 3) wins 56%, the Armor Piercing 2 set 35%, your pre-rebase Armory 85%; you lose two to three times the bot’s ships there and on Needle. Building three PRs from your notes; your scrap note (+15%) is taken as the answer to the Armory-costs question (costs stay).' },
     { date: '2026-12-05', what: 'Merged: #290 Overdrive reworked as you asked: 8 s at level 1, 11 s at level 2, 15 s at MAX (twin fire kept); bot: a small drop, mostly within noise, but the bot fires less under Overdrive than you do (log v89). #291 Behemoth boss: boss subs are dark red with pulsing bands, a lead sub 1.5× the size surfaces 5 s in and fires five torpedoes (one lead in round 1, two in rounds 2 and 3), boss torpedoes run 1.5× faster and each pack sub fires 1–3; the intro card reads “All ship lives restored / Lives fully restored” (log v90). Bot with Armor Plating (your setup): 83% to 75% won, boss rounds 0.4 / 0.9 / 1.0 ships (was 0.1 / 0.2 / 0.1); without Plating it is much harsher (65% to 48%). #292 cluster bomblets now fan out and fly straight to their ship (the loops came from a fixed tight turn; Needle bomblets turned 3.6 rad on average, now 0.1), and the Air Strike jet flies at 78% speed and fires tracer rounds that hit when they land, like the enemy strafer’s guns (we read your “starting run” as “strafing run”: say if you meant something else); bot strength about the same (log v91).' },
     { date: '2026-12-05', what: 'Read: Behemoth won on Dec 4 (4 ships lost, boss rounds all clean; your four notes are in docs/design/v3-campaign-v1.md, “Dec 4-5”); the rebase on your phone (budget 8,790: Quick Reload 5 took 7,000, Big Magazine 2, Warhead, Fuse and Plating 1; 1,190 in the bank); Needle lost three times at waves 9, 9 and 10 with Plating 1, 2 and 3 (you bought 600 and 1,200), 6 ships each; Skip tools on Needle (waves 1-2, then Skip map: no pay, Archipelago opened, as planned). Bot, Needle, 48 seeds: your old Armory 96%, the rebased one 44% at Plating 1 and 79% at Plating 3; you lose about twice the bot’s ships there. Needle’s waves are left as they are. Equip is one card a bay, so Warhead and Fuse (Gun cards like Quick Reload) stay in the Armory. Building three PRs from your Behemoth notes (Overdrive, Behemoth boss and intro text, cluster bomblets and Air Strike).' },
     { date: '2026-12-04', what: 'Merged: #285 the one-time Armory rebase (your save is rebuilt once on the next launch: lifetime scrap re-spent at the new costs, repeat finds reduced, new cards about 1 in 3; map progress untouched; your old save is kept as straitwatch.v3.progress.pre-economy2, and a short toast tells you), #287 Armor Piercing (log v87: the shell flies on to the next threat, 1 more at levels 1–3 (half, three quarters, then a full hit), 2 at level 4, 3 at level 5; bot at level 5 Strait 74%, Kesh 86%, Gauntlet 63%, Harbor 46%), and #286 Heavy Shells (log v88: hits for 2 / 3 / 3 / 4 / 5, flies at 75 / 82 / 90 / 96 / 100% speed, drawn 2.4 to 3x; bot: level 1 a wash, level 2 and up a clear step, level 5 beats Quick Reload 5 on Harbor 67% vs 25% and Gauntlet 63% vs 44%). The Armory is 17 cards and the Gun bay has six. The Proximity Fuse is untouched until you decide.' },
@@ -286,72 +287,34 @@ export const STATUS = {
 // ---- What needs the player now. Only new things; new ids each round.
 export const NEEDS = [
   {
+    id: 'r34-canal-lock',
+    kind: 'question',
+    title: 'Saltgate: make the canal look like a real lock, water rising and falling with the ships?',
+    text: 'Your note: “is it possible to make it look like the water is going up and down … just like a real canal.” Possible as a look only (no effect on play): lock gates across the canal at two or three points, and as the convoy enters a chamber the water inside slowly brightens or darkens and the ships’ shadows grow or shrink, as if rising or falling a few metres, then the far gate opens. A bigger version makes it play: the convoy actually stops in each lock for a few seconds while the water fills, a set piece the enemy attacks during. Recommended: the look-only version first (a render change, no log version); the playable one would change the map’s waves and need a bot pass.',
+    options: ['Look only (recommended)', 'Make it play: ships wait in the locks', 'Not now', 'Something else (note)'],
+  },
+  {
+    id: 'r34-battery',
+    kind: 'question',
+    title: 'The Battery lost twice at waves 7-8. Ease it, or first teach the bot to play like you again?',
+    text: 'Bot, 48 seeds: your Armory wins 56% (4.0 ships lost in waves 1-10), with Armor Piercing 2 in the Gun bay 35%, your pre-rebase Armory 85%. You lost 6 ships by wave 7 and 8, and ran dry 44 and 70 times (5 taps on an empty rack). On Needle and now The Battery you lose two to three times what the bot loses, which the bot fit (made from your November runs) no longer matches: the rebased Armory, Skip wave and the new chapter 2-3 maps changed how you play. Recommended: refit the bot to your Dec 4-5 runs first (no game change), then tune The Battery’s waves 4-8 against it; until then leave the map as it is.',
+    options: ['Refit the bot first, then tune (recommended)', 'Ease The Battery waves 4-8 now', 'Leave it', 'Something else (note)'],
+  },
+  {
     id: 'r33-play-dec5-builds',
     kind: 'item',
     title: 'Play the Dec 5 builds: Overdrive, the Behemoth boss, cluster bomblets and Air Strike',
     text: 'Overdrive: does 8 s at level 1 feel right, and is it still worth picking? Behemoth (replay it, or the boss in the Test Lab): do the red boss subs and the big lead sub read apart from the regular ones, are the faster torpedoes fair, and is it now about one ship a round? The intro card should say “All ship lives restored”. Clusters (Needle, Gauntlet, Harbor): do the orange-red bomblets now go straight at the ships? Air Strike: does the jet now visibly shoot rounds, and is the slower pass better? We read your “like the starting run” as the enemy strafer’s gun run; say if you meant something else.',
   },
-  {
-    id: 'r33-rebase-spread',
-    kind: 'question',
-    title: 'The rebase put 7,000 of your 8,790 scrap into Quick Reload. Spread it instead?',
-    text: 'The rebase paid your top card first, to the level it had (Quick Reload 1 to 5 costs 7,000 now), then Big Magazine to 2; the 1,190 left could not buy Magazine 3 (1,200) and went to the bank. So Wide Warhead went 5 to 1, Big Magazine 5 to 2, Armor Plating 4 to 1. Since then you bought Plating back to 3 (1,800). On the bot (Needle, 48 seeds) your old Armory wins 96%, the rebased one 44% at Plating 1 and 79% at Plating 3; your three Needle runs ran dry 40, 27 and 13 times (5 taps on an empty rack) with Magazine 2. A second one-time migration could spread the same budget: e.g. Quick Reload 4 (3,800), Big Magazine 3 (1,800), Armor Plating 3 (1,800), Warhead 2 (600), with your current Plating and bank folded in. It would change levels you have already bought, so only with your say-so. Recommended: keep it as it is: the levels you buy now are yours, and Needle at Plating 3 is winnable on the bot.',
-    options: ['Keep it as it is (recommended)', 'Spread it: one more one-time migration', 'Something else (note)'],
-  },
-  {
-    id: 'r33-needle',
-    kind: 'question',
-    title: 'Needle three times lost at wave 9-10 after the rebase. Ease Needle, or leave it?',
-    text: 'Your runs lost 6 ships each: two in three to torpedo subs on their wave 5 debut (no shots at them), then clusters, ballistics and drones in waves 7-10; ratings climbed to 4-5 difficulty at wave 8, fun 5 throughout. The bot with your Armory of the third run (Quick Reload 5, Plating 3, Magazine 2) wins 79% and loses 3.0 ships in waves 1-10 (no cliff: 0.5-0.9 a wave from 7 to 10); you lost about twice that. The jump is the Armory (old one 96%), and the drafts had no Flak and no Lance. Recommended: leave Needle as it is; level Armor Plating or Big Magazine and draft for the subs and clusters (Shield, Flak, Drone Screen). If it still feels unfair after one more try, say so and we ease waves 7-10 with the bot.',
-    options: ['Leave Needle as it is (recommended)', 'Ease Needle waves 7-10', 'Make the torpedo sub debut on Needle easier to read', 'Something else (note)'],
-  },
-  {
-    id: 'r32-heavy-strength',
-    kind: 'question',
-    title: 'Heavy Shells at level 5 beats Quick Reload 5 on the bot. Tone it down?',
-    text: 'Heavy Shells hits for 2 / 3 / 3 / 4 / 5 and flies at 75 / 82 / 90 / 96 / 100% speed. Bot, 48 seeds, usual Hull and Supply: level 5 wins Harbor 67% (Quick Reload 5: 25%) and Gauntlet 63% (44%); it is a wash at level 1 and a clear step up from level 2, and no chapter 1 map goes trivial (best: Gauntlet 73%, Harbor 67%). The cheap tone-down is damage 2 / 3 / 3 / 3 / 4. Rigs, bridge spans and the Citadel still count a shot as one hit. Play it a few maps first if you like.',
-    options: ['Leave it as built and play it (recommended)', 'Tone it down: 2 / 3 / 3 / 3 / 4', 'Make it stronger', 'Something else (note)'],
-  },
-  {
-    id: 'r32-play-rebase-pierce-heavy',
-    kind: 'item',
-    title: 'Play the rebased Armory, Armor Piercing and Heavy Shells',
-    text: 'On the first launch of the new build you should see one line in the menu toast, “Armory re-balanced to the new economy. Your old save is kept as a backup.” Does the Armory look like a fair guess of what you would have under the new economy (fewer cards, lower levels, the rest in the bank)? Then try the two new Gun cards: Armor Piercing (a ring and sparks on the first hit, a bright line to the second target; levels 4 and 5 reach two and three behind) and Heavy Shells (a big gunmetal shell with a thick trail, slower at low levels, a screen shake on the burst). Is the second hit of the piercing shell easy to see, and does the slow Heavy shell still feel worth it at level 1? Runs saved before these builds cannot be continued; Armory levels, scrap and map progress carry over.',
-  },
-  {
-    id: 'r31-fuse-redesign',
-    kind: 'question',
-    title: 'Proximity Fuse: you do not like it. Heavy Shells is merged to try in its slot. Which other shell idea, if any, should we try?',
-    text: 'The Gun bay: Quick Reload (fires faster), Wide Warhead (bigger blast), Motor (shells fly faster), Armor Piercing (merged, log v87: through the target to the one behind) and the Proximity Fuse. Your idea is built as Heavy Shells (merged, log v88): a bigger, slower shell that hits for 2 at level 1, 3, 4 and on (about 2 / 3 / 3 / 4 / 5), with the speed climbing back to normal by level 5, so it is a real trade against Motor; the Fuse stays until you decide. Three more ideas, all about the shell itself and none about reloading: (1) Incendiary Rounds: a hit sets the target ablaze, burning for 1 damage a second for 2 to 4 s, and from level 4 the fire jumps to a threat close by; flame trail on the shell; strong against bombers, trucks, subs and bosses, and a swarm that drifts together. (2) Sunder Rounds: a hit cracks the target for a few seconds so every hit on it from any weapon does extra damage (+1 at level 1, up to +3 at level 5) and the crack shows; it rewards focusing one tough target and makes your other weapons better, a team-up card. (3) Lock-On Rounds: if a shell’s target dies before it lands, the shell picks the nearest other threat instead of wasting itself, and at higher levels it also turns harder to follow a swerving missile; it is about the shell flying smarter, not about reloads. Recommended: try Heavy Shells first, then Sunder Rounds as the second card; play Heavy Shells before deciding.',
-    options: ['Prototype Heavy Shells first and decide after playing it (recommended)', 'Also try Incendiary Rounds', 'Also try Sunder Rounds', 'Also try Lock-On Rounds', 'Keep the Proximity Fuse as it is', 'Something else (note)'],
-  },
-  {
-    id: 'r30-skipped-map-clear',
-    kind: 'question',
-    title: 'If you skip waves with the campaign tools and then win the boss rounds, should that map count as cleared?',
-    text: 'With Skip wave on in a real campaign run, skipped waves pay no score or scrap, and Skip map pays nothing (no clear, cards or scrap) but unlocks the next map. The open case: skip waves 1–10, then beat the three boss rounds. Right now that map still pays the clear, the first-clear bonus and the card finds, because the boss rounds were played. Recommended: a map with any skipped wave does not count as cleared (it unlocks the next map, pays nothing for the clear), so a V1 run through the tools never banks rewards it did not play.',
-    options: ['A map with any skipped wave does not count as cleared (recommended)', 'Pay the clear if the boss rounds are won, as built', 'Something else (note)'],
-  },
-  {
-    id: 'r30-armory-costs-more',
-    kind: 'question',
-    title: 'Armory costs ×4 maxes your first card around map 7. You asked for towards the end of chapter 2 (about map 10). Raise the costs further?',
-    text: 'The economy as built (plan A): 600 / 1200 / 2000 / 3200 a level, one card find a run (a second on a first clear), a find is new only 1 time in 3 until chapter 3. Projected for a player who clears each map once and puts all scrap into one card at a time: after chapter 1 (5 maps) about 5,350 scrap, 10 finds, 4 cards held, the top card at level 4; after chapter 2 (10 maps) about 10,800 scrap, the top card at 5 (reached on map 7), the second at 3.5, 7 cards held; all 15 cards are held by 1% after chapter 3 and 9% after chapter 4. Costs ×5 (750 / 1500 / 2500 / 4000, 8,750 a card) or ×6 would push the first max towards map 9 or 10. A player who spreads scrap over several cards reaches max later than this model.',
-    options: ['Leave plan A and see how it plays (recommended)', 'Costs ×5', 'Costs ×6', 'Something else (note)'],
-  },
-  {
-    id: 'r30-torpedo-count',
-    kind: 'question',
-    title: 'A torpedo sub within 700 px of the carrier now aims its last torpedo at it. More torpedoes at the carrier, or fewer?',
-    text: 'Since the fix, torpedoes explode on the carrier for 3 of its 12 (Shield and Armor Plating apply) and a sub near the carrier sends its last torpedo at it, around land if needed. On the sub maps the bot barely moved (Island 53% to 51%, Behemoth 56% to 64%, 72 seeds); in the campaign the bot shot most carrier-bound torpedoes (Island, 8 seeds: 25 subs, 5 aimed at the carrier, 1 hit). If it feels too soft now, aim more of them; if it feels cheap, fewer.',
-    options: ['Keep it: only the last torpedo (recommended until you have played it)', 'Aim more torpedoes at the carrier', 'Aim fewer', 'Something else (note)'],
-  },
-  {
-    id: 'r29-play-dec4-builds',
-    kind: 'item',
-    title: 'Play the merged fixes: Flak, Overdrive ring, Proximity Fuse, Napalm, torpedoes, the Armory economy and the V1 tag',
-    text: 'Flak: park an L3 cloud on Kesh against heavy targets; is half the damage enough, or nearer a quarter (a 0.9 to 1.0 s tick is the next step)? Overdrive: do the ring around the carrier and the chip on the right bar shrink together for an 18 s or 21 s boost? Boss round intro: “Ship lives reset” with “Back to 6 ships”: clear enough? End of a win: an owned card flips and shows “+100 scrap”; a new card stays NEW. Proximity Fuse (Armory): with fuse 3, do you see amber rings when a shell pops a threat it passes, and does it help? Air Strike level 3 napalm: does it leave missiles and drones alone and burn trucks, boats and subs? Torpedo subs (The Island, Behemoth): do their torpedoes now hit the carrier and explode, and do the subs aim at it? Armory economy: a normal run finds one card, a first clear two; in chapters 1 and 2 most finds turn into scrap; levels cost ×4. The menu shows a small V1 tag, and the Armory and your runs now write a campaign journal (docs/design/v3-campaign-v1.md).',
-  },
+
+
+
+
+
+
+
+
+
   {
     id: 'r23-play-delta-bridge',
     kind: 'item',
@@ -376,6 +339,15 @@ export const NEEDS = [
 // ---- Answered after round 1 (out of NEEDS; the marks are in
 // review-2026-11-17-r2.json). The archive shows each with the player's call.
 export const ANSWERED = [
+  { id: 'r33-rebase-spread', kind: 'question', choice: 0, verdict: "Keep it as it is (recommended)", note: '', at: '2026-12-05', title: 'The rebase put 7,000 of your 8,790 scrap into Quick Reload. Spread it instead?', text: '' },
+  { id: 'r33-needle', kind: 'question', choice: 0, verdict: "Leave Needle as it is (recommended)", note: '', at: '2026-12-05', title: 'Needle three times lost at wave 9-10 after the rebase. Ease Needle, or leave it?', text: '' },
+  { id: 'r32-heavy-strength', kind: 'question', choice: 0, verdict: "Leave it as built and play it (recommended)", note: '', at: '2026-12-05', title: 'Heavy Shells at level 5 beats Quick Reload 5 on the bot. Tone it down?', text: '' },
+  { id: 'r31-fuse-redesign', kind: 'question', choice: 0, verdict: "Prototype Heavy Shells first and decide after playing it (recommended)", note: '', at: '2026-12-05', title: 'Proximity Fuse: you do not like it. Heavy Shells is merged to try in its slot. Which other shell idea, if any, should we try?', text: '' },
+  { id: 'r30-torpedo-count', kind: 'question', choice: 0, verdict: "Keep it: only the last torpedo (recommended until you have played it)", note: '', at: '2026-12-05', title: 'A torpedo sub within 700 px of the carrier now aims its last torpedo at it. More torpedoes at the carrier, or fewer?', text: '' },
+  { id: 'r30-skipped-map-clear', kind: 'question', choice: 1, verdict: "Pay the clear if the boss rounds are won, as built", note: 'Your note: “it’s fine to skip rounds … no penalties for skipping”; the campaign tools are for your V1 run only and won’t be in the final game. Kept as built.', at: '2026-12-05', title: 'If you skip waves with the campaign tools and then win the boss rounds, should that map count as cleared?', text: '' },
+  { id: 'r32-play-rebase-pierce-heavy', kind: 'item', verdict: 'approve', note: '', at: '2026-12-05', title: 'Play the rebased Armory, Armor Piercing and Heavy Shells', text: '' },
+  { id: 'r29-play-dec4-builds', kind: 'item', verdict: 'approve', note: '', at: '2026-12-05', title: 'Play the merged fixes: Flak, Overdrive ring, Proximity Fuse, Napalm, torpedoes, the Armory economy and the V1 tag', text: '' },
+  { id: 'r30-armory-costs-more', kind: 'question', choice: 3, verdict: 'Something else: first card maxed around map 5-6, scrap +15% or more', note: 'Your answer: costs stay, but the first card should max around map 5 or 6 (plan A projects map 7), and your menu note asks for scrap +15%. Building: a scrap boost of at least 15%, tuned so the first card maxes around map 5-6.', at: '2026-12-05', title: 'Armory costs ×4 maxes your first card around map 7. You asked for towards the end of chapter 2 (about map 10). Raise the costs further?', text: '' },
   { id: 'r28-armory-economy', kind: 'question', choice: 0, note: 'Plan A. Building: level costs ×4 (600 / 1200 / 2000 / 3200), one card find a run, new cards only 1 in 3 until chapter 3.', at: '2026-12-04', title: 'Cards are too easy to level and new cards come too often: how should the Armory slow down?', text: '' },
   { id: 'r25-strait-wave10', kind: 'question', choice: 0, note: '', at: '2026-12-04', title: 'The Strait now climbs steadily to wave 9, then wave 10 is the steepest step: ease it more?', text: '' },
   { id: 'r24-new-player', kind: 'question', choice: 0, note: '', at: '2026-12-04', title: 'A new player with no Armory wins The Strait only 1–5%: what now?', text: '' },

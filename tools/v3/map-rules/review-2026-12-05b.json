@@ -1,0 +1,111 @@
+{
+ "read": "2026-12-05 (13:20 UTC)",
+ "hub": "Hub marks saved 2026-12-05 13:17-13:20 UTC (below). No comments.",
+ "runs": [
+  {
+   "log": "v3-20261205031858-93254",
+   "map": "needle",
+   "result": "lost W8, skipped 1-4"
+  },
+  {
+   "log": "v3-20261205034614-67404",
+   "map": "needle",
+   "result": "won, first clear, skipped 1-7"
+  },
+  {
+   "log": "v3-20261205035215-67405",
+   "map": "archipelago",
+   "result": "lost W10"
+  },
+  {
+   "log": "v3-20261205040328-67406",
+   "map": "archipelago",
+   "result": "won, first clear, skipped 1-7"
+  },
+  {
+   "log": "v3-20261205043156-67407",
+   "map": "saltgate",
+   "result": "lost W8"
+  },
+  {
+   "log": "v3-20261205044050-67408",
+   "map": "saltgate",
+   "result": "lost W6"
+  },
+  {
+   "log": "v3-20261205044940-67409",
+   "map": "saltgate",
+   "result": "lost W10, skipped 1-4"
+  },
+  {
+   "log": "v3-20261205124603-2359",
+   "map": "saltgate",
+   "result": "won, first clear (v91)"
+  },
+  {
+   "log": "v3-20261205130004-2360",
+   "map": "battery",
+   "result": "lost W7"
+  },
+  {
+   "log": "v3-20261205130757-2361",
+   "map": "battery",
+   "result": "quit W1"
+  },
+  {
+   "log": "v3-20261205130838-2362",
+   "map": "battery",
+   "result": "lost W8"
+  }
+ ],
+ "notes": [
+  "v3-20261205035215-67405 W5: effort 1-5 in the wave rating",
+  "v3-20261205043156-67407 W1: Passive -> Auto; briefing shows an unmet weapon; 'Four attack helicopter' debut line",
+  "v3-20261205044050-67408 W1: rocket trucks fire hydra/cluster/heavy/hyper too close",
+  "v3-20261205044050-67408 W4: Lance full aim line",
+  "v3-note-20261205045911: scrap +15%, 5-6 h game",
+  "v3-20261205124603-2359 W3: sub surfaced, fired nothing",
+  "W5: canal water rising/falling like a lock",
+  "W8: nuke did not kill a sub; must kill everything",
+  "W11: boss subs overlap land, audit",
+  "W10 rating: Very fun round",
+  "v3-20261205130004-2360 W1: white slots on The Battery's edges",
+  "W3: Battery guns more detailed",
+  "v3-note-20261205130651: Armory 'cards found' should count kinds",
+  "v3-note-20261205130747: recommended loadout toggle after a loss"
+ ],
+ "bot_battery_48": {
+  "reload5/plating3/magazine3": "56%, 4.00 lost W1-10",
+  "pierce2/plating3/drops3": "35%, 4.67",
+  "pre-rebase reload5/plating4/magazine5": "85%, 2.98"
+ },
+ "hub_marks": {
+  "answers": {
+   "r33-rebase-spread": {
+    "choice": 0
+   },
+   "r33-needle": {
+    "choice": 0
+   },
+   "r32-heavy-strength": {
+    "choice": 0
+   },
+   "r31-fuse-redesign": {
+    "choice": 0
+   },
+   "r30-torpedo-count": {
+    "choice": 0
+   },
+   "r30-skipped-map-clear": {
+    "note": "no, it's fine to skip rounds. I'm just trying to get through this late Tesco's gonna take a lot of time so no penalties for skipping and that's just for me here when we have the final product that won't be an option."
+   },
+   "r30-armory-costs-more": {
+    "note": "yeah, after playing more, I say max card like around like a map I'd say 405 not 45 I'd say five or six so just turn it down just a little bit more"
+   }
+  },
+  "reviews": {
+   "r29-play-dec4-builds": "approve",
+   "r32-play-rebase-pierce-heavy": "approve"
+  }
+ }
+}
