@@ -427,3 +427,4 @@ three times the bot's ships on chapter 2-3 maps with the rebased Armory.
 | The Battery's guns too simple | build (render) |
 | Canal water rising and falling like a lock (Saltgate) | hub question r34-canal-lock |
 | Battery and Needle losses vs the bot | hub question r34-battery; recommended: refit the bot to the Dec 4-5 logs first |
+| Hub answers (13:17-13:20): r33 keep the rebase, leave Needle; Heavy Shells as built; Fuse waits on Heavy Shells; torpedoes kept; skipping free (tools are V1-only); first card maxed around map 5-6 | scrap boost tuned to map 5-6 (with the +15% build) |

@@ -1,6 +1,6 @@
 {
  "read": "2026-12-05 (13:20 UTC)",
- "hub": "No new answers, reviews or comments on the hub since 2026-12-04 04:51 UTC. The player's comments came as in-game notes.",
+ "hub": "Hub marks saved 2026-12-05 13:17-13:20 UTC (below). No comments.",
  "runs": [
   {
    "log": "v3-20261205031858-93254",
@@ -79,7 +79,33 @@
   "pierce2/plating3/drops3": "35%, 4.67",
   "pre-rebase reload5/plating4/magazine5": "85%, 2.98"
  },
- "answered_by_note": {
-  "r30-armory-costs-more": "Menu note: raise scrap earnings 15% instead (costs stay plan A); target 5-6 hours total"
+ "hub_marks": {
+  "answers": {
+   "r33-rebase-spread": {
+    "choice": 0
+   },
+   "r33-needle": {
+    "choice": 0
+   },
+   "r32-heavy-strength": {
+    "choice": 0
+   },
+   "r31-fuse-redesign": {
+    "choice": 0
+   },
+   "r30-torpedo-count": {
+    "choice": 0
+   },
+   "r30-skipped-map-clear": {
+    "note": "no, it's fine to skip rounds. I'm just trying to get through this late Tesco's gonna take a lot of time so no penalties for skipping and that's just for me here when we have the final product that won't be an option."
+   },
+   "r30-armory-costs-more": {
+    "note": "yeah, after playing more, I say max card like around like a map I'd say 405 not 45 I'd say five or six so just turn it down just a little bit more"
+   }
+  },
+  "reviews": {
+   "r29-play-dec4-builds": "approve",
+   "r32-play-rebase-pierce-heavy": "approve"
+  }
  }
 }
