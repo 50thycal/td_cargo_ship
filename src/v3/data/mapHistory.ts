@@ -330,8 +330,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   saltgate: {
-    look: 'Skip to boss: the parade is a little heavier again (more stray missiles); only its missiles can be shot. Is it a fair fight now, or still too little to do? Trucks keep off each other: any pile-ups?',
+    look: 'Every torpedo sub that surfaces fires (with no ship in sight, across the lane); the Nuke sinks subs, the periscopes too; the boss’s subs come up clear of the banks; a truck close to the convoy fires only ballistic missiles and drones. Any sub still on land, or a truck still firing a cluster or a heavy point-blank?',
     history: [
+      {
+        date: '2026-12-05',
+        log: 92,
+        title: 'Subs fire, the Nuke takes them, trucks close in fire ballistics',
+        what: 'A torpedo sub with no ship in sight when it fires (the convoy gone on through the first lock) sends its torpedoes across the lane instead of none. The Nuke destroys every enemy, the sub surfaced or under its periscope too. The boss’s subs come up only where the whole hull is on open water (one came up against the bank by the first lock). A Missile Truck within 260 px of a ship fires only ballistic missiles and drones; a Rocket Truck that close fires rockets, not its cluster missile. Bot numbers: docs/design/v3-playtest-fixes.md, “Log v92”.',
+        why: 'Your notes: “it showed up and didn’t shoot any torpedo”, “the nuke should destroy it whether to platform or not”, “the attack submarines on this boss man are still overlapping on the land”, “it is unfair for them to shot hydra, cluster bomb, big bombs, & hyper missile extremely close to the cargo ships”.',
+      },
       {
         date: '2026-11-29',
         log: 78,

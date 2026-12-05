@@ -36,8 +36,8 @@ import { makeRng } from '../../sim/rng';
 import type { AbilityId } from '../data/abilities';
 import type { Point } from '../data/maps';
 import { laneAt, laneLength } from './lanes';
-import { crossingSpot, foeData, launchFoe, spotterLife, offMapGun, onLand, seesLane, siegeSpotAt, subSite, subSpot, wetRun } from './foes';
-import { CARRIER_TARGET, launchBoss, addFx, branchMouth, raiseShield, callCargoPlane, clamp, cue, dist, launchPlane, pathLength, pickBase, raiseRig, rigAt, rigStations, shipAhead, sowMines, spawnThreat, targetable, type Game, type Ship, type Threat } from './game';
+import { crossingSpot, foeData, launchFoe, spotterLife, offMapGun, onLand, seesLane, siegeSpotAt, subRooms, subSite, subSpot, wetRun } from './foes';
+import { CARRIER_TARGET, launchBoss, addFx, branchMouth, raiseShield, callCargoPlane, clamp, cue, dist, launchPlane, pathLength, pickBase, raiseRig, rigAt, rigStations, rulesFrom, shipAhead, sowMines, spawnThreat, targetable, type Game, type Ship, type Threat } from './game';
 
 /** One step of an event's script: at `at` s into the event, do `op`
  *  (the event's own), the `k`th of them. */
@@ -1438,7 +1438,12 @@ function run(g: Game, ev: EventRun, s: EventStep): void {
         // run of water to the canal, clear of the other sub.
         const S = FOE.torpedoSub;
         const taken = [...g.foe.marks.filter((m) => m.kind === 'periscope'), ...g.threats.filter((t) => t.kind === 'torpedoSub' && !t.dead)];
-        const p = openWater(g, 8, 150).find((o) => seesLane(g, o) && taken.every((q) => dist(q.x, q.y, o.x, o.y) >= 150)) ?? subSpot(g, rng);
+        // Log v92 (the player, wave 11: "The attack submarines on this boss
+        // man are still overlapping on the land"): the spots picked as for
+        // any sub (good sites first, the rest only with room for its hull:
+        // openWater `subs`); before 92 any open water, so a sub could come
+        // up against the canal's banks (Saltgate's (400, 610)).
+        const p = openWater(g, 8, 150, rulesFrom(g, 92)).find((o) => seesLane(g, o) && taken.every((q) => dist(q.x, q.y, o.x, o.y) >= 150)) ?? subSpot(g, rng);
         const fast = -1;
         g.foe.marks.push({ id: g.nextId++, kind: 'periscope', x: p.x, y: p.y, t: 0, dur: S.warn, fireAt: S.fireAt + E.aim, spread: E.spread, fast, stagger: S.stagger });
         sent(ev, 'torpedoSub');
@@ -1755,7 +1760,12 @@ export function openWaterSpots(g: Game): Point[] {
 function openWater(g: Game, n: number, apart: number, subs = false): Point[] {
   const out: Point[] = [];
   const order = g.rng.foes.shuffle(openWaterSpots(g));
-  const passes = subs ? [order.filter((p) => subSite(g, p)), order.filter((p) => !subSite(g, p))] : [order];
+  // Log v92 (the player, Saltgate's boss: "the attack submarines on this
+  // boss ... are still overlapping on the land"): the rest, made up to the
+  // number, only where a sub has room (foes.ts subRoomAt moves a spot with
+  // land under its shadow to the nearest that has, or leaves it out).
+  const rest = order.filter((p) => !subSite(g, p));
+  const passes = subs ? [order.filter((p) => subSite(g, p)), rulesFrom(g, 92) ? subRooms(g, rest) : rest] : [order];
   for (const pass of passes) {
     for (const p of pass) {
       if (out.length >= n) break;
