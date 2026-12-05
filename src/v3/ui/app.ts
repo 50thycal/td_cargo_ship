@@ -2228,7 +2228,7 @@ export class App {
           // line (round 4: with what a shot does as well, the notice wrapped
           // to two lines and, on the Island's one-card tray, rose onto the
           // carrier; what it does is on the card you drafted it from).
-          // A boost's own time (Overdrive lasts longer from level 2).
+          // A boost's own time (Overdrive's grows by level: 8, 11, 15 s).
           // Pause-menu round: a new weapon type only, the first time it is
           // loaded (the right rail's card shows what is loaded, and its
           // seconds, every time after).

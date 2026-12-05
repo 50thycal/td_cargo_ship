@@ -265,3 +265,94 @@ Armory and banks nothing; the two never run together.
 
 Shots: `img/campaign-tools/` (`settings-switch`, `menu-on`, `pause-on`,
 `pause-off`). E2E `e2e/v3-campaign-tools.mjs`; tests `tests/v3/campaignTools.test.ts`.
+
+## Dec 4-5: Behemoth won, the rebase, three Needle losses, skip tools
+
+Saved marks: `tools/v3/map-rules/review-2026-12-05.json`. Build 2026-12-04T22:39
+(log v88) for the Needle and Archipelago runs; iPhone 874x402.
+
+### Runs
+
+| Map | Log | Result | Ships lost (by wave) | Armory taken | Weapons | Scrap / cards |
+|---|---|---|---|---|---|---|
+| Behemoth Run | v3-20261204040022-72092 (started v83, resumed twice, last on build 20:32) | **won, first clear** (21:18 UTC Dec 4) | 4 (W4 strafer, W8 ballistic, W10 ballistic + guided); carrier hit twice, 12 at every wave end | Quick Reload 5, Armor Plating 4, Big Magazine 5 (old economy) | Scatter 3, Air Strike 3, Overdrive 3 (+ Resupply at W10) | 1150 first clear, 2 repeat finds (+200); the log has only the V1 label (the run began before the journal build) |
+| (rebase, 01:28 UTC Dec 5) | journal `economy_rebased` | | | before: reload 5, warhead 5, fuse 3, plating 4, magazine 5, longload 3, repair 2 and 6 more at 1 (23 cards, scrap 1440); after: reload 5, warhead 1, fuse 1, plating 1, magazine 2 (16 cards, scrap 1190; budget 8790, 7000 of it into Quick Reload) | | |
+| The Needle of Bosk | v3-20261205024415-93249 | lost, wave 9 | 6: W5 2 torpedoSub, W6 heavy, W7 drone, W8 ballistic, W9 ballistic | reload 5, plating 1, magazine 2 | Shield 3, Gunships 3, Scatter 1 (Frigate replaced) | +320, Salvage (new) |
+| The Needle of Bosk | v3-20261205025530-93250 | lost, wave 9 | 6: W5 torpedoSub, W7 drone, W8 cluster x2, W9 drone + ballistic | reload 5, plating 2 (bought 600), magazine 2 | Thermo 3, Overdrive 3, Railgun 2 | +320, Boilers (new) |
+| The Needle of Bosk | v3-20261205030503-93251 | lost, wave 10 | 6: W5 ballistic + cluster, W7 cluster, W8 strafer, W9 ballistic, W10 sprinter | reload 5, plating 3 (bought 1200), magazine 2 | Supply Run 2, Overdrive, Gunships; Resupply at W7 and W8 | +360, Quick Reload repeat (+100) |
+| The Needle of Bosk | v3-20261205031833-93252 | Skip tools: skipped waves 1-2, then Skip map | 0 | reload 5, plating 3, magazine 2 | Gunships 1, Drone Screen 1 (drafts after the skips) | 0 (scrap 490 before and after) |
+| Archipelago | v3-20261205031850-93253 | quit after 2 s | 0 | same | none | 0 |
+
+The equipped cards are one a bay (Gun, Hull, Supply): Wide Warhead and the Fuse
+are Gun cards like Quick Reload, so they sat in the Armory, as designed.
+
+### Wave ratings (difficulty / fun / intensity)
+
+| Wave | Behemoth (won) | Needle 93249 | Needle 93250 | Needle 93251 |
+|---|---|---|---|---|
+| 1 | 1 / 4 / 1 | | | |
+| 2 | 1 / 4 / 1 | | 1 / 3 / 1 | 1 / 4-5 / 1 |
+| 3 | 1 / - / - | | 2 / 4 / 1 | 1 / 4-5 / 1 |
+| 4 | not rated | | 2 / 4 / 2 | 1 (no fun) |
+| 5 | 2 / 4 / 1 | | 3 / 5 / 2 | 2 / 4-5 / 1 |
+| 6 | 2 / 4 / 2 | | 3 / 5 / 2 | 1 / 4-5 / - |
+| 7 | 2 / 4 / 1 | | 3 / 5 / 3 | 3 / 4-5 / 2 |
+| 8 | 3 / 5 / 2 | 4 / 5 / 3 | 5 / 5 / 4 | 1 / 4-5 / 1 |
+| 9 | 3 / 5 / 3 | | | 3 / 4-5 / 3 |
+| 10 | 3 / 5 / 3 | | | |
+
+Behemoth's boss rounds (the wolf pack, three times 7 subs and ~10 torpedoes)
+were all clean: no ship lost, the carrier never hit.
+
+### Notes, verbatim (Behemoth, Dec 4)
+
+- Wave 3, pause: "The air strike weapon pickup should be shooting out ammo like the starting run. Right now it looks like the plan just hits the enemy.muntiom to destroy it als try slowing down the planes a bit too its a little to fast"
+- Wave 8, pause: "those cluster munitions that just shocked the one that breaks into like the orange red balls they really like swinging around they take like big loops. It should be our direct path you know."
+- Wave 9, pause: "i'm also thinking overdrive is too overpowered and starting with 18 is way too high. I'm thinking as strong as we start lol maybe I haven't started at eight seconds and then you work your way up to the normal 15 seconds maybe even start at five and then slowly just add on a few seconds each level then, but I think that should be the new rework for overdrive."
+- Review screen (won): "I think the boss round was a little too easy so see if you could turn that up maybe just for those attack submarines you make them look slightly different for the boss level and maybe have one like larger attack submarine that shoots a lot of them but maybe the torque could be a little faster just for the boss round not just regularly so take a look at that to amplify the intensity a little bit and then also it still says back to six ships. It should just say like lives fully restored all ship lies, restored something like that. that's when it's the introduction to the boss round."
+
+No notes on the Needle runs.
+
+### Needle and the rebased Armory: the bot
+
+Bot, Needle, 48 seeds (wins; ships lost in waves 1-10):
+
+| Armory | Won | Lost 1-10 |
+|---|---|---|
+| Before the rebase (reload 5, plating 4, magazine 5) | 96% | 2.40 |
+| After, as first played (reload 5, plating 1, magazine 2) | 44% | 4.17 |
+| After, plating 3 (third run) | 79% | 3.00 |
+| The usual yardsticks: player / latest | 54% / 90% | 2.98 / 2.65 |
+
+The rebase took Needle from near-certain to a coin flip at plating 1; buying
+plating back to 3 recovers most of it on the bot. The player lost 6 ships by
+wave 9-10 three times, about twice the bot's 3.0 in waves 1-10, with 40 / 27 /
+13 dry taps (Big Magazine 5 became 2) and torpedo subs sinking ships on their
+Needle debut in two of three runs (wave 5, 0 shots fired at them). Needle's
+waves are not changed on this: the bot does not show a cliff, and the gap is
+the Armory (and the draft: no Flak, Shield only in one run, no Lance).
+
+### Skip tools check (93252)
+
+As planned: `skips.waves [1, 2]`, `mapSkipped`, no wave records, score 0,
+`scrapEarned` null, no cards, scrap 490 before and after; the journal has
+`run_started.tools` and `run_ended.skips {skippedWaves [1,2], skippedMaps
+[needle]}`; Archipelago opened (93253 started there). The two skipped waves
+still recorded their drafts (the draft opens after a skip, by design). Nothing
+leaked into the score or ratings.
+
+### What each finding became
+
+| Finding | Where it stands |
+|---|---|
+| Overdrive too strong: start at 8 s, climb to 15 s | build (log v89): 8 / 11 / 15 s, MAX keeps twin fire |
+| Behemoth boss too easy: boss-look subs, one big sub with a spread, faster torpedoes in boss rounds | build (log v90), bot-tuned towards about one ship a round |
+| Boss intro still says "Back to 6 ships" | build (with v90): "All ship lives restored" |
+| Cluster bomblets loop; should fly straight | build (log v91) |
+| Air Strike: planes should fire rounds; slow them a little | build (with v91) |
+| Rebase put 7000 of 8790 into Quick Reload; Needle now a coin flip on the bot | hub question r33-rebase-spread |
+| Three Needle losses at wave 9-10 | hub question r33-needle (recommended: no wave change) |
+| Torpedo subs sink ships on their Needle debut | noted, with r30-torpedo-count (open) |
+| Losses pay 320-360 scrap and one find | data for r30-armory-costs-more (open) |
+| Skip tools | work as planned; data for r30-skipped-map-clear (open) |
+| Behemoth's log has no scrap or cards (started on v83) | noted: a run begun before the journal build keeps only the label |

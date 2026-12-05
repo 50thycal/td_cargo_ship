@@ -821,6 +821,16 @@ import type { EncounterSetup } from '../data/encounters';
  *      LOG_REPLAYS. A shell with both Armor Piercing and Heavy Shells hits
  *      its first target for the Heavy damage; the legs after it hit for
  *      the pierce share of that damage (the two rules stay separate).
+ *  89: the Overdrive rework (the player, a Behemoth run, 2026-12-04:
+ *      "overdrive is too overpowered and starting with 18 is way too high
+ *      ... start at eight seconds and then you work your way up to the
+ *      normal 15 seconds"; abilities.ts AB.overdrive.time): free rounds last
+ *      8 s at level 1, 11 s at level 2 and 15 s at MAX (were 18 / 21 / 21 s
+ *      since log v34, round 9's buff); Hyper Overdrive keeps its twin fire.
+ *      Still a share of the weapon time, so Long Loads lengthens it. Any log
+ *      that picked up Overdrive no longer replays to the same game; every log
+ *      that never did replays unchanged, so 81-88 stay in LOG_REPLAYS beside
+ *      89 (as with Flak at 84).
  *  90: the Behemoth Run's boss rounds harder (the player, after winning
  *      them clean, 0 ships lost: "the boss round was a little too easy ...
  *      maybe have one like larger attack submarine that shoots a lot of
@@ -833,12 +843,11 @@ import type { EncounterSetup } from '../data/encounters';
  *      larger hull) surface 5 s in, `gap` apart, each firing a spread of 5,
  *      4 of them at hulls of their own. Under encounter rev 4 (lab only,
  *      data/encounters.ts BEHEMOTH_BOSS_ROUNDS) a lead sub every round in
- *      place of the lone pack sub, one jet fewer of each run. Bot, 96 seeds
+ *      place of the lone pack sub, and fewer jets. Bot, 96 seeds
  *      from 900, no encounters (the campaign): won 88% -> 80% (plating
  *      Armory), 64% -> 48% (usual). A log that reached the Wolf Pack (the
  *      Behemoth Run's boss, its Test Lab card) no longer replays to the same
- *      game; every other log does, so 81-88 stay in LOG_REPLAYS beside 90.
- *      (89 is another build's number.) */
+ *      game; every other log does, so 81-89 stay in LOG_REPLAYS beside 90. */
 export const LOG_VERSION = 90;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
@@ -852,9 +861,11 @@ export const LOG_VERSION = 90;
  *  ground only; torpedoes hit the carrier): a log that fired Napalm or met
  *  a torpedo sub differs, the rest of 81-85 does not. 87 (Armor Piercing) and
  *  88 (Heavy Shells) add cards no earlier log holds: 81-87 replay unchanged.
+ *  89 (Overdrive 8 / 11 / 15 s): a log that picked up Overdrive differs, the
+ *  rest of 81-88 does not.
  *  90 (the Behemoth Run's boss): only a log that reached the Wolf Pack
  *  differs. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 90];
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {
