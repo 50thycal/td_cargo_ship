@@ -73,6 +73,6 @@ describe('a card found again on the result screen', () => {
       expect(t.line).toMatch(/^Still /);
       expect(t.line).toContain(lv >= ARMORY_MAX ? 'MAX' : `level ${lv}`);
     }
-    expect(SCRAP.duplicate).toBe(100);
+    expect(SCRAP.duplicate).toBe(115);
   });
 });

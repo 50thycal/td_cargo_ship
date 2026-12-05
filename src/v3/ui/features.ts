@@ -5,7 +5,7 @@
 // Like render.ts it reads the game and mutates nothing.
 
 import { drawSpan } from './bridge';
-import { THREATS, VIEW } from '../data/config';
+import { POST, THREATS, VIEW } from '../data/config';
 import { FORK_RADIUS, tideGauge, lockCountdown, shotRigs, tracked, type Game, type Threat } from '../sim/game';
 import { laneSamples } from '../sim/lanes';
 import { drawCitadelUnder, drawGenerator as drawCitadelGenerator, drawKeep } from './citadel';
@@ -291,6 +291,154 @@ function drawWreck(ctx: CanvasRenderingContext2D, x: number, y: number, k: numbe
   }
 }
 
+/** Battery Point's allied shore gun (the player, Dec 5: "make the guns a
+ *  little more detailed, more interesting; they're too simple right now;
+ *  fit the theme a little better"). Render-only. A coastal gun on a fixed
+ *  concrete emplacement (an eight-sided pad, its sandbag lip and holding-down
+ *  bolts), and on its turning ring the gun: a breech block behind, a curved
+ *  shield plate, a banded barrel with a muzzle brake. For a moment after a
+ *  shot (`since`, seconds) the barrel kicks back and the muzzle flashes.
+ *  Down (`up` false), the gun is dark and its barrel droops, the wreck's
+ *  smoke over it. */
+function drawCoastGun(ctx: CanvasRenderingContext2D, x: number, y: number, aim: number, up: boolean, since: number): void {
+  const line = up ? MINT : '#6b5a50';
+  const steel = up ? '#3f5f4b' : '#3a3330';
+  const dark = up ? '#1b3324' : '#241f1c';
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.lineJoin = 'round';
+  // The emplacement: sandbags round the lip, then the concrete pad.
+  ctx.fillStyle = up ? '#5d5a44' : '#3b3530';
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.ellipse(Math.cos(a) * 31, Math.sin(a) * 31, 7, 4.5, a + Math.PI / 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = up ? '#26332c' : '#2a2421';
+  ctx.strokeStyle = up ? 'rgba(143,224,162,0.55)' : '#5a4c44';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
+    const px = Math.cos(a) * 27;
+    const py = Math.sin(a) * 27;
+    if (k) ctx.lineTo(px, py);
+    else ctx.moveTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Holding-down bolts on a ring.
+  ctx.fillStyle = up ? 'rgba(143,224,162,0.7)' : '#5a4c44';
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(Math.cos(a) * 21, Math.sin(a) * 21, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // The turning ring.
+  ctx.fillStyle = dark;
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  // The gun, turned to where it last fired (a down gun's barrel droops:
+  // drawn short and grey).
+  ctx.rotate(aim);
+  const kick = up && since < 0.16 ? 7 * (1 - since / 0.16) : 0;
+  const len = up ? 54 : 34;
+  ctx.translate(-kick, 0);
+  // Barrel: tapered, two reinforcing bands, a muzzle brake.
+  ctx.fillStyle = steel;
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(6, -5);
+  ctx.lineTo(len - 6, -3.5);
+  ctx.lineTo(len - 6, 3.5);
+  ctx.lineTo(6, 5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  if (up) {
+    ctx.fillStyle = dark;
+    for (const bx of [22, 36]) {
+      ctx.fillRect(bx - 2, -5, 4, 10);
+      ctx.strokeRect(bx - 2, -5, 4, 10);
+    }
+    ctx.fillStyle = steel;
+    ctx.fillRect(len - 7, -6, 9, 12);
+    ctx.strokeRect(len - 7, -6, 9, 12);
+    ctx.fillStyle = dark;
+    ctx.fillRect(len - 4, -6, 2, 12);
+  }
+  // Breech block behind the ring.
+  ctx.fillStyle = dark;
+  ctx.fillRect(-24, -7, 14, 14);
+  ctx.strokeRect(-24, -7, 14, 14);
+  ctx.beginPath();
+  ctx.moveTo(-21, -4);
+  ctx.lineTo(-13, 4);
+  ctx.moveTo(-21, 4);
+  ctx.lineTo(-13, -4);
+  ctx.stroke();
+  // The shield plate: a curved armoured face round the front of the ring,
+  // with a slot for the barrel and rivets along it.
+  ctx.fillStyle = up ? '#4d7559' : '#3f3733';
+  ctx.beginPath();
+  ctx.arc(0, 0, 19, -1.25, 1.25);
+  ctx.arc(0, 0, 11, 1.25, -1.25, true);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = dark;
+  ctx.fillRect(9, -4, 11, 8);
+  if (up) {
+    ctx.fillStyle = 'rgba(220,255,230,0.75)';
+    for (const a of [-0.95, -0.55, 0.55, 0.95]) {
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 15, Math.sin(a) * 15, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // The shot: a muzzle flash out of the brake (a bright core and a star of
+  // flame, plus the side blasts a brake throws), and a puff of smoke.
+  if (up && since < 0.22) {
+    const f = 1 - since / 0.22;
+    const mx = len + 2;
+    ctx.globalAlpha = f;
+    ctx.fillStyle = '#ffb347';
+    ctx.beginPath();
+    ctx.moveTo(mx, -7);
+    ctx.lineTo(mx + 26 * f + 8, 0);
+    ctx.lineTo(mx, 7);
+    ctx.closePath();
+    ctx.fill();
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(mx - 4, s * 4);
+      ctx.lineTo(mx - 2, s * (14 * f + 6));
+      ctx.lineTo(mx + 3, s * 4);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = '#fff6c8';
+    ctx.beginPath();
+    ctx.arc(mx + 4, 0, 6 * f + 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.35 * f;
+    ctx.fillStyle = '#c9d2cf';
+    ctx.beginPath();
+    ctx.arc(mx + 10 + 16 * (1 - f), 0, 8 + 10 * (1 - f), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
 // ---------------------------------------------------------------------------
 // Allied posts: the radar tower and its sweep, the shore batteries
 
@@ -361,21 +509,11 @@ export function drawPosts(ctx: CanvasRenderingContext2D, g: Game): void {
     ctx.arc(p.x, p.y, p.reach, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = up ? '#15391f' : '#2a2421';
-    ctx.strokeStyle = up ? MINT : '#6b5a50';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, 20, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.lineWidth = 8;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y);
-    ctx.lineTo(p.x + Math.cos(st.aim) * 34, p.y + Math.sin(st.aim) * 34);
-    ctx.stroke();
-    ctx.lineCap = 'butt';
-    if (up) bar(ctx, p.x, p.y + 28, 44, st.hp / p.hp, MINT);
+    // Since its last shot (the sim sets fireT to POST.batteryGap on a shot):
+    // a muzzle flash and the barrel's recoil for the first moment.
+    const since = up ? POST.batteryGap - st.fireT : 99;
+    drawCoastGun(ctx, p.x, p.y, st.aim, up, since);
+    if (up) bar(ctx, p.x, p.y + 38, 44, st.hp / p.hp, MINT);
     else {
       drawWreck(ctx, p.x, p.y, 0.6, g.t);
       label(ctx, `BACK IN ${Math.ceil(st.downT)}`, p.x, p.y + 44, '#ff8a7a', 16);

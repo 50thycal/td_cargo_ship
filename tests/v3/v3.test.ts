@@ -300,28 +300,28 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
     expect(p.unlocked).toBe(2);
   });
 
-  it('Scrap: 40 a wave (1-10), 50 a boss round, 150 a clear, 250 a first clear, 100 a duplicate; a lost run keeps all of it', () => {
+  it('Scrap: 45 a wave (1-10), 60 a boss round, 175 a clear, 290 a first clear, 115 a duplicate; a lost run keeps all of it', () => {
     const p = fresh();
     // Lost in wave 7: six waves cleared, one card (new), all its Scrap kept.
     const lost = recordResult(p, 'strait', { score: 900, wave: 7, cleared: false, wavesCleared: 6, waves: 6, boss: 0 }, draw(0));
-    expect(lost.scrap).toEqual({ waves: 240, boss: 0, clear: 0, firstClear: 0, duplicates: 0, salvage: 0, total: 240 });
-    expect(p.scrap).toBe(240);
+    expect(lost.scrap).toEqual({ waves: 270, boss: 0, clear: 0, firstClear: 0, duplicates: 0, salvage: 0, total: 270 });
+    expect(p.scrap).toBe(270);
     // Lost in the second boss round: 10 waves and one boss round.
     const boss = recordResult(p, 'kesh', { score: 900, wave: 12, cleared: false, wavesCleared: 11, waves: 10, boss: 1 }, seq(1, 0));
-    expect(boss.scrap.waves + boss.scrap.boss).toBe(450);
-    expect(boss.scrap.duplicates).toBe(100); // Quick Reload again
-    // A first clear of a map with an ending: 400 + 150 + 150 + 250, two cards (both repeats).
+    expect(boss.scrap.waves + boss.scrap.boss).toBe(510);
+    expect(boss.scrap.duplicates).toBe(115); // Quick Reload again
+    // A first clear of a map with an ending: 450 + 180 + 175 + 290, two cards (both repeats).
     const won = recordResult(p, 'marrow', { score: 9000, wave: 13, cleared: true, wavesCleared: 13, waves: 10, boss: 3 }, seq(1, 0, 1, 0));
-    expect(won.scrap).toEqual({ waves: 400, boss: 150, clear: 150, firstClear: 250, duplicates: 200, salvage: 0, total: 1150 });
-    expect(p.scrap).toBe(240 + 550 + 1150);
+    expect(won.scrap).toEqual({ waves: 450, boss: 180, clear: 175, firstClear: 290, duplicates: 230, salvage: 0, total: 1325 });
+    expect(p.scrap).toBe(270 + 625 + 1325);
     expect(p.scrapEarned).toBe(p.scrap);
     // The same map again: no first-clear bonus.
     const again = recordResult(p, 'marrow', { score: 9000, wave: 13, cleared: true, wavesCleared: 13, waves: 10, boss: 3 }, seq(1, 0));
     expect(again.scrap.firstClear).toBe(0);
-    expect(again.scrap.total - again.scrap.duplicates).toBe(700);
+    expect(again.scrap.total - again.scrap.duplicates).toBe(805);
     // Played on into endless: the waves were banked at the win.
     const endless = recordResult(p, 'marrow', { score: 9500, wave: 16, cleared: true, wavesCleared: 16, waves: 10, boss: 3, paid: true }, seq(1, 0));
-    expect(endless.scrap.duplicates).toBe(100);
+    expect(endless.scrap.duplicates).toBe(115);
     expect(endless.scrap.total).toBe(endless.scrap.duplicates);
   });
 
@@ -331,7 +331,7 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
     const full = Array.from({ length: 16 }, (_, k) => h(k + 1));
     expect(scrapTally(full, 10, 13)).toEqual({ waves: 10, boss: 3 });
     expect(scrapTally(full.slice(0, 10), 10, 10)).toEqual({ waves: 10, boss: 0 });
-    expect(scrapFor({ waves: 10, boss: 3 }, true, false).total).toBe(700);
+    expect(scrapFor({ waves: 10, boss: 3 }, true, false).total).toBe(805);
   });
 
   it('levels 2-5 are bought with Scrap (600 / 1200 / 2000 / 3200), only for a card held, with the Scrap banked', () => {

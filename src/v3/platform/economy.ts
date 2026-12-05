@@ -16,7 +16,7 @@
 // it can be put back by hand. It is NOT a sim change: nothing here is read by
 // a run or a replay.
 
-import { ARMORY, ARMORY_ORDER, BAY_ORDER, SCRAP, armoryLevel, levelCost, type ArmoryId, type ArmoryLevels } from '../data/armory';
+import { ARMORY, ARMORY_ORDER, BAY_ORDER, armoryLevel, levelCost, type ArmoryId, type ArmoryLevels } from '../data/armory';
 import { MAP_ORDER, chapterOf } from '../data/maps';
 import { heldLevels, journalAdd } from './journal';
 import type { Progress } from './save';
@@ -29,6 +29,11 @@ export const ECONOMY_VERSION = 2;
 
 /** Where the save as it was before the rebase is kept (once). */
 export const BACKUP_KEY = 'straitwatch.v3.progress.pre-economy2';
+
+/** What a repeat card paid under the economies this rebase converts between
+ *  (V1 and economy 2: 100). Pinned, not SCRAP.duplicate: the Dec 5 scrap
+ *  lift (+15%) must not change the rebase of an old save. */
+export const REBASE_DUPLICATE = 100;
 
 /** What a level cost before the economy round (index = the level now). */
 export const OLD_LEVEL_COST: readonly number[] = [0, 150, 300, 500, 800];
@@ -119,7 +124,7 @@ export function planRebase(p: RebaseInput): RebasePlan {
   const earnedOld = Math.max(Math.floor(p.scrapEarned) || 0, spentOld + bank);
   const finds0 = Math.max(held.length, Math.floor(p.cards) || 0);
   const repeatsOld = Math.max(0, finds0 - held.length);
-  const core = Math.max(0, earnedOld - repeatsOld * SCRAP.duplicate);
+  const core = Math.max(0, earnedOld - repeatsOld * REBASE_DUPLICATE);
 
   // 2: finds under the new rules.
   const firstClears = p.cleared.filter((m) => MAP_ORDER.includes(m as never)).length;
@@ -141,7 +146,7 @@ export function planRebase(p: RebaseInput): RebasePlan {
 
   const newCards = kept.length;
   // 1 (second half): the new rules' repeats are paid in Scrap.
-  const budget = Math.floor(core + Math.max(0, finds - newCards) * SCRAP.duplicate);
+  const budget = Math.floor(core + Math.max(0, finds - newCards) * REBASE_DUPLICATE);
 
   const armory: ArmoryLevels = {};
   for (const id of kept) armory[id] = 1;

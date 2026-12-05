@@ -495,10 +495,10 @@ describe('Salvage Crews', () => {
     const t = { waves: 10, boss: 3 };
     const plain = scrapFor(t, true, false, 2);
     const five = scrapFor(t, true, false, 2, 5);
-    const run = 10 * 40 + 3 * 50 + 150;
+    const run = 10 * 45 + 3 * 60 + 175;
     expect(plain.salvage).toBe(0);
-    expect(five.salvage).toBe(run / 2);
-    expect(five.total).toBe(plain.total + run / 2);
+    expect(five.salvage).toBe(Math.round(run / 2));
+    expect(five.total).toBe(plain.total + Math.round(run / 2));
     expect(scrapFor(t, true, false, 0, 1).salvage).toBe(Math.round(run * 0.1));
   });
 
@@ -509,7 +509,7 @@ describe('Salvage Crews', () => {
     try {
       const p = loadProgress();
       const r = recordResult(p, 'strait', { score: 1, wave: 5, cleared: false, wavesCleared: 4, waves: 4, boss: 0, salvage: 5 }, () => 0);
-      expect(r.scrap.salvage).toBe(80);
+      expect(r.scrap.salvage).toBe(90); // half of 4 waves x 45
       expect(p.scrap).toBe(r.scrap.total);
     } finally {
       (globalThis as { localStorage?: unknown }).localStorage = prev;
