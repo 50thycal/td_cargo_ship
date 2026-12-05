@@ -40,11 +40,14 @@ describe('the boss intro (log v29, cards since v30)', () => {
     }
   });
 
-  it('the intro (log v30): BOSS ROUND, ship lives reset, the boss, Round 1 of 3, each card readable before the first launch', () => {
+  it('the intro (log v30): BOSS ROUND, all ship lives restored, the boss, Round 1 of 3, each card readable before the first launch', () => {
     const cards = bossIntroCards('drone-storm', 1, 3, 6, true);
     expect(cards.map((c) => c.key)).toEqual(['boss', 'restore', 'name', 'round']);
-    expect(cards.map((c) => c.title)).toEqual(['Boss round', 'Ship lives reset', EVENTS['drone-storm'].name, 'Boss 1/3']);
-    expect(cards[1].sub).toBe('Back to 6 ships');
+    expect(cards.map((c) => c.title)).toEqual(['Boss round', 'All ship lives restored', EVENTS['drone-storm'].name, 'Boss 1/3']);
+    // The player, 2026-12-05: "it still says back to six ships. It should
+    // just say like lives fully restored": no ship count on the card.
+    expect(cards[1].sub).toBe('Lives fully restored');
+    expect(cards[1].sub).not.toMatch(/ships?\b/i);
     expect(cards[3].sub).toBe('Survive the next 3 rounds');
     // One after another, each held EVENT.introCard s (at least 1.5 s to
     // read), the last until the first launch: the breather and the calm.

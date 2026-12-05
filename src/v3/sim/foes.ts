@@ -118,6 +118,11 @@ export interface FoeMark {
   /** A sub that fires its spread one by one (every sub's from round 8, not
    *  the Wolf Pack's): seconds between its torpedoes. */
   stagger?: number;
+  /** Log v90: a boss sub (the Wolf Pack's, the Behemoth Run's boss): 1 a
+   *  pack's, 2 the round's larger lead sub (both drawn as boss subs: render
+   *  only), and its torpedoes' speed × (a fast one's stays its own). */
+  boss?: number;
+  boost?: number;
   /** A shell's damage when not a siege gun's (the Fire Mission's barrage). */
   dmg?: number;
   /** A shell from a battery off the map (round 8: the Spotter's call, the
@@ -207,6 +212,10 @@ export interface FoeData {
    *  the ships it has fired at so far (ids, in order). */
   stagger?: number;
   aimedAt?: number[];
+  /** Log v90: a boss sub (FoeMark `boss`, `boost`); a torpedo from one
+   *  carries its `boss` (render only). */
+  boss?: number;
+  boost?: number;
   /** An Armored Drone in a block: its place in it (px off the block's
    *  aim), and no bank of its own (the block banks together). */
   ox?: number;
@@ -1663,9 +1672,10 @@ function torpedoMeet(g: Game, sub: Point, s: Ship, speed: number): Point {
 }
 
 /** A torpedo's speed: its own, a little more with the wave, and a fast
- *  one's. */
-function torpedoSpeed(g: Game, fast: boolean): number {
-  return THREATS.torpedo.speed * (1 + (g.waveSpeed - 1) * 0.3) * (fast ? FOE.torpedoSub.fastSpeed : 1);
+ *  one's. Log v90: a boss sub's (`boost`, the Wolf Pack's) runs faster;
+ *  a fast one stays as fast as any sub's. */
+function torpedoSpeed(g: Game, fast: boolean, sub?: Threat): number {
+  return THREATS.torpedo.speed * (1 + (g.waveSpeed - 1) * 0.3) * (fast ? FOE.torpedoSub.fastSpeed : (sub?.foe?.boost ?? 1));
 }
 
 /** How far a torpedo can run from `from` on `heading` before a shore (at
@@ -1715,7 +1725,7 @@ function launchTorpedo(g: Game, sub: Threat, p: Point, target: number, speed: nu
   m.speed = speed;
   m.heading = heading;
   m.target = target;
-  m.foe = data({ sx: sub.x, sy: sub.y, along, px: p.x, py: p.y, ...(via ? { wx: via.x, wy: via.y } : {}), ...(fast ? { fast: 1 } : {}) });
+  m.foe = data({ sx: sub.x, sy: sub.y, along, px: p.x, py: p.y, ...(via ? { wx: via.x, wy: via.y } : {}), ...(fast ? { fast: 1 } : {}), ...(sub.foe?.boss ? { boss: sub.foe.boss } : {}) });
   cue(g, 'foe.torpedo', sub.x, sub.y);
   if (g.event) g.event.sent.torpedo = (g.event.sent.torpedo ?? 0) + 1;
   return heading;
@@ -1771,7 +1781,7 @@ function torpedoTargets(g: Game, sub: Point, speed: number): TorpedoMark[] {
  *  heading, or null when it had nowhere to go over water (not fired). */
 function fireTorpedo(g: Game, sub: Threat, aim?: { ship?: Ship | null; mark?: TorpedoMark; heading?: number }, fast = false): number | null {
   const S = FOE.torpedoSub;
-  const speed = torpedoSpeed(g, fast);
+  const speed = torpedoSpeed(g, fast, sub);
   if (aim?.mark) return launchTorpedo(g, sub, aim.mark.p, aim.mark.id, speed, fast, S.run, aim.mark.via);
   if (aim?.heading !== undefined && !aim.ship) {
     // Down a heading: as far as a torpedo at a ship would run, short of
@@ -1795,7 +1805,7 @@ function fireTorpedo(g: Game, sub: Threat, aim?: { ship?: Ship | null; mark?: To
  *  to a ship. The carrier counts as one of them (log v86). None reachable:
  *  that torpedo isn't fired. */
 function fireAimed(g: Game, sub: Threat, f: FoeData, fast: boolean): void {
-  const pool = torpedoTargets(g, sub, torpedoSpeed(g, fast));
+  const pool = torpedoTargets(g, sub, torpedoSpeed(g, fast, sub));
   if (!pool.length) return;
   const used = (f.aimedAt ??= []);
   const times = (id: number) => used.filter((o) => o === id).length;
@@ -1806,12 +1816,12 @@ function fireAimed(g: Game, sub: Threat, f: FoeData, fast: boolean): void {
   const last = f.spread !== undefined && f.n === f.spread - 1;
   if (carrier && last && !used.includes(CARRIER_TARGET) && dist(sub.x, sub.y, carrier.p.x, carrier.p.y) <= FOE.torpedoSub.carrierReach) {
     used.push(CARRIER_TARGET);
-    launchTorpedo(g, sub, carrier.p, CARRIER_TARGET, torpedoSpeed(g, fast), fast, FOE.torpedoSub.run, carrier.via);
+    launchTorpedo(g, sub, carrier.p, CARRIER_TARGET, torpedoSpeed(g, fast, sub), fast, FOE.torpedoSub.run, carrier.via);
     return;
   }
   const pick = pool.reduce((m, o) => (times(o.id) < times(m.id) || (times(o.id) === times(m.id) && dist(o.at.x, o.at.y, sub.x, sub.y) < dist(m.at.x, m.at.y, sub.x, sub.y)) ? o : m));
   used.push(pick.id);
-  launchTorpedo(g, sub, pick.p, pick.id, torpedoSpeed(g, fast), fast, FOE.torpedoSub.run, pick.via);
+  launchTorpedo(g, sub, pick.p, pick.id, torpedoSpeed(g, fast, sub), fast, FOE.torpedoSub.run, pick.via);
 }
 
 /** A sub's spread, all at once (the Wolf Pack's, Test Lab round 6: "shoot
@@ -1830,7 +1840,7 @@ function fireSpread(g: Game, sub: Threat, n: number, fast: number, aimed: number
     // (A hair under `fan`: a heading fanned exactly `fan` off another can
     // come out a rounding error short of it.)
     const clear = (h: number) => used.every((u) => gap(u, h) >= fan - 1e-6);
-    const speed = torpedoSpeed(g, k === fast);
+    const speed = torpedoSpeed(g, k === fast, sub);
     const markOf = (o: Ship | 'carrier'): TorpedoMark | null => {
       if (o === 'carrier') return carrierMark(g, sub, true);
       const p = torpedoMeet(g, sub, o, speed);
@@ -2018,7 +2028,7 @@ export function updateFoeMarks(g: Game, dt: number): void {
       const S = FOE.torpedoSub;
       // One by one (round 8): up until `after` s past its last torpedo.
       const up = m.fireAt === undefined ? undefined : m.stagger !== undefined ? m.fireAt + ((m.spread ?? 1) - 1) * m.stagger + S.after : m.fireAt + S.up - S.fireAt;
-      th.foe = data(m.fireAt !== undefined ? { fireAt: m.fireAt, up, spread: m.spread, fast: m.fast, aimed: m.aimed, fan: m.fan, ...(m.stagger !== undefined ? { stagger: m.stagger, aimedAt: [] } : {}) } : {});
+      th.foe = data(m.fireAt !== undefined ? { fireAt: m.fireAt, up, spread: m.spread, fast: m.fast, aimed: m.aimed, fan: m.fan, ...(m.stagger !== undefined ? { stagger: m.stagger, aimedAt: [] } : {}), ...(m.boss ? { boss: m.boss } : {}), ...(m.boost ? { boost: m.boost } : {}) } : {});
       addFx(g, 'spray', m.x, m.y, { life: 0.7, r: 22 });
     } else if (m.kind === 'dive') {
       // The plane sets off from off the screen (Test Lab round 4: "it

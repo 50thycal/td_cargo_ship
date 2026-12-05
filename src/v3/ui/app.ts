@@ -2084,8 +2084,8 @@ export class App {
           // "have it say 'boss round', then 'live reset', then what it is,
           // like 'drone swarm', then 'round one', so each text is like a new
           // card pop up"): the event card itself plays a sequence through
-          // the calm (bossIntroCards): BOSS ROUND, Ship lives reset (the
-          // ships you have again; the player, 2026-12-04), the boss's name, Round 1 of 3;
+          // the calm (bossIntroCards): BOSS ROUND, All ship lives restored
+          // (the player, 2026-12-05: "lives fully restored"), the boss's name, Round 1 of 3;
           // rounds 2 and 3 one card, Round 2 of 3. The convoy restore is
           // round 7's (restoreConvoy, under ENDING.threeRuns): with it off,
           // the second card reads the losses left as they are.

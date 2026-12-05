@@ -359,8 +359,24 @@ export const EV = {
    *  and three). Round 7: every Torpedo Sub fires a spread now (three to
    *  five, fanned wider, FOE.torpedoSub); a Wolf Pack sub keeps its two or
    *  three, each at a ship of its own, its `fan` and its `aim`. A fast
-   *  torpedo is as fast as any sub's (FOE.torpedoSub.fastSpeed). */
-  'wolf-pack': { packs: [4, 3], gap: 11, stagger: 1.1, spread: [1, 2], fan: 0.42, fast: 2, fastSpeed: FOE.torpedoSub.fastSpeed, aim: 0.6 },
+   *  torpedo is as fast as any sub's (FOE.torpedoSub.fastSpeed).
+   *  Log v90 (the player, after winning the Behemoth Run's boss clean:
+   *  "the boss round was a little too easy ... maybe have one like larger
+   *  attack submarine that shoots a lot of them but maybe the torque could
+   *  be a little faster just for the boss round"): the event's subs are
+   *  boss subs (drawn with a red-banded hull, render only), their torpedoes
+   *  run at `boost` × a torpedo's speed (a fast one stays as fast as any
+   *  sub's), in a boss round (a map's ending runs, not a lone Test Lab
+   *  card) each pack sub fires `bossSpread` torpedoes, and `lead` lead subs
+   *  (round by round; a larger hull) surface `leadAt` s into the round,
+   *  `gap` s apart, each firing `leadSpread` torpedoes at once, `leadAimed`
+   *  of them each at a hull of its own, the rest fanned `leadFan` rad
+   *  apart, `leadFast` of them fast. Before: no lead sub, a spread of
+   *  `spread` in every round, every torpedo at 1 ×. Bot, 96 seeds, no
+   *  encounters (the campaign's boss): boss rounds 0.12 / 0.34 / 0.12 ->
+   *  0.40 / 1.03 / 1.01 ships with the plating Armory (won 88% -> 80%),
+   *  0.29 / 0.31 / 0.34 -> 0.87 / 1.76 / 1.39 with the usual (64% -> 48%). */
+  'wolf-pack': { packs: [4, 3], gap: 11, stagger: 1.1, spread: [1, 2], fan: 0.42, fast: 2, fastSpeed: FOE.torpedoSub.fastSpeed, aim: 0.6, bossSpread: [1, 3], boost: 1.5, lead: [1, 2, 2], leadAt: 5, leadSpread: 5, leadAimed: 4, leadFan: 0.3, leadFast: 1 },
   /** `drones` armored drones in a block `cols` wide, `dx` by `dy` px apart;
    *  the block banks together at each of `banks` (share of the way in).
    *  Round 6 ("they all come from the same launcher"): each row of the block
@@ -548,9 +564,11 @@ export interface IntroCard {
 
 /** The boss intro (log v30, replacing v29's single banner): cards popping
  *  up one after another through the calm before a boss round. Round 1:
- *  "BOSS ROUND", then "Ship lives reset" and the ships you have again
- *  (the player, 2026-12-04; `left`; `restored` false: no restore, only the
- *  ships left, which carry over), then
+ *  "BOSS ROUND", then "All ship lives restored" (the player, 2026-12-05:
+ *  "it still says back to six ships. It should just say like lives fully
+ *  restored"; 2026-12-04 to 12-05 it read "Ship lives reset" over "Back to
+ *  N ships"; `restored` false: no restore, only the ships left, `left`,
+ *  which carry over), then
  *  the boss's name, then "Boss 1/3". Rounds 2 and 3: "Boss 2/3" (round 12:
  *  was "Round 1 of 3"). */
 export function bossIntroCards(id: EventId, run: number, runs: number, left: number, restored: boolean, name: string = EVENTS[id].name): IntroCard[] {
@@ -560,7 +578,7 @@ export function bossIntroCards(id: EventId, run: number, runs: number, left: num
   if (run !== 1) return [{ ...round, at: 0, until: d * 1.5 }];
   const cards: Omit<IntroCard, 'at' | 'until'>[] = [
     { key: 'boss', title: 'Boss round' },
-    restored ? { key: 'restore', title: 'Ship lives reset', sub: `Back to ${ships}` } : { key: 'restore', title: `${ships} left`, sub: 'lives carry over' },
+    restored ? { key: 'restore', title: 'All ship lives restored', sub: 'Lives fully restored' } : { key: 'restore', title: `${ships} left`, sub: 'lives carry over' },
     { key: 'name', eyebrow: 'The boss', title: name },
     { ...round, sub: `Survive the next ${runs} rounds` },
   ];
