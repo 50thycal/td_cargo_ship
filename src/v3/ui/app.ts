@@ -36,6 +36,8 @@ import { ARMORY, ARMORY_MAX, ownedFindText, ARMORY_ORDER, BAY_ORDER, BAYS, CARD_
 import { REBASE_NOTICE } from '../platform/economy';
 import { equipArmory, isUnlocked, levelUp, loadProgress, recordResult, runLoadout, saveProgress, unlockNext, type Progress } from '../platform/save';
 import { campaignToolsOn, setCampaignTools } from '../platform/campaignTools';
+import { recommendOn, setRecommend } from '../platform/recommend';
+import { nextMapToPlay, recommendTip, recommendedFor } from '../data/armoryHints';
 import {
   applyFreePlay,
   commandAdvised,
@@ -407,6 +409,10 @@ export class App {
   /** The Armory card picked to show its level-up (null: the bay's equipped
    *  card, or its first one held). */
   private armoryPick: ArmoryId | null = null;
+  /** The map the Armory's Recommended switch reads for: the one about to be
+   *  played (from the briefing) or just played (from the result screen);
+   *  null from the menu (the next map to play). */
+  private armoryMap: MapId | null = null;
   /** Runs whose Scrap is banked already (a cleared map played on into
    *  endless is recorded again when it ends; its waves pay once). */
   private banked = new WeakSet<Game>();
@@ -3017,9 +3023,17 @@ export class App {
    *  button, greyed with what is missing) and equips it, ONE card a bay.
    *  Menus round: each fact once (the bay is the tab, not a label on every
    *  card; a card not found is greyed with a lock, not told three times). */
-  private showArmory(back: () => void = () => this.showMenu(), reopen = false): void {
+  private showArmory(back: () => void = () => this.showMenu(), reopen = false, map: MapId | null = null): void {
     const p = this.progress;
-    if (!reopen) this.journal({ kind: 'armory_opened', scrap: p.scrap, cards: p.cards, held: heldLevels(p.armory) });
+    if (!reopen) {
+      this.armoryMap = map;
+      this.journal({ kind: 'armory_opened', scrap: p.scrap, cards: p.cards, held: heldLevels(p.armory) });
+    }
+    // The Recommended switch (data/armoryHints.ts): the top one or two cards
+    // of each bay for the map about to be played, measured by the bot.
+    const recOn = recommendOn();
+    const recMap = this.armoryMap ?? nextMapToPlay(p);
+    const rec = recOn ? recommendedFor(recMap) : null;
     const bay = this.armoryBay;
     const again = () => this.showArmory(back, true);
     const tabs = el('div', 'v3-bay-tabs');
@@ -3067,6 +3081,11 @@ export class App {
         }, false);
         card.classList.toggle('chosen', on);
         card.classList.toggle('picked', id === pick);
+        const rank = rec ? rec.bays[bay].findIndex((c) => c.id === id) : -1;
+        if (rank >= 0) {
+          card.dataset.rec = String(rank + 1);
+          card.append(el('span', 'v3-rec-chip', `★ Top ${rank + 1}`));
+        }
         card.classList.toggle('locked', !lv);
         card.disabled = !lv;
         card.setAttribute('aria-pressed', String(id === pick));
@@ -3082,7 +3101,41 @@ export class App {
     count.dataset.finds = String(p.cards);
     count.innerHTML = `<b>${p.scrap.toLocaleString()}</b> scrap<i>·</i><b class="v3-cards-n">${kinds}</b> of ${ARMORY_ORDER.length} cards found${p.cards > kinds ? `<i>·</i><b class="v3-finds-n">${p.cards}</b> finds in all` : ''}`;
     const bar = pick ? this.armoryBar(pick, again) : el('p', 'v3-hint', `Clear ${CARD_DROPS.minWaves} waves in a run to find a card (a first clear finds two). A card found again pays ${SCRAP.duplicate} scrap; spend scrap here to level the cards you hold.`);
-    this.showOverlay('v3-armory', [this.screenHead('Armory', back, count), tabs, row, bar]);
+    const recSw = button('', `v3-rec-switch${recOn ? ' on' : ''}`, () => {
+      setRecommend(!recOn);
+      again();
+    });
+    recSw.setAttribute('role', 'switch');
+    recSw.setAttribute('aria-checked', String(recOn));
+    recSw.dataset.recSwitch = '1';
+    recSw.title = 'Show the cards that help most on the next map';
+    recSw.append(el('span', 'v3-rec-label', 'Recommended'), el('i', 'v3-rec-knob'));
+    const headEnd = el('div', 'v3-armory-head-end');
+    headEnd.append(recSw, count);
+    // When on: one line under the tabs, every bay's top one or two for the
+    // map (a card held is marked), and a star on the cards in the row.
+    const strip = rec ? el('div', 'v3-rec-strip') : null;
+    if (rec && strip) {
+      strip.dataset.recMap = recMap;
+      strip.dataset.recSource = rec.source;
+      strip.append(el('span', 'v3-rec-for', `For ${MAPS[recMap].name}`));
+      for (const b of BAY_ORDER) {
+        const top = rec.bays[b];
+        if (!top.length) continue;
+        const item = el('span', 'v3-rec-bay');
+        item.dataset.recBay = b;
+        item.style.setProperty('--card-color', BAYS[b].color);
+        item.append(el('b', '', BAYS[b].name));
+        top.forEach((c, k) => {
+          const held = armoryLevel(p.armory, c.id) > 0;
+          const name = el('span', `v3-rec-card${held ? ' held' : ''}`, `${k ? '· ' : ''}${ARMORY[c.id].name}${held ? ' ✓' : ''}`);
+          name.dataset.recCard = c.id;
+          item.append(name);
+        });
+        strip.append(item);
+      }
+    }
+    this.showOverlay('v3-armory', [this.screenHead('Armory', back, headEnd), tabs, ...(strip ? [strip] : []), row, bar]);
     // The row keeps its place across a redraw (a tap, a level); the card
     // picked scrolls into view if it is not all there.
     row.scrollLeft = keepScroll;
@@ -3870,7 +3923,7 @@ export class App {
     const kitHead = el('div', 'v3-kit-head');
     kitHead.append(el('span', 'v3-eyebrow', 'Loadout'));
     if (bays.length) {
-      const toArmory = button('', 'v3-text-btn', () => this.showArmory(() => { this.fromArmory = true; this.prepare(id, brief); }));
+      const toArmory = button('', 'v3-text-btn', () => this.showArmory(() => { this.fromArmory = true; this.prepare(id, brief); }, false, id));
       toArmory.innerHTML = `<span>Armory</span>${chromeSvg('arrow', 14)}`;
       kitHead.append(toArmory);
     }
@@ -5207,7 +5260,7 @@ export class App {
       if (this.dev && rec) buttons.push(button(`Retry wave ${g.wave}`, 'v2-btn primary v2-dev-retry', () => this.retryWave(rec)));
       buttons.push(button(this.bot ? 'Watch a new run' : 'Try again', `v2-btn${this.dev ? '' : ' primary'}`, () => this.prepare(g.map.id, false)));
     }
-    if (res) buttons.push(button('⚓ Armory', `v2-btn${res.cards.some((c) => !c.dup) || this.canLevel() ? ' v3-can-buy' : ''}`, () => this.showArmory()));
+    if (res) buttons.push(button('⚓ Armory', `v2-btn${res.cards.some((c) => !c.dup) || this.canLevel() ? ' v3-can-buy' : ''}`, () => this.showArmory(undefined, false, g.map.id)));
     if (this.notesOn && log) {
       const rated = !!log.rating;
       buttons.push(button(rated ? '📝 Review ✓' : '📝 Review', `v2-btn v3-review-btn${rated ? '' : ' fresh'}`, () => this.showReview()));
@@ -5247,7 +5300,11 @@ export class App {
     // played some of (a run the bot played alone needs no comparing).
     const ghost = !view.ghosted && this.dev && !free && log && !g.endless && !(log.dev?.watch && !log.commands.some((c) => c[1] === 'c'));
     const ghostLine = el('div', 'v2-ghost');
-    this.showOverlay('v2-result', [el('h2', '', title), el('p', 'v2-sub', sub), stats, ...(evLine ? [evLine] : []), ...(won_ ? [won_] : []), ...(ghost ? [ghostLine] : []), row, ...(STORE ? [] : [el('p', 'v2-log-status', 'Saving playtest log…')])]);
+    // A lost campaign run with the Armory's Recommended switch on: what the
+    // Armory recommends for this map, a card a bay.
+    const tip = res && !won && !g.endless && recommendOn() ? el('p', 'v3-rec-tip', recommendTip(g.map.id, this.progress.armory)) : null;
+    if (tip) tip.dataset.recTip = g.map.id;
+    this.showOverlay('v2-result', [el('h2', '', title), el('p', 'v2-sub', sub), stats, ...(evLine ? [evLine] : []), ...(won_ ? [won_] : []), ...(tip ? [tip] : []), ...(ghost ? [ghostLine] : []), row, ...(STORE ? [] : [el('p', 'v2-log-status', 'Saving playtest log…')])]);
     if (ghost && log) {
       view.ghosted = true;
       this.startGhost(g, log, ghostLine);

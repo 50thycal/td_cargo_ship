@@ -77,6 +77,8 @@ export interface Row {
   second: number;
   third: number;
   allHeld: number;
+  /** Share of careers with a card at level 5. */
+  maxed: number;
 }
 
 /** Mean over `n` careers, at each map. */
@@ -92,5 +94,6 @@ export function project(n = 2000, runsPerMap = 1): Row[] {
     second: mean((s) => s.levels[1] ?? 0, m),
     third: mean((s) => s.levels[2] ?? 0, m),
     allHeld: all.filter((a) => a[m].cardsHeld >= ARMORY_ORDER.length).length / n,
+    maxed: all.filter((a) => (a[m].levels[0] ?? 0) >= 5).length / n,
   }));
 }

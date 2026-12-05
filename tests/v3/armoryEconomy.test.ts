@@ -8,8 +8,10 @@ describe('Armory economy: the projection', () => {
   const rows = project(300, 1);
   const at = (maps: number) => rows[maps - 1];
 
-  it('a first clear pays 950 + 100 a repeat card, and finds two cards; a level costs x4', () => {
-    expect(SCRAP.wave * 10 + SCRAP.boss * 3 + SCRAP.clear + SCRAP.firstClear).toBe(950);
+  it('a first clear pays 1095 + 115 a repeat card (the Dec 5 lift, +15%), and finds two cards; a level costs x4', () => {
+    expect(SCRAP.wave * 10 + SCRAP.boss * 3 + SCRAP.clear + SCRAP.firstClear).toBe(1095);
+    expect(SCRAP.wave * 10 + SCRAP.boss * 3 + SCRAP.clear).toBe(805); // a repeat clear (was 700)
+    expect(SCRAP.duplicate).toBe(115);
     expect(cardsFor({ wavesCleared: 13, cleared: true }, true)).toBe(2);
     expect(LEVEL_COST.slice(1).reduce((a, b) => a + b, 0)).toBe(7000);
   });

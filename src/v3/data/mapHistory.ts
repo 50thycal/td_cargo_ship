@@ -386,8 +386,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   battery: {
-    look: 'A sub may now send a torpedo at the carrier. The Blackout boss is always dark now (no star shell at 6 s). Can you still read the jets and the shore guns in the dark on your phone? Trucks keep off each other now: do any still pile up?',
+    look: 'The two shore guns are redrawn: a concrete emplacement ringed with sandbags, a shield plate, a breech, a banded barrel with a muzzle brake, and a flash and kick when they fire. Do they read as coastal guns now, and can you still tell when one is knocked out? A sub may now send a torpedo at the carrier; the Blackout boss is always dark.',
     history: [
+      {
+        date: '2026-12-05',
+        log: 91,
+        title: 'Shore guns redrawn',
+        what: 'The two allied guns were a circle and a line. Now each is a coastal gun on an eight-sided concrete pad with a sandbag lip and holding-down bolts; on its turning ring a curved shield plate, a breech block, and a long barrel with two bands and a muzzle brake. When it fires the barrel kicks back and the brake throws a flash and a puff of smoke. Knocked out, it goes dark with a short, drooping barrel under the smoke. Drawing only: the guns fire, reach and go down exactly as before.',
+        why: 'Your note on wave 3: "make the guns a little more detailed, more interesting; they\'re too simple right now; fit the theme a little better."',
+      },
       TORPEDO_CARRIER,
       NO_OVERLAP,
       {

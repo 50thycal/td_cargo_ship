@@ -45,6 +45,8 @@ export const KEYS = [
   'straitwatch.v3.journal',
   // The save as it was before the one-time Armory rebase (platform/economy.ts).
   'straitwatch.v3.progress.pre-economy2',
+  // The Armory's Recommended switch (platform/recommend.ts).
+  'straitwatch.v3.recommend',
 ] as const;
 
 /** Set once the localStorage → Preferences copy has run. */

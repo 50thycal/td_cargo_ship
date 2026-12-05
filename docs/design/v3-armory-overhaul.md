@@ -615,3 +615,65 @@ Bot, 48 seeds from 900, `--armory=none --levels=repair:4,stockpile:5` plus the g
 (Quick standard error on a win rate at 48 seeds is about 7 points.) Level 1 is a wash: its second damage point is paid for by the slow shell (Marrow and The Strait a little worse, the rest a little better), the slowdown is a real cost at the bottom. From level 2 (3 damage kills the 3-hp jets and bombers in one shot) it is a clear step up on every map, and levels 4 and 5 climb on Gauntlet and Harbor. Nothing in chapter 1 goes trivial: the best is Gauntlet 73% and Harbor 67%, Marrow was at 96% without it. Heavy against the Motor: the slow hard hitter wins from level 2 on Gauntlet and Harbor, where there is more to hit twice; on Kesh the fast Motor (and Quick Reload) is as good or better. The usual Armory has no Heavy Shells, so its numbers are unchanged.
 
 Not equipped together in play (one card a bay), but the bot can stack Heavy 3 and Motor 3: The Strait 56%, Kesh 25%, Marrow 98%, Gauntlet 81%, Harbor 69% (ships lost 2.0 / 1.75 / 1.15 / 3.3 / 3.3).
+
+## 2026-12-05: Scrap +15%, and the Recommended switch
+
+The player (menu, Dec 5): "I think we can raise the base of scrap earnings globally by 15% that way it's not such a grind to unlock; the original goal for total game time is 5 to 6 hours, so keep that in mind too." Then, on the hub's Armory-costs question: "max card ... around map five or six, so just turn it down just a little bit more." No sim change: `LOG_VERSION` is unchanged, replays are as before, a save keeps its cards, levels and Scrap.
+
+**Scrap x1.15** (`SCRAP` in `src/v3/data/armory.ts`), every source rounded to a step of 5; level costs unchanged (600 / 1200 / 2000 / 3200):
+
+| Source | Was | Now |
+| --- | --- | --- |
+| A cleared wave (1-10) | 40 | 45 |
+| A boss round (11-13) | 50 | 60 |
+| Clearing the map | 150 | 175 |
+| A first clear, on top | 250 | 290 |
+| A repeat card | 100 | 115 |
+| A first clear in all | 950 | 1095 (+15.3%) |
+| A repeat clear in all | 700 | 805 (+15.0%) |
+
+Salvage Crews is a share of the run's own Scrap, so it rises with it. The one-time rebase of old saves (`platform/economy.ts`) still counts a repeat card at 100 (`REBASE_DUPLICATE`): an old save rebases exactly as before.
+
+Why 1.15 and not more: it is the smallest clean step that puts the first level 5 on map 5-6, as the player asked. Projection (`npm run v3:armory-economy`, 2000 careers, a player who clears each map once and puts all Scrap into one card at a time):
+
+| After | Scrap earned (was) | Cards held | Top three levels | A card at 5 |
+| --- | --- | --- | --- | --- |
+| Chapter 1 (5 maps) | 6170 (5354) | 4.0 | 4 / 1.0 / 0.8 | 0% |
+| Map 6 | 7417 (6436) | 4.6 | 5 / 1.2 / 0.9 | 99% |
+| Chapter 2 (10 maps) | 12409 (10769) | 7.3 | 5 / 4.0 / 1.0 | 100% |
+| Chapter 3 (15 maps) | 18535 (16137) | 11.7 | 5 / 5 / 4.0 | 100% |
+| Chapter 4 (20 maps) | 24884 (21595) | 14.1 | 5 / 5 / 5 | 100% |
+
+The first card reaches level 5 on **map 6** (it was map 7); with one lost run (6 waves) before each win, on **map 5** (7904 Scrap after chapter 1, 15874 after chapter 2). The second card is at level 4 by the end of chapter 2 (was 3.5).
+
+Play time (rough): the logs' runs last about 8-9 minutes, plus about a minute of menus and Armory a run; a player takes about 1.5-2 runs a map. Twenty maps: 30-40 runs, **4.5-6.7 hours** (4.5-5.0 at 1.5 runs a map, 6.0-6.7 at 2). The 5-6 hour target sits inside that; more Scrap cuts the grind for levels without cutting the maps themselves, so the total play time is set by the maps' difficulty, not the Armory.
+
+
+**The Recommended switch** (the player: "if a player loses a round, have a toggle option in the Armory that can be turned on, that lets players see the recommended loadout for each category in the Armory: top one or two choices for the current map, to help them beat it"). In the Armory's head, a **Recommended** switch, off by default and kept on the device (`straitwatch.v3.recommend`, `platform/recommend.ts`). On, a line under the bay tabs names each bay's top two cards for the map (a card held is ticked), and the cards in the row wear a "★ Top 1" / "★ Top 2" chip. The map is the one about to be played (the Armory opened from the briefing), the one just played (from the result screen), or else the next map to play (from the menu: the first map open and not cleared). With the switch on, a lost campaign run's result screen adds a line, e.g. "Tip: the Armory recommends Wide Warhead (Gun), Armor Plating (Hull), Stockpile (Supply) for this map." (of the top two, the card held is named first). Nothing in a run reads it.
+
+The table is measured, not guessed (`tools/v3/loadout/sweep.ts`; it writes `src/v3/data/recommendedLoadout.ts` and `tools/v3/loadout/results/sweep.json`): the "you" bot plays each map as the campaign does (`playReportRun` with `campaign`), the normal loss limit, seeds from 900, with no Armory (the baseline) and with each card alone at level 3; a card is ranked only against its own bay, by won %, then waves reached, then ships lost. Salvage Crews is left out (it does nothing in a run). Chapters 1-2 on 20 seeds, chapters 3-4 on 12 (the machine was shared; `npx vite-node tools/v3/loadout/sweep.ts -- --maps=... --seeds=N` sweeps more, map by map, and keeps the other maps' rows). A map with no row would fall back to its chapter's best (`recommendedFor`); every map has its own row now. `npx vite-node tools/v3/loadout/table.ts` prints this (won % with that card alone, level 3):
+
+| Map | Ch | Seeds | No Armory | Gun | Hull | Supply |
+| --- | --- | --- | --- | --- | --- | --- |
+| The Strait | 1 | 20 | 0% | Wide Warhead 25%, Heavy Shells 5% | Armor Plating 10%, Damage Control 10% | Stockpile 10%, Long Loads 5% |
+| The Kesh Hook | 1 | 20 | 0% | Wide Warhead 5%, Quick Reload 5% | Damage Control 10%, Deck Guns 5% | Long Loads 5%, Stockpile 0% |
+| Lee of Marrow | 1 | 20 | 5% | Wide Warhead 40%, Fast Motors 30% | Damage Control 50%, Armor Plating 45% | Deep Magazine 25%, Supply Lines 15% |
+| The Gauntlet | 1 | 20 | 0% | Heavy Shells 10%, Proximity Fuse 5% | Deck Guns 10%, Damage Control 10% | Deep Magazine 10%, Long Loads 0% |
+| Harbor Mouth | 1 | 20 | 0% | Armor Piercing 5%, Heavy Shells 0% | Deck Guns 0%, Armor Plating 0% | Supply Lines 5%, Long Loads 0% |
+| The Island | 2 | 20 | 5% | Heavy Shells 40%, Armor Piercing 10% | Damage Control 75%, Deck Guns 35% | Stockpile 25%, Quartermaster 20% |
+| The Behemoth Run | 2 | 20 | 10% | Heavy Shells 20%, Proximity Fuse 15% | Damage Control 40%, Deck Guns 30% | Long Loads 35%, Stockpile 15% |
+| The Needle of Bosk | 2 | 20 | 0% | Heavy Shells 10%, Quick Reload 0% | Damage Control 20%, Deck Guns 0% | Stockpile 5%, Long Loads 0% |
+| The Archipelago | 2 | 20 | 0% | Heavy Shells 10%, Armor Piercing 5% | Damage Control 30%, Armor Plating 10% | Long Loads 20%, Deep Magazine 5% |
+| Saltgate Canal | 2 | 20 | 0% | Fast Motors 0%, Armor Piercing 0% | Damage Control 35%, Lifeboats 0% | Long Loads 0%, Stockpile 0% |
+| Battery Point | 3 | 12 | 0% | Heavy Shells 0%, Fast Motors 0% | Armor Plating 8%, Damage Control 8% | Deep Magazine 8%, Stockpile 0% |
+| Sowers' Reach | 3 | 12 | 0% | Wide Warhead 8%, Heavy Shells 8% | Damage Control 25%, Armor Plating 8% | Stockpile 8%, Long Loads 8% |
+| The Rig Field | 3 | 12 | 8% | Heavy Shells 17%, Proximity Fuse 8% | Damage Control 25%, Armor Plating 17% | Quartermaster 0%, Long Loads 0% |
+| The Black Strait | 3 | 12 | 8% | Heavy Shells 25%, Quick Reload 8% | Damage Control 33%, Deck Guns 17% | Long Loads 17%, Stockpile 8% |
+| Dreadnought Pass | 3 | 12 | 0% | Heavy Shells 25%, Proximity Fuse 0% | Damage Control 17%, Deck Guns 8% | Stockpile 8%, Long Loads 0% |
+| Smugglers' Coves | 4 | 12 | 0% | Quick Reload 8%, Heavy Shells 0% | Damage Control 33%, Armor Plating 0% | Stockpile 8%, Long Loads 8% |
+| The Sharra Delta | 4 | 12 | 0% | Heavy Shells 0%, Quick Reload 0% | Damage Control 42%, Lifeboats 0% | Deep Magazine 0%, Stockpile 0% |
+| Dunmar Crossing | 4 | 12 | 0% | Heavy Shells 8%, Armor Piercing 0% | Deck Guns 42%, Damage Control 33% | Supply Lines 17%, Long Loads 8% |
+| Tidewater Flats | 4 | 12 | 0% | Proximity Fuse 0%, Heavy Shells 0% | Damage Control 0%, Deck Guns 0% | Deep Magazine 0%, Long Loads 0% |
+| Citadel of Vey | 4 | 12 | 0% | Heavy Shells 0%, Quick Reload 0% | Damage Control 17%, Armor Plating 0% | Long Loads 8%, Deep Magazine 0% |
+
+Read with care: with no Armory the bot wins almost nothing (0-10%), so a single level-3 card moves the won % by a few runs out of 20 (or 12), with about 10 points of noise either way; where every card in a bay is at 0% the order is by waves reached. What stands out across the maps: **Damage Control** leads the Hull bay on 15 of 20 maps (Armor Plating on The Strait and Battery Point, Deck Guns on the Gauntlet, Harbor Mouth and the Crossing); **Heavy Shells** leads the Gun bay on 11 maps, most from chapter 2 on (Wide Warhead leads three of chapter 1's five); the Supply bay is close everywhere (Long Loads, Stockpile and Deep Magazine trade the lead).

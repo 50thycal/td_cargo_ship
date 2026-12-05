@@ -574,17 +574,23 @@ export function findCards(levels: ArmoryLevels, n: number, pick: (k: number) => 
 // Scrap (the overhaul's currency). Earned in every run, won or lost; spent in
 // the Armory on the next level of a card you hold.
 
+// The scrap lift (2026-12-05; the player: "raise the base of scrap earnings
+// globally by 15% ... so it's not such a grind to unlock", with the whole
+// game at 5 to 6 hours): every source x1.15, rounded to a step of 5. Was 40 /
+// 50 / 150 / 250 / 100 (a first clear 950, a repeat clear 700); now a first
+// clear pays 1095 (+15.3%) and a repeat clear 805 (+15.0%). Salvage Crews is
+// a share of these, so it rises with them. Level costs are unchanged.
 export const SCRAP = {
   /** A wave cleared, waves 1 to RULES.wavesToClear (10). */
-  wave: 40,
+  wave: 45,
   /** A boss round survived (the map's ending, waves 11-13). */
-  boss: 50,
+  boss: 60,
   /** Clearing the map. */
-  clear: 150,
+  clear: 175,
   /** The first clear of a map, on top. */
-  firstClear: 250,
+  firstClear: 290,
   /** A card found that you already hold. */
-  duplicate: 100,
+  duplicate: 115,
 } as const;
 
 /** What the end-of-run screen says of a card found that is already held
