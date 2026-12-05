@@ -85,26 +85,45 @@ const openThreats = (page) =>
   });
 
 let lastTap = 0;
+let tapSeq = 0;
 /**
- * Tap the nearest open threat with the normal gun: only with rounds in the rack, at most one tap
- * every `gap` ms, and not while several interceptors are already in the air. (A bot that taps
- * constantly just drains the rack into the reload, which looks like spam.)
+ * Play the normal gun like a person who means it. Every poll it ranks the open threats by how soon they
+ * would hit something (distance to the nearest ship or the carrier over the threat's own speed), and taps the
+ * most urgent one a little ahead of where it is (so the tap lands on a moving missile, not behind it).
+ * Rhythm is steady: about 0.4 s between taps with a small fixed wobble (never random per frame), a quick
+ * double tap only when two threats are both close, and nothing while the rack is empty (the reload is
+ * left to run). It never taps empty water, so no rack is wasted.
  */
 async function defend(page, max = 1, gap = 420) {
-  if (nowMs() - lastTap < gap) return;
+  const wobble = [0, 40, -25, 55, -15, 30][tapSeq % 6];
+  if (nowMs() - lastTap < Math.min(gap, 300) * 0.75 + wobble) return; // the quickest a thumb repeats
   const pts = await g(page, () => {
     const gm = window.__v3.game();
-    if (!gm || gm.phase !== 'wave' || gm.ammo < 1 || gm.interceptors.length >= 3) return [];
+    if (!gm || gm.phase !== 'wave' || gm.ammo < 1 || gm.interceptors.length >= 5) return [];
+    const marks = [...gm.ships.filter((s) => s.hp > 0), gm.map.carrier];
+    const eta = (t) => {
+      const sp = Math.hypot(t.vx || 0, t.vy || 0) || 1;
+      return Math.min(...marks.map((m) => Math.hypot(m.x - t.x, m.y - t.y))) / sp;
+    };
     return gm.threats
       .filter((t) => !t.dead && !gm.interceptors.some((i) => i.target === t.id))
-      .sort((a, b) => b.y - a.y)
-      .map((t) => window.__v3.toClient(t.x, t.y))
-      .filter((p) => p.x > 5 && p.x < innerWidth - 90 && p.y > 140 && p.y < innerHeight - 5);
+      .map((t) => ({ t, eta: eta(t) }))
+      .sort((a, b) => a.eta - b.eta)
+      .map(({ t, eta }) => ({ ...window.__v3.toClient(t.x + (t.vx || 0) * 0.07, t.y + (t.vy || 0) * 0.07), eta }))
+      .filter((p) => p.x > 5 && p.x < innerWidth - 90 && p.y > 90 && p.y < innerHeight - 5);
   });
-  for (const p of pts.slice(0, max)) {
+  if (!pts.length) return;
+  // Relaxed when nothing is close; quick and sure when a missile is about to hit something.
+  const pace = pts[0].eta < 3 ? 0 : pts[0].eta < 5 ? 130 : 260;
+  if (nowMs() - lastTap < Math.min(gap, 300) * 0.75 + wobble + pace) return;
+  // A double tap only when a second threat is about as urgent as the first.
+  const n = pts.length > 1 && pts[1].eta < pts[0].eta * 1.35 && max > 1 ? 2 : 1;
+  for (const p of pts.slice(0, n)) {
     await page.mouse.click(p.x, p.y);
-    lastTap = nowMs();
+    await sleep(90);
   }
+  lastTap = nowMs();
+  tapSeq++;
 }
 
 /** A weapon pickup lying on the water, if any (client coords). */
@@ -122,12 +141,20 @@ const fieldThreats = (page) =>
     return gm?.phase === 'wave' ? gm.threats.filter((t) => !t.dead && window.__v3.toClient(t.x, t.y).y > 150).length : 0;
   });
 
-/** Tap any non-weapon pickup (ammo, repair) like a player would. */
-async function grabSupplies(page) {
-  const pts = await g(page, () => {
+/** Tap any non-weapon pickup (ammo, repair) like a player would, after it has sat there about 1.5 s so a viewer can see it. */
+async function grabSupplies(page, dwell = 1.5) {
+  const pts = await g(page, (dwell) => {
     const gm = window.__v3.game();
-    return gm?.phase === 'wave' ? gm.pickups.filter((q) => q.kind !== 'weapon' && !q.chute).map((q) => window.__v3.toClient(q.x, q.y)) : [];
-  });
+    if (gm?.phase !== 'wave') return [];
+    const seen = (window.__seen ??= new WeakMap());
+    return gm.pickups
+      .filter((q) => q.kind !== 'weapon' && !q.chute)
+      .filter((q) => {
+        if (!seen.has(q)) seen.set(q, gm.t);
+        return gm.t - seen.get(q) >= dwell;
+      })
+      .map((q) => window.__v3.toClient(q.x, q.y));
+  }, dwell);
   for (const p of pts) await page.mouse.click(p.x, p.y);
 }
 
@@ -140,6 +167,26 @@ const state = (page) =>
 
 /** Counts real threats taken down (gone from play) so a clip can prove its shots hit. */
 async function installCounter(page) {
+  // A ripple wherever the screen is touched, so a viewer sees the player's taps (the carrier fires on every tap).
+  await page.addInitScript(() => {
+    let styled = false;
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (!styled) {
+          styled = true; // (the page does not exist yet when this script starts, so the style is added on the first tap)
+          const css = document.createElement('style');
+          css.textContent = '@keyframes vctap{0%{transform:translate(-50%,-50%) scale(.35);opacity:.95}100%{transform:translate(-50%,-50%) scale(1.5);opacity:0}}';
+          document.documentElement.append(css);
+        }
+        const d = document.createElement('div');
+        d.style.cssText = `position:fixed;left:${e.clientX}px;top:${e.clientY}px;width:72px;height:72px;border:5px solid #fff;border-radius:50%;box-shadow:0 0 14px #8fe3ff;pointer-events:none;z-index:99998;animation:vctap .5s ease-out forwards`;
+        document.documentElement.append(d);
+        setTimeout(() => d.remove(), 700);
+      },
+      true,
+    );
+  });
   await page.addInitScript((evenClock) => {
     // An even 60 Hz clock for the game. Its loop adds the time since the last frame to an accumulator and takes a fixed
     // 1/60 s step each time it passes one; on a real phone display that is one step per frame, but headless Chromium's
@@ -255,15 +302,28 @@ async function fireAt(page, weapon, minHits = 1) {
     const c = gm.map.carrier;
     let best = null;
     if (weapon === 'railgun' || weapon === 'lance') {
-      for (let a = -Math.PI * 0.98; a <= -Math.PI * 0.02; a += Math.PI / 180) {
+      // A gesture weapon fires when the finger lifts: aim where each threat will be then, and favour the ones
+      // about to hit something (a line through the urgent missile beats a longer line through harmless ones).
+      const marks = [...gm.ships.filter((s) => s.hp > 0), c];
+      const lead = weapon === 'lance' ? 0.85 : 0.1;
+      const pts = th.map((t) => {
+        const sp = Math.hypot(t.vx || 0, t.vy || 0) || 1;
+        const eta = Math.min(...marks.map((m) => Math.hypot(m.x - t.x, m.y - t.y))) / sp;
+        return { x: t.x + (t.vx || 0) * lead, y: t.y + (t.vy || 0) * lead, w: 1 + 4 / (0.6 + eta) };
+      });
+      for (let a = -Math.PI * 0.98; a <= -Math.PI * 0.02; a += Math.PI / 240) {
         const ux = Math.cos(a), uy = Math.sin(a);
         let n = 0;
-        for (const t of th) {
+        let w = 0;
+        for (const t of pts) {
           const along = (t.x - c.x) * ux + (t.y - c.y) * uy;
           if (along < 0) continue;
-          if (Math.abs((t.x - c.x) * uy - (t.y - c.y) * ux) <= 30) n++;
+          if (Math.abs((t.x - c.x) * uy - (t.y - c.y) * ux) <= 34) {
+            n++;
+            w += t.w;
+          }
         }
-        if (!best || n > best.n) best = { n, x: c.x + ux * 300, y: c.y + uy * 300 };
+        if (!best || w > best.w) best = { n, w, x: c.x + ux * 300, y: c.y + uy * 300 };
       }
     } else {
       const R = weapon === 'well' ? 130 : weapon === 'thermo' ? 70 : 110;
@@ -302,6 +362,15 @@ const studioBegin = (page) =>
     gm.raids.length = 0;
     gm.raiderQueue.length = 0;
     gm.queue.push({ at: 1e9, kind: 'drone', base: 0 }); // placeholder: keeps the wave open
+    if (!window.__watch) {
+      window.__watch = true;
+      const tick = () => {
+        const q = window.__v3.game();
+        if (q && q.lost !== (window.__l ?? 0)) ((window.__ll ??= []).push([+q.t.toFixed(1), q.lost, q.wave, q.ammo, q.threats.filter((t) => !t.dead).length, Object.entries(q.sunkBy).filter(([, v]) => v).map(([k]) => k).join('+'), q.weapon?.id ?? '-']), (window.__l = q.lost));
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
   });
 /** Let the wave finish once everything on the water is gone. */
 const studioEnd = (page) => g(page, () => (window.__v3.game().queue.length = 0));
@@ -377,12 +446,33 @@ const showLabels = (page, specs) =>
     root.id = 'vc-labels';
     root.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:99999;font-family:Inter,system-ui,sans-serif';
     const css = document.createElement('style');
-    css.textContent = '@keyframes vcpulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.12);opacity:.75}}';
+    css.textContent = '@keyframes vcpulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.12);opacity:.75}}@keyframes vcslide{0%,100%{transform:translateX(0);opacity:.55}50%{transform:translateX(18px);opacity:1}}';
     root.append(css);
     const W = innerWidth;
     for (const sp of specs) {
       let p = null;
       let r = 44;
+      if (sp.what === 'arrows') {
+        // Arrows from the left edge of the screen, pointing right along each lane the cargo ships sail in on.
+        const lanes = [...new Set(gm.ships.filter((q) => !q.sunk).map((q) => Math.round(tc(q.x, q.y).y / 12) * 12))];
+        if (!lanes.length) continue;
+        for (const ly of lanes) {
+          const row = document.createElement('div');
+          row.style.cssText = `position:absolute;left:4px;top:${ly - 30}px;display:flex;gap:2px`;
+          for (let k = 0; k < 3; k++) {
+            row.insertAdjacentHTML('beforeend', `<svg width="52" height="60" viewBox="0 0 52 60" style="animation:vcslide .9s ease-in-out ${k * 0.15}s infinite"><polygon points="6,6 36,30 6,54 6,40 22,30 6,20" fill="#8fe3ff" stroke="#052030" stroke-width="2"/></svg>`);
+          }
+          root.append(row);
+        }
+        const lbl = document.createElement('div');
+        lbl.style.cssText = 'position:absolute;background:rgba(8,18,28,.94);border:2px solid #8fe3ff;border-radius:12px;padding:8px 16px;text-align:center;white-space:nowrap';
+        lbl.innerHTML = `<div style="font:800 30px/1.15 Inter,system-ui,sans-serif;color:#fff;letter-spacing:.02em">${sp.head}</div>${sp.sub ? `<div style="font:700 21px/1.2 Inter,system-ui,sans-serif;color:#8fe3ff;margin-top:2px">${sp.sub}</div>` : ''}`;
+        lbl.style.left = '20px';
+        root.append(lbl);
+        lbl.style.top = `${Math.max(150, Math.min(...lanes) - 30 - lbl.offsetHeight - 14)}px`;
+        root.append(lbl);
+        continue;
+      }
       if (sp.what === 'carrier') { p = tc(gm.map.carrier.x, gm.map.carrier.y); r = 78; }
       else if (sp.what === 'ship') { const sh = gm.ships.filter((q) => !q.sunk)[sp.idx ?? 0]; if (sh) { p = tc(sh.x, sh.y); r = 40; } }
       else if (sp.what === 'threat') { const th = gm.threats.find((q) => !q.dead && q.kind === sp.kind); if (th) { p = tc(th.x, th.y); r = 44; } }
@@ -416,17 +506,19 @@ async function explain(page, specs, ms) {
   await sleep(ms);
   await hideLabels(page);
   await freeze(page, false);
+  lastTap = -1e9;
+  await defend(page, 2, 0); // a player's thumb is already on the missile it was just shown
 }
 
 /** Wait (without shooting) until a live threat of this kind is out over the water, so a beat can point at it. */
-async function waitForThreat(page, kind, limitS = 5) {
+async function waitForThreat(page, kind, limitS = 5, minY = 190) {
   const t0 = nowMs();
   while ((nowMs() - t0) / 1000 < limitS) {
-    const ok = await g(page, (kind) => {
+    const ok = await g(page, ({ kind, minY }) => {
       const gm = window.__v3.game();
       const th = gm.threats.find((q) => !q.dead && q.kind === kind);
-      return !!th && window.__v3.toClient(th.x, th.y).y > 190;
-    }, kind);
+      return !!th && window.__v3.toClient(th.x, th.y).y > minY;
+    }, { kind, minY });
     if (ok) return true;
     await sleep(60);
   }
@@ -434,10 +526,10 @@ async function waitForThreat(page, kind, limitS = 5) {
 }
 
 /** Play with the normal gun for a number of seconds. Returns false if the wave ended meanwhile. */
-async function playFor(page, secs) {
+async function playFor(page, secs, gap = 420) {
   const end = nowMs() + secs * 1000;
   while (nowMs() < end) {
-    await defend(page, 1);
+    await defend(page, 1, gap);
     await grabSupplies(page);
     if ((await state(page))?.phase !== 'wave') return false;
     await sleep(140);
@@ -477,7 +569,7 @@ const CLIPS = {
     title: 'Defend the convoy (studio)',
     studio: true,
     vertical: true,
-    takes: 2,
+    takes: 3,
     viewport: { width: 1080, height: 608 },
     async play(page, t) {
       const EXPLAIN = process.env.VIDEO_EXPLAIN !== '0';
@@ -503,27 +595,31 @@ const CLIPS = {
 
       // 1. Title (paused): what you are looking at.
       cue('Straitwatch', "a convoy defence game I'm building", 4.4);
-      await beat([{ what: 'carrier', head: 'YOUR CARRIER', sub: 'it defends the convoy' }, { what: 'ship', idx: 0, head: 'CARGO SHIPS', sub: 'keep them alive' }], 4.2, 'Your carrier', 'it defends the cargo ships');
+      await beat([{ what: 'carrier', head: 'YOUR CARRIER', sub: 'it defends the convoy' }, { what: 'arrows', head: 'CARGO SHIPS', sub: 'they sail in from here: keep them alive' }], 4.4, 'Your carrier', 'it defends the cargo ships');
 
-      // 2. Wave 1.
-      await studioSpawn(page, 'drone', 2);
-      cue('Protect the ships', 'survive every wave', 3.6);
-      await playFor(page, 3.2);
+      // 2. Wave 1: the carrier is firing from the first seconds (a missile is already on its way as the title ends).
+      await studioSpawn(page, 'drone', 3);
       await studioSpawn(page, 'ballistic', 1);
-      await waitForThreat(page, 'ballistic', 5);
+      cue('Protect the ships', 'survive every wave', 3.6);
+      await waitForThreat(page, 'ballistic', 5, 150);
       await beat([{ what: 'threat', kind: 'ballistic', head: 'ENEMY MISSILE', sub: 'tap it to shoot it down' }], 2.4, 'Enemy missiles', 'tap them to shoot them down');
-      cue('Tap to shoot them down', 'before they hit', 3.4);
-      await playFor(page, 4.5);
+      cue('Tap: your carrier fires', 'shoot missiles down before they hit', 4.4);
+      await studioSpawn(page, 'drone', 4);
+      await playFor(page, 1.2, 300);
+      await studioSpawn(page, 'ballistic', 2);
+      await playFor(page, 4, 300);
       await studioSpawn(page, 'supersonic', 1);
       await studioDrop(page, 'ammo', 760, 330);
-      await waitForThreat(page, 'supersonic', 5);
+      await waitForThreat(page, 'supersonic', 5, 90);
+      lastTap = -1e9;
+      await defend(page, 1, 0); // it is too fast to wait for: the thumb is on it the moment it appears
       await beat([{ what: 'threat', kind: 'supersonic', head: 'SUPERSONIC MISSILE', sub: 'much faster' }], 1.6, 'Supersonic missiles', 'much faster');
-      await playFor(page, 3);
+      await playFor(page, 3, 300);
       await studioSpawn(page, 'drone', 3);
-      await playFor(page, 2.5);
+      await playFor(page, 2.5, 300);
       await studioSpawn(page, 'ballistic', 2);
       await studioDrop(page, 'repair', 900, 320);
-      await playFor(page, 3);
+      await playFor(page, 3, 300);
       await studioEnd(page);
       for (const w0 = nowMs(); (await state(page))?.phase === 'wave' && nowMs() - w0 < 30000; ) {
         await defend(page, 1);
@@ -566,13 +662,13 @@ const CLIPS = {
       let nextWave = nowMs();
       while (nowMs() < until) {
         if (nowMs() >= nextWave) {
-          await studioSpawn(page, 'drone', 4);
+          await studioSpawn(page, 'drone', 3);
           await studioSpawn(page, 'ballistic', 1);
-          nextWave = nowMs() + 3600;
+          nextWave = nowMs() + 4200;
         }
         const s = await state(page);
         if (s?.weapon) {
-          if (s.ammo > 0 && nowMs() - lastShot > 1100 && (await fireAt(page, s.weapon, nowMs() - lastShot > 2600 ? 1 : 2))) {
+          if (s.ammo > 0 && nowMs() - lastShot > 450 && (await fireAt(page, s.weapon, 1))) {
             lastShot = nowMs();
             shots++;
           }
@@ -582,11 +678,12 @@ const CLIPS = {
       }
 
       // 5. Close.
-      t.cues.push({ at: t.now() - 4.6, head: 'Still in development', sub: 'Free Play testing soon', dur: 4.8 });
+      t.cues.push({ at: t.now() - 4.6, head: 'Still in development', sub: 'Public testing coming soon', dur: 4.8 });
       t.stopAt = t.now() - 0.1;
       const k = (await kills(page)).kills - k0;
-      t.score = k + shots * 3;
-      t.note(`studio scene (${EXPLAIN ? 'explain beats' : 'captions only'}): ${k} enemies shot down; ${pickedName} fired ${shots} aimed shots; ammo/repair drops and the weapon pickup placed`);
+      const tp = await page.evaluate(() => ({ ...window.__v3.game().taps, lost: window.__v3.game().lost ?? null, log: window.__ll }));
+      t.score = k + shots * 3 - (tp.empty ?? 0) * 2 - (tp.lost ?? 0) * 25;
+      t.note(`studio scene (${EXPLAIN ? 'explain beats' : 'captions only'}): ${k} enemies shot down; ${pickedName} fired ${shots} aimed shots; taps ${JSON.stringify(tp)}; ammo/repair drops and the weapon pickup placed`);
     },
   },
 
