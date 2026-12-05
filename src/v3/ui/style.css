@@ -8787,3 +8787,130 @@ html:root[data-theme='dark'] {
   margin-left: 0.5em;
   color: var(--accent);
 }
+
+/* -- The Armory's Recommended switch (data/armoryHints.ts, 2026-12-05) -- */
+
+.v3-armory-head-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.v3-rec-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 3px 4px 3px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--steel-hi);
+  background: #0a1720;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.v3-rec-knob {
+  position: relative;
+  width: 30px;
+  height: 18px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.06);
+  border: 1px solid var(--steel-hi);
+}
+
+.v3-rec-knob::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #8aa1ad;
+  transition: transform 0.15s, background 0.15s;
+}
+
+.v3-rec-switch.on {
+  color: var(--gold);
+  border-color: var(--gold);
+  background: rgb(251 191 36 / 0.1);
+}
+
+.v3-rec-switch.on .v3-rec-knob::after {
+  transform: translateX(12px);
+  background: var(--gold);
+}
+
+.v3-rec-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  margin: -4px 0 -4px;
+  padding: 0 4px;
+  font-size: 11.5px;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.v3-rec-for {
+  color: var(--gold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 10.5px;
+}
+
+.v3-rec-bay {
+  display: inline-flex;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v3-rec-bay b {
+  color: var(--card-color);
+  font-weight: 700;
+}
+
+.v3-rec-card.held {
+  color: #e6f1f5;
+}
+
+.v3-rec-chip {
+  position: absolute;
+  left: 14px;
+  top: 12px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgb(251 191 36 / 0.16);
+  border: 1px solid var(--gold);
+  color: var(--gold);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+.v3-rec-tip {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--gold);
+  text-align: center;
+}
+
+/* A small phone held sideways: the line keeps each bay's top card (the
+   second still wears its chip in the row). */
+@media (max-width: 760px) {
+  .v3-rec-strip .v3-rec-card + .v3-rec-card {
+    display: none;
+  }
+}

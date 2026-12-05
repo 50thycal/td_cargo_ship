@@ -237,6 +237,17 @@ try {
   check(!('salvage' in saved) && !(await page.locator('[data-buy]').count()), 'no salvage, no old Upgrade buttons');
   await page.click('[data-bay="supply"]');
   check((await page.locator('.v3-armory-card').count()) === 6 && (await page.locator('.v3-armory-card:disabled').count()) === 5 && !(await page.locator('.v3-armory-card[data-armory="magazine"]').isDisabled()), 'the Supply bay: six cards (Quartermaster and Salvage Crews new), Deep Magazine held');
+  // The Recommended switch (2026-12-05): off by default; on, a line names
+  // each bay's top one or two cards for the next map (measured by the bot,
+  // data/recommendedLoadout.ts) and the cards in the row wear a star.
+  {
+    const sw = page.locator('[data-rec-switch]');
+    check((await sw.getAttribute('aria-checked')) === 'false' && !(await page.locator('.v3-rec-strip').count()) && !(await page.locator('.v3-rec-chip').count()), 'the Recommended switch is off by default, with nothing shown');
+    await sw.click();
+    const r = await page.evaluate(() => ({ on: document.querySelector('[data-rec-switch]')?.getAttribute('aria-checked'), map: document.querySelector('.v3-rec-strip')?.dataset.recMap, bays: [...document.querySelectorAll('[data-rec-bay]')].map((b) => `${b.dataset.recBay}:${b.querySelectorAll('[data-rec-card]').length}`), stars: document.querySelectorAll('.v3-armory-card[data-rec]').length, kept: localStorage.getItem('straitwatch.v3.recommend') }));
+    check(r.on === 'true' && r.map === 'strait' && r.bays.join() === 'gun:2,hull:2,supply:2' && r.stars >= 1 && r.kept === '1', `on: the top two of each bay for the next map, starred in the row, the switch kept (${JSON.stringify(r)})`);
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the Recommended line fits the screen');
+  }
   await page.click('[data-screen="armory"] [data-back]');
   await page.waitForSelector('[data-screen="menu"]');
 
@@ -410,7 +421,7 @@ try {
   await page.waitForFunction(() => window.__v3.game()?.phase === 'wave', null, { timeout: 5000 });
   const held = await page.evaluate(() => Object.keys(window.__v3.game().levels).length);
   check(held === 1, 'the picked weapon is held');
-  check((await page.locator('.v2-hud .v3-hud-scrap').getAttribute('data-scrap')) === '40', 'wave 1 cleared: the HUD reads 40 Scrap');
+  check((await page.locator('.v2-hud .v3-hud-scrap').getAttribute('data-scrap')) === '45', 'wave 1 cleared: the HUD reads 45 Scrap');
   check((await page.locator('.v3-weapon.held').count()) === 1, 'its loadout chip appears, not loaded');
   check((await page.locator('.v3-weapon').evaluateAll((bs) => bs.every((b) => getComputedStyle(b).animationName === 'none'))), 'nothing in the loadout animates');
 
@@ -499,16 +510,16 @@ try {
   const after = await page.evaluate(() => JSON.parse(localStorage.getItem('straitwatch.v3.progress')));
   check(after.cards === before + 1 && (await page.locator('.v3-won-cards .v3-armory-card').count()) === 1, `a lost run that cleared 3 waves finds one Armory card, shown as a card (${before} → ${after.cards})`);
   {
-    // Scrap: 3 waves × 40, kept though the run was lost (+100 if the card
+    // Scrap: 3 waves × 45, kept though the run was lost (+115 if the card
     // found was one already held).
-    const dup = (await page.locator('.v3-won-cards .v2-card.dup').count()) * 100;
+    const dup = (await page.locator('.v3-won-cards .v2-card.dup').count()) * 115;
     const shown = await page.locator('[data-screen="result"] .v3-scrap-stat').getAttribute('data-scrap');
-    check(after.scrap === beforeP.scrap + 120 + dup && shown === String(120 + dup) && /\+\d+ scrap/.test(await page.locator('.v3-scrap-ledger').textContent()), `a lost run banks its Scrap, shown at the end (${beforeP.scrap} → ${after.scrap}, shown +${shown})`);
+    check(after.scrap === beforeP.scrap + 135 + dup && shown === String(135 + dup) && /\+\d+ scrap/.test(await page.locator('.v3-scrap-ledger').textContent()), `a lost run banks its Scrap, shown at the end (${beforeP.scrap} → ${after.scrap}, shown +${shown})`);
   }
   {
     // 2026-12-04: a card found again says OWNED and scrapped, never a level up; a new one says NEW.
     const faces = await page.locator('.v3-won-cards .v3-armory-card').evaluateAll((cs) => cs.map((c) => ({ dup: c.classList.contains('dup'), text: c.textContent ?? '' })));
-    check(faces.every((f) => (f.dup ? /OWNED/.test(f.text) && /Still (MAX|level \d)\. Scrapped for \+100/.test(f.text) && /\+100SCRAP/.test(f.text) && !/LV \d|Now:/.test(f.text) : /NEW/.test(f.text))), `a card found again reads OWNED and scrapped, a new one NEW (${JSON.stringify(faces.map((f) => f.text.slice(0, 80)))})`);
+    check(faces.every((f) => (f.dup ? /OWNED/.test(f.text) && /Still (MAX|level \d)\. Scrapped for \+115/.test(f.text) && /\+115SCRAP/.test(f.text) && !/LV \d|Now:/.test(f.text) : /NEW/.test(f.text))), `a card found again reads OWNED and scrapped, a new one NEW (${JSON.stringify(faces.map((f) => f.text.slice(0, 80)))})`);
   }
   // The run's review shows wave 1's rating from the draft on its band.
   await page.click('[data-screen="result"] .v3-review-btn');
@@ -534,6 +545,13 @@ try {
     check(j.some((e) => e.kind === 'map_chosen' && e.map === 'strait') && started?.map === 'strait' && started.armory.warhead === 2 && started.scrap === 400, `the journal has the map chosen and the run's start with its Armory and Scrap (${JSON.stringify(started)})`);
     check(ended?.runId === started?.runId && ended.result === 'lost' && ended.cards.length === 1 && ended.scrapEarned.total === after.scrap - beforeP.scrap && ended.scrapAfter === after.scrap, `the journal closes the run with its result, the card found and the Scrap earned (${JSON.stringify(ended)})`);
     check(log?.campaign?.label === 'V1' && log.campaign.scrapStart === 400 && log.campaign.scrapEnd === after.scrap && log.campaign.cards?.length === 1 && log.campaign.journal?.some((e) => e.kind === 'level_up'), `the stored play log carries the campaign label, the Scrap at start and end, the cards and the journal (${JSON.stringify(log?.campaign?.label)} ${log?.campaign?.scrapStart}→${log?.campaign?.scrapEnd})`);
+  }
+
+  {
+    // The Recommended switch is on (above): a lost run's result names a card a bay.
+    const tip = await page.evaluate(() => ({ map: document.querySelector('[data-rec-tip]')?.dataset.recTip, text: document.querySelector('[data-rec-tip]')?.textContent ?? '' }));
+    check(tip.map === 'strait' && /^Tip: the Armory recommends .+ \(Gun\), .+ \(Hull\), .+ \(Supply\) for this map\.$/.test(tip.text), `a lost run's result gives the Armory's tip (${tip.text})`);
+    await page.evaluate(() => localStorage.removeItem('straitwatch.v3.recommend'));
   }
 
   // ---- Free Play (round 7): any map, wave, weapons and Armory; nothing counts ----

@@ -153,6 +153,17 @@ ramp is even.
   scrap, even with cards still to find. From chapter 3 a find is a uniform
   pick from all 15. Scrap earned is unchanged. Logs and journal entries from
   before this build used the old numbers.
+- **Changed 2026-12-05 (the scrap lift, docs/design/v3-armory-overhaul.md):**
+  every Scrap source x1.15, rounded to a step of 5: 45 a cleared wave, 60 a
+  boss round, 175 a clear, 290 a first clear, 115 a repeat card (was 40 / 50
+  / 150 / 250 / 100). A first clear now pays 1095 (was 950), a repeat clear
+  805 (was 700); Salvage Crews adds its share on top as before. Level costs
+  unchanged (600 / 1200 / 2000 / 3200). Projection (`npm run
+  v3:armory-economy`, one clear a map, all Scrap into one card): 6170 Scrap
+  after chapter 1, 12409 after chapter 2, 18535 after chapter 3, 24884 after
+  chapter 4; the first card reaches level 5 on map 6 (was map 7). The
+  one-time rebase still counts a repeat card at 100 (`REBASE_DUPLICATE`), so
+  an old save rebases as before.
 - What the logs did not carry: the Armory levels per run are there (one
   snapshot a run), but not the scrap balance, the cards found, what each reward
   screen showed, or the level-ups you buy in the menu. That is the gap the
