@@ -1,0 +1,85 @@
+{
+ "read": "2026-12-05 (13:20 UTC)",
+ "hub": "No new answers, reviews or comments on the hub since 2026-12-04 04:51 UTC. The player's comments came as in-game notes.",
+ "runs": [
+  {
+   "log": "v3-20261205031858-93254",
+   "map": "needle",
+   "result": "lost W8, skipped 1-4"
+  },
+  {
+   "log": "v3-20261205034614-67404",
+   "map": "needle",
+   "result": "won, first clear, skipped 1-7"
+  },
+  {
+   "log": "v3-20261205035215-67405",
+   "map": "archipelago",
+   "result": "lost W10"
+  },
+  {
+   "log": "v3-20261205040328-67406",
+   "map": "archipelago",
+   "result": "won, first clear, skipped 1-7"
+  },
+  {
+   "log": "v3-20261205043156-67407",
+   "map": "saltgate",
+   "result": "lost W8"
+  },
+  {
+   "log": "v3-20261205044050-67408",
+   "map": "saltgate",
+   "result": "lost W6"
+  },
+  {
+   "log": "v3-20261205044940-67409",
+   "map": "saltgate",
+   "result": "lost W10, skipped 1-4"
+  },
+  {
+   "log": "v3-20261205124603-2359",
+   "map": "saltgate",
+   "result": "won, first clear (v91)"
+  },
+  {
+   "log": "v3-20261205130004-2360",
+   "map": "battery",
+   "result": "lost W7"
+  },
+  {
+   "log": "v3-20261205130757-2361",
+   "map": "battery",
+   "result": "quit W1"
+  },
+  {
+   "log": "v3-20261205130838-2362",
+   "map": "battery",
+   "result": "lost W8"
+  }
+ ],
+ "notes": [
+  "v3-20261205035215-67405 W5: effort 1-5 in the wave rating",
+  "v3-20261205043156-67407 W1: Passive -> Auto; briefing shows an unmet weapon; 'Four attack helicopter' debut line",
+  "v3-20261205044050-67408 W1: rocket trucks fire hydra/cluster/heavy/hyper too close",
+  "v3-20261205044050-67408 W4: Lance full aim line",
+  "v3-note-20261205045911: scrap +15%, 5-6 h game",
+  "v3-20261205124603-2359 W3: sub surfaced, fired nothing",
+  "W5: canal water rising/falling like a lock",
+  "W8: nuke did not kill a sub; must kill everything",
+  "W11: boss subs overlap land, audit",
+  "W10 rating: Very fun round",
+  "v3-20261205130004-2360 W1: white slots on The Battery's edges",
+  "W3: Battery guns more detailed",
+  "v3-note-20261205130651: Armory 'cards found' should count kinds",
+  "v3-note-20261205130747: recommended loadout toggle after a loss"
+ ],
+ "bot_battery_48": {
+  "reload5/plating3/magazine3": "56%, 4.00 lost W1-10",
+  "pierce2/plating3/drops3": "35%, 4.67",
+  "pre-rebase reload5/plating4/magazine5": "85%, 2.98"
+ },
+ "answered_by_note": {
+  "r30-armory-costs-more": "Menu note: raise scrap earnings 15% instead (costs stay plan A); target 5-6 hours total"
+ }
+}

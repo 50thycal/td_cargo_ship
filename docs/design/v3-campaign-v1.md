@@ -356,3 +356,74 @@ leaked into the score or ratings.
 | Losses pay 320-360 scrap and one find | data for r30-armory-costs-more (open) |
 | Skip tools | work as planned; data for r30-skipped-map-clear (open) |
 | Behemoth's log has no scrap or cards (started on v83) | noted: a run begun before the journal build keeps only the label |
+
+## Dec 5 (03:18-13:15 UTC): Needle, Archipelago, Saltgate cleared; The Battery
+
+Saved marks: `tools/v3/map-rules/review-2026-12-05b.json`. Logs v88 until
+04:55, then v91 (build 05:41). The player used Skip wave on several runs.
+
+| Map | Log | Result | Skipped | Ships lost (by wave) | Armory | Weapons | Scrap / cards |
+|---|---|---|---|---|---|---|---|
+| Needle | v3-20261205031858-93254 | lost W8 | 1-4 | W5 ballistic + guided, W6 guided, W7 2 drones, W8 ballistic | reload 5, plating 3, magazine 2 | Gunships 3, Drone Screen 2, Air Strike 1 | +120, Armor Piercing (new) |
+| Needle | v3-20261205034614-67404 | **won, first clear** | 1-7 | W9 guided, W11 4 armored (shield-wall boss round 1 broke) | same | Scatter 3, Gunships 3, Supply Run 3 | +870, 2 Fuse repeats |
+| Archipelago | v3-20261205035215-67405 | lost W10 | none | W3 attackHeli, W7 torpedoSub, W8 ballistic + heavy, W9 ballistic, W10 strafer | same | Gunships 3, Thermo 2, Air Strike 3 | +460, Quick Reload repeat |
+| Archipelago | v3-20261205040328-67406 | **won, first clear** | 1-7 | W8-W10 ballistics, strafer; W12 drone | reload 5, plating 3, magazine 3 (bought 1200) | Flak 3, Supply Run 3, Gunships 3 | +770, Supply Lines (new), Boilers repeat |
+| Saltgate | v3-20261205043156-67407 | lost W8 | none | W4 ballistic, W5 strafer, W6 cluster + bomber, W7 torpedoSub, W8 strafer | reload 5, plating 3, drops 1 | Tesla 3, Gunships 3, Railgun 1 | +380, Fuse repeat |
+| Saltgate | v3-20261205044050-67408 | lost W6 | none | W4 2 ballistic + 2 strafer, W5-W6 ballistic | reload 5, plating 3, drops 3 (bought 1800) | Lance 2, Supply Run 2, Shrapnel 1 | +200, Motor (new) |
+| Saltgate | v3-20261205044940-67409 | lost W10 | 1-4 | W7-W8 3 ballistic, W9 drone, W10 ballistic + heavy | same | Shield 2, Flak 3, Gunships 3 | +300, Plating repeat |
+| Saltgate | v3-20261205124603-2359 (v91) | **won, first clear** | none | W9 ballistic + torpedoSub, W10 drone + sprinter + hydra, W11 torpedoSub | same | Gunships 3, Thermo 3, Full Steam 3 | +1150, Magazine and Supply Lines repeats |
+| The Battery | v3-20261205130004-2360 | lost W7 | none | W3 drone, W4 ballistic + cluster, W5 cluster + siege, W7 ballistic (44 dry taps) | Armor Piercing 2 (bought 600), plating 3, drops 3 | Scatter 3, Bomber Wing 3 | +340, Plating repeat |
+| The Battery | v3-20261205130838-2362 | lost W8 | none | W3 ballistic, W5 2 ballistic, W8 ballistic + 2 guided (70 dry taps) | reload 5, plating 3, magazine 3 | Orbital 3, Seeker 3, Shield 1 | +280, Quartermaster (new) |
+
+Ratings climb to 5 / 5 / 5 by wave 7-9 on Archipelago and Saltgate and by
+wave 4 on The Battery; fun stays 4-5 throughout ("Very fun round", Saltgate
+wave 10).
+
+### Notes, verbatim
+
+- Archipelago W5: "for the rating at the end of the round or the wave rather it should include the level of effort rating option the one through five for that too"
+- Saltgate W1: "instead of a passive, let's call that weapon category auto because they're automatically deployed and then also in the start screen for the start of the map need to make need to proofread the second world here or the second area there's been a weapon. I still haven't seen yet I'm on the fifth wave. I should definitely have seen that by now so on that and then also it says Four attack a helicopter his first time here after that when all the other ones say like the type of attack that it is so I think that's an error."
+- Saltgate W1: "With the ballistic missile trucks , it is unfair for them to shot hydra, cluster bomb, big bombs, & hyper missile extremely close to the cargo ships, they should only have ballistics missile pr drones frOm that range or somethIng that gives players sometime to react"
+- Saltgate W4: "for the Lance weapon, one quality of life improvement you can make is when you're aiming it. You always have a full line of words that you want to hold your thumb to the edge of the screen to see where it goes so just makes it easier to lay shots."
+- Menu: "I think we can raise the base of scrap earnings globalily by 15% that way it no such a grind o unlock i think the original goal for total game time is 5 to 6 hours soo keep that in mind too"
+- Saltgate W3 (v91): "so just now when a attack submarine Just ah, it showed up and didn't shoot any torpedo so looking why it did that"
+- Saltgate W5: "on this Canal map is it possible to make it look like the water is going up and down from the point view of the player here you gotta go with the ships kind of rose and lowered just like a wooden a real canal just like it would in a real"
+- Saltgate W8: "I noticed when the nuke went off, it did not destroy the attack submarine so the nuke needs to destroy anything so if we ever had new enemies, the nuke should destroy it whether to platform or not"
+- Saltgate W11 (boss): "The attack submarines on this boss man are still overlapping on the land, so make sure they're placed in an area that not overlap with the land do audit"
+- Saltgate W10 rating: "Car,y Very fun round."
+- The Battery W1: "on this map, there's a white slot on the left and the right of the screen that seemed to align with the cargo ships path that seems like an unattended object showing because it doesn't show on the other maps"
+- The Battery W3: "you can make the guns a little more detailed more interesting through two simple right now and they if it's the theme a little better"
+- Menu: "The armory has something that needs to be updated says 31 cards found which yeah it's probably 31 total, but it should be the count of the types of cards found out the total amount of cards"
+- Menu: "also, I say go ahead and if a player loses around have a toggle option in the armory that could be turned on that basically lots of players to see what the recommended loadout is for each category in the armory saying like top one top two choices for the current methods are on to help them beat it"
+
+### The Battery on the bot (48 seeds)
+
+| Armory | Won | Lost 1-10 | Lost 1-5 |
+|---|---|---|---|
+| reload 5, plating 3, magazine 3 (second run) | 56% | 4.00 | 0.52 |
+| Armor Piercing 2, plating 3, drops 3 (first run) | 35% | 4.67 | 1.06 |
+| before the rebase (reload 5, plating 4, magazine 5) | 85% | 2.98 | 0.35 |
+
+The player lost 6 by wave 7-8 both times (the bot: about 1.5-2 by wave 8),
+with 44 and 70 dry taps. Same pattern as Needle: the player now loses two to
+three times the bot's ships on chapter 2-3 maps with the rebased Armory.
+
+### What each note became
+
+| Note | Where it stands |
+|---|---|
+| Effort 1-5 in the wave rating | build (UI) |
+| "Passive" category renamed "Auto" | build (UI) |
+| Briefing shows an unmet weapon; "Four attack helicopter" debut line | build (UI: find and fix, proofread chapters 1-2) |
+| Lance: full aim line to the screen edge | build (UI) |
+| The Battery: white slots at both edges | build (UI) |
+| Armory "31 cards found" should count kinds | build (UI) |
+| Rocket trucks fire hydra/cluster/heavy/hyper close to ships | build (log v92): close range only ballistic or drones |
+| A torpedo sub surfaced and fired nothing | build (log v92): find and fix |
+| The nuke did not kill a sub; must kill every enemy | build (log v92): every kind by default, with a test over all kinds |
+| Boss subs overlap land (Saltgate) | build (log v92): audit every map and event, with a test |
+| Scrap +15%, 5-6 hours target | build (Armory/economy, no log change), with a play-time projection |
+| Recommended loadout toggle after a loss | build (Armory, from a bot sweep table) |
+| The Battery's guns too simple | build (render) |
+| Canal water rising and falling like a lock (Saltgate) | hub question r34-canal-lock |
+| Battery and Needle losses vs the bot | hub question r34-battery; recommended: refit the bot to the Dec 4-5 logs first |
