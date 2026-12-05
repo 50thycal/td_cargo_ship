@@ -345,11 +345,11 @@ leaked into the score or ratings.
 
 | Finding | Where it stands |
 |---|---|
-| Overdrive too strong: start at 8 s, climb to 15 s | build (log v89): 8 / 11 / 15 s, MAX keeps twin fire |
-| Behemoth boss too easy: boss-look subs, one big sub with a spread, faster torpedoes in boss rounds | build (log v90), bot-tuned towards about one ship a round |
-| Boss intro still says "Back to 6 ships" | build (with v90): "All ship lives restored" |
-| Cluster bomblets loop; should fly straight | build (log v91) |
-| Air Strike: planes should fire rounds; slow them a little | build (with v91) |
+| Overdrive too strong: start at 8 s, climb to 15 s | merged #290 (log v89): 8 / 11 / 15 s, MAX keeps twin fire |
+| Behemoth boss too easy: boss-look subs, one big sub with a spread, faster torpedoes in boss rounds | merged #291 (log v90): red boss subs, a lead sub with a five-torpedo spread, 1.5x boss torpedoes; bot with Plating 83% to 75% |
+| Boss intro still says "Back to 6 ships" | merged #291: "All ship lives restored" |
+| Cluster bomblets loop; should fly straight | merged #292 (log v91) |
+| Air Strike: planes should fire rounds; slow them a little | merged #292: 78% speed, tracer rounds like the strafer ("starting run" read as "strafing run") |
 | Rebase put 7000 of 8790 into Quick Reload; Needle now a coin flip on the bot | hub question r33-rebase-spread |
 | Three Needle losses at wave 9-10 | hub question r33-needle (recommended: no wave change) |
 | Torpedo subs sink ships on their Needle debut | noted, with r30-torpedo-count (open) |
