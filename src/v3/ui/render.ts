@@ -2172,6 +2172,47 @@ function drawFx(ctx: CanvasRenderingContext2D, g: Game): void {
         ctx.lineTo(f.x2, f.y2);
         ctx.stroke();
         break;
+      case 'rounds': {
+        // Log v91: an Air Strike jet's burst (the player: "shooting out ammo
+        // like the strafing run"): the enemy strafer's tracer yellow, three
+        // slugs streaming from the nose to the threat, a fading streak
+        // behind them, then a spark where they hit.
+        const fly = Math.max(0.06, f.life - 0.12);
+        const k = Math.min(1, f.age / fly);
+        const dx = f.x2 - f.x;
+        const dy = f.y2 - f.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const ux = dx / len;
+        const uy = dy / len;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = `rgba(255,224,120,${0.45 * (1 - u)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(f.x, f.y);
+        ctx.lineTo(f.x + dx * k, f.y + dy * k);
+        ctx.stroke();
+        if (k < 1) {
+          ctx.strokeStyle = 'rgba(255,240,170,0.95)';
+          ctx.lineWidth = 4;
+          for (const back of [0, 26, 52]) {
+            const s = Math.max(0, len * k - back);
+            if (s <= 0) continue;
+            ctx.beginPath();
+            ctx.moveTo(f.x + ux * s, f.y + uy * s);
+            ctx.lineTo(f.x + ux * Math.max(0, s - 14), f.y + uy * Math.max(0, s - 14));
+            ctx.stroke();
+          }
+        } else {
+          const a = 1 - (f.age - fly) / Math.max(0.01, f.life - fly);
+          ctx.fillStyle = `rgba(255,240,170,${0.95 * Math.max(0, a)})`;
+          ctx.beginPath();
+          ctx.arc(f.x2, f.y2, 4 + 6 * (1 - Math.max(0, a)), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        break;
+      }
       case 'frag': {
         // A fragment (Shrapnel) or a pellet (Scattergun, r = 1): a bright
         // streak from where it left to where it stopped, running out along

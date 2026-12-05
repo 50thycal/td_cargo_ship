@@ -847,8 +847,25 @@ import type { EncounterSetup } from '../data/encounters';
  *      from 900, no encounters (the campaign): won 88% -> 80% (plating
  *      Armory), 64% -> 48% (usual). A log that reached the Wolf Pack (the
  *      Behemoth Run's boss, its Test Lab card) no longer replays to the same
- *      game; every other log does, so 81-89 stay in LOG_REPLAYS beside 90. */
-export const LOG_VERSION = 90;
+ *      game; every other log does, so 81-89 stay in LOG_REPLAYS beside 90.
+ *  91: two pause notes from the player's Behemoth run (2026-12-04). (1)
+ *      Bomblets fly a direct path (the player: "they really like swinging
+ *      around, they take like big loops"): each fans out from the line to
+ *      its own ship (CLUSTER.fan off it; the cluster's heading before) and
+ *      homes with homingTurn, so it can no longer orbit a ship inside its
+ *      turning circle. (2) The Air Strike jet (the player: "should be
+ *      shooting out ammo like the strafing run ... slowing down the planes
+ *      a bit"): it flies at AB.airstrike.pace (78%) of its speed and fires
+ *      a burst ('rounds' fx, render.ts; tracer streams off its nose,
+ *      vectors.ts drawAlly) at each threat in its row as it comes within
+ *      AB.airstrike.guns (240 px) ahead; the rounds hit when they arrive
+ *      (AB.airstrike.round px/s). Carpet Strike's canisters keep to the
+ *      slower jet. Both are gated on the log's version (game.ts rulesFrom,
+ *      Game.logV, set by setupGame): a log before 91 replays by its own
+ *      rules, so 81-90 stay in LOG_REPLAYS beside 91 (a v90 log keeps the
+ *      old bomblets and jet). Bot numbers:
+ *      docs/design/v3-playtest-fixes.md, "Log v91". */
+export const LOG_VERSION = 91;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -864,8 +881,10 @@ export const LOG_VERSION = 90;
  *  89 (Overdrive 8 / 11 / 15 s): a log that picked up Overdrive differs, the
  *  rest of 81-88 does not.
  *  90 (the Behemoth Run's boss): only a log that reached the Wolf Pack
- *  differs. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90];
+ *  differs.
+ *  91 (direct bomblets, the shooting Air Strike jet) is gated on the log's
+ *  own version (Game.logV): 81-90 replay by their own rules. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {
@@ -1517,6 +1536,11 @@ export function replay(log: PlayLog, opts: ReplayOpts = {}): Game {
  *  convoy policy, in the order the live run applied them. */
 export function setupGame(log: PlayLog): Game {
   const g = createGame(log.map, log.seed, log.firstWave, log.tempo, log.armory ?? {});
+  // Log v91: a fix gated on the version (game.ts rulesFrom) plays an older
+  // log by the rules it was played under. A log of this build's own version
+  // leaves it unset, as the live run had it (the replay checks compare the
+  // whole state).
+  if (log.v < LOG_VERSION) g.logV = log.v;
   if (log.freePlay) applyFreePlay(g, log.freePlay);
   if (log.lab) applyLab(g, log.lab);
   if (log.encounters) applyEncounters(g, log.encounters);

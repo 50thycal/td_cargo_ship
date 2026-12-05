@@ -514,7 +514,13 @@ export const AB = {
   /** A jet costs `cost` rounds (playtest: one round a jet was too strong). */
   // Carpet Strike's napalm (round 8): a canister every dropGap, falling for
   // `fall` s while drifting on at `drift` of the jet's speed.
-  airstrike: { speed: 1800, band: [80, 95, 110], damage: [2, 3, 4], burnTime: 2, burnTick: 0.5, cost: 2, dropGap: 130, fall: 0.35, drift: 0.12 },
+  // Log v91 (the player: "should be shooting out ammo like the strafing run
+  // ... slowing down the planes a bit too, it's a little too fast"): the jet
+  // flies at `pace` of `speed` and fires a burst at each threat in its row
+  // as it comes within `guns` px ahead; the rounds fly at `round` px/s and
+  // hit when they get there (game.ts updateAllies). Before v91 it hit what
+  // was within 40 px of it, at full speed.
+  airstrike: { speed: 1800, pace: 0.78, guns: 240, round: 2600, band: [80, 95, 110], damage: [2, 3, 4], burnTime: 2, burnTick: 0.5, cost: 2, dropGap: 130, fall: 0.35, drift: 0.12 },
   railgun: { damage: [1, 2, 4], width: [14, 18, 26] },
   tesla: { arcs: [3, 4, 4], range: 200, depth: [1, 2, 2], twin: 260 },
   /** Shrapnel: `frags` fragments out from the burst, each reaching `range`
