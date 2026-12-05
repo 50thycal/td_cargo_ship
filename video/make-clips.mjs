@@ -140,6 +140,26 @@ const state = (page) =>
 
 /** Counts real threats taken down (gone from play) so a clip can prove its shots hit. */
 async function installCounter(page) {
+  // A ripple wherever the screen is touched, so a viewer sees the player's taps (the carrier fires on every tap).
+  await page.addInitScript(() => {
+    let styled = false;
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (!styled) {
+          styled = true; // (the page does not exist yet when this script starts, so the style is added on the first tap)
+          const css = document.createElement('style');
+          css.textContent = '@keyframes vctap{0%{transform:translate(-50%,-50%) scale(.35);opacity:.95}100%{transform:translate(-50%,-50%) scale(1.5);opacity:0}}';
+          document.documentElement.append(css);
+        }
+        const d = document.createElement('div');
+        d.style.cssText = `position:fixed;left:${e.clientX}px;top:${e.clientY}px;width:72px;height:72px;border:5px solid #fff;border-radius:50%;box-shadow:0 0 14px #8fe3ff;pointer-events:none;z-index:99998;animation:vctap .5s ease-out forwards`;
+        document.documentElement.append(d);
+        setTimeout(() => d.remove(), 700);
+      },
+      true,
+    );
+  });
   await page.addInitScript((evenClock) => {
     // An even 60 Hz clock for the game. Its loop adds the time since the last frame to an accumulator and takes a fixed
     // 1/60 s step each time it passes one; on a real phone display that is one step per frame, but headless Chromium's
@@ -377,12 +397,33 @@ const showLabels = (page, specs) =>
     root.id = 'vc-labels';
     root.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:99999;font-family:Inter,system-ui,sans-serif';
     const css = document.createElement('style');
-    css.textContent = '@keyframes vcpulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.12);opacity:.75}}';
+    css.textContent = '@keyframes vcpulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.12);opacity:.75}}@keyframes vcslide{0%,100%{transform:translateX(0);opacity:.55}50%{transform:translateX(18px);opacity:1}}';
     root.append(css);
     const W = innerWidth;
     for (const sp of specs) {
       let p = null;
       let r = 44;
+      if (sp.what === 'arrows') {
+        // Arrows from the left edge of the screen, pointing right along each lane the cargo ships sail in on.
+        const lanes = [...new Set(gm.ships.filter((q) => !q.sunk).map((q) => Math.round(tc(q.x, q.y).y / 12) * 12))];
+        if (!lanes.length) continue;
+        for (const ly of lanes) {
+          const row = document.createElement('div');
+          row.style.cssText = `position:absolute;left:4px;top:${ly - 30}px;display:flex;gap:2px`;
+          for (let k = 0; k < 3; k++) {
+            row.insertAdjacentHTML('beforeend', `<svg width="52" height="60" viewBox="0 0 52 60" style="animation:vcslide .9s ease-in-out ${k * 0.15}s infinite"><polygon points="6,6 36,30 6,54 6,40 22,30 6,20" fill="#8fe3ff" stroke="#052030" stroke-width="2"/></svg>`);
+          }
+          root.append(row);
+        }
+        const lbl = document.createElement('div');
+        lbl.style.cssText = 'position:absolute;background:rgba(8,18,28,.94);border:2px solid #8fe3ff;border-radius:12px;padding:8px 16px;text-align:center;white-space:nowrap';
+        lbl.innerHTML = `<div style="font:800 30px/1.15 Inter,system-ui,sans-serif;color:#fff;letter-spacing:.02em">${sp.head}</div>${sp.sub ? `<div style="font:700 21px/1.2 Inter,system-ui,sans-serif;color:#8fe3ff;margin-top:2px">${sp.sub}</div>` : ''}`;
+        lbl.style.left = '20px';
+        root.append(lbl);
+        lbl.style.top = `${Math.max(150, Math.min(...lanes) - 30 - lbl.offsetHeight - 14)}px`;
+        root.append(lbl);
+        continue;
+      }
       if (sp.what === 'carrier') { p = tc(gm.map.carrier.x, gm.map.carrier.y); r = 78; }
       else if (sp.what === 'ship') { const sh = gm.ships.filter((q) => !q.sunk)[sp.idx ?? 0]; if (sh) { p = tc(sh.x, sh.y); r = 40; } }
       else if (sp.what === 'threat') { const th = gm.threats.find((q) => !q.dead && q.kind === sp.kind); if (th) { p = tc(th.x, th.y); r = 44; } }
@@ -434,10 +475,10 @@ async function waitForThreat(page, kind, limitS = 5) {
 }
 
 /** Play with the normal gun for a number of seconds. Returns false if the wave ended meanwhile. */
-async function playFor(page, secs) {
+async function playFor(page, secs, gap = 420) {
   const end = nowMs() + secs * 1000;
   while (nowMs() < end) {
-    await defend(page, 1);
+    await defend(page, 1, gap);
     await grabSupplies(page);
     if ((await state(page))?.phase !== 'wave') return false;
     await sleep(140);
@@ -503,27 +544,29 @@ const CLIPS = {
 
       // 1. Title (paused): what you are looking at.
       cue('Straitwatch', "a convoy defence game I'm building", 4.4);
-      await beat([{ what: 'carrier', head: 'YOUR CARRIER', sub: 'it defends the convoy' }, { what: 'ship', idx: 0, head: 'CARGO SHIPS', sub: 'keep them alive' }], 4.2, 'Your carrier', 'it defends the cargo ships');
+      await beat([{ what: 'carrier', head: 'YOUR CARRIER', sub: 'it defends the convoy' }, { what: 'arrows', head: 'CARGO SHIPS', sub: 'they sail in from here: keep them alive' }], 4.4, 'Your carrier', 'it defends the cargo ships');
 
-      // 2. Wave 1.
-      await studioSpawn(page, 'drone', 2);
-      cue('Protect the ships', 'survive every wave', 3.6);
-      await playFor(page, 3.2);
+      // 2. Wave 1: the carrier is firing from the first seconds (a missile is already on its way as the title ends).
+      await studioSpawn(page, 'drone', 3);
       await studioSpawn(page, 'ballistic', 1);
+      cue('Protect the ships', 'survive every wave', 3.6);
       await waitForThreat(page, 'ballistic', 5);
       await beat([{ what: 'threat', kind: 'ballistic', head: 'ENEMY MISSILE', sub: 'tap it to shoot it down' }], 2.4, 'Enemy missiles', 'tap them to shoot them down');
-      cue('Tap to shoot them down', 'before they hit', 3.4);
-      await playFor(page, 4.5);
+      cue('Tap: your carrier fires', 'shoot missiles down before they hit', 4.4);
+      await studioSpawn(page, 'drone', 4);
+      await playFor(page, 1.2, 300);
+      await studioSpawn(page, 'ballistic', 2);
+      await playFor(page, 4, 300);
       await studioSpawn(page, 'supersonic', 1);
       await studioDrop(page, 'ammo', 760, 330);
       await waitForThreat(page, 'supersonic', 5);
       await beat([{ what: 'threat', kind: 'supersonic', head: 'SUPERSONIC MISSILE', sub: 'much faster' }], 1.6, 'Supersonic missiles', 'much faster');
-      await playFor(page, 3);
+      await playFor(page, 3, 300);
       await studioSpawn(page, 'drone', 3);
-      await playFor(page, 2.5);
+      await playFor(page, 2.5, 300);
       await studioSpawn(page, 'ballistic', 2);
       await studioDrop(page, 'repair', 900, 320);
-      await playFor(page, 3);
+      await playFor(page, 3, 300);
       await studioEnd(page);
       for (const w0 = nowMs(); (await state(page))?.phase === 'wave' && nowMs() - w0 < 30000; ) {
         await defend(page, 1);
@@ -582,7 +625,7 @@ const CLIPS = {
       }
 
       // 5. Close.
-      t.cues.push({ at: t.now() - 4.6, head: 'Still in development', sub: 'Free Play testing soon', dur: 4.8 });
+      t.cues.push({ at: t.now() - 4.6, head: 'Still in development', sub: 'Public testing coming soon', dur: 4.8 });
       t.stopAt = t.now() - 0.1;
       const k = (await kills(page)).kills - k0;
       t.score = k + shots * 3;

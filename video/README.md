@@ -48,10 +48,11 @@ rendered one frame at a time:
 A caption does not work while the action moves: nobody can read and watch at once, least of all someone who has never seen
 the game. So the launch clip uses **explain beats**:
 
-- The key moment pauses the game, a ring and a short label are drawn **on the thing itself** (YOUR CARRIER, CARGO SHIPS, ENEMY
-  MISSILE, NEW WEAPON, PICK AN UPGRADE), it holds long enough to read, and play carries on.
+- The key moment pauses the game, a ring (or, for where the cargo ships come from, arrows from the screen edge) and a short label
+  are drawn **on the thing itself** (YOUR CARRIER, CARGO SHIPS, ENEMY MISSILE, NEW WEAPON, PICK AN UPGRADE), it holds long enough to read, and play carries on.
 - Top captions stay short (a headline of five words or fewer, a short second line), sit in their own area above the game, and
   never stay up for less than 2.8 s.
+- Every tap shows a ripple, so a viewer sees what the player does and that each tap makes the carrier fire.
 - Open with a paused title beat that names what is on screen, then show, then explain only when something new appears.
 
 `VIDEO_EXPLAIN=0` renders the same footage with captions only, no pauses or rings. Compared side by side, captions-only left
