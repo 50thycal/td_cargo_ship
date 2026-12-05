@@ -1679,7 +1679,7 @@ try {
     }
     const seq = cards.map((c) => `${c.n} ${c.key}: ${c.eyebrow ? `${c.eyebrow} / ` : ''}${c.name}${c.sub ? ` / ${c.sub}` : ''} @${c.t}s`).join(' | ');
     check(cards.map((c) => c.key).join() === 'boss,restore,name,round', `round 11 (log v30): four cards pop up in turn, boss round, the convoy, the boss, the round (${seq})`);
-    check(/^Boss round$/i.test(cards[0]?.name ?? '') && /^ship lives reset$/i.test(cards[1]?.name ?? '') && /^Back to \d ships?$/i.test(cards[1]?.sub ?? '') && cards[2]?.name === 'Afterburner Rush' && /^Boss 1\/3$/.test(cards[3]?.name ?? '') && /Survive the next 3 rounds/.test(cards[3]?.sub ?? ''), `the cards read BOSS ROUND, Ship lives reset (the ships you have again), the boss's name, Boss 1/3 (${seq})`);
+    check(/^Boss round$/i.test(cards[0]?.name ?? '') && /^All ship lives restored$/i.test(cards[1]?.name ?? '') && /^Lives fully restored$/i.test(cards[1]?.sub ?? '') && cards[2]?.name === 'Afterburner Rush' && /^Boss 1\/3$/.test(cards[3]?.name ?? '') && /Survive the next 3 rounds/.test(cards[3]?.sub ?? ''), `the cards read BOSS ROUND, All ship lives restored (Lives fully restored), the boss's name, Boss 1/3 (${seq})`);
     check(cards.every((c) => c.pop && c.launched === 0), `each card pops in, and nothing flies while they read (${seq})`);
     // Rounds 2 and 3: one short card each, Boss 2/3 and Boss 3/3 (round 12).
     const later = new Set();
