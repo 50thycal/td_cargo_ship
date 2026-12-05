@@ -3,7 +3,7 @@
 // summary, the run's timeline of marked moments, and the setting that turns
 // it all on. DOM only; app.ts wires them to the run.
 
-import { RATING_AXES, NOTE_TAGS, type RatingAxis, WAVE_NOTE_MAX, type Moment, type NoteTag, type PlayNote, type Rating, type Volley } from '../sim/feedback';
+import { RATING_AXES, RUN_RATING_AXES, NOTE_TAGS, type RatingAxis, WAVE_NOTE_MAX, type Moment, type NoteTag, type PlayNote, type Rating, type Volley } from '../sim/feedback';
 import { waveLabel, waveScoreText, waveScores } from '../data/scorecard';
 import { THREATS, type ThreatKind } from '../data/config';
 import type { PlayLog } from '../sim/playlog';
@@ -256,7 +256,8 @@ export function timeline(log: PlayLog, stops: Stop[], selected: number, pick: (i
 }
 
 /** "Rate the wave you just played": the draft's optional, compact row
- *  (docs/design/v3-rate-and-review.md). Difficulty, fun and intensity 1–5
+ *  (docs/design/v3-rate-and-review.md). Difficulty, fun, intensity and
+ *  (log v92) effort 1–5
  *  (tap a number again to clear it) and a short note behind ✎. Every
  *  change goes straight to `change` (the recorder keeps it in the log);
  *  skipping it costs nothing. */
@@ -270,7 +271,7 @@ export function waveRateRow(wave: number, initial: { rating?: Rating; note?: str
   wrap.append(head);
   const send = () => change(Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined)) as Rating, note);
   const axes = el('div', 'v3-wave-rate-axes');
-  for (const axis of RATING_AXES) {
+  for (const axis of RUN_RATING_AXES) {
     const grp = el('span', 'v3-wave-rate-axis');
     grp.dataset.axis = axis.id;
     grp.setAttribute('role', 'group');

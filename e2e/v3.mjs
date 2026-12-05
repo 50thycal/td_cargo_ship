@@ -359,7 +359,7 @@ try {
     const log = window.__v3.log();
     return { v: log.v, acts: log.commands.filter((c) => c[1] === 'a').length, game: log.game, armory: log.armory };
   });
-  check(logged.v === 91 && logged.acts === 0 && logged.game === 'v3' && logged.armory.warhead === 2 && logged.armory.pointdef === 1 && logged.armory.magazine === 2, `log v${logged.v}: taps only, the armory recorded`);
+  check(logged.v === 92 && logged.acts === 0 && logged.game === 'v3' && logged.armory.warhead === 2 && logged.armory.pointdef === 1 && logged.armory.magazine === 2, `log v${logged.v}: taps only, the armory recorded`);
 
   // ---- Defend to the draft ----
   await equip(page, []);
@@ -379,7 +379,7 @@ try {
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${SHOT_DIR}/10-rate-wave.png` });
     const row = await page.evaluate(() => { const r = document.querySelector('[data-screen="rate"] [data-wave-rate]'); const b = r?.getBoundingClientRect(); const btns = [...document.querySelectorAll('[data-rate-skip], [data-rate-next]')].map((x) => x.getBoundingClientRect()); return r ? { wave: r.dataset.waveRate, axes: [...r.querySelectorAll('[data-axis]')].map((a) => a.dataset.axis), fits: b.bottom <= innerHeight && b.right <= innerWidth, h2: document.querySelector('.v3-rate h2')?.textContent, buttons: btns.length, btnsFit: btns.every((x) => x.bottom <= innerHeight && x.height >= 40), phase: window.__v3.game().phase } : null; });
-    check(row?.wave === '1' && row.axes.join() === 'difficulty,fun,intensity' && row.fits && row.h2 === 'Rate wave 1' && row.buttons === 2 && row.btnsFit && row.phase === 'draft', `after wave 1, its own "Rate wave 1" screen: difficulty, fun and intensity, Skip and Next on screen (${JSON.stringify(row)})`);
+    check(row?.wave === '1' && row.axes.join() === 'difficulty,fun,intensity,effort' && row.fits && row.h2 === 'Rate wave 1' && row.buttons === 2 && row.btnsFit && row.phase === 'draft', `after wave 1, its own "Rate wave 1" screen: difficulty, fun, intensity and (log v92) effort, Skip and Next on screen (${JSON.stringify(row)})`);
     const steps = await page.evaluate(() => window.__v3.game().steps);
     await page.locator('[data-screen="rate"] [data-wave-rate] [data-axis="fun"] [data-n="4"]').click();
     await page.locator('[data-screen="rate"] [data-wave-rate] [data-axis="intensity"] [data-n="2"]').click();
@@ -1438,7 +1438,7 @@ try {
       const e = p.results.diveBomber?.at(-1);
       return { verdict: e?.verdict, note: e?.note, round: e?.round, rev: e?.rev, logVerdict: log?.labResult?.verdict, logRound: log?.labResult?.round, v: log?.v, old: !!document.querySelector('[data-card="diveBomber"]') };
     });
-    check(saved.verdict === 'keep' && saved.note === 'reads fine' && saved.round === 13 && saved.rev === 5 && saved.logVerdict === 'keep' && saved.logRound === 13 && saved.v === 91 && !saved.old, `the verdict is kept on the device, with its round and the card's version, and rides in the test's log; back on the hub, which lists no old card (${JSON.stringify(saved)})`);
+    check(saved.verdict === 'keep' && saved.note === 'reads fine' && saved.round === 13 && saved.rev === 5 && saved.logVerdict === 'keep' && saved.logRound === 13 && saved.v === 92 && !saved.old, `the verdict is kept on the device, with its round and the card's version, and rides in the test's log; back on the hub, which lists no old card (${JSON.stringify(saved)})`);
     // An event card starts straight into its event on its own map, its card
     // shown; Run it again (in place of Bring one) starts it over.
     await tp.goto(`${BASE_URL}/v3.html?lab=ev-drone-storm`, { waitUntil: 'networkidle' });
