@@ -820,8 +820,18 @@ import type { EncounterSetup } from '../data/encounters';
  *      has Heavy Shells, so 81-87 all replay unchanged and stay in
  *      LOG_REPLAYS. A shell with both Armor Piercing and Heavy Shells hits
  *      its first target for the Heavy damage; the legs after it hit for
- *      the pierce share of that damage (the two rules stay separate). */
-export const LOG_VERSION = 88;
+ *      the pierce share of that damage (the two rules stay separate).
+ *  89: the Overdrive rework (the player, a Behemoth run, 2026-12-04:
+ *      "overdrive is too overpowered and starting with 18 is way too high
+ *      ... start at eight seconds and then you work your way up to the
+ *      normal 15 seconds"; abilities.ts AB.overdrive.time): free rounds last
+ *      8 s at level 1, 11 s at level 2 and 15 s at MAX (were 18 / 21 / 21 s
+ *      since log v34, round 9's buff); Hyper Overdrive keeps its twin fire.
+ *      Still a share of the weapon time, so Long Loads lengthens it. Any log
+ *      that picked up Overdrive no longer replays to the same game; every log
+ *      that never did replays unchanged, so 81-88 stay in LOG_REPLAYS beside
+ *      89 (as with Flak at 84). */
+export const LOG_VERSION = 89;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -833,8 +843,10 @@ export const LOG_VERSION = 88;
  *  whose Armory has Proximity Fuse differs from 85. 86 (Napalm hits the
  *  ground only; torpedoes hit the carrier): a log that fired Napalm or met
  *  a torpedo sub differs, the rest of 81-85 does not. 87 (Armor Piercing) and
- *  88 (Heavy Shells) add cards no earlier log holds: 81-87 replay unchanged. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88];
+ *  88 (Heavy Shells) add cards no earlier log holds: 81-87 replay unchanged.
+ *  89 (Overdrive 8 / 11 / 15 s): a log that picked up Overdrive differs, the
+ *  rest of 81-88 does not. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

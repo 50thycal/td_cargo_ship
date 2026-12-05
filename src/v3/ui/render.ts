@@ -1033,7 +1033,7 @@ function drawLoaded(ctx: CanvasRenderingContext2D, g: Game): void {
 
 /** How full a loaded weapon's or boost's clock is, 0 to 1 (the ring around
  *  the carrier and the right rail's chip). A boost runs for its own time
- *  (Overdrive 1.2x, 1.4x the weapon time; Dual Wield, Full Steam, Shield
+ *  (Overdrive 8, 11 and 15 s of the plain 15, log v89; Dual Wield, Full Steam, Shield
  *  their own), so its full length is what it has run plus what is left:
  *  measured against the plain weapon time, the ring sat full for the first
  *  fifth of an 18 s Overdrive and then drained too fast (2026-12-04). */
