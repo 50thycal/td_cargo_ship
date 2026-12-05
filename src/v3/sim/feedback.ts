@@ -47,7 +47,8 @@ export const RATING_AXES: RatingAxis[] = [
 ];
 /** How hard the player tried (the player, round 11: "a rating for me to
  *  rate how hard I tried, so we know if it was a fluke or if it truly is
- *  hard"). Asked of the whole run only, never of a volley or a wave. */
+ *  hard"). Asked of the whole run and (log v92) of a wave on the draft,
+ *  never of a volley. */
 export const EFFORT_AXIS: RatingAxis = { id: 'effort', label: 'Effort', low: 'casual / not really trying', high: 'full focus, all-out' };
 /** The whole run's rows on the review screen: the three axes and Effort. */
 export const RUN_RATING_AXES: RatingAxis[] = [...RATING_AXES, EFFORT_AXIS];

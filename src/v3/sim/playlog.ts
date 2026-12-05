@@ -1257,7 +1257,9 @@ export class Recorder {
     const list = (this.log.waveRatings ??= []);
     const at = list.findIndex((w) => w.wave === wave);
     const r: Rating = {};
-    for (const k of ['difficulty', 'fun', 'intensity'] as const) {
+    // Log v92 (the UI builder, PR #295: the draft's row asks Effort too, and
+    // the recorder dropped it): effort kept beside the three axes.
+    for (const k of ['difficulty', 'fun', 'intensity', 'effort'] as const) {
       const v = rating[k];
       if (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 5) r[k] = v;
     }
