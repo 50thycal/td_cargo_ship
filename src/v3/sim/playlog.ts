@@ -820,8 +820,26 @@ import type { EncounterSetup } from '../data/encounters';
  *      has Heavy Shells, so 81-87 all replay unchanged and stay in
  *      LOG_REPLAYS. A shell with both Armor Piercing and Heavy Shells hits
  *      its first target for the Heavy damage; the legs after it hit for
- *      the pierce share of that damage (the two rules stay separate). */
-export const LOG_VERSION = 88;
+ *      the pierce share of that damage (the two rules stay separate).
+ *  90: the Behemoth Run's boss rounds harder (the player, after winning
+ *      them clean, 0 ships lost: "the boss round was a little too easy ...
+ *      maybe have one like larger attack submarine that shoots a lot of
+ *      them but maybe the torque could be a little faster just for the boss
+ *      round"). The Wolf Pack's subs are boss subs (a red-banded hull, render
+ *      only); their torpedoes run at 1.5 × (data/events.ts EV['wolf-pack']
+ *      `boost`; a fast one stays at FOE.torpedoSub.fastSpeed, and every
+ *      other torpedo in the game is unchanged); in a boss round each pack
+ *      sub fires 1 to 3 (was 1 or 2); and lead subs (1 / 2 / 2 a round, a
+ *      larger hull) surface 5 s in, `gap` apart, each firing a spread of 5,
+ *      4 of them at hulls of their own. Under encounter rev 4 (lab only,
+ *      data/encounters.ts BEHEMOTH_BOSS_ROUNDS) a lead sub every round in
+ *      place of the lone pack sub, one jet fewer of each run. Bot, 96 seeds
+ *      from 900, no encounters (the campaign): won 88% -> 80% (plating
+ *      Armory), 64% -> 48% (usual). A log that reached the Wolf Pack (the
+ *      Behemoth Run's boss, its Test Lab card) no longer replays to the same
+ *      game; every other log does, so 81-88 stay in LOG_REPLAYS beside 90.
+ *      (89 is another build's number.) */
+export const LOG_VERSION = 90;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -833,8 +851,10 @@ export const LOG_VERSION = 88;
  *  whose Armory has Proximity Fuse differs from 85. 86 (Napalm hits the
  *  ground only; torpedoes hit the carrier): a log that fired Napalm or met
  *  a torpedo sub differs, the rest of 81-85 does not. 87 (Armor Piercing) and
- *  88 (Heavy Shells) add cards no earlier log holds: 81-87 replay unchanged. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88];
+ *  88 (Heavy Shells) add cards no earlier log holds: 81-87 replay unchanged.
+ *  90 (the Behemoth Run's boss): only a log that reached the Wolf Pack
+ *  differs. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 90];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

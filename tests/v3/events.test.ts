@@ -201,7 +201,8 @@ describe('each event sends what it should', () => {
     // Its first boss round (phase 4: it builds up round by round).
     'rocket-convoy': { rocketTruck: 6, drone: 5 },
     'gunship-wall': { attackHeli: 4 },
-    'wolf-pack': { torpedoSub: 7 },
+    // (Log v90: and the first round's lead sub.)
+    'wolf-pack': { torpedoSub: 7 + EV['wolf-pack'].lead[0] },
     'shield-wall': { armored: 12 },
     'supply-raid': { scavenger: 6 },
     blackout: { stealthJet: 8 },
@@ -509,7 +510,7 @@ describe('the play log', () => {
       step(g, DT);
     }
     const log = rec.finish(g.phase === 'won' ? 'won' : 'quit');
-    expect(log.v).toBe(88);
+    expect(log.v).toBe(90);
     expect(log.events).toHaveLength(1);
     const e = log.events![0];
     expect(e.id).toBe('drone-storm');

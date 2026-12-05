@@ -471,7 +471,7 @@ function gunshipRound(g: Game, ev: EventRun) {
 function wolfRound(g: Game, ev: EventRun) {
   const E = EV['wolf-pack'];
   const R = bossRound(g, ev);
-  return { ...E, packs: R?.packs ?? E.packs, fast: R?.fast ?? E.fast };
+  return { ...E, packs: R?.packs ?? E.packs, fast: R?.fast ?? E.fast, lead: R?.lead ?? E.lead[clamp(ev.run, 1, E.lead.length) - 1] };
 }
 
 /** Run the Canal's numbers this run (Saltgate Canal's boss tuning over the
@@ -745,7 +745,8 @@ function plan(g: Game, ev: EventRun): EventStep[] {
       const E = wolfRound(g, ev);
       const all = E.packs.reduce((a, n) => a + n, 0);
       ev.fastAt = g.rng.foes.shuffle(Array.from({ length: all }, (_, k) => k)).slice(0, E.fast);
-      return [...steps(E.packs.length, (k) => k * E.gap, 'pack'), ...fireSteps(bossRound(g, ev))];
+      // Log v90: the round's lead sub(s) between the packs.
+      return [...steps(E.packs.length, (k) => k * E.gap, 'pack'), ...steps(E.lead, (k) => E.leadAt + k * E.gap, 'lead'), ...fireSteps(bossRound(g, ev))];
     }
     case 'shield-wall':
       // The rows set out (run plans each one's start so they join up).
@@ -1149,12 +1150,28 @@ function run(g: Game, ev: EventRun, s: EventStep): void {
       // a fast one in their spread.
       const E = wolfRound(g, ev);
       const S = FOE.torpedoSub;
+      if (s.op === 'lead') {
+        // Log v90 (the player: "maybe have one like larger attack submarine
+        // that shoots a lot of them"): the round's lead sub, at the best
+        // open water no periscope or sub of the pack has taken, firing a
+        // wide spread all at once.
+        const taken = [...g.foe.marks.filter((m) => m.kind === 'periscope'), ...g.threats.filter((t) => t.kind === 'torpedoSub' && !t.dead)];
+        const p = openWater(g, 12, 150, true).find((o) => taken.every((t) => dist(t.x, t.y, o.x, o.y) >= 150));
+        if (!p) return;
+        const fast = E.leadFast > 0 ? rng.int(E.leadSpread) : -1;
+        g.foe.marks.push({ id: g.nextId++, kind: 'periscope', x: p.x, y: p.y, t: 0, dur: S.warn, fireAt: S.fireAt + E.aim, spread: E.leadSpread, aimed: E.leadAimed, fast, fan: E.leadFan, boss: 2, boost: E.boost });
+        sent(ev, 'torpedoSub');
+        cue(g, 'sub.surface', p.x, p.y, { gain: 0.8 });
+        return;
+      }
       const spots = openWater(g, E.packs[s.k], 150, true);
       spots.forEach((p, k) => {
-        const spread = E.spread[0] + rng.int(E.spread[1] - E.spread[0] + 1);
+        // Log v90: a boss round's subs (a map's ending runs) fire wider.
+        const sp = ev.runs > 1 ? E.bossSpread : E.spread;
+        const spread = sp[0] + rng.int(sp[1] - sp[0] + 1);
         const fast = ev.fastAt.includes(ev.subs) ? rng.int(spread) : -1;
         ev.subs += 1;
-        g.foe.marks.push({ id: g.nextId++, kind: 'periscope', x: p.x, y: p.y, t: 0, dur: S.warn, fireAt: S.fireAt + E.aim + k * E.stagger, spread, fast, fan: E.fan });
+        g.foe.marks.push({ id: g.nextId++, kind: 'periscope', x: p.x, y: p.y, t: 0, dur: S.warn, fireAt: S.fireAt + E.aim + k * E.stagger, spread, fast, fan: E.fan, boss: 1, boost: E.boost });
         sent(ev, 'torpedoSub');
       });
       cue(g, 'sub.surface', VIEW.width / 2, VIEW.height / 2, { gain: 0.7 });

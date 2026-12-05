@@ -147,10 +147,20 @@ describe('Wolf Pack: spreads, and one or two fast torpedoes', () => {
         const k = `${Math.round(t.foe!.sx!)},${Math.round(t.foe!.sy!)},${when.get(t.id)}`;
         bySub.set(k, [...(bySub.get(k) ?? []), t]);
       }
-      expect(bySub.size, `seed ${seed}`).toBe(E.packs.reduce((a, n) => a + n, 0));
+      // (Log v90: and the round's lead sub, `lead`, a boss round's: this
+      // is the first of the ending's runs.)
+      expect(g.eventLog[0]?.runs ?? g.event?.runs).toBeGreaterThan(1);
+      expect(bySub.size, `seed ${seed}`).toBe(E.packs.reduce((a, n) => a + n, 0) + E.lead[0]);
+      const leads = [...bySub.values()].filter((s) => s[0].foe!.boss === 2);
+      expect(leads.length, `seed ${seed}`).toBe(E.lead[0]);
       for (const spread of bySub.values()) {
-        expect(spread.length).toBeGreaterThanOrEqual(E.spread[0]);
-        expect(spread.length).toBeLessThanOrEqual(E.spread[1]);
+        const lead = spread[0].foe!.boss === 2;
+        // Every torpedo of the event is a boss sub's (log v90).
+        expect(spread.every((t) => t.foe!.boss === (lead ? 2 : 1))).toBe(true);
+        // A boss round's pack sub fires `bossSpread` (log v90); the lead sub
+        // its wide spread (fewer only with no open water to fan onto).
+        expect(spread.length).toBeGreaterThanOrEqual(lead ? 2 : E.bossSpread[0]);
+        expect(spread.length).toBeLessThanOrEqual(lead ? E.leadSpread : E.bossSpread[1]);
         // Each on its own heading (a dashed line each).
         for (let a = 0; a < spread.length; a++)
           for (let b = a + 1; b < spread.length; b++) {
@@ -161,9 +171,11 @@ describe('Wolf Pack: spreads, and one or two fast torpedoes', () => {
       }
       const fast = [...torps.values()].filter((t) => t.foe!.fast);
       expect(fast.length, `seed ${seed}`).toBeGreaterThanOrEqual(1);
-      expect(fast.length).toBeLessThanOrEqual(2);
+      expect(fast.length).toBeLessThanOrEqual(E.fast + E.lead[0] * E.leadFast);
+      // Log v90: a boss round's torpedoes run at `boost` × a torpedo's speed;
+      // a fast one stays as fast as any sub's.
       const slow = [...torps.values()].find((t) => !t.foe!.fast)!;
-      for (const t of fast) expect(t.speed).toBeCloseTo(slow.speed * E.fastSpeed, 5);
+      for (const t of fast) expect(t.speed).toBeCloseTo((slow.speed / E.boost) * E.fastSpeed, 5);
       // Not one per sub: in the whole event.
       expect(new Set(fast.map((t) => `${t.foe!.sx},${t.foe!.sy},${when.get(t.id)}`)).size).toBe(fast.length);
     }

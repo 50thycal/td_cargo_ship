@@ -84,7 +84,7 @@ export function drawFoeAir(ctx: CanvasRenderingContext2D, g: Game, th: Threat): 
 /** Under everything that flies: the trucks' targets, the periscopes, the
  *  torpedo lines. */
 export function drawFoeGround(ctx: CanvasRenderingContext2D, g: Game): void {
-  for (const m of g.foe.marks) if (m.kind === 'periscope') drawPeriscope(ctx, g, m.x, m.y, m.t / m.dur);
+  for (const m of g.foe.marks) if (m.kind === 'periscope') drawPeriscope(ctx, g, m.x, m.y, m.t / m.dur, m.boss ?? 0);
   for (const th of g.threats) if (th.kind === 'torpedo' && !th.dead) drawTorpedoLine(ctx, g, th);
   for (const th of g.threats) if (th.kind === 'attackHeli' && !th.dead && th.foe && th.foe.state === 0) drawHeliSpot(ctx, g, th);
   // Marks on the water: a dive bomber's circle (before the plane, under it,
@@ -572,14 +572,17 @@ function drawHeliSpot(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void 
   ctx.fill();
 }
 
-/** A periscope cutting the water: the warning before a sub comes up. */
-function drawPeriscope(ctx: CanvasRenderingContext2D, g: Game, x: number, y: number, k: number): void {
+/** A periscope cutting the water: the warning before a sub comes up. Log
+ *  v90: a boss sub's (the Wolf Pack's) rings red, the lead sub's (`boss`
+ *  2) wider. */
+function drawPeriscope(ctx: CanvasRenderingContext2D, g: Game, x: number, y: number, k: number, boss = 0): void {
+  const grow = boss === 2 ? 1.5 : 1;
   for (let r = 0; r < 3; r++) {
     const u = (g.t * 0.9 + r / 3) % 1;
-    ctx.strokeStyle = `rgba(220,240,255,${0.5 * (1 - u)})`;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = boss ? `rgba(255,120,100,${0.6 * (1 - u)})` : `rgba(220,240,255,${0.5 * (1 - u)})`;
+    ctx.lineWidth = boss ? 2.5 : 2;
     ctx.beginPath();
-    ctx.ellipse(x, y, 10 + u * 34, 5 + u * 14, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y, (10 + u * 34) * grow, (5 + u * 14) * grow, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
   ctx.fillStyle = '#1f2933';
@@ -599,24 +602,47 @@ function drawPeriscope(ctx: CanvasRenderingContext2D, g: Game, x: number, y: num
 function drawTorpedoSub(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
   const up = th.foe?.up ?? FOE.torpedoSub.up;
   const t = th.foe?.t ?? 0;
+  // Log v90 (the player: "make them look slightly different for the boss
+  // level"): a boss sub (the Wolf Pack's) has a dark red hull with red
+  // bands across it; the round's lead sub (`boss` 2) is half as big again.
+  const boss = th.foe?.boss ?? 0;
   // In over the first half second, out over the last.
   const k = Math.max(0, Math.min(1, t / 0.5, (up - t) / 0.6));
   const a = th.heading;
   ctx.save();
   ctx.translate(th.x, th.y);
   ctx.globalAlpha = k;
+  if (boss === 2) ctx.scale(1.5, 1.5);
   // The shadow: a long hull and its sail, blurred at the edge.
   ctx.rotate(a);
   for (const [grow, alpha] of [[10, 0.16], [5, 0.26], [0, 0.42]] as const) {
-    ctx.fillStyle = `rgba(2,10,18,${alpha})`;
+    ctx.fillStyle = boss ? `rgba(40,4,6,${alpha + 0.06})` : `rgba(2,10,18,${alpha})`;
     ctx.beginPath();
     ctx.ellipse(-8, 0, 56 + grow, 12 + grow * 0.5, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.fillStyle = 'rgba(2,10,18,0.45)';
+  ctx.fillStyle = boss ? 'rgba(40,4,6,0.55)' : 'rgba(2,10,18,0.45)';
   ctx.beginPath();
   ctx.ellipse(6, 0, 13, 7, 0, 0, Math.PI * 2);
   ctx.fill();
+  if (boss) {
+    // Red bands across the hull, pulsing a little, so a boss sub reads at
+    // a glance under the water.
+    const pulse = 0.5 + 0.5 * Math.sin(g.t * 4);
+    ctx.strokeStyle = `rgba(255,77,61,${(0.55 + 0.3 * pulse).toFixed(3)})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (const bx of [-44, -30, 26]) {
+      ctx.moveTo(bx, -9);
+      ctx.lineTo(bx, 9);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,120,100,0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(-8, 0, 58, 13, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.rotate(-a);
   // The wake: a V of foam trailing the periscope, shimmering.
   const px = Math.cos(a) * 4;
