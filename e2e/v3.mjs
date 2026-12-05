@@ -161,12 +161,16 @@ try {
   // ---- Menu and Armory ----
   await page.waitForSelector('[data-screen="menu"]');
   await page.screenshot({ path: `${SHOT_DIR}/01-menu.png` });
-  check((await page.locator('.v3-armory-btn').getAttribute('data-cards')) === '4' && (await page.locator('.v3-armory-btn .v3-count').textContent()) === '4', 'menu shows the Armory cards found');
+  check((await page.locator('.v3-armory-btn').getAttribute('data-cards')) === '3' && (await page.locator('.v3-armory-btn').getAttribute('data-finds')) === '4' && (await page.locator('.v3-armory-btn .v3-count').textContent()) === '3', 'menu shows the different Armory cards found (3 kinds, 4 finds)');
   check((await page.locator('.v3-armory-btn.v3-can-level').count()) === 1, 'the menu\'s Armory key lights when a level can be bought');
   check((await page.locator('.v3-campaign-tag').textContent()) === 'V1', 'the menu carries the campaign tag (V1)');
   await page.click('.v3-armory-btn');
   await page.waitForSelector('[data-screen="armory"]');
   check((await page.locator('.v3-scrap-count').getAttribute('data-scrap')) === '1000', 'the Armory shows the Scrap banked');
+  {
+    const t = (await page.locator('.v3-scrap-count').textContent()) ?? '';
+    check(/3 of \d+ cards found/.test(t) && /4 finds in all/.test(t), `the Armory counts the different cards found of all there are, finds apart (${t})`);
+  }
   // Every upgrade is a card; the ones not found yet are greyed out.
   check((await page.locator('.v3-armory-card').count()) === 6, 'the Gun bay shows its six cards (Deep Magazine moved to Supply; Armor Piercing and Heavy Shells joined)');
   check(await page.locator('.v3-armory-card[data-armory="reload"]').isDisabled(), 'a card not found yet cannot be picked');

@@ -173,7 +173,7 @@ export const BONUS_EVENTS: BonusEventDef[] = [
     id: 'siren-field',
     after: 6,
     when: (c) => c.passives >= 2,
-    why: 'Two or more passive weapons held as wave 6 ends',
+    why: 'Two or more Auto weapons held as wave 6 ends',
     labMap: 'crossing',
   },
 ];

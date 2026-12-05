@@ -11,6 +11,11 @@ import { ABILITY_ORDER, type AbilityId } from './abilities';
  *  on its own. Boost: never replaces the loaded weapon (phase 3). */
 export type WeaponCategory = 'active' | 'passive' | 'boost';
 
+/** What the player reads for a category. The Dec 5 playtest (Saltgate,
+ *  wave 1): "instead of a passive, let's call that weapon category auto
+ *  because they're automatically deployed". The id stays `passive`. */
+export const CAT_LABEL: Record<WeaponCategory, string> = { active: 'Active', passive: 'Auto', boost: 'Boost' };
+
 /** Live: in the campaign's draft from its chapter on. Prototype: Free Play
  *  only (marked so) until the player locks it in. */
 export type RosterStatus = 'live' | 'prototype';

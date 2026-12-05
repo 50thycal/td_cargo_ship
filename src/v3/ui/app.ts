@@ -58,7 +58,7 @@ import { BotRun, Mimic, PERSONAS, PERSONA_ORDER, YOU, lostByWave, type BotIO } f
 import { LOG_GAME, LOG_VERSION, Playback, Recorder, logTelemetry, playControl, playKind, replay, replayTo, type Controller, type PlayLog } from '../sim/playlog';
 import { Restorer, printDiff, runPrint, samePrint } from '../sim/resume';
 import { canContinue, canSaveRuns, clearRun, loadRun, makeRunSave, saveRun, timeAgo, type RunSave } from '../platform/runSave';
-import { GESTURE_HINT, ROSTER, gestureOf, isBoost, isPrototype, newInChapter } from '../data/roster';
+import { CAT_LABEL, GESTURE_HINT, ROSTER, gestureOf, isBoost, isPrototype, newInChapter } from '../data/roster';
 import { FOES, FOES_BUILT, RED_FOES, foeDebutTag, newOnTag, foesInChapter, type FoeSetting } from '../data/foes';
 import { foeSetting, launchFoe, mapDebut, redShots, tappedRedShot } from '../sim/foes';
 import { applyEncounters, applyLab, canSkipWave } from '../sim/game';
@@ -2946,10 +2946,14 @@ export class App {
     bar.append(status);
     const armory = button('', 'v3-top-btn v3-armory-btn', () => this.showArmory());
     armory.innerHTML = `${chromeSvg('anchor')}<span>Armory</span>`;
-    const count = el('b', 'v3-count', String(p.cards));
+    // The different cards held, not every find (the Dec 5 playtest: "it
+    // should be the count of the types of cards found out of the total").
+    const kinds = cardKinds(p.armory);
+    const count = el('b', 'v3-count', String(kinds));
     armory.append(count);
-    armory.setAttribute('aria-label', `Armory, ${p.cards} card${p.cards === 1 ? '' : 's'} found`);
-    armory.dataset.cards = String(p.cards);
+    armory.setAttribute('aria-label', `Armory, ${kinds} of ${ARMORY_ORDER.length} cards found`);
+    armory.dataset.cards = String(kinds);
+    armory.dataset.finds = String(p.cards);
     // Scrap banked for a level: the count lights amber.
     armory.dataset.scrap = String(p.scrap);
     armory.classList.toggle('v3-can-level', this.canLevel());
@@ -3071,7 +3075,12 @@ export class App {
     );
     const count = el('span', 'v3-head-count v3-scrap-count');
     count.dataset.scrap = String(p.scrap);
-    count.innerHTML = `<b>${p.scrap.toLocaleString()}</b> scrap<i>·</i><b class="v3-cards-n">${p.cards}</b> card${p.cards === 1 ? '' : 's'} found`;
+    // Cards: the different ones found of all there are; every find (a card
+    // found again pays scrap) on its own, labelled.
+    const kinds = cardKinds(p.armory);
+    count.dataset.cards = String(kinds);
+    count.dataset.finds = String(p.cards);
+    count.innerHTML = `<b>${p.scrap.toLocaleString()}</b> scrap<i>·</i><b class="v3-cards-n">${kinds}</b> of ${ARMORY_ORDER.length} cards found${p.cards > kinds ? `<i>·</i><b class="v3-finds-n">${p.cards}</b> finds in all` : ''}`;
     const bar = pick ? this.armoryBar(pick, again) : el('p', 'v3-hint', `Clear ${CARD_DROPS.minWaves} waves in a run to find a card (a first clear finds two). A card found again pays ${SCRAP.duplicate} scrap; spend scrap here to level the cards you hold.`);
     this.showOverlay('v3-armory', [this.screenHead('Armory', back, count), tabs, row, bar]);
     // The row keeps its place across a redraw (a tap, a level); the card
@@ -3744,7 +3753,7 @@ export class App {
         return line(
           `Weapon ${i + 1}`,
           // Prototypes (the weapons plan) are Free Play only, marked so.
-          select([['', '—'], ...ABILITY_ORDER.map((a): [string, string] => [a, `${ABILITIES[a].name}${isPrototype(a) ? ' · prototype' : ''}${ROSTER[a].cat === 'active' ? '' : ` (${ROSTER[a].cat})`}`])], w?.id ?? '', (v) => {
+          select([['', '—'], ...ABILITY_ORDER.map((a): [string, string] => [a, `${ABILITIES[a].name}${isPrototype(a) ? ' · prototype' : ''}${ROSTER[a].cat === 'active' ? '' : ` (${CAT_LABEL[ROSTER[a].cat].toLowerCase()})`}`])], w?.id ?? '', (v) => {
             fp.weapons[i] = v ? { id: v as AbilityId, level: w?.level ?? 1 } : null;
           }, `weapon${i}`),
           select([['1', 'LV 1'], ['2', 'LV 2'], ['3', 'MAX']], `${w?.level ?? 1}`, (v) => {
@@ -3959,17 +3968,22 @@ export class App {
         const chip = el('span', 'v3-new-chip');
         chip.style.setProperty('--card-color', ICON_COLOR[a]);
         chip.title = ABILITIES[a].levels[0];
-        chip.append(upgradeIcon(a, 16), el('b', '', ABILITIES[a].name), el('i', '', ROSTER[a].cat));
+        chip.append(upgradeIcon(a, 16), el('b', '', ABILITIES[a].name), el('i', '', CAT_LABEL[ROSTER[a].cat]));
         list.append(chip);
       }
       box.append(list);
       boxes.push(box);
     }
     // The enemy build: the chapter's new enemies, the one this map leads
-    // with marked.
+    // with marked. Every chip names the enemy's kind; the map that is the
+    // enemy's debut (the first map to lead with it) adds "first here". The
+    // Dec 5 playtest (Saltgate, wave 1): Saltgate read "Attack Helicopter ·
+    // first here" in place of its kind, though the Island had brought it
+    // (a chapter's fifth map leads with its first map's enemy again).
     const foes = foesInChapter(chapterOf(id));
     if (foes.length) {
-      const first = mapDebut(id);
+      const lead = mapDebut(id);
+      const first = lead && MAP_ORDER.find((m) => mapDebut(m) === lead) === id ? lead : null;
       const box = el('div', 'v3-brief-new v3-brief-foes');
       box.dataset.newEnemies = foes.join(' ');
       box.append(el('span', 'v3-eyebrow', `New enemies in ${CHAPTERS[chapterOf(id) - 1].name}`));
@@ -3981,7 +3995,7 @@ export class App {
         }
         const chip = el('span', `v3-new-chip v3-foe-chip${f === first ? ' first' : ''}`);
         chip.title = FOES[f].blurb;
-        chip.append(el('b', '', FOES[f].name), el('i', '', f === first ? 'first here' : FOES[f].cat));
+        chip.append(el('b', '', FOES[f].name), el('i', '', f === first ? `${FOES[f].cat} · first here` : FOES[f].cat));
         list.append(chip);
       }
       box.append(list);
@@ -4941,6 +4955,11 @@ export class App {
       slots.append(chip);
     }
     this.picking = false;
+    // A weapon dealt as a card has been met: the map briefing may name it
+    // from now on (platform/seen.ts). The Dec 5 playtest (Saltgate, wave 1):
+    // only a weapon loaded in play counted, so a chapter's weapon seen in
+    // drafts but never picked stayed a "?" on its fifth map.
+    if (!this.playback) for (const id of g.offer) if (!isSpecialCard(id)) reveal(`weapon:${id}`);
     const cards = g.offer.map((id, i) => {
       const special = isSpecialCard(id);
       const lvl = special ? 0 : (g.levels[id] ?? 0);
@@ -5799,4 +5818,9 @@ function freePlaySetup(fp: FreeSetup): FreePlaySetup {
 function quietText(scale: number): string {
   if (scale === 1) return 'No authored encounter this wave: the shared wave plays as it is.';
   return `No authored encounter this wave: the shared wave at ${Math.round(scale * 100)}% of its drones and missiles${scale < 1 ? ' (a quiet wave)' : ''}.`;
+}
+
+/** How many different Armory cards the save holds (any level). */
+function cardKinds(levels: ArmoryLevels): number {
+  return ARMORY_ORDER.filter((id) => armoryLevel(levels, id) > 0).length;
 }
