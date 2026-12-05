@@ -70,7 +70,7 @@ export const SETTLED = [
 // ---- Where the build stands. Sessions update this.
 export const STATUS = {
   updated: '2026-12-05',
-  headline: 'Read your notes from today’s runs (Needle, Archipelago and Saltgate cleared; The Battery lost twice). Building from them: enemy fixes (rocket trucks only fire ballistics or drones up close, a sub that never fired, the nuke kills every enemy, subs off the land: log v92); UI fixes (Effort in the wave rating, “Passive” renamed “Auto”, briefing errors, a full Lance aim line, The Battery’s white edge slots, Armory card count); and the Armory (scrap +15%, a recommended-loadout toggle, more detailed Battery guns). Your hub answers are in: rebase kept, Needle left, Heavy Shells as built, the Fuse waits on Heavy Shells, torpedoes kept, skipping stays free, and the first Armory card should max around map 5-6 (the scrap boost is tuned to that). Two new questions: the canal lock look, and The Battery.',
+  headline: 'Your Dec 5 notes are built and merged. Enemy fixes (#297, log v92): a sub now always fires (it shoots across the lane when the canal walls block its line), the Nuke kills every enemy kind, subs never sit on land, and trucks close to a ship fire only ballistics or drones; the wave rating has Effort 1-5. UI (#295): “Passive” is now “Auto”, the briefing chips name every enemy and only say “first here” on the real debut, the Lance aim line runs to the sea edge, the Armory counts card kinds. Armory (#296): scrap +15% (first card maxes around map 6, map 5 with a loss a map), a Recommended switch with a result-screen tip, and real coastal guns on The Battery. Three new calls below: Harbor got much easier from the truck rule, the Nuke on turrets and spans, and a screenshot of The Battery’s white edge slots.',
   phases: [
     { id: 'rules', name: 'Map and wave rules', state: 'done', detail: '31 rules: 26 approved; 6 rewritten from your notes and answers (marked in “The plan”). Round 1 questions all answered.' },
     { id: 'bots', name: 'Bots that play like you', state: 'done', detail: 'Refit from your 18 runs, each replayed by the bot with your own setup and Armory upgrades. Boss rounds: 1.37 ships a round before, 1.03 now (you: 0.52). Waves 1–5: 1.19 before, 0.69 now (you: 0.50). The fix: you grab pickups faster as the stakes rise (0.4–0.8 s in boss rounds); the bot only looked between bursts. It also plays at 1× with your Armory now. Still off: the Strait’s and Harbor’s boss rounds read harder to the bot than to you (about 1.3 a round where you lose 0), so their targets are set on the bot’s scale.' },
@@ -190,9 +190,13 @@ export const STATUS = {
     { n: 285, title: 'One-time Armory rebase to the new economy (old save kept as a backup)', state: 'merged' },
     { n: 287, title: 'Armor Piercing: a Gun card whose shells go through to the next threat (log v87)', state: 'merged' },
     { n: 286, title: 'Heavy Shells: a bigger, slower, harder-hitting Gun card (log v88)', state: 'merged' },
+    { n: 295, title: 'Dec 5 notes: Auto category, briefing fixes, Lance aim line, Armory count', state: 'merged' },
+    { n: 296, title: 'Armory: scrap +15%, the Recommended switch, Battery Point guns redrawn', state: 'merged' },
+    { n: 297, title: 'Log v92: subs always fire, the Nuke takes every enemy, subs clear of land, trucks close in fire ballistics; wave Effort', state: 'merged' },
     { n: 165, title: 'After your playtest: Harbor round 3, the supersonic, the iOS check (play log v27)', state: 'merged' },
   ],
   log: [
+    { date: '2026-12-05', what: 'Merged #295 (UI, no log change): “Passive” renamed “Auto”; briefing enemy chips all show their kind, “first here” only on the true debut (Saltgate no longer claims the Attack Helicopter); a weapon dealt in a draft counts as met; the Lance aim line runs from the carrier through your finger to the sea edge; the Armory badge counts card kinds (“3 of 17 cards found”). Chapters 1-2 text proofread, nothing else wrong. The Battery’s white edge slots did not show in browser shots: a phone screenshot is asked for below. #296 (Armory, no log change): scrap +15% (45 a wave, 60 a boss round, 175 a clear, 290 a first clear, 115 a repeat card); projection: first card maxed at map 6 in 99% of careers, map 5 with one loss a map; 20 maps in about 4.5-6.7 h; a Recommended switch in the Armory (top two cards per bay for the map, from a bot sweep; a tip on a lost run’s result screen); Battery Point’s shore guns redrawn as coastal guns. #297 (log v92): subs with no open-water line fire across the lane (your Saltgate wave 3 sub fired 0, now 2); the Nuke kills every enemy kind including subs under periscope (rigs, turrets, Citadel and spans still take 3 hits); every sub spot is moved clear of land (Run the Canal and the Wolf Pack put subs on the bank); trucks within 260 px of a ship launch ballistics instead of guided payloads, Rocket Trucks fire rockets; the wave rating keeps Effort. Bot (plating Armory): Saltgate 85% → 88%, Harbor 44% → 67%, Kesh 81% → 73% (its boss round 3 1.26 → 2.35 ships, being traced).' },
     { date: '2026-12-05', what: 'Read 11 more runs and 14 notes (03:18 to 13:15 UTC). Cleared Needle, Archipelago and Saltgate (first clears; you used Skip wave on Needle and Archipelago), lost Saltgate three times before the clear and The Battery twice at waves 7-8 (44 and 70 dry taps). Bot on The Battery, 48 seeds: your Armory (Quick Reload 5, Plating 3, Magazine 3) wins 56%, the Armor Piercing 2 set 35%, your pre-rebase Armory 85%; you lose two to three times the bot’s ships there and on Needle. Building three PRs from your notes; your scrap note (+15%) is taken as the answer to the Armory-costs question (costs stay).' },
     { date: '2026-12-05', what: 'Merged: #290 Overdrive reworked as you asked: 8 s at level 1, 11 s at level 2, 15 s at MAX (twin fire kept); bot: a small drop, mostly within noise, but the bot fires less under Overdrive than you do (log v89). #291 Behemoth boss: boss subs are dark red with pulsing bands, a lead sub 1.5× the size surfaces 5 s in and fires five torpedoes (one lead in round 1, two in rounds 2 and 3), boss torpedoes run 1.5× faster and each pack sub fires 1–3; the intro card reads “All ship lives restored / Lives fully restored” (log v90). Bot with Armor Plating (your setup): 83% to 75% won, boss rounds 0.4 / 0.9 / 1.0 ships (was 0.1 / 0.2 / 0.1); without Plating it is much harsher (65% to 48%). #292 cluster bomblets now fan out and fly straight to their ship (the loops came from a fixed tight turn; Needle bomblets turned 3.6 rad on average, now 0.1), and the Air Strike jet flies at 78% speed and fires tracer rounds that hit when they land, like the enemy strafer’s guns (we read your “starting run” as “strafing run”: say if you meant something else); bot strength about the same (log v91).' },
     { date: '2026-12-05', what: 'Read: Behemoth won on Dec 4 (4 ships lost, boss rounds all clean; your four notes are in docs/design/v3-campaign-v1.md, “Dec 4-5”); the rebase on your phone (budget 8,790: Quick Reload 5 took 7,000, Big Magazine 2, Warhead, Fuse and Plating 1; 1,190 in the bank); Needle lost three times at waves 9, 9 and 10 with Plating 1, 2 and 3 (you bought 600 and 1,200), 6 ships each; Skip tools on Needle (waves 1-2, then Skip map: no pay, Archipelago opened, as planned). Bot, Needle, 48 seeds: your old Armory 96%, the rebased one 44% at Plating 1 and 79% at Plating 3; you lose about twice the bot’s ships there. Needle’s waves are left as they are. Equip is one card a bay, so Warhead and Fuse (Gun cards like Quick Reload) stay in the Armory. Building three PRs from your Behemoth notes (Overdrive, Behemoth boss and intro text, cluster bomblets and Air Strike).' },
@@ -286,6 +290,33 @@ export const STATUS = {
 
 // ---- What needs the player now. Only new things; new ids each round.
 export const NEEDS = [
+  {
+    id: 'r35-harbor-trucks',
+    kind: 'question',
+    title: 'The new truck rule made Harbor Mouth much easier for the bot (44% → 67% won). Keep it?',
+    text: 'You asked that trucks close to the convoy fire only ballistics or drones. Built as: within 260 px of a ship, any guided payload launches as a ballistic. Harbor’s trucks fire from 160-300 px, so most of its guided missiles became ballistics and the bot wins 23 points more. Saltgate barely moved (85% → 88%). Options: keep it; shrink the range to about 150 px so only point-blank trucks change (Harbor would stay near its old difficulty); or keep the rule and add a little to Harbor’s waves to win back the difficulty. Recommended: shrink to 150 px, which matches the “point blank” you described and leaves Harbor as you played it.',
+    options: ['Shrink to about 150 px (recommended)', 'Keep 260 px as built', 'Keep it and make Harbor harder again', 'Something else (note)'],
+  },
+  {
+    id: 'r35-nuke-structures',
+    kind: 'question',
+    title: 'The Nuke now kills every enemy. Should it also destroy turrets, rigs, bridge spans and the Citadel outright?',
+    text: 'You chose earlier that structures take 3 hits from a Nuke rather than dying; that is kept. Every unit (subs, boats, trucks, aircraft, munitions) now dies. If “destroy anything” meant structures too, the Nuke would end the Dreadnought’s turrets, a rig, a Delta span or Citadel generators at once, which would make those boss rounds much shorter. Recommended: keep structures at 3 hits.',
+    options: ['Keep structures at 3 hits (recommended)', 'Nuke destroys structures too', 'Something else (note)'],
+  },
+  {
+    id: 'r35-battery-edge',
+    kind: 'question',
+    title: 'The Battery’s white slots at the screen edge: can you send a screenshot?',
+    text: 'Browser shots at your phone size (874x402, with and without the iPhone notch area) at several points in wave 1 show nothing white at the left or right edge that Saltgate or Sowers don’t also have. A pause note with the slots in view, or a phone screenshot pasted in the note, would pin it down. Say where on screen they are and when they appear.',
+    options: ['I’ll leave a pause note on The Battery', 'They are gone now', 'Something else (note)'],
+  },
+  {
+    id: 'r35-play-dec5b',
+    kind: 'item',
+    title: 'Play the Dec 5 notes build: Saltgate subs, the Nuke, trucks up close, the Armory’s new scrap and Recommended switch',
+    text: 'Saltgate: do the canal subs now always fire? Nuke a surfaced sub and one under its periscope: both should die. Harbor or Kesh: do trucks near your ships send only ballistics or drones? Rate a wave: Effort is the fourth row. Armory: scrap is 15% higher; turn on Recommended (Armory header) and see if the top cards make sense for the map; lose a run with it on to see the tip. The Battery: the shore guns are now coastal guns. The Lance: does the full aim line help?',
+  },
   {
     id: 'r34-canal-lock',
     kind: 'question',
