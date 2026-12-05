@@ -437,6 +437,9 @@ export const CLUSTER = {
   /** Bomblets look for ships within this range of the split. */
   spread: 300,
   bombletTurn: 5,
+  /** The fan (rad) between bomblets as they leave the split, each off the
+   *  line to its own ship from log v91 (the cluster's heading before). */
+  fan: 0.35,
 } as const;
 
 export const MOTHERSHIP = {

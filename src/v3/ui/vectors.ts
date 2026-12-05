@@ -474,8 +474,28 @@ export function drawAlly(ctx: CanvasRenderingContext2D, g: Game, a: Ally): void 
     }
     ctx.restore();
   }
+  // Log v91: while it is firing, two streams of tracer out of the nose, the
+  // enemy strafer's look (the rounds themselves are 'rounds' fx).
+  if (a.shots && g.t - a.firedT < 0.22) {
+    const nose = 34;
+    ctx.save();
+    ctx.translate(a.x, a.y);
+    ctx.rotate(Math.atan2(a.dy, a.dx));
+    ctx.strokeStyle = 'rgba(255,224,120,0.85)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([10, 9]);
+    ctx.lineDashOffset = -g.t * 600;
+    for (const dy of [-6, 6]) {
+      ctx.beginPath();
+      ctx.moveTo(nose, dy);
+      ctx.lineTo(nose + 200, dy * 3);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   if (g.t - a.firedT < 0.15) {
-    ctx.fillStyle = 'rgba(255,240,170,0.95)';
+    const flick = Math.floor(g.t * 30) % 2;
+    ctx.fillStyle = flick || !a.shots ? 'rgba(255,240,170,0.95)' : 'rgba(255,190,90,0.9)';
     star(ctx, a.x + a.dx * 40, a.y + a.dy * 40, 10);
   }
 }

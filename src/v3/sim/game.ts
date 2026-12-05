@@ -99,6 +99,12 @@ import type { CommandId } from '../data/convoy';
 
 export const CARRIER_TARGET = -1;
 
+/** Does this game run by the rules of log version `v` or later? A live run
+ *  always does; a replayed log only from its own version on (Game.logV). */
+export function rulesFrom(g: Game, v: number): boolean {
+  return (g.logV ?? Infinity) >= v;
+}
+
 /** Strafing jets (the Strike jet, and the enemy build's Stealth Strafer),
  *  bombers (the Missile bomber and the Stealth Bomber): they fly the same
  *  way, run in as their kind does, and only the old two are warned of. */
@@ -406,7 +412,7 @@ export interface Pickup {
   age: number;
 }
 
-export type FxKind = 'fireball' | 'boom' | 'splash' | 'tracer' | 'launch' | 'burst' | 'text' | 'sink' | 'wreck' | 'spout' | 'spray' | 'flak' | 'block' | 'beam' | 'arc' | 'emp' | 'implode' | 'frag' | 'thermo' | 'prox' | 'pierce'
+export type FxKind = 'fireball' | 'boom' | 'splash' | 'tracer' | 'rounds' | 'launch' | 'burst' | 'text' | 'sink' | 'wreck' | 'spout' | 'spray' | 'flak' | 'block' | 'beam' | 'arc' | 'emp' | 'implode' | 'frag' | 'thermo' | 'prox' | 'pierce'
   // The weapons plan, phase 0–1.
   | 'nuke' | 'lance' | 'cut' | 'chain' | 'beat'
   // Phase 2.
@@ -686,6 +692,9 @@ export interface Ally {
   hits: number[];
   /** Game time of its last hit (the renderer flashes its guns). */
   firedT: number;
+  /** Log v91: its rounds in the air, each hitting `target` when `t` (s
+   *  left) runs out. */
+  shots?: { target: number; t: number }[];
   /** Carpet Strike: how far it has flown, and where it drops its next
    *  napalm canister (none for a plain Air Strike). */
   flown: number;
@@ -933,6 +942,12 @@ export interface Game {
   warpT: number;
   shieldT: number;
   steamT: number;
+  /** The play-log version whose rules a replayed log runs by (playlog.ts
+   *  setupGame sets it from the log); absent: this build's own rules, a live
+   *  run. Read through rulesFrom(): a fix that is gated on it (log v91 on:
+   *  bomblets fly straight at their ships, the Air Strike jet is slower and
+   *  shoots) leaves an older log's game as it was played. */
+  logV?: number;
   allies: Ally[];
   /** Carpet Strike's napalm canisters, falling. */
   bombs: Bomb[];
@@ -3978,7 +3993,7 @@ function callJet(g: Game, level: number, x: number, y: number): void {
   const dir = x < VIEW.width / 2 ? 1 : -1;
   // Hyper Overdrive's second jet flies the same row, a length behind.
   const behind = twinSide ? 170 : 0;
-  if (!twinSide) cue(g, 'jet.flyby', dir > 0 ? -80 : VIEW.width + 80, y, { vx: dir * AB.airstrike.speed });
+  if (!twinSide) cue(g, 'jet.flyby', dir > 0 ? -80 : VIEW.width + 80, y, { vx: dir * jetSpeed(g) });
   g.allies.push({
     id: g.nextId++,
     x: dir > 0 ? -80 - behind : VIEW.width + 80 + behind,
@@ -3993,13 +4008,19 @@ function callJet(g: Game, level: number, x: number, y: number): void {
     flown: 0,
     // Carpet Strike: canisters from the screen's edge on (it starts 80 off),
     // let go early by the distance they drift as they fall.
-    nextDrop: level >= 3 ? 80 + AB.airstrike.dropGap / 2 - napalmDrift() : null,
+    nextDrop: level >= 3 ? 80 + AB.airstrike.dropGap / 2 - napalmDrift(g) : null,
+    ...(rulesFrom(g, 91) ? { shots: [] } : {}),
   });
 }
 
+/** The Air Strike jet's speed (px/s): log v91 on, AB.airstrike.pace of it. */
+export function jetSpeed(g: Game): number {
+  return AB.airstrike.speed * (rulesFrom(g, 91) ? AB.airstrike.pace : 1);
+}
+
 /** How far a canister drifts on along the row while it falls. */
-function napalmDrift(): number {
-  return AB.airstrike.speed * AB.airstrike.drift * AB.airstrike.fall;
+function napalmDrift(g: Game): number {
+  return jetSpeed(g) * AB.airstrike.drift * AB.airstrike.fall;
 }
 
 /** Carpet Strike's canisters: each tumbles AB.airstrike.fall s behind the
@@ -6654,7 +6675,10 @@ function updateThreat(g: Game, th: Threat, dt: number): void {
       // The enemy helicopter's missiles home without circling (Test Lab
       // round 1: "the missile for the enemy helicopter also needs to be
       // fixed"); the rest keep their own turn.
-      const turn = (th.kind === 'heliRocket' ? homingTurn(base, th.speed, d) : base + (th.kind === 'guided' ? GUIDED.terminalTurn * close : 0)) * dt;
+      // Log v91: a bomblet homes the same way (it used to orbit a ship
+      // inside its turning circle: "they take like big loops").
+      const homes = th.kind === 'heliRocket' || (th.kind === 'bomblet' && rulesFrom(g, 91));
+      const turn = (homes ? homingTurn(base, th.speed, d) : base + (th.kind === 'guided' ? GUIDED.terminalTurn * close : 0)) * dt;
       // Log v69: and a speedboat swings a little side to side while it is far, as a boat flat out does.
       const wob = th.kind === 'fastboat' && d > 160 ? BOATS.speed.weave * Math.sin(th.age * BOATS.speed.weaveHz + th.phase) : 0;
       th.heading += clamp(angleDiff(want + wob, th.heading), -turn, turn);
@@ -7014,9 +7038,17 @@ function splitCluster(g: Game, th: Threat): void {
     .filter((s) => dist(s.x, s.y, th.x, th.y) <= CLUSTER.spread)
     .sort((a, b) => dist(a.x, a.y, th.x, th.y) - dist(b.x, b.y, th.x, th.y));
   const targets = near.length ? near : [];
+  const straight = rulesFrom(g, 91);
   for (let k = 0; k < CLUSTER.bomblets; k++) {
     const t = targets.length ? targets[k % targets.length].id : th.target;
-    const spreadAngle = th.heading + (k - (CLUSTER.bomblets - 1) / 2) * 0.35;
+    // Log v91 (the player: "they really like swinging around, they take
+    // big loops. It should be a direct path"): each bomblet fans out from
+    // the line to its own ship, not the cluster's heading (a ship behind
+    // the split used to cost a full turn round), and homes without circling
+    // (the STEER branch of updateThreat).
+    const ship = straight ? g.ships.find((o) => o.id === t) : undefined;
+    const from = ship ? Math.atan2(ship.y - th.y, ship.x - th.x) : th.heading;
+    const spreadAngle = from + (k - (CLUSTER.bomblets - 1) / 2) * CLUSTER.fan;
     g.threats.push(child(g, th, 'bomblet', t, spreadAngle));
   }
   addFx(g, 'burst', th.x, th.y, { life: 0.5, r: 40 });
@@ -7665,20 +7697,21 @@ function raiderUp(r: Raider): boolean {
 
 function updateAllies(g: Game, dt: number): void {
   for (const a of g.allies) {
-    a.x += a.dx * AB.airstrike.speed * dt;
-    a.y += a.dy * AB.airstrike.speed * dt;
-    a.flown += AB.airstrike.speed * dt;
+    const speed = jetSpeed(g);
+    a.x += a.dx * speed * dt;
+    a.y += a.dy * speed * dt;
+    a.flown += speed * dt;
     // Carpet Strike drops a canister every dropGap across the screen; each
     // lands (and burns) dropGap wide, edge to edge, until one would land
     // past the far edge.
     while (a.nextDrop !== null && a.flown >= a.nextDrop) {
-      const lands = a.nextDrop - 80 + napalmDrift();
+      const lands = a.nextDrop - 80 + napalmDrift(g);
       if (lands - AB.airstrike.dropGap / 2 >= VIEW.width) {
         a.nextDrop = null;
         break;
       }
       const x = a.x - a.dx * (a.flown - a.nextDrop);
-      g.bombs.push({ id: g.nextId++, x, y: a.y, vx: a.dx * AB.airstrike.speed * AB.airstrike.drift, t: 0, level: 3 });
+      g.bombs.push({ id: g.nextId++, x, y: a.y, vx: a.dx * speed * AB.airstrike.drift, t: 0, level: 3 });
       cue(g, 'napalm.drop', x, a.y);
       a.nextDrop += AB.airstrike.dropGap;
     }
@@ -7688,13 +7721,37 @@ function updateAllies(g: Game, dt: number): void {
       const ry = y - a.y;
       return Math.abs(rx * a.dx + ry * a.dy) <= reach && Math.abs(rx * a.dy - ry * a.dx) <= a.band;
     };
-    for (const th of g.threats) {
-      if (!released(th) || a.hits.includes(th.id) || !under(th.x, th.y, 40)) continue;
-      a.hits.push(th.id);
-      a.firedT = g.t;
-      addFx(g, 'tracer', a.x + a.dx * 30, a.y + a.dy * 30, { life: 0.18, x2: th.x, y2: th.y });
-      cue(g, 'jet.guns', th.x, th.y);
-      damageThreat(g, th, a.damage, true, 'airstrike');
+    if (a.shots) {
+      // Log v91: the guns. A threat in the row within AB.airstrike.guns
+      // ahead of the nose (or still under the jet) draws a burst; the rounds
+      // stream out to where it will be and hit it when they arrive.
+      for (const th of g.threats) {
+        if (!released(th) || a.hits.includes(th.id)) continue;
+        const al = (th.x - a.x) * a.dx + (th.y - a.y) * a.dy;
+        if (al < -40 || al > AB.airstrike.guns || !under(th.x, th.y, Infinity)) continue;
+        a.hits.push(th.id);
+        a.firedT = g.t;
+        const fly = Math.max(0, al - 30) / AB.airstrike.round;
+        a.shots.push({ target: th.id, t: fly });
+        addFx(g, 'rounds', a.x + a.dx * 30, a.y + a.dy * 30, { life: Math.max(fly, 0.06) + 0.12, x2: th.x + th.vx * fly, y2: th.y + th.vy * fly });
+        cue(g, 'jet.guns', th.x, th.y);
+      }
+      a.shots = a.shots.filter((sh) => {
+        sh.t -= dt;
+        if (sh.t > 0) return true;
+        const th = g.threats.find((o) => o.id === sh.target && !o.dead);
+        if (th) damageThreat(g, th, a.damage, true, 'airstrike');
+        return false;
+      });
+    } else {
+      for (const th of g.threats) {
+        if (!released(th) || a.hits.includes(th.id) || !under(th.x, th.y, 40)) continue;
+        a.hits.push(th.id);
+        a.firedT = g.t;
+        addFx(g, 'tracer', a.x + a.dx * 30, a.y + a.dy * 30, { life: 0.18, x2: th.x, y2: th.y });
+        cue(g, 'jet.guns', th.x, th.y);
+        damageThreat(g, th, a.damage, true, 'airstrike');
+      }
     }
     if (!a.knock) continue;
     for (const r of g.raiders) {
@@ -7707,7 +7764,8 @@ function updateAllies(g: Game, dt: number): void {
   // Gone once well off the far side of the screen.
   g.allies = g.allies.filter((a) => {
     const ahead = (a.x - VIEW.width / 2) * a.dx + (a.y - VIEW.height / 2) * a.dy;
-    return ahead < 1100;
+    // (Log v91: not while its rounds are still in the air.)
+    return ahead < 1100 || (a.shots?.length ?? 0) > 0;
   });
 }
 

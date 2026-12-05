@@ -3100,14 +3100,17 @@ describe('Tidewater Flats (log v61): the tide\'s clock a wave, the crowd, the eb
 
   it('Low Water: the round\'s own tide out early, strikes at the crowd from the lit silos, more each round; the Firestorm\'s firebombs gone; a rev 3 log and the campaign play the Firestorm', () => {
     const opts = { persona: PERSONAS.tryhard, armory: { warhead: 3 }, firstWave: 11 };
-    const off = playMimic('tide', 219, opts);
-    const old = playMimic('tide', 219, { ...opts, encounters: { rev: 3, version: 'v1' } });
+    // (Seed 224: the tryhard bot plays all three rounds there. Since log v91
+    // (direct bomblets, the slower Air Strike jet) seed 219's run ends in
+    // round 2, as 220-223 did already.)
+    const off = playMimic('tide', 224, opts);
+    const old = playMimic('tide', 224, { ...opts, encounters: { rev: 3, version: 'v1' } });
     expect(old.game.eventLog).toEqual(off.game.eventLog);
     for (const e of off.game.eventLog) {
       expect(e.id).toBe('firestorm');
       expect(e.sent.cloud).toBeGreaterThan(0);
     }
-    const on = playMimic('tide', 219, { ...opts, encounters: VER('v1') });
+    const on = playMimic('tide', 224, { ...opts, encounters: VER('v1') });
     const rounds = MAP_BOSS.tide!.rounds!;
     expect(on.game.eventLog.map((e) => [e.id, e.run])).toEqual([['firestorm', 1], ['firestorm', 2], ['firestorm', 3]]);
     const done = on.game.eventLog.filter((e) => e.outcome !== 'broken' || e.run! < 3);
