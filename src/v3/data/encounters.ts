@@ -7603,6 +7603,9 @@ export interface BossRound {
   volleys?: number;
   packs?: number[];
   fast?: number;
+  /** Log v90: the Wolf Pack's larger lead subs in the round (each a wide
+   *  spread: EV['wolf-pack'] `lead*`); absent, the event's own (1). */
+  lead?: number;
   /** The Needle of Bosk's Shield Wall (log v35): one block of `block`
    *  armored drones, `cols` wide (the event's own: 12, 4 wide). */
   block?: number;
@@ -7766,33 +7769,43 @@ export const ISLAND_BOSS_ROUNDS: BossRound[] = [
  *  Wolf Pack from round 2 (before log v33: 4 to 6 subs, 1 or 2 fast
  *  torpedoes and guided missiles at the tanker, a stream the Shield
  *  answered). Before the encounter layer: 4 then 3 subs, two of them with a
- *  fast torpedo, every round. */
+ *  fast torpedo, every round. Log v90 (the player: "maybe have one like
+ *  larger attack submarine that shoots a lot of them"): a lead sub every
+ *  round (`lead`, its wide spread: EV['wolf-pack']), in place of the lone
+ *  pack sub of rounds 2 and 3, and fewer strike jets (3 + 2, 3 + 3, 4 + 3;
+ *  before: 4 + 4, 5 + 4, 6 + 5). Bot, 96 seeds: boss rounds
+ *  0.34 / 0.91 / 1.09 -> 0.63 / 1.14 / 1.17 (plating Armory, won 83% ->
+ *  79%), 0.86 / 0.79 / 1.53 -> 1.39 / 1.95 / 2.03 (usual, 64% -> 34%),
+ *  about the 1.5 / 2 / 2.5 `botTarget` asked. */
 export const BEHEMOTH_BOSS_ROUNDS: BossRound[] = [
   {
     packs: [],
     fast: 0,
+    lead: 1,
     fire: [
       { kind: 'heavy', at: 4, count: 1, base: 1, aim: 'vip' },
-      { kind: 'strafer', at: 5, count: 4, gap: 3, aim: 'vip' },
-      { kind: 'strafer', at: 6.5, count: 4, gap: 3 },
+      { kind: 'strafer', at: 5, count: 3, gap: 3, aim: 'vip' },
+      { kind: 'strafer', at: 6.5, count: 2, gap: 3 },
     ],
   },
   {
-    packs: [1],
-    fast: 1,
+    packs: [],
+    fast: 0,
+    lead: 1,
     fire: [
       { kind: 'heavy', at: 4, count: 1, base: 1, aim: 'vip' },
-      { kind: 'strafer', at: 5, count: 5, gap: 2.6, aim: 'vip' },
-      { kind: 'strafer', at: 6.5, count: 4, gap: 3 },
+      { kind: 'strafer', at: 5, count: 3, gap: 2.6, aim: 'vip' },
+      { kind: 'strafer', at: 6.5, count: 3, gap: 3 },
     ],
   },
   {
-    packs: [1],
-    fast: 1,
+    packs: [],
+    fast: 0,
+    lead: 1,
     fire: [
       { kind: 'heavy', at: 3, count: 1, base: 1, aim: 'vip' },
-      { kind: 'strafer', at: 5, count: 6, gap: 2.2, aim: 'vip' },
-      { kind: 'strafer', at: 6.3, count: 5, gap: 2.6 },
+      { kind: 'strafer', at: 5, count: 4, gap: 2.2, aim: 'vip' },
+      { kind: 'strafer', at: 6.3, count: 3, gap: 2.6 },
       { kind: 'guided', at: 9, count: 1, base: 3, aim: 'lead' },
     ],
   },

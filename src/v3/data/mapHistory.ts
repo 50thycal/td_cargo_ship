@@ -264,8 +264,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   behemoth: {
-    look: 'Subs may now send a torpedo at the carrier too. Jets and heavies go for the tanker from wave 4; the boss is a jet strike the Shield can’t stop. Do the early waves still hit you harder than they should? Trucks keep off each other now: do any still pile up? Do the call-out cards stay off the silos?',
+    look: 'The boss rounds are harder: the boss subs have red bands, their torpedoes are faster, and a bigger lead sub fires a fan of five. Do you lose about a ship a round now, and can you still read the lines in time? Does the boss intro say “All ship lives restored”?',
     history: [
+      {
+        date: '2026-12-05',
+        log: 90,
+        title: 'A harder Wolf Pack',
+        what: 'In the boss rounds the attack subs look different (a dark red hull with red bands) and their torpedoes run 1.5 times as fast (the fast amber ones stay as they were; torpedoes in the normal waves are unchanged). Each pack sub fires one to three torpedoes, and a larger lead sub surfaces between the packs and fires a fan of five at once: one in round 1, two in rounds 2 and 3. The boss intro now reads “All ship lives restored” instead of “Back to 6 ships”.',
+        why: 'Your Behemoth Run win, boss rounds 0 ships lost: “I think the boss round was a little too easy … maybe have one like larger attack submarine that shoots a lot of them but maybe the torque could be a little faster just for the boss round,” and “it still says back to six ships. It should just say like lives fully restored.”',
+      },
       TORPEDO_CARRIER,
       NO_OVERLAP,
       BUSY,

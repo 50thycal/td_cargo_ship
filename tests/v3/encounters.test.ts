@@ -1123,24 +1123,31 @@ describe('chapter 2\'s boss rounds (rev 4, MAP_BOSS): the Island and the Behemot
     // Not the same game step for step: turning the layer on plans the first
     // wave again (applyEncounters), and the Wolf Pack's plan rolls which subs
     // carry a fast torpedo, so its dice are drawn twice. What it sends is
-    // the event's own, as without the layer (seven subs a round, nothing
-    // added; a round the run is lost in stops short).
-    expect(old.game.eventLog.map((e) => [e.id, e.run])).toEqual(off.game.eventLog.map((e) => [e.id, e.run]));
-    for (const e of old.game.eventLog) {
-      expect(e.sent.torpedoSub, `run ${e.run}`).toBeLessThanOrEqual(7);
-      if (e.run! < 3) expect(e.sent.torpedoSub, `run ${e.run}`).toBe(7);
-      expect((e.sent.guided ?? 0) + (e.sent.heavy ?? 0), `run ${e.run}`).toBe(0);
+    // the event's own, as without the layer (seven subs a round and, from
+    // log v90, its lead subs, EV['wolf-pack'] `lead`; nothing added; a round
+    // the run is lost in stops short; log v90's harder rounds can end one
+    // of the two runs a round before the other, their dice being apart).
+    const subsIn = (run: number) => 7 + EV['wolf-pack'].lead[run - 1];
+    for (const r of [old, off]) {
+      expect(r.game.eventLog.map((e) => [e.id, e.run])).toEqual(r.game.eventLog.map((_, k) => ['wolf-pack', k + 1]));
+      expect(r.game.eventLog.length).toBeGreaterThanOrEqual(2);
+      for (const e of r.game.eventLog) {
+        expect(e.sent.torpedoSub, `run ${e.run}`).toBeLessThanOrEqual(subsIn(e.run!));
+        if (e.outcome !== 'broken') expect(e.sent.torpedoSub, `run ${e.run}`).toBe(subsIn(e.run!));
+        expect((e.sent.guided ?? 0) + (e.sent.heavy ?? 0), `run ${e.run}`).toBe(0);
+      }
     }
-    expect(off.game.eventLog.map((e) => e.sent.torpedoSub)).toEqual([7, 7, 7]);
-    // Seed 218: the tryhard bot, starting at the boss with no weapon, sees
-    // all three rounds (it breaks the first and the third).
-    const on = playMimic('behemoth', 204, { ...opts, encounters: VER('v1') });
+    // Seed 212: the tryhard bot, starting at the boss with no weapon, sees
+    // all three rounds (log v90's harder rounds: seed 204 no longer reaches
+    // the third).
+    const on = playMimic('behemoth', 212, { ...opts, encounters: VER('v1') });
     const rounds = MAP_BOSS.behemoth!.rounds!;
     expect(on.game.eventLog.map((e) => [e.id, e.run])).toEqual([['wolf-pack', 1], ['wolf-pack', 2], ['wolf-pack', 3]]);
     // A round the run is lost in stops short, so it is checked up to there.
     const done = on.game.eventLog.filter((e) => e.outcome !== 'broken' || e.run! < 3);
     expect(done.length).toBeGreaterThanOrEqual(2);
-    expect(done.map((e) => e.sent.torpedoSub ?? 0)).toEqual(done.map((e) => rounds[e.run! - 1].packs!.reduce((a, n) => a + n, 0)));
+    // (Log v90: and the round's lead sub, `lead`.)
+    expect(done.map((e) => e.sent.torpedoSub ?? 0)).toEqual(done.map((e) => rounds[e.run! - 1].packs!.reduce((a, n) => a + n, 0) + (rounds[e.run! - 1].lead ?? 0)));
     expect(done.map((e) => e.sent.strafer ?? 0)).toEqual(done.map((e) => fired(rounds[e.run! - 1], 'strafer')));
     expect(done.map((e) => e.sent.heavy ?? 0)).toEqual(done.map((e) => fired(rounds[e.run! - 1], 'heavy')));
     expect(done.map((e) => e.sent.guided ?? 0)).toEqual(done.map((e) => fired(rounds[e.run! - 1], 'guided')));
@@ -1151,12 +1158,14 @@ describe('chapter 2\'s boss rounds (rev 4, MAP_BOSS): the Island and the Behemot
       expect(r.fire!.some((f) => f.kind === 'heavy' && f.aim === 'vip')).toBe(true);
       // Round 9 (r9-ch2-split): led by what the Shield cannot stop. Jets
       // outnumber everything it can (subs, heavies, guided missiles).
-      const subs = r.packs!.reduce((a, n) => a + n, 0);
+      // (Log v90: the lead sub counts as one of the subs.)
+      const subs = r.packs!.reduce((a, n) => a + n, 0) + (r.lead ?? 0);
       expect(fired(r, 'strafer'), 'jets lead').toBeGreaterThan(subs + fired(r, 'heavy') + fired(r, 'guided'));
       expect(subs, 'what is left of the Wolf Pack').toBeLessThanOrEqual(2);
     }
-    // More each round (a heavy is worth four jets: half the tanker).
-    const weight = rounds.map((r) => 3 * r.packs!.reduce((a, n) => a + n, 0) + 2 * r.fast! + 3 * fired(r, 'guided') + 4 * fired(r, 'heavy') + fired(r, 'strafer'));
+    // More each round (a heavy is worth four jets: half the tanker; a lead
+    // sub's spread about as much, log v90).
+    const weight = rounds.map((r) => 3 * r.packs!.reduce((a, n) => a + n, 0) + 2 * r.fast! + 3 * fired(r, 'guided') + 4 * fired(r, 'heavy') + 4 * (r.lead ?? 0) + fired(r, 'strafer'));
     for (let k = 1; k < weight.length; k++) expect(weight[k], `round ${k + 1}`).toBeGreaterThan(weight[k - 1]);
     roundLengths(done);
   }, 90_000);
