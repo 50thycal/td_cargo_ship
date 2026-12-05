@@ -141,12 +141,20 @@ const fieldThreats = (page) =>
     return gm?.phase === 'wave' ? gm.threats.filter((t) => !t.dead && window.__v3.toClient(t.x, t.y).y > 150).length : 0;
   });
 
-/** Tap any non-weapon pickup (ammo, repair) like a player would. */
-async function grabSupplies(page) {
-  const pts = await g(page, () => {
+/** Tap any non-weapon pickup (ammo, repair) like a player would, after it has sat there about 1.5 s so a viewer can see it. */
+async function grabSupplies(page, dwell = 1.5) {
+  const pts = await g(page, (dwell) => {
     const gm = window.__v3.game();
-    return gm?.phase === 'wave' ? gm.pickups.filter((q) => q.kind !== 'weapon' && !q.chute).map((q) => window.__v3.toClient(q.x, q.y)) : [];
-  });
+    if (gm?.phase !== 'wave') return [];
+    const seen = (window.__seen ??= new WeakMap());
+    return gm.pickups
+      .filter((q) => q.kind !== 'weapon' && !q.chute)
+      .filter((q) => {
+        if (!seen.has(q)) seen.set(q, gm.t);
+        return gm.t - seen.get(q) >= dwell;
+      })
+      .map((q) => window.__v3.toClient(q.x, q.y));
+  }, dwell);
   for (const p of pts) await page.mouse.click(p.x, p.y);
 }
 
