@@ -394,9 +394,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Hyper Overdrive',
     answers: 'Running dry',
     levels: [
-      'Shots cost no rounds for 18 s',
-      'Lasts 21 s',
-      'Every shot fires twice: two shells, two beams, two blades, side by side',
+      'Shots cost no rounds for 8 s',
+      'Lasts 11 s',
+      'Lasts 15 s, and every shot fires twice: two shells, two beams, two blades, side by side',
     ],
     how: 'Free rounds: keep firing',
   },
@@ -692,7 +692,13 @@ export const AB = {
   // Round 9 (the player, r9-overdrive-buff: it was 12th of 15 alone on the
   // combo sweep): level 1 lasts 18 s, as level 2 did; level 2 and MAX 21 s,
   // so each level still adds something (docs/design/v3-combo-diversity.md).
-  overdrive: { twin: 34, time: [1.2, 1.4, 1.4] },
+  // The Overdrive rework (the player, a Behemoth run, 2026-12-04: "overdrive
+  // is too overpowered and starting with 18 is way too high ... start at
+  // eight seconds and then you work your way up to the normal 15 seconds";
+  // log v89): 8 s at level 1, 11 s at level 2, the plain 15 s at MAX (which
+  // keeps its twin fire). Still a share of the weapon time, so Long Loads
+  // lengthens it as it does every weapon.
+  overdrive: { twin: 34, time: [8 / 15, 11 / 15, 1] },
   /** Full Steam: the convoy's speed ×; Ramming Speed rams within `ram` px. */
   fullSteam: { mult: [1.6, 2, 2], ram: 38 },
 } as const;
