@@ -1161,14 +1161,46 @@ function drawPlanWeapons(ctx: CanvasRenderingContext2D, g: Game): void {
     ctx.lineTo(c.x + Math.cos(ha) * (r + 9), c.y + Math.sin(ha) * (r + 9));
     ctx.stroke();
     if (p.mode === 'charge') {
-      ctx.setLineDash([10, 8]);
-      ctx.strokeStyle = full ? 'rgba(255,251,230,0.85)' : 'rgba(255,216,77,0.55)';
-      ctx.lineWidth = full ? 4 : 2.5;
+      // The aim runs from the carrier through the finger all the way to the
+      // edge of the sea, where the lance goes (the Dec 5 playtest, Saltgate:
+      // "a full line of where it goes", so the thumb needn't reach the
+      // screen's edge to see it). A dark under-stroke keeps it readable on
+      // pale water and land; past the finger it is a little fainter.
+      const dx = p.x - c.x;
+      const dy = p.y - c.y;
+      const d = Math.hypot(dx, dy);
+      const ux = d > 1e-6 ? dx / d : 0;
+      const uy = d > 1e-6 ? dy / d : -1;
+      const tx = ux > 0 ? (VIEW.width - c.x) / ux : ux < 0 ? -c.x / ux : Infinity;
+      const ty = uy > 0 ? (VIEW.height - c.y) / uy : uy < 0 ? -c.y / uy : Infinity;
+      const len = Math.max(d, Math.min(tx, ty));
+      const ex = c.x + ux * len;
+      const ey = c.y + uy * len;
+      const lw = full ? 4 : 3;
+      ctx.lineCap = 'round';
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(10,16,28,0.4)';
+      ctx.lineWidth = lw + 4;
+      ctx.beginPath();
+      ctx.moveTo(c.x, c.y);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      ctx.setLineDash([14, 10]);
+      ctx.lineWidth = lw;
+      ctx.strokeStyle = full ? 'rgba(255,251,230,0.9)' : 'rgba(255,216,77,0.75)';
       ctx.beginPath();
       ctx.moveTo(c.x, c.y);
       ctx.lineTo(p.x, p.y);
       ctx.stroke();
+      ctx.lineDashOffset = d % 24;
+      ctx.strokeStyle = full ? 'rgba(255,251,230,0.6)' : 'rgba(255,216,77,0.5)';
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      ctx.lineDashOffset = 0;
       ctx.setLineDash([]);
+      ctx.lineCap = 'butt';
       ctx.fillStyle = full ? '#fffbe6' : '#ffd84d';
       ctx.font = '800 22px system-ui, sans-serif';
       ctx.textAlign = 'center';

@@ -126,7 +126,8 @@ export function clearSeen(): void {
 // revealed yet, so you have to actually see it in the game"). The briefing
 // names a chapter's new enemies and weapons; one the player has not met in
 // play shows as a hidden "?" chip. Revealed = met in a run (recorded here
-// the moment it appears or is loaded, whatever the Call-outs setting) or
+// the moment it appears, is loaded or (a weapon) is dealt as a draft card,
+// whatever the Call-outs setting) or
 // already met as a tip card (a save from before this memory). Settings →
 // Show tips again does not hide previews again.
 
