@@ -115,7 +115,7 @@ const ENEMIES: LabCard[] = [
  *  the player's round-7 weapon notes; then round 5's, from round 4). */
 const REWORKED: Partial<Record<AbilityId, string>> = {
   focus: 'Hold the left button to slow time; its dial is now your slow motion left, not the boost\'s time. Clear?',
-  wildCard: 'From level 2 each pickup also brings one random passive (frigates, gunships, drones...) for 8 s. Fun?',
+  wildCard: 'From level 2 each pickup also brings one random Auto weapon (frigates, gunships, drones...) for 8 s. Fun?',
   grapnel: 'A thrown threat now bursts on the first threat it hits; a tough one keeps its health and flies on. Right?',
   overdrive: 'Shorter now: free rounds last 8 s at level 1, 11 s at level 2 and 15 s at MAX (were 18 / 21 / 21). Still worth a slot?',
   frigate: 'A new drop while they sail off: they keep going and a fresh pair sails in. Smoother?',
@@ -441,7 +441,7 @@ export const LAB_CHANGES: Record<string, { round: number; what: string }[]> = {
   ],
   'w-wildCard': [
     { round: 5, what: 'Now a weapon that takes over the gun, not a boost' },
-    { round: 8, what: 'From level 2 each pickup also brings one random passive for 8 s; taps fire actives only' },
+    { round: 8, what: 'From level 2 each pickup also brings one random Auto weapon for 8 s; taps fire actives only' },
   ],
   'w-shield': [{ round: 5, what: 'New levels: no strafe block; a round back per block, then 18 s and Reflect' }],
   // Round 8 (docs/design/v3-lab-round8-weapons.md): the player's round-7
@@ -524,7 +524,7 @@ export const LAB_CHANGES: Record<string, { round: number; what: string }[]> = {
   'ev-escort-run': [{ round: 5, what: 'New event: one heavy in three rings of guards' }],
   'ev-siren-field': [
     { round: 5, what: 'New event: five lure beacons and six swarms' },
-    { round: 7, what: 'Now a bonus event: a bonus wave after wave 6 on any map, when you hold two passives' },
+    { round: 7, what: 'Now a bonus event: a bonus wave after wave 6 on any map, when you hold two Auto weapons' },
   ],
   // Round 7 (docs/design/v3-events-round7.md): every map has its own event.
   'ev-breakout': [

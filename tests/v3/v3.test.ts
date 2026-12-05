@@ -1379,7 +1379,7 @@ describe('card text matches the numbers', () => {
     expect(L('dualWield', 3)).toContain(`${AB.dualWield.drops[2]}× as often`);
     expect(L('wildCard', 2)).toContain(`for ${T * AB.wildCard.time} s; shots at level 2`);
     expect(AB.wildCard.passive[1]).toBe(1);
-    expect(L('wildCard', 3)).toContain(`the passive at level ${AB.wildCard.passive[2]}`);
+    expect(L('wildCard', 3)).toContain(`the Auto weapon at level ${AB.wildCard.passive[2]}`);
     expect(L('focus', 1)).toContain(`(${AB.focus.scale[0] * 100}% speed), up to ${AB.focus.bank[0]} s`);
     expect(L('focus', 2)).toBe(`${AB.focus.bank[1]} s of slow motion, at ${AB.focus.scale[1] * 100}% speed`);
     expect(L('focus', 3)).toContain(`hit for ${AB.focus.damage}×`);

@@ -371,8 +371,8 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     answers: 'Anything, by luck',
     levels: [
       'Takes over the gun: each tap fires a random weapon\'s level 1 shot',
-      'Each pickup also brings 1 random passive (frigates, gunships, drones…) for 8 s; shots at level 2',
-      'Shots at MAX; the passive at level 2',
+      'Each pickup also brings 1 random Auto weapon (frigates, gunships, drones…) for 8 s; shots at level 2',
+      'Shots at MAX; the Auto weapon at level 2',
     ],
     how: 'Each tap is a random weapon',
   },
