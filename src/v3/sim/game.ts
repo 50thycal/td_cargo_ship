@@ -164,8 +164,8 @@ function racked(th: Threat): boolean {
 
 /** The Torpedo Sub stays under water, its periscope up (the 2026-11-20
  *  playtest: "should not be able to be attacked only their torpedoes can";
- *  log v34): no shot, blast or helper touches it, nor the Nuke. It dives
- *  away on its own once it has fired. */
+ *  log v34): no shot, blast or helper touches it. It dives away on its own
+ *  once it has fired. Log v92: the Nuke does (NUKE_SPARES). */
 export function untouchable(th: Threat): boolean {
   return th.kind === 'torpedoSub';
 }
@@ -7119,7 +7119,9 @@ function predictShot(g: Game, th: Threat, ahead: number): Point {
 }
 
 export function damageThreat(g: Game, th: Threat, amount: number, drops = true, by: HurtSrc = 'other', weapon?: AbilityId): void {
-  if (th.dead || untouchable(th)) return;
+  // Log v92 (nukeKills): the Nuke takes the Torpedo Sub too.
+  const nuked = by === 'nuke' && rulesFrom(g, 92);
+  if (th.dead || (untouchable(th) && !nuked)) return;
   // Still on its launcher (round 13): only the Nuke touches it.
   if (!released(th) && by !== 'nuke') return;
   // The Citadel can't be hurt while any shield generator stands.
@@ -7129,8 +7131,8 @@ export function damageThreat(g: Game, th: Threat, amount: number, drops = true, 
     return;
   }
   // Log v60 (The Citadel): the Citadel's own fire is shielded while it is
-  // inside the dome and the shield stands.
-  if (domed(g, th)) {
+  // inside the dome and the shield stands. (Log v92: not from the Nuke.)
+  if (domed(g, th) && !nuked) {
     if (g.steps % 3 === 0) addFx(g, 'block', th.x, th.y, { life: 0.3, r: 24 });
     cue(g, 'shield.block', th.x, th.y);
     return;
@@ -7490,6 +7492,23 @@ function spawnRaider(g: Game, sp: RaiderSpawn): void {
   });
 }
 
+/** Log v92 (the player, Saltgate Canal: "it is unfair for them to shot
+ *  hydra, cluster bomb, big bombs, & hyper missile extremely close to the
+ *  cargo ships, they should only have ballistics missile or drones from that
+ *  range or something that gives players some time to react"): what a
+ *  truck at (x, y) fires of `kind`. Within TRUCK.close of a ship only a
+ *  ballistic missile or a drone; anything else goes up as a ballistic
+ *  missile. Before 92, what it carried. */
+export function truckPayload(g: Game, x: number, y: number, kind: ThreatKind): ThreatKind {
+  if (kind === 'ballistic' || kind === 'drone' || !rulesFrom(g, 92)) return kind;
+  return truckClose(g, x, y) ? 'ballistic' : kind;
+}
+
+/** Log v92: is a ship within TRUCK.close of a truck at (x, y)? */
+export function truckClose(g: Game, x: number, y: number): boolean {
+  return targetable(g).some((s) => dist(s.x, s.y, x, y) < TRUCK.close);
+}
+
 function setState(r: Raider, state: RaiderState): void {
   r.state = state;
   r.t = 0;
@@ -7510,7 +7529,8 @@ function updateRaider(g: Game, r: Raider, dt: number): void {
     r.fireT -= dt;
     if (r.fireT <= 0 && r.rounds.length) {
       cue(g, r.kind === 'sub' ? 'sub.fire' : 'truck.fire', r.x, r.y);
-      const th = spawnThreat(g, r.rounds.shift()!, r.x, r.y, origin);
+      const round = r.rounds.shift()!;
+      const th = spawnThreat(g, r.kind === 'sub' ? round : truckPayload(g, r.x, r.y, round), r.x, r.y, origin);
       th.from = r.id;
       if (r.enc) th.enc = r.enc;
       if (r.aim) aimBeat(g, th, r.aim);
@@ -8646,6 +8666,27 @@ function collect(g: Game, p: Pickup): void {
   }
 }
 
+/** Log v92 (the player, Saltgate Canal, wave 8: "when the nuke went off, it
+ *  did not destroy the attack submarine so the nuke needs to destroy
+ *  anything so if we ever had new enemies, the nuke should destroy it
+ *  whether to platform or not"): the Nuke is a rule for every enemy kind by
+ *  default. It no longer lists what it takes; it lists what it spares, each
+ *  with why, and this list is empty: nothing on the map is spared (the
+ *  Torpedo Sub, surfaced or under water, was until 92). A new ThreatKind is
+ *  nuked without a line here (tests/v3/enemyFixes92.test.ts goes through
+ *  every kind). The one thing short of a kill: the kinds of nukeHeavy. */
+export const NUKE_SPARES: Partial<Record<ThreatKind, string>> = {};
+
+/** The kinds the Nuke hits hard instead of destroying: enemy structures
+ *  (rigs, shield generators, the Citadel, the Dreadnought and its turrets,
+ *  the Sharra Bridge's spans) take PICKUPS.nukeStructure hits, the player's
+ *  own pick in the weapons review ("3 hits, not a kill"). The Citadel's
+ *  shield, while a generator stands, still keeps all of it off the Citadel
+ *  (the generators take theirs). */
+export function nukeHeavy(kind: ThreatKind): boolean {
+  return isStructure(kind);
+}
+
 /** The Nuke: every enemy unit and munition on the map is destroyed (no
  *  drops: a screen-clear isn't a loot shower). Test Lab round 1 ("blow up
  *  everything on the screen, even the trucks, submarines, any of the
@@ -8666,15 +8707,17 @@ function collect(g: Game, p: Pickup): void {
  *  hits (the player's own pick in the weapons review: "3 hits, not a
  *  kill"), wherever they are. Launch sites with nothing on them to shoot
  *  (plain silos and coves) can't be destroyed anywhere in the game. */
-function nuke(g: Game): void {
+export function nuke(g: Game): void {
   const c = g.map.carrier;
   nukeFoes(g);
   // The Lure Beacon takes only the player's own hand; the Nuke is that.
   const byTap = g.foe.byTap;
   g.foe.byTap = true;
+  const v92 = rulesFrom(g, 92);
   for (const th of [...g.threats]) {
     if (th.dead) continue;
-    if (isStructure(th.kind)) damageThreat(g, th, PICKUPS.nukeStructure, false, 'nuke');
+    if (v92 && th.kind in NUKE_SPARES) continue;
+    if (nukeHeavy(th.kind)) damageThreat(g, th, PICKUPS.nukeStructure, false, 'nuke');
     else damageThreat(g, th, th.hp + 99, false, 'nuke');
   }
   g.foe.byTap = byTap;

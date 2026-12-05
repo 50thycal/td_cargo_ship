@@ -864,8 +864,24 @@ import type { EncounterSetup } from '../data/encounters';
  *      Game.logV, set by setupGame): a log before 91 replays by its own
  *      rules, so 81-90 stay in LOG_REPLAYS beside 91 (a v90 log keeps the
  *      old bomblets and jet). Bot numbers:
- *      docs/design/v3-playtest-fixes.md, "Log v91". */
-export const LOG_VERSION = 91;
+ *      docs/design/v3-playtest-fixes.md, "Log v91".
+ *  92: four enemy notes from the player's Saltgate Canal runs (2026-12-05).
+ *      (1) A torpedo sub that surfaces always fires (the player: "it showed
+ *      up and didn't shoot any torpedo"): a torpedo with no ship or carrier
+ *      down open water goes across the lane (foes.ts laneShot), where before
+ *      it wasn't fired. (2) The Nuke takes every enemy kind by default, the
+ *      Torpedo Sub surfaced or under its periscope too (game.ts NUKE_SPARES,
+ *      empty; structures still take PICKUPS.nukeStructure hits, nukeHeavy).
+ *      (3) No sub comes up with land under its hull (the player, the boss:
+ *      "still overlapping on the land"): Run the Canal's subs and any made-up
+ *      open water move to room for one (foes.ts subRoomAt). (4) A missile
+ *      truck within TRUCK.close (260 px) of a ship fires only ballistic
+ *      missiles and drones (game.ts truckPayload), and a Rocket Truck no
+ *      cluster missile. All four are gated on the log's version
+ *      (rulesFrom(g, 92)): 81-91 replay by their own rules and stay in
+ *      LOG_REPLAYS beside 92. Bot numbers: docs/design/v3-playtest-fixes.md,
+ *      "Log v92". */
+export const LOG_VERSION = 92;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -883,8 +899,11 @@ export const LOG_VERSION = 91;
  *  90 (the Behemoth Run's boss): only a log that reached the Wolf Pack
  *  differs.
  *  91 (direct bomblets, the shooting Air Strike jet) is gated on the log's
- *  own version (Game.logV): 81-90 replay by their own rules. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91];
+ *  own version (Game.logV): 81-90 replay by their own rules.
+ *  92 (subs always fire, the Nuke takes every kind, subs clear of land,
+ *  trucks close in fire ballistics and drones) is gated the same way:
+ *  81-91 replay by their own rules. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

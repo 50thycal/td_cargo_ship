@@ -598,6 +598,16 @@ export const TRUCK = {
   lower: 0.45,
   /** Seconds between launches while the launcher is up. */
   gap: 0.45,
+  /** Log v92 (the player, Saltgate Canal: "it is unfair for them to shot
+   *  hydra, cluster bomb, big bombs, & hyper missile extremely close to the
+   *  cargo ships, they should only have ballistics missile or drones from
+   *  that range"): a truck with a ship nearer than this (px) fires only
+   *  ballistic missiles and drones; anything else it carries goes up as a
+   *  ballistic missile (its red landing circle the warning). 260 px is about
+   *  1.5 s of a cluster missile's flight, 2.6 s of a Hydra's and 1.2 s of a
+   *  supersonic's with its rail; the bots' trucks fire from 85 to 330 px
+   *  (Saltgate's pop-ups from about 100, Harbor Mouth's from 160 to 300). */
+  close: 260,
 } as const;
 
 /** From which wave each vector joins a map, and how many per wave. */

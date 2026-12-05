@@ -41,6 +41,8 @@ import {
   atLock,
   lobBallistic,
   onCarrier,
+  rulesFrom,
+  truckClose,
 } from './game';
 import { ROCKET_SCALE } from './overlap';
 import { TRUCK_RETRY, driveStep, roadPose, startClear } from './trucks';
@@ -212,6 +214,8 @@ export interface FoeData {
    *  the ships it has fired at so far (ids, in order). */
   stagger?: number;
   aimedAt?: number[];
+  /** Log v92: the torpedoes a sub has put in the water (laneShot). */
+  fired?: number;
   /** Log v90: a boss sub (FoeMark `boss`, `boost`); a torpedo from one
    *  carries its `boss` (render only). */
   boss?: number;
@@ -666,6 +670,51 @@ export function subSite(g: Game, p: Point): boolean {
   return subClear(g, p) && subLaneSight(g, p) >= SUB_SIGHT;
 }
 
+/** Is `p` in a lane's water (where the ships sail)? */
+function laneWater(g: Game, p: Point): boolean {
+  for (const ch of g.map.channels) {
+    const L = laneLength(ch);
+    for (let d = 0; d <= L; d += 40) {
+      const o = laneAt(ch, d, 0);
+      if (dist(o.x, o.y, p.x, p.y) < ch.halfWidth * 0.9) return true;
+    }
+  }
+  return false;
+}
+
+/** Log v92 (the player, Saltgate's boss, wave 11: "the attack submarines
+ *  on this boss ... are still overlapping on the land, so make sure they're
+ *  placed in an area that not overlap with the land"): room for a surfaced
+ *  sub at `p`, or the nearest place to it that has room (its whole shadow
+ *  and a margin on open water: subClear), on the screen, out of the lanes
+ *  and off the carrier, searched in rings 6 px apart out to 180 px; null
+ *  with none that near. */
+export function subRoomAt(g: Game, p: Point): Point | null {
+  if (subClear(g, p)) return p;
+  for (let r = 6; r <= 180; r += 6) {
+    const n = Math.max(12, Math.round((Math.PI * 2 * r) / 12));
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const q = { x: Math.round(p.x + Math.cos(a) * r), y: Math.round(p.y + Math.sin(a) * r) };
+      if (q.x < 100 || q.x > VIEW.width - 100 || q.y < 60 || q.y > VIEW.height - 60) continue;
+      if (onLand(g, q.x, q.y) || onCarrier(g, q.x, q.y, 120) || laneWater(g, q) || !subClear(g, q)) continue;
+      return q;
+    }
+  }
+  return null;
+}
+
+/** Log v92: these spots, each moved to room for a sub (subRoomAt), the
+ *  ones with none near left out. */
+export function subRooms(g: Game, spots: Point[]): Point[] {
+  const out: Point[] = [];
+  for (const p of spots) {
+    const q = subRoomAt(g, p);
+    if (q && !out.some((o) => o.x === q.x && o.y === q.y)) out.push(q);
+  }
+  return out;
+}
+
 /** Where a Torpedo Sub surfaces (round 8): a water spot with a straight
  *  run of open water to some stretch of a lane, so its torpedoes have ships
  *  to go for without crossing land (on Saltgate Canal some of the open
@@ -673,7 +722,13 @@ export function subSite(g: Game, p: Point): boolean {
  *  a good site (subSite: its shadow clear of land, a torpedo line to a
  *  lane) while the map has one. */
 export function subSpot(g: Game, rng: RNG): Point {
-  const all = g.map.subSpots.length ? rng.shuffle([...g.map.subSpots]) : Array.from({ length: 6 }, () => waterSpot(g, rng));
+  const drawn = g.map.subSpots.length ? rng.shuffle([...g.map.subSpots]) : Array.from({ length: 6 }, () => waterSpot(g, rng));
+  // Log v92 (the player, Saltgate's boss: "the attack submarines ... are
+  // still overlapping on the land"): never with land under its shadow; a
+  // spot that has is moved to the nearest one clear (subRoomAt; all of
+  // them as drawn if none has room near).
+  const rooms = rulesFrom(g, 92) ? subRooms(g, drawn) : [];
+  const all = rooms.length ? rooms : drawn;
   const good = all.filter((p) => subSite(g, p));
   const cands = good.length ? good : all;
   // The spot with the most ships in reach over open water now; with none
@@ -909,6 +964,8 @@ export function updateFoe(g: Game, th: Threat, dt: number, aim: (th: Threat) => 
         f.state = 1;
         if (f.spread) fireSpread(g, th, f.spread, f.fast ?? -1, f.aimed ?? f.spread, f.fan ?? S.fan);
         else fireTorpedo(g, th);
+        // Log v92: a sub that surfaces fires, whatever was in reach.
+        if (rulesFrom(g, 92) && !f.fired) laneShot(g, th, false);
       }
       if (f.t >= (f.up ?? S.up)) {
         // It dives: gone from reach, not a kill.
@@ -1728,7 +1785,53 @@ function launchTorpedo(g: Game, sub: Threat, p: Point, target: number, speed: nu
   m.foe = data({ sx: sub.x, sy: sub.y, along, px: p.x, py: p.y, ...(via ? { wx: via.x, wy: via.y } : {}), ...(fast ? { fast: 1 } : {}), ...(sub.foe?.boss ? { boss: sub.foe.boss } : {}) });
   cue(g, 'foe.torpedo', sub.x, sub.y);
   if (g.event) g.event.sent.torpedo = (g.event.sent.torpedo ?? 0) + 1;
+  if (sub.foe && rulesFrom(g, 92)) sub.foe.fired = (sub.foe.fired ?? 0) + 1;
   return heading;
+}
+
+/** Log v92 (the player, Saltgate Canal, wave 3: "an attack submarine ...
+ *  showed up and didn't shoot any torpedo"): a torpedo for a sub with no
+ *  ship and no carrier down open water when it fires (on Saltgate the
+ *  convoy had gone on through the first lock, out of the west sub spot's
+ *  sight, while its periscope was up). It goes across the lane instead: at
+ *  the point of a lane's middle it can reach over open water nearest a
+ *  ship (the convoy's next ship to come by it), or nearest the sub with
+ *  no ship on the water; with no lane in reach at all, down its longest
+ *  run of open water. So a sub that surfaces always fires. */
+export function laneShot(g: Game, sub: Threat, fast: boolean): void {
+  const S = FOE.torpedoSub;
+  const speed = torpedoSpeed(g, fast, sub);
+  const ships = targetable(g);
+  let best: Point | null = null;
+  let bd = Infinity;
+  for (const ch of g.map.channels) {
+    const L = laneLength(ch);
+    for (let d = 0; d <= L; d += 30) {
+      const o = laneAt(ch, d, 0);
+      if (o.x < 0 || o.x > VIEW.width || o.y < 0 || o.y > VIEW.height || !torpedoWet(g, sub, o)) continue;
+      const score = ships.length ? Math.min(...ships.map((s) => dist(s.x, s.y, o.x, o.y))) : dist(sub.x, sub.y, o.x, o.y);
+      if (score < bd) {
+        bd = score;
+        best = o;
+      }
+    }
+  }
+  if (best) {
+    launchTorpedo(g, sub, best, CARRIER_TARGET, speed, fast, S.run);
+    return;
+  }
+  let bh = 0;
+  let br = -1;
+  for (let k = 0; k < 32; k++) {
+    const h = (k / 32) * Math.PI * 2;
+    const r = wetReach(g, sub, h, 600);
+    if (r > br) {
+      br = r;
+      bh = h;
+    }
+  }
+  const reach = Math.max(br, 40);
+  launchTorpedo(g, sub, { x: sub.x + Math.cos(bh) * reach, y: sub.y + Math.sin(bh) * reach }, CARRIER_TARGET, speed, fast, 0);
 }
 
 /** Log v86 (the 2026-12-04 playtest: "make sure those attack submarines
@@ -1806,7 +1909,12 @@ function fireTorpedo(g: Game, sub: Threat, aim?: { ship?: Ship | null; mark?: To
  *  that torpedo isn't fired. */
 function fireAimed(g: Game, sub: Threat, f: FoeData, fast: boolean): void {
   const pool = torpedoTargets(g, sub, torpedoSpeed(g, fast, sub));
-  if (!pool.length) return;
+  // Log v92: none reachable, it goes across the lane (laneShot); before 92
+  // it wasn't fired, and a sub could dive having fired none.
+  if (!pool.length) {
+    if (rulesFrom(g, 92)) laneShot(g, sub, fast);
+    return;
+  }
   const used = (f.aimedAt ??= []);
   const times = (id: number) => used.filter((o) => o === id).length;
   // Log v86 ("make sure those attack submarines are aware where the carrier
@@ -2141,7 +2249,9 @@ function updateTruck(g: Game, th: Threat, f: FoeData, dt: number): void {
         // Log v42 (Saltgate Canal): at the ship it marked (still afloat),
         // else the one held at the lock nearest it now; its first salvos a
         // cluster missile if it carries one (that one can be shot down).
-        if ((f.clusters ?? 0) > 0) {
+        // Log v92 (game.ts truckPayload): with a ship within TRUCK.close,
+        // no cluster missile: its ripple of rockets instead.
+        if ((f.clusters ?? 0) > 0 && !(rulesFrom(g, 92) && truckClose(g, th.x, th.y))) {
           f.clusters! -= 1;
           const c = spawnThreat(g, 'cluster', th.x, th.y, 'truck');
           c.from = th.id;
@@ -2399,9 +2509,17 @@ export function nukeFoes(g: Game): void {
     }
     if (m.kind === 'hatch' && m.spawn) addFx(g, 'boom', m.x, m.y, { life: 0.9, r: 34 });
   }
-  // A Torpedo Sub's periscope stays: the sub is under water, out of reach
-  // (log v34).
-  g.foe.marks = g.foe.marks.filter((m) => m.kind === 'periscope');
+  // A Torpedo Sub's periscope stayed: the sub is under water, out of reach
+  // (log v34). Log v92 (the player: "the nuke should destroy it whether to
+  // platform or not"): the sub under it goes too.
+  if (rulesFrom(g, 92)) {
+    for (const m of g.foe.marks) {
+      if (m.kind !== 'periscope') continue;
+      addFx(g, 'sink', m.x, m.y, { life: 2, r: 40 });
+      cue(g, 'sub.destroyed', m.x, m.y);
+    }
+    g.foe.marks = [];
+  } else g.foe.marks = g.foe.marks.filter((m) => m.kind === 'periscope');
   g.foe.shots = [];
 }
 
