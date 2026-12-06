@@ -50,7 +50,7 @@ export const RULE_TEXT: Record<EventRule, string> = {
   hydraThree: 'Hydras split into three, not two',
   pickupRain: 'Pickups rain down',
   night: 'Night',
-  lureAll: 'Helpers chase the beacons',
+  lureAll: 'The beacons pull your Auto weapons\' lock-on',
   beaconCall: 'Beacons call missiles on the ship nearest them',
 };
 
@@ -91,7 +91,7 @@ export const EVENTS: Record<EventId, EventDef> = {
   'beacon-strike': { id: 'beacon-strike', kind: 'map', name: 'Beacon Strike', foe: 'lure', rules: ['beaconCall'], look: 'Each beacon marks the ship nearest it and calls a missile on it: is the idea clear at a glance?' },
   firestorm: { id: 'firestorm', kind: 'map', name: 'Firestorm', foe: 'cloud', rules: [], look: 'Firebombs from every side: do the fires on the water read as lasting?' },
   'siege-of-vey': { id: 'siege-of-vey', kind: 'map', name: 'Siege of Vey', foe: 'tender', also: ['bodyguard', 'lure', 'cloud'], rules: [], look: 'Repair ships, a guarded heavy, then firebombs round the Citadel: a real last stand?' },
-  'siren-field': { id: 'siren-field', kind: 'bonus', name: 'Siren Field', foe: 'lure', rules: ['lureAll'], look: 'A bonus wave for a player with helpers: five beacons and every helper pulled away. Did you feel alone?' },
+  'siren-field': { id: 'siren-field', kind: 'bonus', name: 'Siren Field', foe: 'lure', rules: ['lureAll'], look: 'A bonus wave for a player with Auto weapons: five beacons pull every Auto weapon\'s lock-on away. Did you feel alone?' },
 };
 
 /** What the player reads as the boss's name (log v42): its event's, or,
