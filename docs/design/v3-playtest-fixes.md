@@ -1121,14 +1121,14 @@ Tried on the way (96 seeds, campaign, rebased Armory): the old pass numbers on p
 | Carpet Run | 34.3, 747 of 822, 1.96 | 40.3, 128 of 966 (the vee's south row, over the lane), 1.17 |
 | guided missiles off sowing bombers, waves 4-7 / 8-10 / boss | 2.5 / 2.4 / 0 | 2.8 / 2.6 / 2.0 |
 
-**Numbers** (`map-report/quick.ts --armory=rebased --campaign`, the "you" bot, 96 seeds from 900; "before" is this build with `--log=96`, the v97 rules):
+**Numbers** (`map-report/quick.ts --armory=rebased --campaign`, the "you" bot, 96 seeds from 900; "before" is this build with `--log=98`, the v98 rules; the tough rows were read on the v97 build with `--log=96`, before 98 merged, and the "after" rows read the same on both):
 
 | | Before | After |
 |---|---|---|
 | Dreadnought Pass | won 76%, waves 1-10 2.51, boss 0.49 / 0.87 / 1.99 | won 56%, 3.81, boss 0.76 / 0.94 / 1.78 |
 | Dreadnought, per wave 1-10 | 0.00 0.03 0.05 0.03 0.20 0.10 0.22 0.26 0.90 0.73 | 0.00 0.06 0.20 0.11 0.30 0.09 0.55 1.19 0.88 0.64 |
-| Sowers' Reach | won 61%, 3.60, boss 0.90 / 1.46 / 1.66 | won 63%, 3.59, boss 0.96 / 1.46 / 1.58 |
-| Sowers, waves 4 / 8 / 10 | 0.10 / 0.98 / 0.73 | 0.11 / 0.82 / 0.87 |
+| Sowers' Reach | won 63%, 3.59, boss 0.91 / 1.43 / 1.66 | won 63%, 3.59, boss 0.96 / 1.46 / 1.58 |
+| Sowers, waves 4 / 8 / 10 | 0.10 / 0.98 / 0.71 | 0.11 / 0.82 / 0.87 |
 | Sowers `--tough` | 4.39, boss 0.85 / 1.52 / 1.89 | 4.42, boss 0.93 / 1.54 / 1.68 |
 
 Chapter 3's band on the same read (48 seeds, v97 rules): the Battery won 52% (3.71), the Rig Field 60% (4.06), the Black Strait 73% (3.73). The Dreadnought (the chapter's finale) moves from the easiest of the five to the second hardest.
