@@ -16,10 +16,15 @@ import { CONVOY_REV, type ConvoySetup } from './convoy';
 import { ENCOUNTER_REV, VERSION_DEFAULT, type EncounterSetup } from './encounters';
 import { mapProduction } from './lab';
 import { chapterOf, type MapId } from './maps';
+import { BETA_ROLLOUT } from '../platform/flavor';
 
 /** The chapters (1-4) whose maps play their rebuilt waves and bosses in
  *  the campaign. Chapters 2-4 wait for the player's OK. */
-export const ROLLED_OUT_CHAPTERS: readonly number[] = [1];
+const CAMPAIGN_ROLLOUT: readonly number[] = [1];
+
+/** What this build rolls out: the campaign's list, plus (in the public web
+ *  beta only, platform/flavor.ts BETA_ROLLOUT) the beta's own chapters. */
+export const ROLLED_OUT_CHAPTERS: readonly number[] = [...new Set([...CAMPAIGN_ROLLOUT, ...BETA_ROLLOUT])].sort();
 
 /** Does this map's campaign run use the rebuilt waves? */
 export function rolledOut(map: MapId): boolean {

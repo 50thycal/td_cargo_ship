@@ -43,7 +43,10 @@
     "v3:combo-sweep": "vite-node tools/v3/combo-sweep/sweep.ts --",
     "build:store": "tsc --noEmit && vite build --mode store",
     "ios:sync": "npm run build:store && cap sync ios",
-    "video": "node video/make-clips.mjs"
+    "video": "node video/make-clips.mjs",
+    "build:beta": "tsc --noEmit && vite build --mode beta",
+    "check:beta": "node deploy/web-beta/check.mjs",
+    "e2e:beta": "node e2e/web-beta.mjs"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",
