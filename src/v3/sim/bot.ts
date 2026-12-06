@@ -27,6 +27,10 @@ import {
   freeLevelUp,
   goldBomb,
   goldBombWorth,
+  fireStash,
+  stashDrop,
+  stashFireDue,
+  stashWorth,
   lifeCardWorth,
   rerollWorth,
   step,
@@ -109,6 +113,10 @@ export class Bot {
     if (g.phase === 'wave') {
       // Quartermaster 3+: the golden bomb, into a crowd near the ships.
       if (goldBombWorth(g)) goldBomb(g);
+      // Supply Tanker (log v100): a tanker's drop on a surge, or before it
+      // is lost.
+      const tk = stashFireDue(g);
+      if (tk) fireStash(g, tk.id);
       const rush = g.boost?.id === 'focus' && g.boost.bank > 0 && g.threats.filter((t) => !t.dead && timeToImpact(g, t) < 3).length >= 2;
       if (rush !== g.finger) focusHold(g, rush);
     }
@@ -122,7 +130,8 @@ export class Bot {
     // (Not one a Scavenger's ring locks, round 8: the drone is shot first.)
     const pickup = g.pickups.find((p) => !(this.skill.noAbilities && p.kind === 'weapon') && !pickupLocked(g, p));
     if (pickup && pickup.age > this.skill.reaction) {
-      tap(g, pickup.x, pickup.y, 4);
+      // Supply Tanker (log v100): one already loaded, this one is stored.
+      if (!(stashWorth(g, pickup) && stashDrop(g, pickup.x, pickup.y, 4))) tap(g, pickup.x, pickup.y, 4);
       this.lastTap = g.realT;
       return;
     }

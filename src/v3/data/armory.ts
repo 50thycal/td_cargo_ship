@@ -48,7 +48,8 @@ export type ArmoryId =
   | 'boilers'
   | 'lifeboats'
   | 'quartermaster'
-  | 'salvage';
+  | 'salvage'
+  | 'tanker';
 
 export interface BayDef {
   id: BayId;
@@ -205,6 +206,25 @@ const GOLD_BOMB = [0, 0, 0, 1, 1, 1];
 const FREE_LEVELS = [0, 0, 0, 0, 0, 1];
 /** Salvage Crews: Scrap a run earns, × (1 + this). An economy card only. */
 const SALVAGE = [0, 0.1, 0.2, 0.3, 0.4, 0.5];
+/** Supply Tanker (log v100; the player on the hub, r38-supply-tanker: "long
+ *  press a weapon drop ... the next cargo ship that spawns is the one that
+ *  is holding that backup weapon drop ... if that ship gets sunk then they
+ *  lose it ... tap that ship whenever they want before it crosses the
+ *  screen", and "it needs to be in the hull category ... it'll be a ship
+ *  holding the extra one"). A Hull card. Held a weapon drop is stored, not
+ *  taken; the next cargo ship to sail carries it (a gold crate on its deck)
+ *  and a tap on that ship fires it, as if picked up then.
+ *    1  one tanker at a time;
+ *    2  the stored drop fires one weapon level higher;
+ *    3  a tanker takes one more hit (its first hit is soaked);
+ *    4  two tankers at a time;
+ *    5  a tanker that gets home passes its drop to the next ship.
+ *  Drops stored (on a tanker or waiting for one) at once; levels the drop
+ *  fires up; hits a tanker soaks; a tanker home hands its drop on (0 / 1). */
+const TANKERS = [0, 1, 1, 1, 2, 2];
+const TANKER_UP = [0, 0, 1, 1, 1, 1];
+const TANKER_GUARD = [0, 0, 0, 1, 1, 1];
+const TANKER_RELAY = [0, 0, 0, 0, 0, 1];
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -389,12 +409,34 @@ export const ARMORY: Record<ArmoryId, ArmoryDef> = {
     max: ARMORY_MAX,
     show: (l) => `${pct(1 + SALVAGE[l])} scrap a run`,
   },
+  tanker: {
+    id: 'tanker',
+    bay: 'hull',
+    name: 'Supply Tanker',
+    blurb: 'A cargo ship carries a spare drop',
+    max: ARMORY_MAX,
+    show: (l) => {
+      if (!l) return 'none';
+      const n = TANKERS[l] === 1 ? 'One tanker at a time' : 'Two tankers at a time';
+      const up = TANKER_UP[l] ? ', drop 1 level up' : '';
+      if (TANKER_RELAY[l]) return `${n}, a tanker home passes it on`;
+      return `${n}${up}${TANKER_GUARD[l] ? ', +1 hit' : ''}`;
+    },
+    detail: (l) =>
+      l
+        ? 'Hold a weapon drop to store it on the next cargo ship. Tap that ship to fire it before it leaves; sunk, the drop is lost.' +
+          (TANKER_UP[l] ? ' It fires a level up.' : '') +
+          (TANKER_GUARD[l] ? ' The tanker takes 1 more hit.' : '') +
+          (TANKER_RELAY[l] ? ' One home passes it on.' : '')
+        : '',
+  },
 };
 
-/** Gun (5, then Heavy Shells, log v88), Hull (5), Supply (6). Heavy Shells
- *  stands last so a card pick that reads this list (a seeded find) keeps
- *  every card before it where it was. */
-export const ARMORY_ORDER: ArmoryId[] = ['reload', 'warhead', 'motor', 'fuse', 'pierce', 'plating', 'pointdef', 'repair', 'boilers', 'lifeboats', 'magazine', 'longload', 'drops', 'stockpile', 'quartermaster', 'salvage', 'heavy'];
+/** Gun (5, then Heavy Shells, log v88), Hull (5), Supply (6), then the
+ *  Supply Tanker (Hull, log v100). A new card stands last so a card pick
+ *  that reads this list (a seeded find) keeps every card before it where it
+ *  was. */
+export const ARMORY_ORDER: ArmoryId[] = ['reload', 'warhead', 'motor', 'fuse', 'pierce', 'plating', 'pointdef', 'repair', 'boilers', 'lifeboats', 'magazine', 'longload', 'drops', 'stockpile', 'quartermaster', 'salvage', 'heavy', 'tanker'];
 
 /** The upgrades in one bay, in order. */
 export function bayItems(bay: BayId): ArmoryId[] {
@@ -465,6 +507,13 @@ export interface ArmoryStats {
   freeLevels: number;
   /** Salvage Crews: Scrap × (1 + this). Read by the result, not the sim. */
   salvage: number;
+  /** Supply Tanker (log v100): weapon drops stored at once (0: the card is
+   *  not taken), weapon levels a stored drop fires up, hits a tanker soaks,
+   *  and whether a tanker home passes its drop on (0 / 1). */
+  tankers: number;
+  tankerUp: number;
+  tankerGuard: number;
+  tankerRelay: number;
 }
 
 export function armoryLevel(a: ArmoryLevels, id: ArmoryId): number {
@@ -508,6 +557,10 @@ export function armoryStats(a: ArmoryLevels = {}): ArmoryStats {
     goldBombs: GOLD_BOMB[lv('quartermaster')],
     freeLevels: FREE_LEVELS[lv('quartermaster')],
     salvage: SALVAGE[lv('salvage')],
+    tankers: TANKERS[lv('tanker')],
+    tankerUp: TANKER_UP[lv('tanker')],
+    tankerGuard: TANKER_GUARD[lv('tanker')],
+    tankerRelay: TANKER_RELAY[lv('tanker')],
   };
 }
 

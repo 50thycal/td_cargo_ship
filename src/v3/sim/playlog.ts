@@ -23,6 +23,9 @@ import {
   freeLevelUp,
   canSkipWave,
   goldBomb,
+  stashDrop,
+  stashTarget,
+  fireStash,
   focusHold,
   labBring,
   press,
@@ -948,8 +951,18 @@ import type { EncounterSetup } from '../data/encounters';
  *      setup, so a log before 97 (no setup on a chapter 2-4 map) replays the
  *      old waves, and a run saved on an old map continues on them. 81-96
  *      stay in LOG_REPLAYS beside 97 (a run in progress must continue).
- *      Built on 95 and 96. */
-export const LOG_VERSION = 97;
+ *      Built on 95 and 96.
+ * 100: the Supply Tanker, a new Hull card (the player on the hub,
+ *      r38-supply-tanker; armory.ts TANKERS, game.ts stashDrop / fireStash).
+ *      A weapon drop held down is stored (the 'o' command) instead of taken;
+ *      the next cargo ship to sail carries it under a gold crate, and a tap
+ *      on that ship (the 'y' command, by its id) fires it as if picked up
+ *      then. Sunk, the drop is lost. Levels: one tanker, the drop one weapon
+ *      level up, one more hit, two tankers, a tanker home hands its drop on.
+ *      Gated on rulesFrom(g, 100); no earlier log holds the card or the two
+ *      commands, so 81-97 replay unchanged. (98 and 99 are other branches',
+ *      merged before this one.) */
+export const LOG_VERSION = 100;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -985,8 +998,10 @@ export const LOG_VERSION = 97;
  *  97 (the rollout, chapters 2-4) changes no rule: a log before it carries
  *  no rollout setup on a chapter 2-4 map and replays the old waves, so
  *  every version before it stays (a run in progress on an old map
- *  continues on its old waves: tests/v3/rollout.test.ts). */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97];
+ *  continues on its old waves: tests/v3/rollout.test.ts).
+ *  100 (the Supply Tanker, a Hull card no earlier log holds, and its two
+ *  commands) changes nothing for a log without it: 81-97 replay unchanged. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 100];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {
@@ -1068,6 +1083,8 @@ export type LogCommand =
   | [number, 'x'] // Quartermaster: the draft dealt again
   | [number, 'l', AbilityId] // Quartermaster 5: a free level-up of a held weapon, in a draft
   | [number, 'n'] // Quartermaster 3+: the golden bomb set off
+  | [number, 'o', number, number, number] // Supply Tanker: a long press stored the weapon drop at x y radius (log v100)
+  | [number, 'y', number] // Supply Tanker: the tanker (a ship id) tapped, its drop fired (log v100)
   | [number, 'w'] // the campaign with the Test Lab's tools: skip the wave in play (log v79)
   | [number, 'e'] // continue into endless
   | [number, 's', number] // game speed (UI only; kept for context)
@@ -1471,6 +1488,25 @@ export class Recorder {
     return goldBomb(this.game);
   }
 
+  /** Supply Tanker (log v100): a long press stores the weapon drop under
+   *  the finger for the next cargo ship (only a store that happened is
+   *  logged). */
+  store(x: number, y: number, radius: number): boolean {
+    const [rx, ry, rr] = [Math.round(x), Math.round(y), Math.round(radius)];
+    if (!stashTarget(this.game, rx, ry, rr)) return false;
+    this.log.commands.push([this.game.steps, 'o', rx, ry, rr]);
+    return stashDrop(this.game, rx, ry, rr);
+  }
+
+  /** Supply Tanker (log v100): the tanker tapped, its drop fired (only one
+   *  that fired is logged). */
+  fireTanker(shipId: number): boolean {
+    const g = this.game;
+    if (g.phase !== 'wave' || !g.ships.some((s) => s.id === shipId && s.stash)) return false;
+    this.log.commands.push([g.steps, 'y', shipId]);
+    return fireStash(g, shipId);
+  }
+
 
   endless(): void {
     this.log.commands.push([this.game.steps, 'e']);
@@ -1615,6 +1651,12 @@ export function applyCommand(g: Game, c: LogCommand): void {
       break;
     case 'n':
       goldBomb(g);
+      break;
+    case 'o':
+      stashDrop(g, c[2], c[3], c[4]);
+      break;
+    case 'y':
+      fireStash(g, c[2]);
       break;
     case 'w':
       skipWave(g);

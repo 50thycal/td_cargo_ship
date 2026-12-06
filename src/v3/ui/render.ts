@@ -4,7 +4,7 @@
 import { BALLISTIC, CARRIER, MINE, PICKUPS, SHIP, SUPERSONIC, THREATS, VIEW, VIP, type PickupKind, type RaidTheme } from '../data/config';
 import { FORMATIONS } from '../data/formations';
 import { type Landmass, type Point } from '../data/maps';
-import { CARRIER_TARGET, aground, beatClock, domed, boostLevel, focusBank, mineSight, held, highTide, lanceCharge, pickupLife, raidWarning, reticleVisible, supersonicPace, warping, type Blade, type Bomb, type Launchers, type Escort, type Field, type Game, type Pickup, type Ship, type Threat } from '../sim/game';
+import { CARRIER_TARGET, STASH_TAP, aground, beatClock, domed, boostLevel, focusBank, mineSight, held, highTide, lanceCharge, pickupLife, raidWarning, reticleVisible, supersonicPace, warping, type Blade, type Bomb, type Launchers, type Escort, type Field, type Game, type Pickup, type Ship, type Threat } from '../sim/game';
 import { AB, ABILITY_MAX, SHORT_NAME, type AbilityId } from '../data/abilities';
 import { ICON_COLOR, iconImage } from './icons';
 import { isBoost } from '../data/roster';
@@ -87,6 +87,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Rippl
   if (g.map.tide) for (const s of g.ships) drawAground(ctx, s.x, s.y, aground(g, s), s.id);
   drawMineRings(ctx, g);
   for (const s of g.ships) drawShip(ctx, s.x, s.y, s.hp, s.id, g.t, s.vip ? VIP.hp : g.stats.shipHp, false, s.heading, s.vip);
+  for (const s of g.ships) if (s.stash) drawStash(ctx, g, s);
   drawHeldShips(ctx, g);
   drawBridge(ctx, g);
   drawPosts(ctx, g);
@@ -1036,6 +1037,103 @@ function drawWeaponPickup(ctx: CanvasRenderingContext2D, g: Game, p: Pickup): vo
   ctx.strokeText(label, 0, r + 30);
   ctx.fillStyle = col;
   ctx.fillText(label, 0, r + 30);
+  ctx.restore();
+}
+
+/** The Supply Tanker (Armory, log v100): a ship carrying a stored weapon
+ *  drop. A gold crate on its deck with the weapon's icon, the weapon's short
+ *  name over it, and a slow gold pulse the size of the tap that fires it
+ *  (STASH_TAP): it reads as something to tap, and nothing else on the water
+ *  is gold. A soaked hit to come (level 3+) is a small shield pip. */
+export const STASH_GOLD = '#f5c542';
+function drawStash(ctx: CanvasRenderingContext2D, g: Game, s: Ship): void {
+  const st = s.stash!;
+  const id = st.weapon;
+  const pulse = 0.5 + 0.5 * Math.sin(g.t * 4 + s.id);
+  ctx.save();
+  ctx.translate(s.x, s.y);
+  // The tap ring.
+  ctx.strokeStyle = `rgba(245,197,66,${0.35 + 0.35 * pulse})`;
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([7, 6]);
+  ctx.lineDashOffset = -g.t * 24;
+  ctx.beginPath();
+  ctx.arc(0, 0, STASH_TAP - 10 + pulse * 5, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // The crate, upright whatever the ship's heading: bigger than the ship is
+  // wide, so it reads on a phone.
+  const w = 34;
+  ctx.fillStyle = STASH_GOLD;
+  ctx.strokeStyle = '#7a5a12';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.rect(-w / 2, -w / 2 - 4, w, w);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-w / 2, -4);
+  ctx.lineTo(w / 2, -4);
+  ctx.stroke();
+  const img = iconImage(id);
+  if (img) {
+    ctx.fillStyle = 'rgba(10,20,28,0.85)';
+    ctx.beginPath();
+    ctx.arc(0, -4, 12.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.drawImage(img, -11, -15, 22, 22);
+  }
+  // The weapon's name over it (the level it will fire at: one up from
+  // level 2 of the card).
+  const lv = Math.min(ABILITY_MAX, (g.levels[id] ?? 1) + g.stats.tankerUp);
+  const label = SHORT_NAME[id][lv >= ABILITY_MAX ? 1 : 0] + (g.stats.tankerUp ? ' +1' : '');
+  // Kept on screen while the ship is still coming in at the edge.
+  ctx.font = '900 20px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  const half = ctx.measureText(label).width / 2 + 6;
+  const lx = Math.min(VIEW.width - half - s.x, Math.max(half - s.x, 0));
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(7,13,18,0.9)';
+  ctx.strokeText(label, lx, -w / 2 - 14);
+  ctx.fillStyle = STASH_GOLD;
+  ctx.fillText(label, lx, -w / 2 - 14);
+  if (st.guard > 0) {
+    ctx.fillStyle = '#7dd3fc';
+    ctx.beginPath();
+    ctx.moveTo(w / 2 + 4, -12);
+    ctx.lineTo(w / 2 + 12, -9);
+    ctx.lineTo(w / 2 + 12, -2);
+    ctx.quadraticCurveTo(w / 2 + 12, 4, w / 2 + 8, 6);
+    ctx.quadraticCurveTo(w / 2 + 4, 4, w / 2 + 4, -2);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** The Supply Tanker's long press (log v100): a gold ring filling round the
+ *  finger on a weapon drop, `k` from 0 to 1 (full: stored). */
+export function drawStorePress(ctx: CanvasRenderingContext2D, x: number, y: number, k: number): void {
+  const r = PICKUPS.radius * 1.3 + 26;
+  ctx.save();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(7,13,18,0.7)';
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = STASH_GOLD;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, Math.min(1, k)));
+  ctx.stroke();
+  ctx.font = '900 19px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(7,13,18,0.9)';
+  const ly = y - r - 12 < 24 ? y + r + 26 : y - r - 12;
+  ctx.strokeText('HOLD TO STORE', x, ly);
+  ctx.fillStyle = STASH_GOLD;
+  ctx.fillText('HOLD TO STORE', x, ly);
   ctx.restore();
 }
 

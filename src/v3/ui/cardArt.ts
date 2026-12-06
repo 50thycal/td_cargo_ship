@@ -16,6 +16,8 @@ const RED = '#ff4d3d';
 const SEA = '#0f2c3c';
 const SEA_LINE = '#2b5a70';
 const FLAME = '#ffb44f';
+/** The Supply Tanker's crate (log v100), as the game draws it. */
+const GOLD = '#f5c542';
 
 // ---- Shared pieces ---------------------------------------------------------
 
@@ -446,6 +448,15 @@ const ARMORY_SCENES: Record<ArmoryId, Scene> = {
     `<path d="M44 40 H76 L72 58 H48 Z" fill="#10202b" stroke="${c}" stroke-width="2"/>` +
     `<path d="M50 46 L58 52 M62 44 L68 54 M54 54 L66 47" stroke="${c}" stroke-width="1.6" stroke-linecap="round"/>` +
     `<text x="96" y="30" font-size="14" font-weight="800" fill="${c}" font-family="system-ui" text-anchor="middle">+%</text>`,
+  // Supply Tanker (log v100): a cargo ship with a gold crate on its deck, a
+  // weapon pickup's hexagon on the crate, a finger's tap ring around it.
+  tanker: (c) =>
+    sea(62) + ship(56, 56, 1.9) +
+    `<rect x="44" y="34" width="24" height="16" rx="2" fill="${GOLD}" stroke="#7a5a12" stroke-width="1.4"/>` +
+    `<path d="M44 42 H68 M56 34 V50" stroke="#7a5a12" stroke-width="1.2"/>` +
+    hexPickup(56, 20, 8, GOLD) +
+    `<path d="M56 30 V28" stroke="${GOLD}" stroke-width="1.4"/>` +
+    `<circle cx="92" cy="30" r="11" fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="3 2"/><circle cx="92" cy="30" r="3.5" fill="${c}"/>`,
 };
 
 /** An Armory card's illustration as an SVG string, in its bay's colour. */

@@ -128,6 +128,11 @@ const UNUSED_ARMORY: Record<string, number> = {
   goldBombs: 0,
   freeLevels: 0,
   salvage: 0,
+  // The Supply Tanker (log v100), when a run has none.
+  tankers: 0,
+  tankerUp: 0,
+  tankerGuard: 0,
+  tankerRelay: 0,
 };
 
 /** The whole of a game that the sim reads, as text: everything but its

@@ -217,7 +217,7 @@ export type TelEvent = Base &
         dir: 0 | 1;
         sunk?: 1;
         /** Stopped: by the Shield, or glancing off Armor Plating. */
-        blk?: 'shield' | 'glance';
+        blk?: 'shield' | 'glance' | 'crate';
         /** A ship: its lane, how far along it, and the formation. */
         lane?: number;
         d?: number;
@@ -251,7 +251,7 @@ export type TelEvent = Base &
         k: 'in';
         /** `gesture`: a held weapon's shot (the Grapnel's hook, the Laser
          *  Cutter's swipe, a charged Lance): the game counts it as a tap. */
-        what: 'press' | 'move' | 'release' | 'focus' | 'bring' | 'skip' | 'pick' | 'reroll' | 'free' | 'bomb' | 'endless' | 'gesture';
+        what: 'press' | 'move' | 'release' | 'focus' | 'bring' | 'skip' | 'pick' | 'reroll' | 'free' | 'bomb' | 'endless' | 'gesture' | 'store' | 'tanker';
         x?: number;
         y?: number;
         r?: number;
@@ -898,7 +898,7 @@ export class Telemetry {
   }
 
   /** A blow that took nothing: the Shield stopped it, or it glanced off. */
-  shipBlocked(g: Game, s: Ship, amt: number, by: ThreatKind, direct: boolean, how: 'shield' | 'glance', imp?: TelImpact): void {
+  shipBlocked(g: Game, s: Ship, amt: number, by: ThreatKind, direct: boolean, how: 'shield' | 'glance' | 'crate', imp?: TelImpact): void {
     this.totals.blocked += 1;
     this.push({ ...this.hitBase(g, imp, 's', s.id, s.x, s.y, by), amt, dealt: 0, hp: 0, left: s.hp, dir: direct ? 1 : 0, blk: how, ...this.shipFields(g, s) });
   }

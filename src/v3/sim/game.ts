@@ -211,6 +211,25 @@ export interface Ship {
   mult: number;
   /** Aegis: its own interceptors while the weapon is loaded. */
   aegis?: Launchers;
+  /** Supply Tanker (Armory, log v100): the weapon drop this ship carries
+   *  (a gold crate on its deck; a tap on it fires the drop), and the hits it
+   *  still soaks (level 3+). */
+  stash?: Stash;
+}
+
+/** A weapon drop a Supply Tanker carries. */
+export interface Stash {
+  weapon: AbilityId;
+  guard: number;
+}
+
+/** What the Supply Tanker did this run (absent: nothing yet). */
+export interface StashTally {
+  stored: number;
+  fired: number;
+  sunk: number;
+  home: number;
+  passed: number;
 }
 
 /** Aegis (round 8): a hull's own interceptors, fired at a threat about to
@@ -460,6 +479,9 @@ export type GameEvent =
   | { kind: 'shipLost'; lost: number }
   | { kind: 'life'; lives: number }
   | { kind: 'goldBomb' }
+  /** Supply Tanker (log v100): a weapon drop stored, put aboard a ship,
+   *  fired from it, lost with it, gone home with it, or passed on. */
+  | { kind: 'stash'; what: 'stored' | 'aboard' | 'fired' | 'sunk' | 'home' | 'passed'; id: AbilityId; ship?: number }
   | { kind: 'carrierHit'; hp: number }
   /** A tough threat (3+ hits) went down: the UI gives it a punch. */
   | { kind: 'bigKill'; threat?: ThreatKind; label?: string; x: number; y: number }
@@ -1031,6 +1053,11 @@ export interface Game {
   rerolls: number;
   bombsLeft: number;
   freeLevelsLeft: number;
+  /** Supply Tanker (Armory, log v100): weapon drops stored and waiting for
+   *  the next cargo ship to sail (absent until the first is stored), and
+   *  the run's tally. */
+  stashQueue?: AbilityId[];
+  stashTally?: StashTally;
   score: number;
   delivered: number;
   lost: number;
@@ -2177,7 +2204,11 @@ export function tap(g: Game, x: number, y: number, radius: number): TapResult {
   return result;
 }
 
-function tapResult(g: Game, x: number, y: number, radius: number): TapResult {
+/** What a tap at (x, y) reaches: the nearest pickup it can take (and one a
+ *  Scavenger's ring locks), and the threat it would shoot. Pure: the tap
+ *  itself (tapResult) and the Supply Tanker's long press (stashTarget) both
+ *  read it, so a press decides exactly as a tap does. */
+function tapTargets(g: Game, x: number, y: number, radius: number): { pickup: Pickup | null; pd: number; locked: Pickup | null; threat: Threat | null; td: number } {
   let pickup: Pickup | null = null;
   let pd = radius + PICKUPS.radius;
   // A pickup in a Scavenger's ring (round 8) can't be taken: the tap goes
@@ -2193,11 +2224,6 @@ function tapResult(g: Game, x: number, y: number, radius: number): TapResult {
       pd = d;
       pickup = p;
     }
-  }
-  if (locked && !pickup) {
-    if (g.tel) g.tel.tapOn({ locked: 1 });
-    addFx(g, 'text', locked.x, locked.y - 34, { life: 0.7, r: 0, text: 'LOCKED' });
-    cue(g, 'powerup.expire', locked.x, locked.y, { gain: 0.5 });
   }
   // Prefer a threat that still needs an interceptor, so repeated taps on a
   // swarm spread across it instead of piling onto one drone.
@@ -2223,6 +2249,23 @@ function tapResult(g: Game, x: number, y: number, radius: number): TapResult {
   if (!threat) {
     threat = fallback;
     td = fd;
+  }
+  return { pickup, pd, locked, threat, td };
+}
+
+/** The pickup a tap at (x, y) would take, or null when it would do
+ *  something else (shoot the threat nearer the finger). */
+export function tapTakes(g: Game, x: number, y: number, radius: number): Pickup | null {
+  const { pickup, pd, threat, td } = tapTargets(g, x, y, radius);
+  return pickup && (!threat || pd <= td || !tapShoots(g)) ? pickup : null;
+}
+
+function tapResult(g: Game, x: number, y: number, radius: number): TapResult {
+  const { pickup, pd, locked, threat, td } = tapTargets(g, x, y, radius);
+  if (locked && !pickup) {
+    if (g.tel) g.tel.tapOn({ locked: 1 });
+    addFx(g, 'text', locked.x, locked.y - 34, { life: 0.7, r: 0, text: 'LOCKED' });
+    cue(g, 'powerup.expire', locked.x, locked.y, { gain: 0.5 });
   }
   if (g.tel && threat) g.tel.tapOn({ thr: threat.id });
   if (pickup && (!threat || pd <= td || !tapShoots(g))) {
@@ -5812,12 +5855,16 @@ function spawnShips(g: Game, dt: number): void {
   // (it retries next tick) until the entry is clear.
   if (entryBusy(g, g.map.channels[channel])) return;
   g.channelCursor++;
+  const sailed: Ship[] = [];
   for (let i = 0; i < f.group; i++) {
     const slot = f.group > 1 ? i : g.spawnCount++ % f.offsets.length;
     const ship = newShip(g, channel, slot, -g.rng.ships.range(0, 12));
     g.ships.push(ship);
+    sailed.push(ship);
     if (g.tel) g.tel.shipIn(g, ship);
   }
+  // Supply Tanker (log v100): a stored drop goes aboard the next to sail.
+  boardStash(g, sailed);
   groupSailed(g);
   g.spawnT += spawnGap(g);
 }
@@ -5949,6 +5996,7 @@ function updateShips(g: Game, dt: number): void {
     if (g.tel) g.tel.shipDelivered(g, s, pts);
     addFx(g, 'text', clamp(s.x, 70, VIEW.width - 70), clamp(s.y, 40, VIEW.height - 40), { life: 1.2, text: `+${pts}` });
     if (s.vip) tankerHome(g, s);
+    stashHome(g, s);
   }
   if (arrived.length) cue(g, 'ship.delivered', clamp(arrived[0].x, 0, VIEW.width), arrived[0].y);
   if (arrived.length) g.ships = g.ships.filter((s) => !arrived.includes(s));
@@ -6047,6 +6095,14 @@ export function damageShip(g: Game, s: Ship, amount: number, by: ThreatKind, dir
     if (g.tel) g.tel.shipBlocked(g, s, amount, by, direct, 'glance', imp);
     return;
   }
+  // Supply Tanker level 3+ (log v100): a tanker soaks one more hit.
+  if (s.stash && s.stash.guard > 0) {
+    s.stash.guard -= 1;
+    if (g.tel) g.tel.shipBlocked(g, s, amount, by, direct, 'crate', imp);
+    addFx(g, 'block', s.x, s.y, { life: 0.4, r: 30 });
+    cue(g, 'glance', s.x, s.y);
+    return;
+  }
   const f = formationNow(g);
   const nominal = amount;
   if (f.blastCut > 0 && SPLASH_WEAPONS.includes(by)) amount = Math.max(1, Math.ceil(amount * (1 - f.blastCut)));
@@ -6060,6 +6116,7 @@ export function damageShip(g: Game, s: Ship, amount: number, by: ThreatKind, dir
     return;
   }
   g.ships = g.ships.filter((o) => o !== s);
+  stashSunk(g, s);
   const loss = s.vip ? VIP.loss : 1;
   g.lost += loss;
   g.sunkBy[by] += 1;
@@ -8813,35 +8870,7 @@ function collect(g: Game, p: Pickup): void {
   if (g.tel) g.tel.pickupOut(g, p, 'collected');
   g.events.push({ kind: 'pickup', pickup: p.kind });
   if (p.kind === 'weapon') {
-    // Loads the gun for weaponTime (WEAPON.time, more with Long Loads; the
-    // same weapon again: a fresh clock;
-    // another one: it takes over). One you swapped out loads nothing.
-    const id = p.weapon!;
-    const level = g.levels[id] ?? 0;
-    if (level <= 0) return;
-    // Long Loads (the Armory overhaul): every weapon or boost pickup also
-    // puts rounds back in the rack, the whole rack at level 5.
-    if (g.stats.refill > 0) g.ammo = Math.min(g.stats.rack, g.ammo + g.stats.refill);
-    // A boost runs beside whatever is loaded (phase 3).
-    if (isBoost(id)) {
-      startBoost(g, id, level, p.x, p.y);
-      return;
-    }
-    const w: Weapon = { id, level, t: g.stats.weaponTime, t0: g.t };
-    // Dual Wield: it joins the loaded weapon; otherwise it takes the gun.
-    if (!boostLoad(g, w)) g.weapon = w;
-    dualExtend(g, p.x, p.y);
-    if (id === 'cadence') g.beat = { last: -9, run: 0, armed: false, seen: -1 };
-    // The same passive Wild Card brought is now loaded for real: the
-    // loaded one takes over (no second set of frigates).
-    if (g.wildPassive?.id === id) g.wildPassive = null;
-    startPassive(g, w);
-    g.uses[id] = (g.uses[id] ?? 0) + 1;
-    g.events.push({ kind: 'weapon', id, level: w.level });
-    cue(g, 'weapon.load', p.x, p.y);
-    addFx(g, 'text', p.x, p.y - 20, { life: 1.1, text: abilityName(id, w.level).toUpperCase() + (g.weapon2 === w ? ' + ' + abilityName(g.weapon!.id, g.weapon!.level).toUpperCase() : '') });
-    // Wild Card from level 2: its pickup brings one random passive too.
-    if (id === 'wildCard' && w.level >= 2) wildPassive(g, w.level, p.x, p.y);
+    loadWeapon(g, p.weapon!, 0, p.x, p.y);
     return;
   }
   addFx(g, 'text', p.x, p.y - 20, { life: 1.1, text: PICKUP_TEXT[p.kind] });
@@ -8883,6 +8912,216 @@ function collect(g: Game, p: Pickup): void {
       nuke(g);
       break;
   }
+}
+
+/** A weapon pickup taken at (x, y): it loads the gun for weaponTime
+ *  (WEAPON.time, more with Long Loads; the same weapon again: a fresh clock;
+ *  another one: it takes over). One you swapped out loads nothing. `up`:
+ *  weapon levels above the one held (a Supply Tanker's stored drop, level
+ *  2+), never past MAX. */
+function loadWeapon(g: Game, id: AbilityId, up: number, x: number, y: number): void {
+  const held = g.levels[id] ?? 0;
+  if (held <= 0) return;
+  const level = Math.min(ABILITY_MAX, held + up);
+  // Long Loads (the Armory overhaul): every weapon or boost pickup also
+  // puts rounds back in the rack, the whole rack at level 5.
+  if (g.stats.refill > 0) g.ammo = Math.min(g.stats.rack, g.ammo + g.stats.refill);
+  // A boost runs beside whatever is loaded (phase 3).
+  if (isBoost(id)) {
+    startBoost(g, id, level, x, y);
+    return;
+  }
+  const w: Weapon = { id, level, t: g.stats.weaponTime, t0: g.t };
+  // Dual Wield: it joins the loaded weapon; otherwise it takes the gun.
+  if (!boostLoad(g, w)) g.weapon = w;
+  dualExtend(g, x, y);
+  if (id === 'cadence') g.beat = { last: -9, run: 0, armed: false, seen: -1 };
+  // The same passive Wild Card brought is now loaded for real: the
+  // loaded one takes over (no second set of frigates).
+  if (g.wildPassive?.id === id) g.wildPassive = null;
+  startPassive(g, w);
+  g.uses[id] = (g.uses[id] ?? 0) + 1;
+  g.events.push({ kind: 'weapon', id, level: w.level });
+  cue(g, 'weapon.load', x, y);
+  addFx(g, 'text', x, y - 20, { life: 1.1, text: abilityName(id, w.level).toUpperCase() + (g.weapon2 === w ? ' + ' + abilityName(g.weapon!.id, g.weapon!.level).toUpperCase() : '') });
+  // Wild Card from level 2: its pickup brings one random passive too.
+  if (id === 'wildCard' && w.level >= 2) wildPassive(g, w.level, x, y);
+}
+
+// ---------------------------------------------------------------------------
+// The Supply Tanker (Armory, Hull bay; log v100; the player on the hub,
+// r38-supply-tanker). A weapon drop held down (the 'o' command) is stored
+// instead of taken; the next cargo ship to sail carries it under a gold
+// crate, and a tap on that ship (the 'y' command, by the ship's id) fires
+// it as if it were picked up then. Sunk, the drop is lost; home, it is gone
+// (level 5: passed to the next ship). Every rule here is the card's: a run
+// without it never stores anything, so nothing else moves.
+
+/** How close to a tanker's crate (its deck) a tap fires it, world units. */
+export const STASH_TAP = 72;
+
+/** Does this run carry the Supply Tanker? */
+function stashOn(g: Game): boolean {
+  return g.stats.tankers > 0 && rulesFrom(g, 100);
+}
+
+/** Weapon drops stored now: on a tanker, or waiting for the next ship. */
+export function stashCount(g: Game): number {
+  let n = g.stashQueue?.length ?? 0;
+  for (const s of g.ships) if (s.stash) n++;
+  return n;
+}
+
+/** Can a weapon drop be stored now (the card, a wave on, room for one)? */
+export function canStash(g: Game): boolean {
+  return g.phase === 'wave' && stashOn(g) && stashCount(g) < g.stats.tankers;
+}
+
+/** The weapon drop a long press at (x, y) would store: the one a tap there
+ *  would take (tapTakes, so a press never reaches anything a tap would
+ *  not), while there is room for it. Null: the press is a plain tap. */
+export function stashTarget(g: Game, x: number, y: number, radius: number): Pickup | null {
+  if (!canStash(g)) return null;
+  const p = tapTakes(g, x, y, radius);
+  return p && p.kind === 'weapon' && p.weapon ? p : null;
+}
+
+function stashTally(g: Game): StashTally {
+  return (g.stashTally ??= { stored: 0, fired: 0, sunk: 0, home: 0, passed: 0 });
+}
+
+/** The long press (the 'o' command): the weapon drop under the finger is
+ *  stored for the next cargo ship. False (and nothing done) when there is
+ *  none to store. */
+export function stashDrop(g: Game, x: number, y: number, radius: number): boolean {
+  const p = stashTarget(g, x, y, radius);
+  if (!p) return false;
+  if (g.tel) {
+    g.tel.input(g, 'store', { x, y, r: radius });
+    g.tel.pickupOut(g, p, 'collected');
+  }
+  g.pickups = g.pickups.filter((o) => o !== p);
+  (g.stashQueue ??= []).push(p.weapon!);
+  stashTally(g).stored += 1;
+  g.events.push({ kind: 'stash', what: 'stored', id: p.weapon! });
+  cue(g, 'weapon.drop', p.x, p.y);
+  addFx(g, 'text', p.x, p.y - 20, { life: 1.3, text: 'STORED FOR THE NEXT SHIP' });
+  return true;
+}
+
+/** New cargo ships just sailed: each takes a stored drop aboard, in the
+ *  order they were stored (the supertanker never does). */
+function boardStash(g: Game, ships: Ship[]): void {
+  const q = g.stashQueue;
+  if (!q?.length) return;
+  for (const s of ships) {
+    if (!q.length) break;
+    if (s.vip) continue;
+    const weapon = q.shift()!;
+    s.stash = { weapon, guard: g.stats.tankerGuard };
+    g.events.push({ kind: 'stash', what: 'aboard', id: weapon, ship: s.id });
+    addFx(g, 'text', clamp(s.x, 110, VIEW.width - 110), clamp(s.y - 50, 40, VIEW.height - 40), { life: 1.6, text: 'SUPPLY TANKER' });
+  }
+}
+
+/** The tanker a tap at (x, y) fires: a ship carrying a drop whose deck is
+ *  within STASH_TAP of the finger, with no threat or pickup nearer the
+ *  finger than it (that takes the tap, as with the Delta's buoy). */
+export function stashShipAt(g: Game, x: number, y: number): Ship | null {
+  if (g.phase !== 'wave') return null;
+  let best: Ship | null = null;
+  let bd = STASH_TAP;
+  for (const s of g.ships) {
+    if (!s.stash) continue;
+    const d = dist(x, y, s.x, s.y);
+    if (d <= bd) {
+      bd = d;
+      best = s;
+    }
+  }
+  if (!best) return null;
+  for (const th of g.threats) if (!th.dead && released(th) && dist(x, y, th.x, th.y) < bd) return null;
+  // A pickup nearer the finger than the crate is what the tap is for.
+  for (const p of g.pickups) if (dist(x, y, p.x, p.y) < bd) return null;
+  return best;
+}
+
+/** A tap on a tanker (the 'y' command, by its ship's id): its drop fires
+ *  as if picked up now, where the ship is (level 2+: one weapon level up). */
+export function fireStash(g: Game, shipId: number): boolean {
+  if (g.phase !== 'wave') return false;
+  const s = g.ships.find((o) => o.id === shipId && o.stash);
+  if (!s) return false;
+  const weapon = s.stash!.weapon;
+  s.stash = undefined;
+  if (g.tel) g.tel.input(g, 'tanker', { x: Math.round(s.x), y: Math.round(s.y) });
+  stashTally(g).fired += 1;
+  g.events.push({ kind: 'stash', what: 'fired', id: weapon, ship: s.id });
+  g.events.push({ kind: 'pickup', pickup: 'weapon' });
+  loadWeapon(g, weapon, g.stats.tankerUp, clamp(s.x, 90, VIEW.width - 90), clamp(s.y, 60, VIEW.height - 100));
+  return true;
+}
+
+/** A tanker sunk: its drop goes down with it. */
+function stashSunk(g: Game, s: Ship): void {
+  if (!s.stash) return;
+  stashTally(g).sunk += 1;
+  g.events.push({ kind: 'stash', what: 'sunk', id: s.stash.weapon, ship: s.id });
+  addFx(g, 'text', clamp(s.x, 90, VIEW.width - 90), clamp(s.y - 30, 40, VIEW.height - 40), { life: 1.4, text: 'DROP LOST' });
+  s.stash = undefined;
+}
+
+/** A tanker home with its drop unfired: gone, or (level 5) handed on to
+ *  the next ship to sail. */
+function stashHome(g: Game, s: Ship): void {
+  if (!s.stash) return;
+  const weapon = s.stash.weapon;
+  s.stash = undefined;
+  const at = { x: clamp(s.x, 90, VIEW.width - 90), y: clamp(s.y - 30, 40, VIEW.height - 40) };
+  if (g.stats.tankerRelay) {
+    (g.stashQueue ??= []).unshift(weapon);
+    stashTally(g).passed += 1;
+    g.events.push({ kind: 'stash', what: 'passed', id: weapon, ship: s.id });
+    addFx(g, 'text', at.x, at.y, { life: 1.4, text: 'DROP PASSED ON' });
+    return;
+  }
+  stashTally(g).home += 1;
+  g.events.push({ kind: 'stash', what: 'home', id: weapon, ship: s.id });
+  addFx(g, 'text', at.x, at.y, { life: 1.4, text: 'DROP UNUSED' });
+}
+
+/** The bots' rule for storing a weapon drop (log v100): store it while a
+ *  weapon is already loaded with STASH_KEEP s or more to run, or, for a
+ *  boost's drop, while a boost runs. */
+export const STASH_KEEP = 4;
+export function stashWorth(g: Game, p: Pickup): boolean {
+  if (p.kind !== 'weapon' || !p.weapon || !canStash(g)) return false;
+  if (isBoost(p.weapon)) return !!g.boost;
+  return !!g.weapon && g.weapon.t >= STASH_KEEP;
+}
+
+/** The bots' rule for firing a tanker: before its drop is lost (a tanker
+ *  down to its last hit with a threat on it about to land, or one about to
+ *  sail off, STASH_LEAVE px from the end of its lane, unless level 5 passes
+ *  it on); else on the next threat surge (STASH_SURGE threats within
+ *  STASH_NEAR s of a hit) with no weapon loaded, the tanker nearest its
+ *  exit first. */
+export const STASH_SURGE = 4;
+export const STASH_NEAR = 5;
+export const STASH_LEAVE = 200;
+export function stashFireDue(g: Game): Ship | null {
+  if (g.phase !== 'wave') return null;
+  const left = (s: Ship) => laneLength(g.map.channels[s.channel]) - s.d;
+  const tankers = g.ships.filter((s) => s.stash).sort((a, b) => left(a) - left(b));
+  if (!tankers.length) return null;
+  for (const s of tankers) {
+    if (s.hp <= 1 && !s.stash!.guard && g.threats.some((th) => !th.dead && released(th) && th.target === s.id && timeToImpact(g, th) < 2)) return s;
+    if (!g.stats.tankerRelay && left(s) < STASH_LEAVE) return s;
+  }
+  if (g.weapon && g.weapon.t > 1) return null;
+  let near = 0;
+  for (const th of g.threats) if (!th.dead && !th.hidden && released(th) && timeToImpact(g, th) < STASH_NEAR) near++;
+  return near >= STASH_SURGE ? tankers[0] : null;
 }
 
 /** Log v92 (the player, Saltgate Canal, wave 8: "when the nuke went off, it
