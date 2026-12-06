@@ -23,6 +23,7 @@ import { ENCOUNTER_REV, VERSION_DEFAULT, type EncounterSetup } from './encounter
 import { mapProduction } from './lab';
 import { chapterOf, type MapId } from './maps';
 import { LOG_VERSION } from '../sim/playlog';
+import { BETA_ROLLOUT } from '../platform/flavor';
 
 /** The chapters (1-4) whose maps play their rebuilt waves and bosses in
  *  the campaign: chapter 1 from log v79, chapters 2-4 from log v97. */
@@ -33,10 +34,12 @@ export const ROLLED_OUT_CHAPTERS: readonly number[] = [1, 2, 3, 4];
 export const ROLLOUT_LOG: Readonly<Record<number, number>> = { 1: 79, 2: 97, 3: 97, 4: 97 };
 
 /** Does this map's campaign run use the rebuilt waves (in this build, or,
- *  given `logV`, in a campaign run of that log version)? */
+ *  given `logV`, in a campaign run of that log version)? The public web
+ *  beta adds its own chapters for its own build (platform/flavor.ts
+ *  BETA_ROLLOUT, empty elsewhere). */
 export function rolledOut(map: MapId, logV: number = LOG_VERSION): boolean {
   const ch = chapterOf(map);
-  return ROLLED_OUT_CHAPTERS.includes(ch) && logV >= (ROLLOUT_LOG[ch] ?? Infinity);
+  return (ROLLED_OUT_CHAPTERS.includes(ch) && logV >= (ROLLOUT_LOG[ch] ?? Infinity)) || (BETA_ROLLOUT.includes(ch) && logV === LOG_VERSION);
 }
 
 /** What a campaign run of this map is set up with besides the base game: the
