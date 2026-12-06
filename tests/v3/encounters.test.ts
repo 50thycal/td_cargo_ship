@@ -2945,7 +2945,7 @@ describe('Tidewater Flats (log v61): the tide\'s clock a wave, the crowd, the eb
   };
 
   it('no ship ever changes lane, a ship on the flats makes no way while the water is low and is stuck there, and none stalls once the tide is in (the card, waves 1-10 and the boss, three seeds)', () => {
-    for (const seed of [5, 11, 29]) {  // log v84: seed 3's run lost its ships early once the bot's Flak ticked slower
+    for (const seed of [5, 11, 31]) {  // log v84: seed 3's run lost its ships early once the bot's Flak ticked slower; log v98: seed 29's once trucks fired what they carry from 150 px
       const r = sweepTide(seed, true, 13);
       expect(r.switched.slice(0, 3), `seed ${seed}`).toEqual([]);
       expect(r.movedAground.slice(0, 3), `seed ${seed}`).toEqual([]);
