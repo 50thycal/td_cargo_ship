@@ -36,7 +36,7 @@ import { ARMORY, ARMORY_MAX, ownedFindText, ARMORY_ORDER, BAY_ORDER, BAYS, CARD_
 import { REBASE_NOTICE } from '../platform/economy';
 import { equipArmory, isUnlocked, levelUp, loadProgress, recordResult, runLoadout, saveProgress, unlockNext, type Progress } from '../platform/save';
 import { campaignToolsOn, setCampaignTools } from '../platform/campaignTools';
-import { recommendOn, setRecommend } from '../platform/recommend';
+import { recommendOn, recommendReady, setRecommend } from '../platform/recommend';
 import { nextMapToPlay, recommendTip, recommendedFor } from '../data/armoryHints';
 import {
   applyFreePlay,
@@ -204,7 +204,7 @@ const HINT: AlertOpts = { kind: 'hint' };
 const WARN: AlertOpts = { kind: 'warn' };
 
 /** Dunmar Crossing (log v58): a spotter beacon's first-sight line. */
-const SPOTTER_HINT = 'Marks the ship nearest it (the dashed line) and calls a shell on it. Your helpers can\'t sink it; four hits of your own do.';
+const SPOTTER_HINT = 'Marks the ship nearest it (the dashed line) and calls a shell on it. Your Auto weapons can\'t sink it; four hits of your own do.';
 
 const DEBUT_HINT: Partial<Record<ThreatKind, string>> = {
   drone: 'Slow, in swarms. Tap each one, or hold on the swarm.',
@@ -235,7 +235,7 @@ const DEBUT_HINT: Partial<Record<ThreatKind, string>> = {
   spotter: 'It paints a ship and calls shells in from off the map, then flies off and comes back for another, its hits kept. Shoot it down before it calls.',
   tender: 'Sails in, then mends the most damaged enemy near it, a green pulse at a time. Six hits.',
   guard: 'Guard drones take your shots for the heavy. A blast clears the ring; the Railgun goes through.',
-  lure: 'Every helper inside its yellow ring fires at it, and does nothing to it. Two hits of your own sink it: a shot, a cut, a blast.',
+  lure: 'Every Auto weapon inside its yellow ring locks on to it, and does nothing to it. Two hits of your own sink it: a shot, a cut, a blast.',
   cloud: 'A slow firebomb. Shot down or at its ship, it leaves a fireball burning on the water that hurts ships sailing through. Kill it far out.',
 };
 
@@ -3031,8 +3031,10 @@ export class App {
     }
     // The Recommended switch (data/armoryHints.ts): the top one or two cards
     // of each bay for the map about to be played, measured by the bot.
-    const recOn = recommendOn();
+    // Offered only once that map has been played and lost (recommendReady).
     const recMap = this.armoryMap ?? nextMapToPlay(p);
+    const recReady = recommendReady(p, recMap);
+    const recOn = recReady && recommendOn();
     const rec = recOn ? recommendedFor(recMap) : null;
     const bay = this.armoryBay;
     const again = () => this.showArmory(back, true);
@@ -3092,33 +3094,22 @@ export class App {
         return card;
       }),
     );
+    // The bank only (the player, Dec 6: the card count up here is not
+    // needed; the menu's Armory key still counts the cards found).
     const count = el('span', 'v3-head-count v3-scrap-count');
     count.dataset.scrap = String(p.scrap);
-    // Cards: the different ones found of all there are; every find (a card
-    // found again pays scrap) on its own, labelled.
-    const kinds = cardKinds(p.armory);
-    count.dataset.cards = String(kinds);
-    count.dataset.finds = String(p.cards);
-    count.innerHTML = `<b>${p.scrap.toLocaleString()}</b> scrap<i>·</i><b class="v3-cards-n">${kinds}</b> of ${ARMORY_ORDER.length} cards found${p.cards > kinds ? `<i>·</i><b class="v3-finds-n">${p.cards}</b> finds in all` : ''}`;
+    count.innerHTML = `<b>${p.scrap.toLocaleString()}</b> scrap`;
     const bar = pick ? this.armoryBar(pick, again) : el('p', 'v3-hint', `Clear ${CARD_DROPS.minWaves} waves in a run to find a card (a first clear finds two). A card found again pays ${SCRAP.duplicate} scrap; spend scrap here to level the cards you hold.`);
-    const recSw = button('', `v3-rec-switch${recOn ? ' on' : ''}`, () => {
-      setRecommend(!recOn);
-      again();
-    });
-    recSw.setAttribute('role', 'switch');
-    recSw.setAttribute('aria-checked', String(recOn));
-    recSw.dataset.recSwitch = '1';
-    recSw.title = 'Show the cards that help most on the next map';
-    recSw.append(el('span', 'v3-rec-label', 'Recommended'), el('i', 'v3-rec-knob'));
     const headEnd = el('div', 'v3-armory-head-end');
-    headEnd.append(recSw, count);
+    if (recReady) headEnd.append(this.recSwitch(recMap, `Recommended for ${MAPS[recMap].name}`, again));
+    headEnd.append(count);
     // When on: one line under the tabs, every bay's top one or two for the
     // map (a card held is marked), and a star on the cards in the row.
     const strip = rec ? el('div', 'v3-rec-strip') : null;
     if (rec && strip) {
       strip.dataset.recMap = recMap;
       strip.dataset.recSource = rec.source;
-      strip.append(el('span', 'v3-rec-for', `For ${MAPS[recMap].name}`));
+      // (The map is named on the switch: "Recommended for ...".)
       for (const b of BAY_ORDER) {
         const top = rec.bays[b];
         if (!top.length) continue;
@@ -3146,6 +3137,23 @@ export class App {
       const left = picked.offsetLeft;
       if (left - pad < row.scrollLeft || left + picked.offsetWidth + pad > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, left - pad);
     }
+  }
+
+  /** The Recommended switch (platform/recommend.ts), in the Armory's head
+   *  and in a map's briefing: one setting, the same in both. `redraw`
+   *  draws the screen again once it is flipped. */
+  private recSwitch(map: MapId, label: string, redraw: () => void): HTMLElement {
+    const on = recommendOn();
+    const sw = button('', `v3-rec-switch${on ? ' on' : ''}`, () => {
+      setRecommend(!recommendOn());
+      redraw();
+    });
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-checked', String(on));
+    sw.dataset.recSwitch = map;
+    sw.title = `Show the Armory cards that help most on ${MAPS[map].name}`;
+    sw.append(el('span', 'v3-rec-label', label), el('i', 'v3-rec-knob'));
+    return sw;
   }
 
   /** The bar under the Armory's cards for the card picked: its name and
@@ -3897,6 +3905,7 @@ export class App {
       this.play(id);
       return;
     }
+    const rec = bays.length && recommendReady(p, id) && recommendOn() ? recommendedFor(id) : null;
     const tile = (bay: BayId, a: ArmoryId | null) => {
       const lv = a ? armoryLevel(p.armory, a) : 0;
       const on = p.equipped[bay] === a;
@@ -3917,11 +3926,28 @@ export class App {
         pips.setAttribute('aria-label', `level ${lv} of ${ARMORY[a].max}`);
         t.append(pips);
       }
+      const rank = rec && a ? rec.bays[bay].findIndex((c) => c.id === a) : -1;
+      if (rank >= 0) {
+        t.classList.add('v3-rec');
+        t.dataset.rec = String(rank + 1);
+        const star = el('span', 'v3-rec-chip v3-rec-star', '★');
+        star.setAttribute('aria-label', `recommended, top ${rank + 1}`);
+        t.append(star);
+      }
       return t;
     };
     const kit = el('div', 'v3-brief-kit');
     const kitHead = el('div', 'v3-kit-head');
     kitHead.append(el('span', 'v3-eyebrow', 'Loadout'));
+    // The Recommended switch (the Armory's, the same setting), once this map
+    // has been played and lost: on, the held cards the Armory recommends
+    // for it wear a star in the loadout.
+    if (bays.length && recommendReady(p, id)) {
+      kitHead.append(this.recSwitch(id, 'Recommended', () => {
+        this.fromArmory = true;
+        this.prepare(id, brief);
+      }));
+    }
     if (bays.length) {
       const toArmory = button('', 'v3-text-btn', () => this.showArmory(() => { this.fromArmory = true; this.prepare(id, brief); }, false, id));
       toArmory.innerHTML = `<span>Armory</span>${chromeSvg('arrow', 14)}`;
@@ -5308,7 +5334,7 @@ export class App {
     const ghostLine = el('div', 'v2-ghost');
     // A lost campaign run with the Armory's Recommended switch on: what the
     // Armory recommends for this map, a card a bay.
-    const tip = res && !won && !g.endless && recommendOn() ? el('p', 'v3-rec-tip', recommendTip(g.map.id, this.progress.armory)) : null;
+    const tip = res && !won && !g.endless && recommendOn() && recommendReady(this.progress, g.map.id) ? el('p', 'v3-rec-tip', recommendTip(g.map.id, this.progress.armory)) : null;
     if (tip) tip.dataset.recTip = g.map.id;
     this.showOverlay('v2-result', [el('h2', '', title), el('p', 'v2-sub', sub), stats, ...(evLine ? [evLine] : []), ...(won_ ? [won_] : []), ...(tip ? [tip] : []), ...(ghost ? [ghostLine] : []), row, ...(STORE ? [] : [el('p', 'v2-log-status', 'Saving playtest log…')])]);
     if (ghost && log) {

@@ -240,8 +240,8 @@ export const PAIRS: EnemyPair[] = [
     id: 'lure-stealth',
     name: 'Lure Beacon + Stealth Strafers',
     chapter: 4,
-    synergy: 'The beacon pulls your helpers\' fire onto itself, and the strafers, with no warning, come in while your helpers are busy on it.',
-    look: 'Your helpers on the beacon and strafers with no warning: where do you look?',
+    synergy: 'The beacon pulls your Auto weapons\' lock-on onto itself, and the strafers, with no warning, come in while your Auto weapons are busy on it.',
+    look: 'Your Auto weapons on the beacon and strafers with no warning: where do you look?',
     kit: ['railgun', 'gunships', 'aegis'],
     pair: {
       lead: 'lure',
@@ -249,7 +249,7 @@ export const PAIRS: EnemyPair[] = [
         { foe: 'stealthJet', after: 0.5, on: 'station' },
         { foe: 'stealthJet', after: 3, on: 'station' },
       ],
-      rule: 'The Lure Beacon leads. Two Stealth Strafers follow, 0.5 s and 3 s after it has risen, so they come in while it is drawing your helpers.',
+      rule: 'The Lure Beacon leads. Two Stealth Strafers follow, 0.5 s and 3 s after it has risen, so they come in while it is drawing your Auto weapons.',
     },
   }),
   P({
