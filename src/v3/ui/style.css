@@ -7386,11 +7386,6 @@ a.v3-lab-page {
   color: var(--amber);
 }
 
-.v3-scrap-count .v3-cards-n {
-  color: var(--ink);
-  font-size: 13px;
-}
-
 .v3-scrap-count i {
   font-style: normal;
   margin: 0 6px;
@@ -8861,13 +8856,6 @@ html:root[data-theme='dark'] {
   color: var(--muted);
 }
 
-.v3-rec-for {
-  color: var(--gold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  font-size: 10.5px;
-}
-
 .v3-rec-bay {
   display: inline-flex;
   gap: 5px;
@@ -8913,4 +8901,44 @@ html:root[data-theme='dark'] {
   .v3-rec-strip .v3-rec-card + .v3-rec-card {
     display: none;
   }
+}
+
+/* The Recommended switch in a map's briefing (Dec 6): beside the Loadout
+   eyebrow, and a star on the held cards it recommends for the map. */
+.v3-kit-head .v3-rec-switch {
+  margin-left: auto;
+  margin-right: 10px;
+  min-height: 26px;
+  padding: 2px 3px 2px 8px;
+  font-size: 11px;
+}
+
+.v3-kit-head .v3-rec-knob {
+  width: 26px;
+  height: 16px;
+}
+
+.v3-kit-head .v3-rec-knob::after {
+  width: 10px;
+  height: 10px;
+}
+
+.v3-loadout .v3-gun.v3-rec {
+  position: relative;
+  outline: 1.5px dashed var(--gold);
+  outline-offset: 2px;
+}
+
+.v3-loadout .v3-gun.v3-rec strong {
+  padding-right: 16px;
+}
+
+.v3-loadout .v3-gun .v3-rec-star {
+  left: auto;
+  right: 5px;
+  top: 4px;
+  padding: 0 4px;
+  font-size: 10px;
+  line-height: 14px;
+  color: var(--gold);
 }
