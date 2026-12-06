@@ -66,6 +66,7 @@ import { FOES, FOES_BUILT, RED_FOES, foeDebutTag, newOnTag, foesInChapter, type 
 import { foeSetting, launchFoe, mapDebut, redShots, tappedRedShot } from '../sim/foes';
 import { applyEncounters, applyLab, canSkipWave, focusBank } from '../sim/game';
 import { campaignSetup, rolledOut } from '../data/rollout';
+import { REBUILT_NOTE } from '../data/rebuilt';
 import { labDone, labWaves, type LabSetup, type LabStats } from '../sim/lab';
 import { LAB_CARDS, LAB_ROUND, cardRev, labCard, mapCardId, type LabCard } from '../data/lab';
 import { endingOutcome, eventFor, lastWave } from '../sim/events';
@@ -136,7 +137,7 @@ import { chromeSvg, MARK_SVG } from './chrome';
 import { calm, mapThumb, quietGame, thumbNow } from './thumbs';
 import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RAID_LOOK, RIPPLE_LIFE, drawFrame, loadedFill, setStaticLayers, type Ripple } from './render';
 import { clearAll, kv } from '../platform/store';
-import { REVEALED_KEY, clearSeen, isRevealed, meet, reveal, seenTypes, type SeenId } from '../platform/seen';
+import { REVEALED_KEY, clearSeen, hasSeen, isRevealed, meet, reveal, seenTypes, type SeenId } from '../platform/seen';
 import { mapDebutsFoe } from '../data/mapRules';
 import { BETA, PRIVACY_URL, STORE, VERSION } from '../platform/flavor';
 import { setShare, shareOn } from '../platform/betaShare';
@@ -625,6 +626,9 @@ export class App {
   private journalRun: string | null = null;
   /** The briefing is being shown again on the way back from the Armory. */
   private fromArmory = false;
+  /** The map whose briefing is showing its one-time "Rebuilt" notice (kept
+   *  while the briefing is redrawn, e.g. on equipping a card). */
+  private rebuiltShown: MapId | null = null;
 
   /** Tell the journal (platform/journal.ts) something happened outside a run,
    *  and send it on soon, unless a run is being played (its log carries it). */
@@ -2840,6 +2844,8 @@ export class App {
 
   private showMenu(): void {
     this.leaveRun();
+    // A briefing's "Rebuilt" notice is said once: gone when it is left.
+    this.rebuiltShown = null;
     // Twenty maps in four chapters of five: the menu shows one chapter at a
     // time, five picture cards in one row, with a tab per chapter.
     const p = this.progress;
@@ -3911,6 +3917,23 @@ export class App {
     return head;
   }
 
+  /** The briefing's one-time "Rebuilt" line (the rollout, chapters 2-4, log
+   *  v97): a rolled-out map with a line in data/rebuilt.ts that the player
+   *  had played before (a best score or a clear), the first time its
+   *  briefing opens; kept while that briefing is redrawn. */
+  private rebuiltNote(id: MapId): string | null {
+    const line = REBUILT_NOTE[id];
+    if (!line || !rolledOut(id)) return null;
+    if (this.rebuiltShown === id) return line;
+    this.rebuiltShown = null;
+    const p = this.progress;
+    if (!p.best[id] && !p.cleared.includes(id)) return null;
+    const key: SeenId = `map:rebuilt-${id}`;
+    if (hasSeen(key) || !meet(key)) return null;
+    this.rebuiltShown = id;
+    return line;
+  }
+
   /** Before a run, the briefing (menus round): the map's picture, what it
    *  is about, the best so far, and the loadout (one Armory card from each
    *  bay that holds one). `brief` false (Try again): straight back in when
@@ -4022,15 +4045,28 @@ export class App {
       });
     }
     pic.append(img);
+    // The rollout, chapters 2-4 (log v97): the first time the player opens
+    // a map they had played before the update, a light notice of what is new
+    // on it ("Rebuilt: ..."), once, as a caption over the foot of the map's
+    // picture (the briefing has no height to spare on a phone).
+    const rebuilt = this.rebuiltNote(id);
+    if (rebuilt) {
+      const note = el('span', 'v3-brief-rebuilt');
+      note.dataset.rebuilt = id;
+      note.append(el('b', '', 'Rebuilt:'), document.createTextNode(` ${rebuilt}`));
+      pic.classList.add('has-rebuilt');
+      pic.append(note);
+    }
     info.append(pic, el('p', 'v3-brief-blurb', m.blurb));
     // The map's special event, after its ten waves (its name only). Round
-    // 11: its runs are the map's boss rounds.
+    // 11: its runs are the map's boss rounds. A rolled-out map's run reads
+    // its own boss's name (Saltgate's Gatecrashers), as in play.
     const evId = EVENT_MAPS[id];
     if (evId) {
       const line = el('p', 'v3-brief-event');
       line.dataset.briefEvent = evId;
       const last = lastEventWave();
-      line.append(el('b', '', last > EVENT_WAVE ? 'Boss rounds:' : 'Boss round:'), document.createTextNode(` ${EVENTS[evId].name}, ${last > EVENT_WAVE ? `waves ${EVENT_WAVE}–${last}` : `wave ${EVENT_WAVE}`}`));
+      line.append(el('b', '', last > EVENT_WAVE ? 'Boss rounds:' : 'Boss round:'), document.createTextNode(` ${eventName(evId, id, campaignSetup(id).encounters?.rev)}, ${last > EVENT_WAVE ? `waves ${EVENT_WAVE}–${last}` : `wave ${EVENT_WAVE}`}`));
       info.append(line);
     }
     if (best) {
@@ -4524,6 +4560,7 @@ export class App {
   /** Start a run on `id`; with `free`, a Free Play run set up that way. */
   private play(id: MapId, free: FreeSetup | null = null, lab: LabSetup | null = null, convoy: ConvoySetup | null = null, encounters: EncounterSetup | null = null, jump?: { start: number; retry: NonNullable<PlayLog['retry']> }, armory?: ArmoryLevels, labWatch = false): void {
     if (this.askBeforeNew(() => this.play(id, free, lab, convoy, encounters, jump, armory))) return;
+    this.rebuiltShown = null;
     // Playtest knobs: ?wave=N starts at wave N, ?seed=N replays one seed.
     // Dev mode adds a run-length preset and a start wave.
     // A map card's full run in the Test Lab (round 10) is the campaign's own
