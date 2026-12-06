@@ -455,7 +455,9 @@ function convoyRound(ev: EventRun): { trucks: number; swarms: number; size: numb
 /** This run's numbers from the map's boss tuning (encounters rev 4, lab
  *  only: MAP_BOSS `rounds`), if it has any. */
 function bossRound(g: Game, ev: EventRun): BossRound | undefined {
-  const r = bossTune(g.map.id, g.enc?.setup.rev)?.rounds;
+  const t = bossTune(g.map.id, g.enc?.setup.rev);
+  // Log v93: a log before a map's new rounds plays its old ones (`was`).
+  const r = t?.was && !rulesFrom(g, t.was.before) ? t.was.rounds : t?.rounds;
   return r ? r[clamp(ev.run, 1, r.length) - 1] : undefined;
 }
 
@@ -826,7 +828,8 @@ function plan(g: Game, ev: EventRun): EventStep[] {
       const E = EV['carpet-run'];
       const R = bossRound(g, ev);
       const gap = R?.veeGap ?? E.gap;
-      return [...steps(R?.vees ?? E.passes, (k) => (R?.veeAt ?? 0) + k * gap, 'vee'), ...fireSteps(R)];
+      // Log v93: stealth strafers between the vees (MAP_BOSS sowers `jets`).
+      return [...steps(R?.vees ?? E.passes, (k) => (R?.veeAt ?? 0) + k * gap, 'vee'), ...steps(R?.jets ?? 0, (k) => (R?.jetAt ?? 0) + k * (R?.jetGap ?? EV.blackout.every), 'jet'), ...fireSteps(R)];
     }
     case 'dive-circus': {
       // Encounters rev 4 (lab only; docs/design/v3-ch3-rigs.md): the Rig
@@ -1276,6 +1279,12 @@ function run(g: Game, ev: EventRun, s: EventStep): void {
       return;
     }
     case 'carpet-run': {
+      // Log v93: a stealth strafer, as the Blackout's (no warning).
+      if (s.op === 'jet') {
+        launchPlane(g, { at: g.waveT, kind: 'stealthJet', base: -1, side: s.k % 2 ? 1 : -1 });
+        sent(ev, 'stealthJet');
+        return;
+      }
       // Three abreast across the lane, the middle one leading.
       const E = EV['carpet-run'];
       const R = bossRound(g, ev);

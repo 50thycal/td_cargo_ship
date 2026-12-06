@@ -1381,7 +1381,8 @@ describe('card text matches the numbers', () => {
     expect(AB.wildCard.passive[1]).toBe(1);
     expect(L('wildCard', 3)).toContain(`the Auto weapon at level ${AB.wildCard.passive[2]}`);
     expect(L('focus', 1)).toContain(`(${AB.focus.scale[0] * 100}% speed), up to ${AB.focus.bank[0]} s`);
-    expect(L('focus', 2)).toBe(`${AB.focus.bank[1]} s of slow motion, at ${AB.focus.scale[1] * 100}% speed`);
+    expect(L('focus', 2)).toBe(`Slow motion at ${AB.focus.scale[1] * 100}% speed; shots fired in it fly ${AB.focus.shotSpeed}× as fast`);
+    expect(AB.focus.bank[1]).toBe(AB.focus.bank[0]);
     expect(L('focus', 3)).toContain(`hit for ${AB.focus.damage}×`);
     expect(L('overdrive', 1)).toContain(`for ${T * AB.overdrive.time[0]} s`);
     expect(L('overdrive', 2)).toBe(`Lasts ${T * AB.overdrive.time[1]} s`);

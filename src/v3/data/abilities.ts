@@ -383,8 +383,8 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     answers: 'Everything at once',
     levels: [
       'Hold the button on the left for slow motion (35% speed), up to 10 s in all; tap anywhere to shoot. The rack reloads at full speed',
-      '15 s of slow motion, at 25% speed',
-      'Shots fired in slow motion hit for 3×',
+      'Slow motion at 25% speed; shots fired in it fly 3× as fast',
+      'Shots fired in slow motion hit for 3× too',
     ],
     how: 'Hold the left button to slow time; tap to shoot',
   },
@@ -669,7 +669,15 @@ export const AB = {
   // Test Lab round 8 (the player: "the slow motion should just be a button
   // you hold on the left side of the screen with your left thumb"): time
   // slows while the Focus button is held; no long-press any more.
-  focus: { bank: [10, 15, 15], scale: [0.35, 0.25, 0.25], damage: 3 },
+  // Log v93 (the player, 2026-12-06: "the second level ... should keep the
+  // same amount of time, but the player shot speed up a triple during the
+  // dead eye ... any shot that['s] shot during that will speed up even after
+  // you're done on the focus"): level 2 no longer adds time (`bank` 10 s at
+  // every level); instead every shot fired in slow motion from level 2 flies
+  // at `shotSpeed`x, and keeps it after slow motion ends. Deadeye keeps both.
+  // A log before 93 keeps `bankOld` (game.ts `focusBank`). `scale` is as it
+  // was: the slower time at level 2 still pairs with the faster shots.
+  focus: { bank: [10, 10, 10], bankOld: [10, 15, 15], scale: [0.35, 0.25, 0.25], damage: 3, shotSpeed: 3 },
   /** Shield: it lasts `time`× the weapon time; from level 2 every hit it
    *  blocks puts `refund` rounds back in the rack; Reflect bounces a blocked
    *  missile `bounce` px back to burst (`burst` px). */

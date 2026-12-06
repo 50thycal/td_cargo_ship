@@ -1,10 +1,10 @@
 // Canvas renderer. Reads a Game, draws one frame, mutates nothing. Everything
 // is drawn in world units (VIEW is 1600×900); the caller sets the transform.
 
-import { BALLISTIC, CARRIER, PICKUPS, SHIP, SUPERSONIC, THREATS, VIEW, VIP, type PickupKind, type RaidTheme } from '../data/config';
+import { BALLISTIC, CARRIER, MINE, PICKUPS, SHIP, SUPERSONIC, THREATS, VIEW, VIP, type PickupKind, type RaidTheme } from '../data/config';
 import { FORMATIONS } from '../data/formations';
 import { type Landmass, type Point } from '../data/maps';
-import { CARRIER_TARGET, aground, beatClock, domed, boostLevel, held, highTide, lanceCharge, pickupLife, raidWarning, reticleVisible, supersonicPace, warping, type Blade, type Bomb, type Launchers, type Escort, type Field, type Game, type Pickup, type Ship, type Threat } from '../sim/game';
+import { CARRIER_TARGET, aground, beatClock, domed, boostLevel, focusBank, mineSight, held, highTide, lanceCharge, pickupLife, raidWarning, reticleVisible, supersonicPace, warping, type Blade, type Bomb, type Launchers, type Escort, type Field, type Game, type Pickup, type Ship, type Threat } from '../sim/game';
 import { AB, ABILITY_MAX, SHORT_NAME, type AbilityId } from '../data/abilities';
 import { ICON_COLOR, iconImage } from './icons';
 import { isBoost } from '../data/roster';
@@ -85,6 +85,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Rippl
   drawFields(ctx, g, 'sun');
   drawFields(ctx, g, 'laser');
   if (g.map.tide) for (const s of g.ships) drawAground(ctx, s.x, s.y, aground(g, s), s.id);
+  drawMineRings(ctx, g);
   for (const s of g.ships) drawShip(ctx, s.x, s.y, s.hp, s.id, g.t, s.vip ? VIP.hp : g.stats.shipHp, false, s.heading, s.vip);
   drawHeldShips(ctx, g);
   drawBridge(ctx, g);
@@ -395,6 +396,23 @@ function drawLanes(ctx: CanvasRenderingContext2D, g: Game): void {
 
 /** While a Hold is on, every hull it stopped carries a pause mark. Rev 3
  *  (round 11): that is every ship afloat; there is no hold line. */
+/** Log v93 (Sowers' Reach, the player: "a bubble around the cargo ships
+ *  for it to be detected"): the ring round each ship inside which a hidden
+ *  mine surfaces (MINE.detect), faint, dashed, under the hull. */
+function drawMineRings(ctx: CanvasRenderingContext2D, g: Game): void {
+  if (!mineSight(g) || g.phase !== 'wave') return;
+  ctx.save();
+  ctx.setLineDash([6, 8]);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(190,225,255,0.22)';
+  for (const s of g.ships) {
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, MINE.detect + (s.vip ? 24 : 0), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawHeldShips(ctx: CanvasRenderingContext2D, g: Game): void {
   // Log v66: a ship the map's own Hold has stopped in front of a mine
   // (sim/game.ts minePace) wears the same mark.
@@ -1115,7 +1133,7 @@ function drawBoosts(ctx: CanvasRenderingContext2D, g: Game): void {
   }
   // Focus: the bank of slow motion, a bar over the carrier.
   if (g.boost?.id === 'focus') {
-    const full = AB.focus.bank[g.boost.level - 1];
+    const full = focusBank(g, g.boost.level);
     const u = g.boost.bank / full;
     const w = 120;
     const y = c.y - CARRIER.halfBeam - 34;
@@ -2481,6 +2499,18 @@ function drawFx(ctx: CanvasRenderingContext2D, g: Game): void {
         ctx.stroke();
         break;
       }
+      case 'ripple':
+        // Log v93: mines laid unseen: rings spreading on the water.
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 3; i++) {
+          const v = Math.min(1, u * 1.3 + i * 0.18);
+          if (v >= 1) continue;
+          ctx.strokeStyle = `rgba(190,225,255,${0.65 * (1 - v)})`;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r * (0.2 + v), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        break;
       case 'text':
         ctx.fillStyle = `rgba(244,241,232,${1 - u})`;
         ctx.font = 'bold 22px system-ui, sans-serif';
