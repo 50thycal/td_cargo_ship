@@ -964,3 +964,13 @@ Each round within 0.15 ships of before. Waves 1-10 are untouched (the same losse
 | enemy hits on the guns | 3.7 a run (waves), 3.6 (boss) | 3.6, 3.0 |
 
 What they kill (your usual Armory, all runs): drones 919 of 15,646, ballistics 470 of 1,320 (a third of all shells), guided 108 of 982, heavies 102 of 736, stealth jets 80 of 1,199. So they fire about every 1.3 s, are seldom down outside the boss, and take about one kill in twelve: they are a steady help with the shells over the east, and little against the swarms and the jets.
+
+## Log v97: the rollout, chapters 2-4 (2026-12-06)
+
+**What the player said.** On the hub, `r36-rollout`: "2, 3 and 4". The full write-up is `docs/design/v3-rollout.md`, "Chapters 2-4"; the notes against the rebuilt maps are `docs/design/v3-rollout-reconcile.md`.
+
+**Built.** `ROLLED_OUT_CHAPTERS = [1, 2, 3, 4]` (`src/v3/data/rollout.ts`), gated by `ROLLOUT_LOG` (chapter 1 from v79, chapters 2-4 from v97): a campaign run of any map is started with its map card's production setup and its log carries it. The briefing names the rebuilt boss, and once says what is new on a map the player had played ("Rebuilt: …", a caption on the map's picture, `src/v3/data/rebuilt.ts`). Each of the 15 maps has a "Rolled out to the campaign" history entry and a new look. The recommended loadouts for chapters 2-4 are re-swept on the rebuilt maps, in the player's rebased Armory (`sweep.ts --armory=rebased`).
+
+**No rule changed.** A log is its own setup: a log before 97 has none on a chapter 2-4 map and replays (or continues, as a saved run) on the old waves. So every version before 97 stays in `LOG_REPLAYS` (`[81 … 94, 97]`; 95 and 96, built beside this, join when they merge). Tests: `tests/v3/rollout.test.ts` (two real v94 saves, Sowers' Reach and Saltgate Canal, mid-wave 4, continue on the old waves; the player's Dec 6 save loads whole with no rebase; a win on a cleared rebuilt map pays a repeat clear; every map's campaign setup is its card's; the card with the chapter's weapons and the campaign are the same game run for run on ten maps).
+
+**Replays.** `LOG_VERSION` 97. Pins moved with `pins.py 94 97` and the `LOG_VERSION` / `LOG_REPLAYS` checks; the map-lab baseline was rewritten (`npm run v3:map-lab -- baseline --write`): the stored runs play the same game, only the version and hash differ.
