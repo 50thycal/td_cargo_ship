@@ -477,3 +477,26 @@ v92 check (bot, 48 seeds, your Armory reload 5 / plating 3 / drops 4, v91 → v9
 | Boss intro: old title, "All lives restored" at the bottom | build, UI |
 | Battery too hard / allied guns more useful | the open r34-battery question, with your note |
 | Weapon storage Armory card | hub question (r36) |
+
+## Dec 6 (12:59-13:52 UTC): Rig Field and the Black Strait cleared (campaign, v94)
+
+| Log | Map | Result | Skips | Armory |
+| --- | --- | --- | --- | --- |
+| v3-20261206125919-92575 | The Rig Field | **won**, 1 lost | none | reload 5, plating 3, drops 4 |
+| v3-20261206132654-92576 | The Black Strait | lost W10 (6) | none | reload 5, plating 3, drops 5 |
+| v3-20261206133941-92577 | The Black Strait | lost W10 (6; 2 to siege) | 1-4 | reload 5, plating 4, drops 5 |
+| v3-20261206134854-92578 | The Black Strait | **won**, 3 lost | 1-5 | reload 5, plating 4, drops 5 |
+
+Both maps are chapter 3, played in the campaign's old versions (only chapter 1 is rolled out).
+
+Notes (verbatim in tools/v3/map-rules/review-2026-12-06b.json) and what each became:
+
+| Note | Became |
+| --- | --- |
+| Rig Field: trucks meeting slide backwards, twice | build, log v95 |
+| Dual Wield: pickups during it don't seem to do anything; new levels (L1 pickups match its time left, L2 +2 s per pickup, L3 2× drops) | build, log v95 |
+| Siren Field bonus wave: surviving it restores all lives | build, log v95 |
+| Rig Field: destroyed rigs should be floated back in; "way too easy" without | build, log v96 |
+| Black Strait: add stealth bombers and jets; the enemy should attack the light tower | build, log v96 |
+| Recommended only after a first loss on the map, and in the map briefing; "Recommended for <map>"; drop the Armory's card count | build, UI |
+| Siren prompt says "helpers" (old term) | build, UI (and a sweep for leftover terms) |
