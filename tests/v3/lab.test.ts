@@ -48,8 +48,8 @@ describe('the hub\'s cards', () => {
     // the reworked weapons first.
     expect(ids.slice(0, 2)).toEqual(['ev-rush', 'ev-drone-storm']);
     expect(LAB_CARDS.filter((c) => c.kind === 'enemy').slice(0, 3).map((c) => c.id)).toEqual(['diveBomber', 'siege', 'rocketTruck']);
-    // Round 8's reworked weapons first, then round 5's.
-    expect(LAB_CARDS.filter((c) => c.kind === 'weapon').slice(0, 13).map((c) => c.weapon)).toEqual(['focus', 'wildCard', 'grapnel', 'overdrive', 'frigate', 'droneScreen', 'aegis', 'well', 'cutter', 'gunships', 'supplyRun', 'bomberWing', 'shield']);
+    // Round 8's reworked weapons first, then round 5's (log v95: Dual Wield first).
+    expect(LAB_CARDS.filter((c) => c.kind === 'weapon').slice(0, 14).map((c) => c.weapon)).toEqual(['dualWield', 'focus', 'wildCard', 'grapnel', 'overdrive', 'frigate', 'droneScreen', 'aegis', 'well', 'cutter', 'gunships', 'supplyRun', 'bomberWing', 'shield']);
     for (const c of LAB_CARDS) {
       expect(c.kit, c.id).toHaveLength(3);
       for (const w of c.kit) expect(ABILITY_ORDER, c.id).toContain(w);

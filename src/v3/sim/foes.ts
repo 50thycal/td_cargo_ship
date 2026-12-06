@@ -159,6 +159,8 @@ export interface FoeData {
    *  waited for the way to clear (sim/trucks.ts). */
   lat?: number;
   held?: number;
+  /** Log v95: its nose's turn off the road while it steers across (rad). */
+  yaw?: number;
   along?: number;
   /** Its own velocity (the helicopter's flight). */
   vx?: number;
@@ -393,8 +395,8 @@ export function launchFoe(g: Game, l: Launch, at?: Point): void {
       let road = l.road !== undefined ? roads[l.road % roads.length] : rng.pick(roads);
       // Log v76: not on top of another truck: by another road if a wave's
       // truck finds its own taken at the start, or a moment later.
-      if (!startClear(g, [road.from, road.to], true)) {
-        const other = l.road !== undefined || l.enc ? undefined : roads.find((r) => startClear(g, [r.from, r.to], true));
+      if (!startClear(g, [road.from, road.to], true, true)) {
+        const other = l.road !== undefined || l.enc ? undefined : roads.find((r) => startClear(g, [r.from, r.to], true, true));
         if (!other) {
           g.queue.push({ ...l, at: g.waveT + TRUCK_RETRY });
           g.queue.sort((a, b) => a.at - b.at);
@@ -2221,7 +2223,7 @@ function updateTruck(g: Game, th: Threat, f: FoeData, dt: number): void {
   if (f.state === 0) {
     // A Rocket Convoy truck stands while the wreck ahead blocks the road.
     if ((f.stall ?? 0) > 0) f.stall = Math.max(0, f.stall! - dt);
-    else f.along = driveStep(g, th.id, 'rocketTruck', path, f.along ?? 0, Math.min(end, (f.along ?? 0) + th.speed * (f.drive ?? 1) * dt), f, ROCKET_SCALE, dt);
+    else f.along = driveStep(g, th.id, 'rocketTruck', path, f.along ?? 0, Math.min(end, (f.along ?? 0) + th.speed * (f.drive ?? 1) * dt), f, ROCKET_SCALE, dt, end);
     if (f.along! >= end) {
       f.state = 1;
       f.t = 0;
@@ -2289,14 +2291,14 @@ function updateTruck(g: Game, th: Threat, f: FoeData, dt: number): void {
   } else {
     // Done: it drives off at its own speed (round 12's fixes: an event's
     // trucks drive in faster, but leave at the speed any truck drives).
-    f.along = driveStep(g, th.id, 'rocketTruck', path, f.along ?? 0, Math.max(0, (f.along ?? 0) - th.speed * R.leave * dt), f, ROCKET_SCALE, dt);
+    f.along = driveStep(g, th.id, 'rocketTruck', path, f.along ?? 0, Math.max(0, (f.along ?? 0) - th.speed * R.leave * dt), f, ROCKET_SCALE, dt, 0);
     // Back off the shore and gone (not a kill).
     if (f.along <= 0) th.dead = true;
   }
   const p = roadPose(path, f.along ?? 0, f.lat ?? 0);
   th.x = p.x;
   th.y = p.y;
-  th.heading = p.heading + (f.state === 4 ? Math.PI : 0);
+  th.heading = p.heading + (f.yaw ?? 0) + (f.state === 4 ? Math.PI : 0);
 }
 
 /** Log v71 (Saltgate Canal's Gatecrashers, the parade): the ordinary

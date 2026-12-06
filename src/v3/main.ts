@@ -14,7 +14,8 @@ async function boot(el: HTMLElement): Promise<void> {
   // The iOS app: storage moves to Preferences before the game reads it.
   let app: App | null = null;
   let ready = (): void => undefined;
-  if (Capacitor.isNativePlatform()) {
+  // (Never in the web beta: its bundle carries no native code at all.)
+  if (!__BETA__ && Capacitor.isNativePlatform()) {
     const native = await import('./platform/native');
     await native.initNative(() => app?.background());
     ready = native.nativeReady;

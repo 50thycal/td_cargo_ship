@@ -320,13 +320,16 @@ describe('Dual Wield', () => {
     expect(g.weapon2).toBeNull();
   });
 
-  it('level 2: it lasts 20 s; MAX: weapons drop twice as often', () => {
+  it('level 2: each weapon picked up adds 2 s (log v95; it lasted 20 s); MAX: weapons drop twice as often', () => {
     const g = quietGame();
     load(g, 'railgun', 1);
     pickUp(g, 'dualWield', 2);
-    expect(g.boost!.t).toBeCloseTo(WEAPON.time * AB.dualWield.time[1], 5);
-    run(g, WEAPON.time + 2);
+    expect(g.boost!.t).toBeCloseTo(WEAPON.time, 5);
+    pickUp(g, 'scatter', 1);
+    expect(g.boost!.t).toBeCloseTo(WEAPON.time + 2, 5);
+    run(g, WEAPON.time + 1);
     expect(g.weapon?.id).toBe('railgun');
+    expect(g.weapon2?.id).toBe('scatter');
     const pity = (level: number) => {
       const h = quietGame(5);
       h.levels.flak = 1;

@@ -235,13 +235,14 @@ export function startBonus(g: Game, id: EventId): void {
 /** Round 7's experiment: right before the ending's first run, the convoy
  *  and the carrier are restored to full. The ships lost so far stop
  *  counting against the run's limit (they stay in its tally), every ship
- *  afloat is mended, and the carrier's hull is full. */
-export function restoreConvoy(g: Game): void {
+ *  afloat is mended, and the carrier's hull is full. Log v95: also after a
+ *  Siren Field survived (`bonus`, game.ts finishWave). */
+export function restoreConvoy(g: Game, bonus?: EventId): void {
   g.lossBase = g.lost;
   if (g.tel) g.tel.healAll(g, (s) => Math.max(s.hp, g.stats.shipHp), Math.max(g.carrierHp, g.stats.carrierHp), 'restore');
   g.carrierHp = Math.max(g.carrierHp, g.stats.carrierHp);
   for (const s of g.ships) s.hp = Math.max(s.hp, g.stats.shipHp);
-  g.events.push({ kind: 'restore' });
+  g.events.push(bonus ? { kind: 'restore', bonus } : { kind: 'restore' });
   cue(g, 'tanker.home', g.map.carrier.x, g.map.carrier.y);
 }
 

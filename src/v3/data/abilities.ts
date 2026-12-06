@@ -355,8 +355,8 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Arsenal Drop',
     answers: 'Combos',
     levels: [
-      'The next weapon you pick up joins the loaded one: every tap fires both, for 1 round. Lasts 15 s; another Dual Wield restarts it',
-      'Lasts 20 s',
+      'Hold two weapons: every tap fires both, for 1 round. Lasts 15 s; a weapon picked up meanwhile lasts as long as it does. Another restarts it',
+      'Each weapon you pick up during it adds 2 s, to it and both weapons',
       'Weapons drop 2× as often while it lasts',
     ],
     how: 'Pick up a second weapon: both fire',
@@ -649,8 +649,13 @@ export const AB = {
   supplyRun: { mult: [2, 3, 3], crate: 6, crates: [3, 5, 5], planeSpeed: 460, chute: 0.9, nuke: 0.15, load: ['ammo', 'gear', 'repair', 'gear', 'ammo'] as ('ammo' | 'repair' | 'gear')[] },
   /** Dual Wield: it lasts `time`× the weapon time, and both hands last as
    *  long as it does, then both end (the player: "the weapons last as long
-   *  as the boost"); Arsenal Drop: weapons drop `drops`× as often. */
-  dualWield: { time: [1, 4 / 3, 4 / 3], drops: [1, 1, 2] },
+   *  as the boost"); Arsenal Drop: weapons drop `drops`× as often.
+   *  Log v95 (the player, Rig Field, 2026-12-06: "level two, the dual wield
+   *  will last an extra two seconds longer for each weapon pick up grabbed
+   *  during the duration of dual wield"): 15 s at every level (`timeOld`,
+   *  20 s from level 2, for a log before 95), and from level 2 each weapon
+   *  picked up while it runs adds `extend` s to it, and so to both hands. */
+  dualWield: { time: [1, 1, 1], timeOld: [1, 4 / 3, 4 / 3], extend: [0, 2, 2], drops: [1, 1, 2] },
   /** Wild Card: from level 2 its pickup brings one random passive (Test Lab
    *  round 8), working beside the gun for `time`× the weapon time (8 s) at
    *  `passive`'s level. The sweep: at level 2 and 15 s it won 45% at level 2
