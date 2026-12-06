@@ -251,7 +251,9 @@ export const LIGHTHOUSE = { share: 0.07, dim: 0.6, dark: 12, log: 96 } as const;
  *  relief rig (TOW) for every rig station down as the wave opens, at most
  *  `most[wave - from]` (the last for later waves), `first` and then `gap`
  *  of the wave's length apart. The Test Lab card's tows (the signature and
- *  the encounters) are as they were. */
+ *  the encounters) are as they were. Since log v97 every campaign run has
+ *  the layer, so in the campaign this is replay-only (a v96 log or saved
+ *  run); Free Play still has it. */
 export const CAMPAIGN_TOWS = { from: 4, most: [1], first: 0.15, gap: 0.3, log: 96 } as const;
 
 /** Fast attack boats: how hard they turn onto a ship (rad/s). */
