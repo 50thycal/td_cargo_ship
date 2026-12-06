@@ -560,6 +560,14 @@ function fireStep(g: Game, ev: EventRun, k: number): void {
     sent(ev, f.kind);
     return;
   }
+  // Log v96 (the Black Strait's Bombardment): a stealth strafer or a
+  // stealth bomber, no warning (as the Blackout's and the Carpet Run's), in
+  // from the edges in turn.
+  if (f.kind === 'stealthJet' || f.kind === 'stealthBomber') {
+    launchPlane(g, { at: g.waveT, kind: f.kind, base: -1, side: k % 2 ? -1 : 1 });
+    sent(ev, f.kind);
+    return;
+  }
   const kb = liveBases(g, f.kind);
   const b = f.base !== undefined && !g.baseDown[f.base] ? f.base : kb[k % kb.length];
   if (b === undefined) return;

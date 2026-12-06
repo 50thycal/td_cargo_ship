@@ -908,8 +908,23 @@ import type { EncounterSetup } from '../data/encounters';
  *      planPass, game.ts launchPass). Gated on the log's version
  *      (rulesFrom(g, 94)): a log before 94 replays with every jet from the
  *      side and no warning, so 81-93 stay in LOG_REPLAYS beside 94. Bot
- *      numbers: docs/design/v3-playtest-fixes.md, "Log v94". */
-export const LOG_VERSION = 94;
+ *      numbers: docs/design/v3-playtest-fixes.md, "Log v94".
+ *  96: the Rig Field and the Black Strait (the player's campaign notes,
+ *      2026-12-06). (1) With no encounter layer (the campaign before the
+ *      rollout, Free Play) the Rig Field tows a relief rig in for each rig
+ *      station down as a wave opens, from wave 4 (config.ts CAMPAIGN_TOWS;
+ *      the Test Lab card's tows were already there). (2) The Black Strait's
+ *      lighthouse is an allied post (maps20.ts `posts`): LIGHTHOUSE.share of
+ *      the shells at a ship go for it instead while it is lit; one hit dims
+ *      the beam, two put it out for LIGHTHOUSE.dark s. (3) Under the layer,
+ *      MAP_SIGNATURE lantern `mix`: from wave 6 one of each wave's siege
+ *      guns comes as a stealth strafer or a stealth bomber; the Bombardment
+ *      (MAP_BOSS lantern) adds stealth strafers and bombers and shells at
+ *      the lighthouse (`was`: LANTERN_BOSS_ROUNDS_V95 before 96). All gated
+ *      on the log's version (rulesFrom(g, 96)): 81-94 replay by their own
+ *      rules and stay in LOG_REPLAYS beside 96. Bot numbers:
+ *      docs/design/v3-playtest-fixes.md, "Log v96". */
+export const LOG_VERSION = 96;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -935,8 +950,12 @@ export const LOG_VERSION = 94;
  *  strafers) is gated the same way: 81-92 replay by their own rules.
  *  94 (the Blackout's passes on Battery Point) is gated the same way: only
  *  a log that reached Battery Point's boss differs, and it replays by its
- *  own rules. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94];
+ *  own rules.
+ *  96 (the Rig Field's relief tows with no layer, the Black Strait's
+ *  lighthouse as a target, its stealth aircraft) is gated the same way:
+ *  only a Rig Field or Black Strait log differs, and it replays by its own
+ *  rules. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 96];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

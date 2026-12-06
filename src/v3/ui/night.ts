@@ -17,7 +17,7 @@
 //  - what is in the dark is a glow with a short tail along its heading.
 
 import type { Game, Threat } from '../sim/game';
-import { reticleVisible } from '../sim/game';
+import { atLighthouse, lighthouseGlow, lighthouseIndex, reticleVisible } from '../sim/game';
 
 /** The carrier's lamp reaches this far (px): `lit` and the pool agree. */
 export const LAMP_REACH = 200;
@@ -63,23 +63,27 @@ export function drawNight(ctx: CanvasRenderingContext2D, g: Game, drawReticle: (
     d.fill();
   };
   const beam = n ? beamAngle(g) : 0;
-  const w = n ? (n.width * Math.PI) / 180 : 0;
+  // Log v96: the lighthouse can be shelled: dimmed (a shorter, narrower,
+  // flickering beam) after one hit, out after two (no beam at all).
+  const glow = n ? lighthouseGlow(g) : 0;
+  const w = n ? (n.width * Math.PI * glow) / 180 : 0;
+  const reach = n ? n.reach * glow : 0;
   // The wedge a cone of `half` radians (about the beam) cuts out of the dark,
   // brightest at the lamp and fading to `tail` at its reach.
   const wedge = (c: CanvasRenderingContext2D, half: number, head: number, tail: number) => {
-    if (!n) return;
-    const grad = c.createRadialGradient(n.light.x, n.light.y, 10, n.light.x, n.light.y, n.reach);
+    if (!n || glow <= 0) return;
+    const grad = c.createRadialGradient(n.light.x, n.light.y, 10, n.light.x, n.light.y, reach);
     grad.addColorStop(0, `rgba(0,0,0,${head})`);
     grad.addColorStop(0.7, `rgba(0,0,0,${(head + tail) / 2})`);
     grad.addColorStop(1, `rgba(0,0,0,${tail})`);
     c.fillStyle = grad;
     c.beginPath();
     c.moveTo(n.light.x, n.light.y);
-    c.arc(n.light.x, n.light.y, n.reach, beam - half, beam + half);
+    c.arc(n.light.x, n.light.y, reach, beam - half, beam + half);
     c.closePath();
     c.fill();
   };
-  if (n) {
+  if (n && glow > 0) {
     // The haze round the beam, then the beam itself: soft edges that the
     // `lit` cone (the beam's own half-width) sits inside.
     wedge(d, w * 0.95, 0.3, 0);
@@ -97,31 +101,33 @@ export function drawNight(ctx: CanvasRenderingContext2D, g: Game, drawReticle: (
   // ---- Light on top of the dark ----
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  if (n) {
+  if (n && glow > 0) {
+    // A dimmed lamp flickers.
+    if (glow < 1) ctx.globalAlpha = 0.55 + 0.45 * Math.abs(Math.sin(t * 9) * Math.sin(t * 2.3));
     // A pale haze through the beam, the lamp's glare at its root.
-    const haze = ctx.createRadialGradient(n.light.x, n.light.y, 8, n.light.x, n.light.y, n.reach);
+    const haze = ctx.createRadialGradient(n.light.x, n.light.y, 8, n.light.x, n.light.y, reach);
     haze.addColorStop(0, 'rgba(255,238,180,0.34)');
     haze.addColorStop(0.35, 'rgba(255,238,180,0.13)');
     haze.addColorStop(1, 'rgba(255,238,180,0)');
     ctx.fillStyle = haze;
     ctx.beginPath();
     ctx.moveTo(n.light.x, n.light.y);
-    ctx.arc(n.light.x, n.light.y, n.reach, beam - w * 0.5, beam + w * 0.5);
+    ctx.arc(n.light.x, n.light.y, reach, beam - w * 0.5, beam + w * 0.5);
     ctx.closePath();
     ctx.fill();
     // The core: a thinner, brighter shaft down the middle.
     ctx.fillStyle = haze;
-    ctx.globalAlpha = 0.55;
+    ctx.globalAlpha *= 0.55;
     ctx.beginPath();
     ctx.moveTo(n.light.x, n.light.y);
-    ctx.arc(n.light.x, n.light.y, n.reach, beam - w * 0.16, beam + w * 0.16);
+    ctx.arc(n.light.x, n.light.y, reach, beam - w * 0.16, beam + w * 0.16);
     ctx.closePath();
     ctx.fill();
     ctx.globalAlpha = 1;
     // Glints on the water inside the beam, drifting out along it.
     for (let i = 0; i < 26; i++) {
       const along = (hash(i, 1) + t * (0.05 + hash(i, 2) * 0.06)) % 1;
-      const r = 140 + along * (n.reach - 220);
+      const r = 140 + along * (reach - 220);
       const off = (hash(i, 3) - 0.5) * w * 0.8;
       const a = beam + off;
       const tw = 0.5 + 0.5 * Math.sin(t * (3 + hash(i, 4) * 4) + i);
@@ -129,8 +135,8 @@ export function drawNight(ctx: CanvasRenderingContext2D, g: Game, drawReticle: (
       ctx.fillRect(n.light.x + Math.cos(a) * r - 3, n.light.y + Math.sin(a) * r - 1, 6 + hash(i, 5) * 6, 2);
     }
     // Where it lands: a pale footprint on the water at its reach.
-    const fx = n.light.x + Math.cos(beam) * (n.reach - 40);
-    const fy = n.light.y + Math.sin(beam) * (n.reach - 40);
+    const fx = n.light.x + Math.cos(beam) * (reach - 40);
+    const fy = n.light.y + Math.sin(beam) * (reach - 40);
     const foot = ctx.createRadialGradient(fx, fy, 4, fx, fy, 90);
     foot.addColorStop(0, 'rgba(255,238,180,0.16)');
     foot.addColorStop(1, 'rgba(255,238,180,0)');
@@ -166,7 +172,8 @@ export function drawNight(ctx: CanvasRenderingContext2D, g: Game, drawReticle: (
   ctx.arc(c.x, c.y, 40 + k * (LAMP_REACH - 40), 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
-  if (n) drawLighthouse(ctx, n.light.x, n.light.y, beam, t);
+  if (n) drawLighthouse(ctx, n.light.x, n.light.y, beam, t, glow);
+  if (n) drawLampState(ctx, g, n.light.x, n.light.y, t);
 
   // ---- What is in the dark ----
   const now = new Set<number>();
@@ -222,7 +229,7 @@ export function drawNight(ctx: CanvasRenderingContext2D, g: Game, drawReticle: (
 /** The lighthouse on its headland: a banded tower, a gallery, the lamp room
  *  with the lens turning in it, a star of light on the lamp. `x, y` is the
  *  lamp, where the beam starts. */
-function drawLighthouse(ctx: CanvasRenderingContext2D, x: number, y: number, beam: number, t: number): void {
+function drawLighthouse(ctx: CanvasRenderingContext2D, x: number, y: number, beam: number, t: number, glow = 1): void {
   ctx.save();
   // The tower stands below the lamp, on the headland.
   const base = y + 40;
@@ -255,7 +262,8 @@ function drawLighthouse(ctx: CanvasRenderingContext2D, x: number, y: number, bea
   // The gallery and the lamp room.
   ctx.fillStyle = '#3a4650';
   ctx.fillRect(x - 12, y + 4, 24, 5);
-  ctx.fillStyle = 'rgba(255,236,170,0.95)';
+  // Log v96: out, the lamp room is dark glass.
+  ctx.fillStyle = glow > 0 ? 'rgba(255,236,170,0.95)' : '#28323a';
   ctx.strokeStyle = 'rgba(7,13,18,0.9)';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -271,8 +279,13 @@ function drawLighthouse(ctx: CanvasRenderingContext2D, x: number, y: number, bea
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  if (glow <= 0) {
+    ctx.restore();
+    return;
+  }
   // The lens star: rays turning with the beam, a bright heart.
   ctx.globalCompositeOperation = 'lighter';
+  if (glow < 1) ctx.globalAlpha = 0.45 + 0.4 * Math.abs(Math.sin(t * 9));
   const pulse = 0.85 + 0.15 * Math.sin(t * 6);
   const glare = ctx.createRadialGradient(x, y - 2, 1, x, y - 2, 46 * pulse);
   glare.addColorStop(0, 'rgba(255,248,210,0.95)');
@@ -291,6 +304,45 @@ function drawLighthouse(ctx: CanvasRenderingContext2D, x: number, y: number, bea
     ctx.moveTo(x, y - 2);
     ctx.lineTo(x + Math.cos(a) * len * pulse, y - 2 + Math.sin(a) * len * pulse);
     ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Log v96: what the enemy is doing to the lighthouse, readable at a
+ *  glance: a red ring closing on the tower while a shell is on its way to
+ *  it, its hits as two pips, and "LIGHTHOUSE OUT" with the seconds till it
+ *  is relit. */
+function drawLampState(ctx: CanvasRenderingContext2D, g: Game, x: number, y: number, t: number): void {
+  const i = lighthouseIndex(g);
+  const st = g.posts[i];
+  const def = g.map.posts?.[i];
+  if (i < 0 || !st || !def) return;
+  const glow = lighthouseGlow(g);
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.font = '700 15px system-ui, sans-serif';
+  if (g.threats.some((th) => !th.dead && atLighthouse(g, th))) {
+    const k = (t * 1.6) % 1;
+    ctx.strokeStyle = `rgba(255,96,80,${0.9 - 0.6 * k})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y + 14, 70 - 40 * k, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,138,122,0.95)';
+    ctx.fillText('SHELL ON THE LIGHTHOUSE', x, y - 34);
+  }
+  if (glow <= 0) {
+    ctx.fillStyle = 'rgba(255,138,122,0.95)';
+    ctx.fillText(`LIGHTHOUSE OUT · ${Math.ceil(st.downT)}`, x, y + 62);
+  } else if (glow < 1 || st.hp < def.hp) {
+    // Two pips: the hits it can still take.
+    const left = Math.ceil(st.hp / 2);
+    for (let p = 0; p < 2; p++) {
+      ctx.fillStyle = p < left ? 'rgba(255,224,160,0.9)' : 'rgba(255,96,80,0.7)';
+      ctx.beginPath();
+      ctx.arc(x - 7 + p * 14, y + 54, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   ctx.restore();
 }
@@ -318,7 +370,9 @@ function inBeam(g: Game, x: number, y: number): boolean {
   let diff = a - beamAngle(g);
   while (diff > Math.PI) diff -= Math.PI * 2;
   while (diff < -Math.PI) diff += Math.PI * 2;
-  return Math.abs(diff) < ((n.width / 2) * Math.PI) / 180 && Math.hypot(x - n.light.x, y - n.light.y) < n.reach;
+  // Log v96: a shelled lamp lights less of the sea, or none while it is out.
+  const glow = lighthouseGlow(g);
+  return glow > 0 && Math.abs(diff) < ((n.width * glow) / 2) * (Math.PI / 180) && Math.hypot(x - n.light.x, y - n.light.y) < n.reach * glow;
 }
 
 /** Is (x, y) in light right now? (The sea is dark: no Star Shell lights it

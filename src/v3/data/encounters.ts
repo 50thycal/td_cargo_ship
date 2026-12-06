@@ -7247,6 +7247,12 @@ export interface MapSignature {
   /** The Black Strait (log v52): and fire this many salvos each (a siege
    *  gun's own: 3). */
   salvos?: number;
+  /** Log v96 (the Black Strait; the player: "make sure [stealth bombers and
+   *  stealth fighters are] on here cause that would work really well with
+   *  [the darkness]"): from log `log`, the wave's signed new enemies come as
+   *  these, in turn, wave by wave (absent for a wave: `foe`, every one), so
+   *  the wave sends no more (each still stands in for the enemy drawn). */
+  mix?: { log: number; waves: Partial<Record<number, FoeId[]>> };
   /** The Coves (log v53): how many of the wave's own fast boats (the map's
    *  extras, after its encounters took theirs) come as fire ships, wave by
    *  wave from `from` (data/config.ts FIRESHIP), one for one, so the wave
@@ -7342,7 +7348,20 @@ export const MAP_SIGNATURE: Partial<Record<EncounterMap | RebuiltMap, MapSignatu
   // east (bases 4 and 5, in turn), the one shore the lighthouse beam never
   // reaches, right behind the ships as they deliver: their circles on the
   // lane show; the gun that fires them is a glow, five hits while it is up.
-  lantern: { from: 4, foe: 'siege', foeShare: 1, beside: [4, 5], salvos: 1 },
+  // Log v96: from wave 6 one of each wave's guns comes as a Stealth
+  // Strafer or a Stealth Bomber (the Blackout's and the Carpet Run's own),
+  // dark against the dark: three of each over waves 6-10.
+  lantern: {
+    from: 4,
+    foe: 'siege',
+    foeShare: 1,
+    beside: [4, 5],
+    salvos: 1,
+    mix: {
+      log: 96,
+      waves: { 6: ['siege', 'stealthJet'], 7: ['siege', 'stealthBomber'], 8: ['siege', 'stealthJet'], 9: ['siege', 'stealthBomber'], 10: ['siege', 'stealthJet', 'stealthBomber'] },
+    },
+  },
   // The Coves (log v53, docs/design/v3-ch4-coves.md): "fire ships", from
   // wave 4. So many of the wave's own fast boats come out of the coves as
   // fire ships (FIRESHIP: three hits; sunk, or where it rams, its fireball
@@ -7740,7 +7759,7 @@ export interface BossRound {
 export interface BossFire {
   /** A strike jet (log v33) comes in from the edges in turn, not a base,
    *  and with aim 'vip' flies down the supertanker's lane. */
-  kind: 'drone' | 'ballistic' | 'guided' | 'heavy' | 'supersonic' | 'strafer' | 'cluster' | 'mothership' | 'mine' | 'fastboat';
+  kind: 'drone' | 'ballistic' | 'guided' | 'heavy' | 'supersonic' | 'strafer' | 'cluster' | 'mothership' | 'mine' | 'fastboat' | 'stealthJet' | 'stealthBomber';
   at: number;
   count?: number;
   gap?: number;
@@ -8092,10 +8111,36 @@ export const DREAD_BOSS_ROUNDS: BossRound[] = [
  *  guns on the dark bank behind the ships as well (the signature's own
  *  place), with shells, missiles and clusters out of the dark bank at the
  *  lead ship. Rising: more guns, closer together, more salvos. */
-export const LANTERN_BOSS_ROUNDS: BossRound[] = [
+export const LANTERN_BOSS_ROUNDS_V95: BossRound[] = [
   { guns: 3, gunGap: 2.2, gunSalvos: 2, dark: 0, supply: 4, fire: [{ kind: 'ballistic', at: 8, count: 1, base: 4, aim: 'lead' }] },
   { guns: 3, gunGap: 2.2, gunSalvos: 2, dark: 1, supply: 4, fire: [{ kind: 'guided', at: 6, count: 1, base: 4, aim: 'lead' }, { kind: 'ballistic', at: 10, count: 1, base: 4, aim: 'lead' }] },
   { guns: 4, gunGap: 2.2, gunSalvos: 2, dark: 2, supply: 4, fire: [{ kind: 'cluster', at: 5, count: 1, base: 5, aim: 'lead' }] },
+];
+
+/** Log v96 (the player on the Black Strait: stealth bombers and fighters
+ *  "would work really well with [the darkness]", and "the enemy should be
+ *  able to attack the light tower"): the Bombardment's rounds as before
+ *  (LANTERN_BOSS_ROUNDS_V95, which a log before 96 plays), with stealth
+ *  strafers (1 / 2 / 2) and stealth bombers (0 / 1 / 1) out of the dark, no
+ *  warning, and shells off the far shore at the lighthouse (1 / 1 / 2: two
+ *  hits put it out, data/config.ts LIGHTHOUSE). Bot numbers:
+ *  docs/design/v3-playtest-fixes.md, "Log v96". */
+export const LANTERN_BOSS_ROUNDS: BossRound[] = [
+  {
+    ...LANTERN_BOSS_ROUNDS_V95[0],
+    fire: [{ kind: 'ballistic', at: 3, count: 1, base: 1, aim: 'post' }, { kind: 'stealthJet', at: 11, count: 1 }],
+  },
+  {
+    ...LANTERN_BOSS_ROUNDS_V95[1],
+    dark: 0,
+    fire: [{ kind: 'guided', at: 6, count: 1, base: 4, aim: 'lead' }, { kind: 'ballistic', at: 3, count: 1, base: 1, aim: 'post' }, { kind: 'stealthJet', at: 8, count: 1 }, { kind: 'stealthBomber', at: 12, count: 1 }],
+  },
+  {
+    ...LANTERN_BOSS_ROUNDS_V95[2],
+    guns: 3,
+    dark: 0,
+    fire: [...LANTERN_BOSS_ROUNDS_V95[2].fire!, { kind: 'ballistic', at: 2.5, count: 2, gap: 1.2, base: 1, aim: 'post' }, { kind: 'stealthJet', at: 7, count: 1 }, { kind: 'stealthBomber', at: 10, count: 1 }],
+  },
 ];
 
 /** The Coves' Fire Fleet (log v53, docs/design/v3-ch4-coves.md), in place
@@ -8305,7 +8350,7 @@ export const MAP_BOSS: Partial<Record<EncounterMap | RebuiltMap, BossTune>> = {
   // on the Fire Mission's spotters.
   dreadnought: { rounds: DREAD_BOSS_ROUNDS, name: 'The Dreadnought' },
   rigs: { rounds: RIGS_BOSS_ROUNDS, name: 'Rig Barrage' },
-  lantern: { rounds: LANTERN_BOSS_ROUNDS },
+  lantern: { rounds: LANTERN_BOSS_ROUNDS, was: { before: 96, rounds: LANTERN_BOSS_ROUNDS_V95 } },
   // Chapter 4 (COVES_BOSS_ROUNDS above).
   coves: { rounds: COVES_BOSS_ROUNDS, name: 'Fire Fleet' },
   delta: { rounds: DELTA_BOSS_ROUNDS, name: 'Sharra Bridge' },

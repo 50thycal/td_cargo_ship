@@ -446,6 +446,8 @@ export function drawPosts(ctx: CanvasRenderingContext2D, g: Game): void {
   g.map.posts?.forEach((p, i) => {
     const st = g.posts[i];
     const up = !st.lost && st.downT <= 0;
+    // Log v96: the Black Strait's lighthouse draws with the night (night.ts).
+    if (p.kind === 'lighthouse') return;
     if (p.kind === 'radar') {
       if (up) {
         // The slowing field (log v29): an icy wash over the covered circle,
