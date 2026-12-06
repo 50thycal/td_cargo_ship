@@ -168,8 +168,12 @@ try {
   await page.waitForSelector('[data-screen="armory"]');
   check((await page.locator('.v3-scrap-count').getAttribute('data-scrap')) === '1000', 'the Armory shows the Scrap banked');
   {
+    // Dec 6: the head's right shows the bank only (no card count; the
+    // menu's Armory key keeps that), and no Recommended switch before the
+    // map has been played and lost.
     const t = (await page.locator('.v3-scrap-count').textContent()) ?? '';
-    check(/3 of \d+ cards found/.test(t) && /4 finds in all/.test(t), `the Armory counts the different cards found of all there are, finds apart (${t})`);
+    check(t === '1,000 scrap' && !/cards found|finds/.test(await page.locator('[data-screen="armory"] .v3-head').textContent()), `the Armory head shows the Scrap and no card count (${t})`);
+    check(!(await page.locator('[data-rec-switch]').count()), 'no Recommended switch for a map not played yet');
   }
   // Every upgrade is a card; the ones not found yet are greyed out.
   check((await page.locator('.v3-armory-card').count()) === 6, 'the Gun bay shows its six cards (Deep Magazine moved to Supply; Armor Piercing and Heavy Shells joined)');
@@ -239,9 +243,19 @@ try {
   check((await page.locator('.v3-armory-card').count()) === 6 && (await page.locator('.v3-armory-card:disabled').count()) === 5 && !(await page.locator('.v3-armory-card[data-armory="magazine"]').isDisabled()), 'the Supply bay: six cards (Quartermaster and Salvage Crews new), Deep Magazine held');
   // The Recommended switch (2026-12-05): off by default; on, a line names
   // each bay's top one or two cards for the next map (measured by the bot,
-  // data/recommendedLoadout.ts) and the cards in the row wear a star.
+  // data/recommendedLoadout.ts) and the cards in the row wear a star. Dec 6:
+  // offered once the map has been played and lost (a best, not cleared).
   {
+    await page.evaluate(() => {
+      const p = JSON.parse(localStorage.getItem('straitwatch.v3.progress'));
+      localStorage.setItem('straitwatch.v3.progress', JSON.stringify({ ...p, best: { ...p.best, strait: { score: 120, wave: 3 } } }));
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.click('.v3-armory-btn');
+    await page.waitForSelector('[data-screen="armory"]');
+    await page.click('[data-bay="supply"]');
     const sw = page.locator('[data-rec-switch]');
+    check((await sw.count()) === 1 && (await sw.textContent()) === 'Recommended for The Strait' && (await sw.getAttribute('data-rec-switch')) === 'strait', `played and lost: the switch reads "Recommended for" the map (${await sw.textContent()})`);
     check((await sw.getAttribute('aria-checked')) === 'false' && !(await page.locator('.v3-rec-strip').count()) && !(await page.locator('.v3-rec-chip').count()), 'the Recommended switch is off by default, with nothing shown');
     await sw.click();
     const r = await page.evaluate(() => ({ on: document.querySelector('[data-rec-switch]')?.getAttribute('aria-checked'), map: document.querySelector('.v3-rec-strip')?.dataset.recMap, bays: [...document.querySelectorAll('[data-rec-bay]')].map((b) => `${b.dataset.recBay}:${b.querySelectorAll('[data-rec-card]').length}`), stars: document.querySelectorAll('.v3-armory-card[data-rec]').length, kept: localStorage.getItem('straitwatch.v3.recommend') }));
@@ -256,6 +270,21 @@ try {
   await page.waitForSelector('[data-screen="loadout"]');
   check((await page.locator('[data-bay="gun"] .v3-gun.on').getAttribute('data-gun')) === 'warhead' && (await page.locator('[data-bay="hull"] .v3-gun.on').getAttribute('data-gun')) === 'pointdef' && (await page.locator('[data-bay="supply"] .v3-gun.on').getAttribute('data-gun')) === 'magazine', 'the loadout picker has one upgrade from each open bay');
   check(!(await page.locator('.v3-gun[data-gun="reload"]').count()), 'only cards found can be picked');
+  {
+    // Dec 6: the Recommended switch in the briefing, by the loadout: the
+    // Armory's setting (on from above); the held cards it recommends for
+    // this map wear a star, and turning it off here turns it off there.
+    const sw = page.locator('[data-screen="loadout"] .v3-kit-head [data-rec-switch]');
+    const stars = () => page.evaluate(() => [...document.querySelectorAll('[data-screen="loadout"] .v3-gun[data-rec]')].map((t) => `${t.dataset.gun}:${t.dataset.rec}:${!!t.querySelector('.v3-rec-star')}`));
+    check((await sw.count()) === 1 && (await sw.getAttribute('aria-checked')) === 'true', 'the briefing has the Recommended switch, on as the Armory left it');
+    check((await stars()).join() === 'warhead:1:true', `on: the held card it recommends wears a star (${await stars()})`);
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the briefing with the switch fits the screen');
+    await sw.click();
+    check((await page.locator('[data-screen="loadout"] [data-rec-switch]').getAttribute('aria-checked')) === 'false' && !(await stars()).length && (await page.evaluate(() => localStorage.getItem('straitwatch.v3.recommend'))) === null, 'off in the briefing: no stars, and the setting is off');
+    await page.click('[data-screen="loadout"] [data-rec-switch]');
+    check((await stars()).length === 1 && (await page.evaluate(() => localStorage.getItem('straitwatch.v3.recommend'))) === '1', 'on again in the briefing');
+    check((await page.locator('[data-bay="gun"] .v3-gun.on').getAttribute('data-gun')) === 'warhead', 'the switch leaves the loadout as it was');
+  }
   await page.screenshot({ path: `${SHOT_DIR}/02b-gun-picker.png` });
   await page.click('[data-start]');
   await page.waitForSelector('.playing');

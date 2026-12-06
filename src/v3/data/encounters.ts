@@ -6026,7 +6026,7 @@ const CROSSING_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     name: 'Spotter',
     callout: 'A spotter beacon',
     premise: 'A beacon rises in the water between the lanes where the next two ships will pass, marks the ship nearest it and calls a shell on it, three times; drones come at the inbound ships meanwhile, and a shell off the north shore at the outbound ship halfway along.',
-    decision: 'Tap the beacon down (your helpers can\'t), or shoot down each shell it calls on both lanes?',
+    decision: 'Tap the beacon down (your Auto weapons can\'t), or shoot down each shell it calls on both lanes?',
     counters: 'The beacon with your own shots before its first call; the shells if it stays up.',
     succeeds: 'The beacon is down before its second call in most runs; no ship lost in most runs.',
     notes: {

@@ -470,7 +470,7 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   rigs: {
-    look: 'In the campaign: from wave 4, does a tug tow a relief rig in where you brought one down (one a wave), and does it make the later waves feel less easy? On the card: each rig shows its shots left (32 standing); do the rigs feel sturdy but fair? Trucks keep off each other now: do any still pile up?',
+    look: 'From wave 4, do tugs tow relief rigs in where you brought rigs down, and do they keep the later waves from going easy? Each rig shows its shots left (32 standing); do the rigs feel sturdy but fair? Trucks keep off each other now: do any still pile up?',
     history: [
       {
         date: '2026-12-06',
