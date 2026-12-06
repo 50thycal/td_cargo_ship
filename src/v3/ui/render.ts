@@ -9,7 +9,7 @@ import { AB, ABILITY_MAX, SHORT_NAME, type AbilityId } from '../data/abilities';
 import { ICON_COLOR, iconImage } from './icons';
 import { isBoost } from '../data/roster';
 import { drawAlly, drawRoads, drawTunnels, drawPlane, drawPlaneWarnings, drawRaiders } from './vectors';
-import { drawAground, drawMapUnder, drawNewThreat, drawNight, drawPosts, drawTideSea, drawTracked } from './features';
+import { drawAground, drawMapUnder, drawNewThreat, drawNight, drawPosts, drawTideSea, drawTracked, lockLift } from './features';
 import { drawEventOver, drawEventUnder } from './events';
 import { drawSinking } from './sinking';
 import { drawBridge, drawSpanCut } from './bridge';
@@ -86,7 +86,19 @@ export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Rippl
   drawFields(ctx, g, 'laser');
   if (g.map.tide) for (const s of g.ships) drawAground(ctx, s.x, s.y, aground(g, s), s.id);
   drawMineRings(ctx, g);
-  for (const s of g.ships) drawShip(ctx, s.x, s.y, s.hp, s.id, g.t, s.vip ? VIP.hp : g.stats.shipHp, false, s.heading, s.vip);
+  for (const s of g.ships) {
+    // In a lock (Saltgate, r38-saltgate-lock): a hull rising with the water
+    // looks a little bigger, one going down a little smaller.
+    const lift = g.map.locks ? lockLift(g, s.x, s.y) : null;
+    if (lift && lift.scale !== 1) {
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.scale(lift.scale, lift.scale);
+      ctx.translate(-s.x, -s.y);
+    }
+    drawShip(ctx, s.x, s.y, s.hp, s.id, g.t, s.vip ? VIP.hp : g.stats.shipHp, false, s.heading, s.vip);
+    if (lift && lift.scale !== 1) ctx.restore();
+  }
   drawHeldShips(ctx, g);
   drawBridge(ctx, g);
   drawPosts(ctx, g);
