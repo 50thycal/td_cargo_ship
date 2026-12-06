@@ -372,9 +372,16 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   saltgate: {
-    look: 'In the campaign now: no torpedo subs; Rocket Trucks at the locks from wave 4, nine waves aimed at the ship held in a lock, and a new boss, the Gatecrashers (a parade of Missile Trucks you can\'t hit: shoot their missiles). A truck within 150 px of a ship (was 260) fires only ballistics and drones. Does guarding the held ship feel like the map\'s question?',
+    look: 'In the campaign now: no torpedo subs; Rocket Trucks at the locks from wave 4, nine waves aimed at the ship held in a lock, and a new boss, the Gatecrashers (a parade of Missile Trucks you can\'t hit: shoot their missiles). A truck within 150 px of a ship (was 260) fires only ballistics and drones. Watch a lock through its 6 s: does the water read as rising in the west lock and falling in the east one, do the gates swing shut behind the ships and open ahead of them, and can you still see every missile over the chamber on your phone? Does guarding the held ship feel like the map\'s question?',
     history: [
       TRUCK_RANGE,
+      {
+        date: '2026-12-06',
+        log: 97,
+        title: 'The locks look like locks',
+        what: 'Each lock has a pair of mitre gates at either end, two timber leaves that meet in a vee and fold back against the walls: the gate behind the ships swings shut as the wait starts, the far one swings open when it ends. Over the 6 s the water in the chamber moves: the west lock lifts ships from the sea up to the lake (the water brightens, the dark wet band on the walls drowns, the hulls grow a little and their shadows shorten), the east lock lowers them to the sea again (the reverse), and the chamber settles back for the next ships. The call under each lock says ▲ RISING or ▼ LOWERING with its countdown. Drawing only (no new log version): the waits, the gates\' timing and every wave are exactly as before.',
+        why: 'Your note (r38-saltgate-lock, “the look only”): “make it look like the water is going up and down … just like a real canal”.',
+      },
       ROLLOUT_234('saltgate'),
       {
         date: '2026-12-05',
