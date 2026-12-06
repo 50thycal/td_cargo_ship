@@ -523,3 +523,11 @@ Notes, verbatim, and what each became:
 | (92579, 14:13) "all right, so I guess it's getting a lot better that I like the last three rounds [the boss]; just increase the pace a little bit if the ship is not there on some of the early rounds" | open: r38-dreadnought-pace |
 | (92580, 14:16) "The frag fragments weapon drop destroyed the dreadnought way too fast, so take a look at that and make sure that the dreadnought can't be destroyed by any weapon drops like quickly" | already in the rebuilt map (shots counted, an area burst one shot), which the campaign plays from log v97 |
 | (menu, 14:21) the supply tanker: long-press a weapon drop and the next cargo ship carries it to use later; lost if that ship sinks | open: r38-supply-tanker |
+
+## Corrections and Dec 6 Dreadnought runs (from the rollout reconcile)
+
+- The Island run `v3-20261204030804-72090` (Dec 4) was a **win** at wave 13 with 5 ships lost, not "quit at wave 10". Its fourth note, boss round 3: "the helicopters all come in one line … they should come from multiple directions, and they overlap each other so it looks like one is actually two or three" (now r38-island-gunships).
+- Three Dreadnought Pass runs, Dec 6 14:01-14:26 UTC (campaign, old version; the last won, first clear). Notes: "very boring … the Dreadnought should show a lot more often … as soon as there's no Dreadnought it's extremely boring … the 15th map shouldn't be this easy"; "increase the pace if the ship is not there on some of the early rounds"; "Shrapnel destroyed it way too fast" (the rebuilt hull counts shots, a Shrapnel burst as one). Now r38-dreadnought-pace.
+- Menu note, 14:21: the "supply tanker" Armory idea (the next cargo ship carries a saved weapon drop; sunk, it's lost). Now r38-supply-tanker, replacing r36-weapon-storage.
+
+All notes made on the old chapter 2-4 maps, checked against the rebuilt maps: `docs/design/v3-rollout-reconcile.md`.

@@ -5,7 +5,8 @@ import { ARMORY, BAY_ORDER } from '../../src/v3/data/armory';
 import { nextMapToPlay, recommendTip, recommendedFor } from '../../src/v3/data/armoryHints';
 import { MAP_ORDER, chapterOf } from '../../src/v3/data/maps';
 import { RECOMMENDED_BY_CHAPTER, RECOMMENDED_BY_MAP } from '../../src/v3/data/recommendedLoadout';
-import { RECOMMEND_KEY, recommendOn, setRecommend } from '../../src/v3/platform/recommend';
+import type { JournalEntry } from '../../src/v3/platform/journal';
+import { RECOMMEND_KEY, recommendOn, recommendReady, setRecommend } from '../../src/v3/platform/recommend';
 
 describe('the recommended loadout table', () => {
   it('has chapters 1 and 2 measured map by map, two cards a bay, each in its own bay, never Salvage Crews', () => {
@@ -65,5 +66,26 @@ describe('the Recommended switch', () => {
     expect(recommendOn()).toBe(true);
     setRecommend(false);
     expect(recommendOn()).toBe(false);
+  });
+});
+
+describe('the Recommended switch is offered for a map once it has been played and lost (Dec 6)', () => {
+  const ended = (map: string, result: 'won' | 'lost'): JournalEntry => ({ n: 1, at: '', kind: 'run_ended', runId: 'r', map, result, wave: 4, cards: [], firstClear: false, scrapEarned: null, scrapAfter: 0 });
+  const lost = (map: string) => ended(map, 'lost');
+  const won = (map: string) => ended(map, 'won');
+
+  it('not on a map never played', () => {
+    expect(recommendReady({ best: {}, cleared: [] }, 'strait', [])).toBe(false);
+    expect(recommendReady({ best: { kesh: { score: 1, wave: 2 } }, cleared: [] }, 'strait', [lost('kesh')])).toBe(false);
+  });
+
+  it('on a map played and not cleared (every run on it was lost)', () => {
+    expect(recommendReady({ best: { strait: { score: 0, wave: 1 } }, cleared: [] }, 'strait', [])).toBe(true);
+  });
+
+  it('on a cleared map only if a lost run on it is on record', () => {
+    const p = { best: { strait: { score: 900, wave: 13 } }, cleared: ['strait'] };
+    expect(recommendReady(p, 'strait', [won('strait')])).toBe(false);
+    expect(recommendReady(p, 'strait', [lost('strait'), won('strait')])).toBe(true);
   });
 });
