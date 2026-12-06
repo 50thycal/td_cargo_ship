@@ -14,6 +14,7 @@
 // (`why`, one line, the player's words where there are some).
 
 import type { MapId } from './maps';
+import { REBUILT_NOTE } from './rebuilt';
 
 export interface MapIteration {
   /** The day it merged (YYYY-MM-DD). */
@@ -70,6 +71,17 @@ const ROLLOUT_CH1: MapIteration = {
   what: 'The campaign’s chapter 1 plays this map’s rebuilt waves and boss rounds (what its Test Lab card plays), in place of the old ones; chapters 2–4 are unchanged for now. Your Test Lab tools can come along: Test Lab → Tools → “Campaign with Test Lab tools” plays the campaign with your Test Lab Armory, notes, and a Skip wave key on the pause menu.',
   why: 'Your call: “move the rebuilt maps into the campaign one chapter at a time, chapter 1 first,” and “make that like a setting where I can play the campaign … with my Test Lab settings,” with a level skip to speed it up.',
 };
+
+/** The rollout, chapters 2-4 (log v97): the campaign plays these fifteen
+ *  maps' rebuilt waves and bosses, as chapter 1's since log v79. What is new
+ *  is the map's line in data/rebuilt.ts (the briefing's one-time notice). */
+const ROLLOUT_234 = (map: MapId): MapIteration => ({
+  date: '2026-12-06',
+  log: 97,
+  title: 'Rolled out to the campaign',
+  what: `The campaign plays this map’s rebuilt waves and boss rounds (what its Test Lab card plays) in place of the old ones. New when you replay it: ${REBUILT_NOTE[map] ?? ''} The map’s briefing says so once (“Rebuilt: …”). Your progress is kept: cleared maps, unlocks, best scores, Scrap, cards and levels. A run saved on the old map continues on its old waves, and a win on a map you have cleared pays a repeat clear, as before.`,
+  why: 'Your OK on the hub (r36-rollout): “2, 3 and 4”, with the notes from your old-map runs married to the rebuilt maps (docs/design/v3-rollout-reconcile.md).',
+});
 
 /** Busier early waves (log v47): on every map rebuilt before it. */
 const BUSY: MapIteration = {
@@ -227,8 +239,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   island: {
-    look: 'Torpedoes that reach the carrier now explode on it (3 hit points): shoot them down, and do the subs aim at it? Attack helicopters off the island from wave 6, as in the boss: does the map feel like its own? Your last run lost in boss round 2. Trucks keep off each other now: do any still pile up?',
+    look: 'In the campaign now: attack helicopters off the island from wave 6, a debut wave for each new enemy (waves 3-5), and a Gunship Wall that grows each round (3, 4, then 5 helicopters, with shells and a guided missile). Does the map feel like its own now, and is the bigger Wall fair? (The helicopters still fly in from the sides in a line: your open question r38-island-gunships.)',
     history: [
+      ROLLOUT_234('island'),
       TORPEDO_CARRIER,
       NO_OVERLAP,
       BUSY,
@@ -264,8 +277,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   behemoth: {
-    look: 'The boss rounds are harder: the boss subs have red bands, their torpedoes are faster, and a bigger lead sub fires a fan of five. Do you lose about a ship a round now, and can you still read the lines in time? Does the boss intro say “All ship lives restored”?',
+    look: 'In the campaign now: from wave 4 jets and heavies go for the supertanker, no torpedo sub before wave 6, and the boss is the jet strike on the tanker plus a big lead sub firing a fan of five fast torpedoes (no pack of red subs: your open question r38-behemoth-boss). Can you keep the tanker alive, and is the boss about a ship a round?',
     history: [
+      ROLLOUT_234('behemoth'),
       {
         date: '2026-12-05',
         log: 90,
@@ -301,8 +315,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   needle: {
-    look: 'The convoy queues single file at the mouth; walls of armored drones from wave 4. Is the Shield Wall boss fair? Your last run reached the boss. Trucks keep off each other now: do any still pile up? Do the call-out cards stay off the silos?',
+    look: 'In the campaign now: the convoy queues single file at the mouth, walls of armored drones from wave 4, and a Shield Wall that rises each round. Is it fairer than the old Needle you lost at waves 9-10?',
     history: [
+      ROLLOUT_234('needle'),
       NO_OVERLAP,
       BUSY,
       ROUND12('The east torpedo sub spot moved so a sub surfaces on clear water with a line to the lane.'),
@@ -316,8 +331,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   archipelago: {
-    look: 'Fire from the islets, the gaps and behind; drone motherships from wave 4. Your last run was lost on wave 7 to a “bad setup”: does a better kit fix it? Trucks keep off each other now: do any still pile up?',
+    look: 'In the campaign now: fire from the islets, the gaps and behind you, drone motherships with Scavenger escorts from wave 4, and a Supply Raid from every side. Do you read where each launch comes from in time?',
     history: [
+      ROLLOUT_234('archipelago'),
       NO_OVERLAP,
       BUSY,
       {
@@ -330,8 +346,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   saltgate: {
-    look: 'Every torpedo sub that surfaces fires (with no ship in sight, across the lane); the Nuke sinks subs, the periscopes too; the boss’s subs come up clear of the banks; a truck close to the convoy fires only ballistic missiles and drones. Any sub still on land, or a truck still firing a cluster or a heavy point-blank?',
+    look: 'In the campaign now: no torpedo subs; Rocket Trucks at the locks from wave 4, nine waves aimed at the ship held in a lock, and a new boss, the Gatecrashers (a parade of Missile Trucks you can\'t hit: shoot their missiles). Does guarding the held ship feel like the map\'s question?',
     history: [
+      ROLLOUT_234('saltgate'),
       {
         date: '2026-12-05',
         log: 92,
@@ -393,8 +410,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   battery: {
-    look: 'The Blackout boss\'s stealth jets now come from several directions: some still from the sides, some in off the top edge and turning onto the convoy\'s line, some straight down across the lane, a different mix each round. Each pass is warned of first: its path lit in orange and "STEALTH RUN" where it comes on. Can you read each warning in the dark in time, and is the boss about as hard as before? The two shore guns are redrawn too.',
+    look: 'In the campaign now: the enemy goes for your two shore guns first (a gun knocked out leaves the east open for 12 s), wave 3\'s shell cliff is gone, and the Blackout grows each round with stealth jets from the sides, the top and straight down, each warned by an orange path. Is it still "pretty hard" (your r34-battery note), and do the guns earn their place now that they draw the fire?',
     history: [
+      ROLLOUT_234('battery'),
       {
         date: '2026-12-06',
         log: 94,
@@ -429,8 +447,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   sowers: {
-    look: 'Each ship now has a faint dashed ring: a mine stays out of sight until it drifts inside one, then pops up with a red ring. Off a chute you only see a ripple and MINES IN THE WATER at the chute. Can you tell where to look, and is there time to shoot or let the ship stop? The boss brings stealth jets and a vee of bombers more: harder in a fair way?',
+    look: 'In the campaign now: mines stay hidden until they drift inside the faint ring round a ship, a ship stops by itself for a mine it can see, bombers sow close and fire on stopped ships, and the Carpet Run brings stealth jets and more bombers. Can you tell where to look, and is the boss harder in a fair way?',
     history: [
+      ROLLOUT_234('sowers'),
       {
         date: '2026-12-06',
         log: 93,
@@ -470,8 +489,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   rigs: {
-    look: 'Each rig shows its shots left (32 standing); watch the new tug tow. Do the rigs feel sturdy but fair, and are waves 1–3 busy enough? Trucks keep off each other now: do any still pile up?',
+    look: 'In the campaign now: rigs count your shots (32, with a counter on each), tugs tow relief rigs in from wave 4, more drones early, and a new boss, the Rig Barrage, where downed rigs rise again and fire together. With the tows, is it no longer "way too easy"? Do the rigs feel sturdy but fair?',
     history: [
+      ROLLOUT_234('rigs'),
       NO_OVERLAP,
       {
         date: '2026-11-22',
@@ -490,8 +510,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   lantern: {
-    look: 'Always dark now: does the lighthouse (a tower, a soft beam, a turning lamp) read on your phone? Does a threat the beam finds ping? Do the shells from the dark bank behind you still feel fair without a star shell? Trucks keep off each other now: do any still pile up? Do the call-out cards stay off the silos?',
+    look: 'In the campaign now: siege batteries rise by the dark bank from wave 4, stealth strafers and bombers from wave 6, and the Bombardment grows each round; the enemy shells the lighthouse too. Does the dark still feel fair with the stealth aircraft in it?',
     history: [
+      ROLLOUT_234('lantern'),
       NO_OVERLAP,
       {
         date: '2026-11-24',
@@ -510,8 +531,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   dreadnought: {
-    look: 'Does the Dreadnought now take a real amount of ammo (the number over it counts down, 40-70 shots; each turret 5)? Are the turrets still worth shooting out? And when it dies: does the sinking (listing, fire and smoke, breaking in two, slipping under in a splash, about 3 s) feel like the payoff? Trucks keep off each other now: do any still pile up?',
+    look: 'In the campaign now: the battleship counts your shots (40-50, 5 a turret), so no weapon drop melts it; its turrets fire the shells and can be shot out, spotter planes lay its guns from wave 4, it sinks in two, and the boss is the Dreadnought itself. Is it still boring between its passes (waves 3, 6, 9 and 10: your open question r38-dreadnought-pace)?',
     history: [
+      ROLLOUT_234('dreadnought'),
       NO_OVERLAP,
       {
         date: '2026-11-27',
@@ -537,8 +559,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   coves: {
-    look: 'Do the boats come out of the caves cleanly (a ring of foam, the hull rising, then out through the mouth) and stay on the water? Do the gunboat and rocket boat stand off the cargo ships and shell from afar, never on top of one? Does the Fire Fleet last long enough (about 26 s a round) and keep you busy with sorties, gunboats, a rocket boat and missiles? Trucks keep off each other now: do any still pile up? Do the call-out cards stay off the silos?',
+    look: 'New to the campaign, as you played it in the Test Lab: boats come out of the caves (speedboats, gunboats that shadow a ship, rocket boats that stand off), and the Fire Fleet boss. With your own Armory, does chapter 4 open at the right step up?',
     history: [
+      ROLLOUT_234('coves'),
       NO_OVERLAP,
       {
         date: '2026-11-27',
@@ -564,8 +587,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   delta: {
-    look: 'Is the bridge boss readable and fair: does the bridge rolling out, the span lit over the water and then dropped across the lane read, and do you see at once that the ships are held and that the red-edged slab with its number is the thing to shoot? Any weapon cuts it (a shot each), and a charged Lance cuts it whole in one: does the Lance feel like the best tool without anything else feeling shut out? Are the guards\' drones off the bridge fair on the held ships, and the three rounds a climb? Is the long river still worth it, the trucks on the banks readable, the call-out cards off the silos?',
+    look: 'New to the campaign, as you played it in the Test Lab: one long river winding back on itself twice, Rocket Trucks on the banks, and the Sharra Bridge boss (cut the spans; a charged Lance cuts one whole). Is the bridge fair without a Lance?',
     history: [
+      ROLLOUT_234('delta'),
       {
         date: '2026-11-29',
         log: 80,
@@ -591,8 +615,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   crossing: {
-    look: 'Do you have time to tap the spotter beacons down (4 taps each)? Is wave 10, the crossing, a proper climax? If the latest Armory feels like a wall, say so. Trucks keep off each other now: do any still pile up? Do the call-out cards stay off the silos?',
+    look: 'New to the campaign, as you played it in the Test Lab: two convoys pass each other, Lure Beacons rise where they cross (4 taps each), and the Beacon Line boss. Do you have time to tap the beacons down?',
     history: [
+      ROLLOUT_234('crossing'),
       NO_OVERLAP,
       {
         date: '2026-11-22',
@@ -604,8 +629,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   tide: {
-    look: 'Does the whole sea pull back and come in slowly enough, with the carrier left on dry sand? Are ships caught on the flats stuck till high tide, and does “THE TIDE TURNS” (8 s ahead) warn you in time? Trucks keep off each other now: do any still pile up?',
+    look: 'New to the campaign, as you played it in the Test Lab: the whole sea pulls back, ships caught on the flats are stuck until the tide returns (warned 8 s ahead), and the Low Water boss. Does THE TIDE TURNS warn you in time?',
     history: [
+      ROLLOUT_234('tide'),
       NO_OVERLAP,
       {
         date: '2026-11-24',
@@ -624,8 +650,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   citadel: {
-    look: 'Is the Citadel destroyed once (about 70 shots over the waves, the shield rising each wave until it falls) and a ruin after? Does THE CITADEL RETURNS read at the boss, and is the Last Stand a finale (grand salvo lock-on, final collapse)? Does the dome still matter before it falls? Trucks keep off each other now: do any still pile up?',
+    look: 'New to the campaign, as you played it in the Test Lab: the Citadel falls once (about 70 shots, its shield rising each wave until then), comes back for the boss, and the Last Stand ends the game. Is it a finale?',
     history: [
+      ROLLOUT_234('citadel'),
       NO_OVERLAP,
       {
         date: '2026-11-24',

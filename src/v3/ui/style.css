@@ -5257,6 +5257,13 @@ a.v3-lab-page {
   }
 }
 
+/* The rollout, chapters 2-4: once, in place of the blurb, what is new on a
+   map the player knew ("Rebuilt: ..."). */
+.v3-brief-rebuilt b {
+  color: var(--gold);
+  font-weight: 800;
+}
+
 /* The briefing names the map's event (its name and wave only). */
 .v3-brief-event {
   margin: -4px 0 10px;

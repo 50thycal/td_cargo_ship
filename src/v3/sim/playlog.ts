@@ -908,8 +908,18 @@ import type { EncounterSetup } from '../data/encounters';
  *      planPass, game.ts launchPass). Gated on the log's version
  *      (rulesFrom(g, 94)): a log before 94 replays with every jet from the
  *      side and no warning, so 81-93 stay in LOG_REPLAYS beside 94. Bot
- *      numbers: docs/design/v3-playtest-fixes.md, "Log v94". */
-export const LOG_VERSION = 94;
+ *      numbers: docs/design/v3-playtest-fixes.md, "Log v94".
+ *  97: the rollout, chapters 2-4 (the player's OK, 2026-12-06, hub
+ *      r36-rollout: "2, 3 and 4"; docs/design/v3-rollout.md, "Chapters 2-4").
+ *      A campaign run of any of the 20 maps is started with its map card's
+ *      production setup (data/rollout.ts ROLLED_OUT_CHAPTERS [1, 2, 3, 4],
+ *      ROLLOUT_LOG), so its log carries `encounters` and `convoy` and plays
+ *      the rebuilt waves and bosses. No sim rule changes: a log is its own
+ *      setup, so a log before 97 (no setup on a chapter 2-4 map) replays the
+ *      old waves, and a run saved on an old map continues on them. 81-96
+ *      stay in LOG_REPLAYS beside 97 (a run in progress must continue).
+ *      Built after 95 and 96, which merge first. */
+export const LOG_VERSION = 97;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -935,8 +945,12 @@ export const LOG_VERSION = 94;
  *  strafers) is gated the same way: 81-92 replay by their own rules.
  *  94 (the Blackout's passes on Battery Point) is gated the same way: only
  *  a log that reached Battery Point's boss differs, and it replays by its
- *  own rules. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94];
+ *  own rules.
+ *  97 (the rollout, chapters 2-4) changes no rule: a log before it carries
+ *  no rollout setup on a chapter 2-4 map and replays the old waves, so
+ *  every version before it stays (a run in progress on an old map
+ *  continues on its old waves: tests/v3/rollout.test.ts). */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 97];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {
