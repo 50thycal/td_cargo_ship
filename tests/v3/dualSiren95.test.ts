@@ -16,7 +16,7 @@ import { describe, expect, it } from 'vitest';
 import { AB, WEAPON, type AbilityId } from '../../src/v3/data/abilities';
 import { startBonus } from '../../src/v3/sim/events';
 import { createGame, step, tap, type Game, type Raider } from '../../src/v3/sim/game';
-import { startClear } from '../../src/v3/sim/trucks';
+import { LANES, startClear } from '../../src/v3/sim/trucks';
 import { MAP_ORDER, type MapId } from '../../src/v3/data/maps';
 import { playReportRun } from '../../src/v3/sim/mapReportPlay';
 import { PLAYER_ARMORY } from '../../tools/v3/bot-fit/measure';
@@ -169,7 +169,7 @@ describe('trucks, log v95', () => {
     const bad: string[] = [];
     for (const map of MAP_ORDER)
       for (const campaign of [false, true]) {
-        const prev = new Map<number, { d: number; lat: number }>();
+        const prev = new Map<number, { d: number; lat: number; held: number }>();
         playReportRun(map, 900, {
           armory: PLAYER_ARMORY,
           ...(campaign ? { campaign: true } : {}),
@@ -182,8 +182,8 @@ describe('trucks, log v95', () => {
             for (const it of items) {
               const p = prev.get(it.id);
               // (A truck stuck LANES.slideAfter s falls back on the old rule.)
-              if (p && it.lat !== p.lat && it.d === p.d && it.held === 0) bad.push(`${map}${campaign ? ' campaign' : ''} wave ${g.wave}: #${it.id} slid across standing`);
-              prev.set(it.id, { d: it.d, lat: it.lat });
+              if (p && it.lat !== p.lat && it.d === p.d && p.held < LANES.slideAfter - 1e-9) bad.push(`${map}${campaign ? ' campaign' : ''} wave ${g.wave}: #${it.id} slid across standing`);
+              prev.set(it.id, { d: it.d, lat: it.lat, held: it.held });
             }
             // (A boss's column, the Rocket Convoy's, stands on one road by
             // design: its finished truck backs out beside the others.)
