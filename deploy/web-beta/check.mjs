@@ -80,6 +80,10 @@ for (const p of code) {
   }
 }
 if (files.some((p) => p.endsWith('.map'))) fail('source maps are in the output');
+// Play logs and feedback go to the beta's own endpoint, and nowhere else.
+if (!code.some((p) => p.endsWith('.js') && text(p).includes('/api/beta-log'))) fail('the bundle does not use the beta log endpoint (/api/beta-log)');
+if (!existsSync(join(OUT, 'privacy.html'))) fail('privacy.html is missing');
+else if (/<script/i.test(text(join(OUT, 'privacy.html')))) fail('privacy.html has a script');
 if (files.some((p) => /assets\/(native|mapLab|web)-/.test(p))) fail('a native, Map Lab or Capacitor web chunk is in the output');
 
 // 3. The page.
@@ -92,6 +96,7 @@ need(/<meta name="twitter:card" content="summary_large_image" \/>/, 'no Twitter 
 need(/<meta property="og:title" content="[^"]+" \/>/, 'no og:title');
 need(/<meta property="og:description" content="[^"]+" \/>/, 'no og:description');
 need(/<link rel="manifest" href="\.?\/manifest\.webmanifest" \/>/, 'no manifest link');
+need(/href="\.\/privacy\.html"/, "no privacy link");
 if (/<script(?![^>]*\bsrc=)[^>]*>/.test(html)) fail('index.html: an inline script (the CSP allows none)');
 const og = join(OUT, 'og.png');
 if (!existsSync(og)) fail('og.png is missing');

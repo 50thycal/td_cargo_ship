@@ -80,7 +80,10 @@ export function betaPage(): Plugin {
       return html
         .replace(/<title>[^<]*<\/title>/, `<title>Straitwatch · Public beta</title>\n    ${meta}`)
         .replace('<meta name="app-flavor" content="store" />', '<meta name="app-flavor" content="beta" />')
-        .replace('<meta charset="UTF-8" />', '<meta charset="UTF-8" />\n    <meta name="referrer" content="no-referrer" />');
+        .replace('<meta charset="UTF-8" />', '<meta charset="UTF-8" />\n    <meta name="referrer" content="no-referrer" />')
+        // The privacy page's link, in the corner of the menu only.
+        .replace('</head>', `    <style>#beta-privacy{display:none;position:fixed;left:12px;bottom:max(6px,env(safe-area-inset-bottom));z-index:50;font:12px system-ui,sans-serif;color:#7f939d}body:has(.open[data-screen="menu"]) #beta-privacy{display:block}</style>\n  </head>`)
+        .replace('<body>', '<body>\n    <a id="beta-privacy" href="./privacy.html" target="_blank" rel="noopener">Privacy</a>');
     },
     closeBundle() {
       // After the public folder is copied: the beta's own manifest (the
@@ -108,6 +111,7 @@ export function betaPage(): Plugin {
       };
       writeFileSync(join(out, 'manifest.webmanifest'), `${JSON.stringify(manifest, null, 2)}\n`);
       copyFileSync(join(HERE, 'og.png'), join(out, 'og.png'));
+      copyFileSync(join(HERE, 'privacy.html'), join(out, 'privacy.html'));
       writeFileSync(join(out, 'robots.txt'), 'User-agent: *\nAllow: /\n');
     },
   };

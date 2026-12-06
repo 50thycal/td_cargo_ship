@@ -46,7 +46,7 @@
     "video": "node video/make-clips.mjs",
     "build:beta": "tsc --noEmit && vite build --mode beta",
     "check:beta": "node deploy/web-beta/check.mjs",
-    "e2e:beta": "node e2e/web-beta.mjs"
+    "e2e:beta": "node --experimental-strip-types --no-warnings e2e/web-beta.mjs"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",

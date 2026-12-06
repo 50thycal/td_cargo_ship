@@ -60,7 +60,9 @@ export default defineConfig(({ mode }) => {
       alias: [
         // The store bundle keeps playtest logs nowhere and sends them nowhere:
         // the upload module is swapped for one that does nothing.
-        ...(store ? [{ find: /^(\.\.?\/)+(.*\/)?platform\/playlogStore$/, replacement: new URL('./src/v3/platform/playlogStore.store.ts', import.meta.url).pathname }] : []),
+        // The web beta sends anonymized logs to its own endpoint instead
+        // (platform/playlogStore.beta.ts, deploy/web-beta/api/beta-log.ts).
+        ...(store ? [{ find: /^(\.\.?\/)+(.*\/)?platform\/playlogStore$/, replacement: new URL(beta ? './src/v3/platform/playlogStore.beta.ts' : './src/v3/platform/playlogStore.store.ts', import.meta.url).pathname }] : []),
         // The web beta is never native: no Capacitor runtime in its bundle.
         ...(beta ? [{ find: /^@capacitor\/core$/, replacement: new URL('./deploy/web-beta/capacitor-core.stub.ts', import.meta.url).pathname }] : []),
         // No in-game keyboard in the store build: nothing of palate-keys ships.

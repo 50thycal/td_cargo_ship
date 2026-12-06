@@ -47,6 +47,12 @@ export const KEYS = [
   'straitwatch.v3.progress.pre-economy2',
   // The Armory's Recommended switch (platform/recommend.ts).
   'straitwatch.v3.recommend',
+  // The web beta's sharing (platform/betaShare.ts): its install id, the
+  // Share play data setting, the consent line seen, records to resend.
+  'straitwatch.v3.beta.install',
+  'straitwatch.v3.beta.share',
+  'straitwatch.v3.beta.consent',
+  'straitwatch.v3.beta.pending',
 ] as const;
 
 /** Set once the localStorage → Preferences copy has run. */
