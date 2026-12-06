@@ -10,9 +10,10 @@
 
 import { PLANE, SUB, TRUCK, VIEW } from '../data/config';
 import { FOE } from '../data/foes';
+import { BATTERY_PASS } from '../data/encounters';
 import { paradeShip } from '../sim/foes';
 import { drawMarkLine, drawRaiseRing } from './foes';
-import { planeEntry, routePose, type Ally, type Game, type Launch, type Raider, type Threat } from '../sim/game';
+import { passPath, planeEntry, routePose, type Ally, type Game, type Launch, type Raider, type Threat } from '../sim/game';
 import { laneAt, laneLength } from '../sim/lanes';
 
 const SUB_HULL = '#26302f';
@@ -186,6 +187,11 @@ export function drawPlaneWarnings(ctx: CanvasRenderingContext2D, g: Game): void 
   for (const l of g.queue) {
     const ahead = l.at - g.waveT;
     if (ahead > warn) break;
+    // Log v94: a Blackout pass on Battery Point, its whole path.
+    if (l.pass) {
+      if (ahead <= BATTERY_PASS.warn) passWarning(ctx, g, l, 1 - ahead / BATTERY_PASS.warn);
+      continue;
+    }
     if ((l.kind !== 'strafer' && l.kind !== 'bomber') || l.y === undefined) continue;
     const side = l.side ?? 1;
     const p = 1 - ahead / warn;
@@ -245,6 +251,61 @@ export function drawPlaneWarnings(ctx: CanvasRenderingContext2D, g: Game): void 
     ctx.fillText(l.kind === 'strafer' ? '✈ STRAFING RUN' : '✈ BOMBER', spot.x + (side > 0 ? -75 : 75), spot.y);
     ctx.restore();
   }
+}
+
+/** Log v94: the warning for a Blackout pass (Launch `pass`): the band its
+ *  guns will rake drawn along its whole path, the top edge's turn and all,
+ *  chevrons where it comes on pointing its way, and "STEALTH RUN" beside
+ *  them. Drawn over the night (render.ts), as every aircraft warning. */
+function passWarning(ctx: CanvasRenderingContext2D, g: Game, l: Launch, p: number): void {
+  const side = l.side ?? 1;
+  const pts = passPath(l.pass!, side);
+  const col = WARN_JET;
+  const flash = 0.55 + 0.45 * Math.sin(g.t * 16);
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = `rgba(${col},${0.12 + 0.2 * p})`;
+  ctx.lineWidth = PLANE.band * 2 * (0.25 + 0.75 * p);
+  strokePath(ctx, pts);
+  // The line down its middle, dashed and running its way.
+  ctx.strokeStyle = `rgba(${col},${0.45 + 0.45 * p})`;
+  ctx.lineWidth = 3;
+  ctx.setLineDash([14, 10]);
+  ctx.lineDashOffset = -g.t * 140;
+  strokePath(ctx, pts);
+  ctx.restore();
+  // Chevrons where it comes on, pointing along its first leg.
+  const a = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
+  const cx = Math.max(14, Math.min(VIEW.width - 14, pts[0].x + Math.cos(a) * 14));
+  const cy = Math.max(14, Math.min(VIEW.height - 14, pts[0].y + Math.sin(a) * 14));
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(a);
+  for (let k = 0; k < 3; k++) {
+    const off = ((g.t * 60 + k * 18) % 54) - 6;
+    ctx.fillStyle = `rgba(${col},${flash * (1 - off / 60)})`;
+    ctx.beginPath();
+    ctx.moveTo(off, -16);
+    ctx.lineTo(off + 16, 0);
+    ctx.lineTo(off, 16);
+    ctx.lineTo(off + 6, 0);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.save();
+  ctx.font = '800 18px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = `rgba(${col},${0.6 + 0.4 * flash})`;
+  // Beside the chevrons, inside the screen: under a top-edge entry, past
+  // the chevrons of a side one.
+  const top = l.pass!.entry !== 'side';
+  const lx = Math.max(90, Math.min(VIEW.width - 90, top ? cx + 90 * (l.pass!.dir >= 0 ? 1 : -1) : cx + Math.cos(a) * 110));
+  const ly = Math.max(28, Math.min(VIEW.height - 12, top ? cy + 40 : cy - 28));
+  const spot = labelSpot(g, lx, ly, 160);
+  ctx.fillText('✈ STEALTH RUN', spot.x, spot.y);
+  ctx.restore();
 }
 
 /** Points of an aircraft's route `lat` across lane `lane`, every 16 world

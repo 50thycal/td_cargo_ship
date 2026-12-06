@@ -93,7 +93,7 @@ import { ENDING, EVENT_WAVE, type EventId, type EventOutcome } from '../data/eve
 import type { HurtSrc, TelImpact, Telemetry } from './telemetry';
 import { floatPace, tideAt, type TideNow } from './tide';
 import { armBoat, boatEta, enterCove, keepWet, leaveCove, settle, updateBoat, type BoatState } from './boats';
-import { calloutsOn, calmBefore, dreadPasses, encountersFor, firstBeatAt, hiddenMinesOn, setupVersion, shieldRisesOn, shotRigsOn, signatureOf, swapFoe, tideClock, waveFire, waveScale, type BeaconCall, type BeatAim, type DreadPass, type Encounter, type EncounterSetup } from '../data/encounters';
+import { BATTERY_PASS, calloutsOn, calmBefore, dreadPasses, encountersFor, firstBeatAt, hiddenMinesOn, setupVersion, shieldRisesOn, shotRigsOn, signatureOf, swapFoe, tideClock, waveFire, waveScale, type BeaconCall, type BeatAim, type DreadPass, type Encounter, type EncounterSetup, type JetEntry } from '../data/encounters';
 import { commandState, convoyWaveEnd, flowLocked, formationLocked, formationNow, groupSailed, holdPace, updateConvoy, type ConvoyState } from './convoy';
 import type { CommandId } from '../data/convoy';
 
@@ -254,6 +254,12 @@ export interface Threat {
   /** An aircraft on a curved lane: the lane, distance along it, the way it
    *  flies (+1 with the shipping, -1 against), and its offset across. */
   route?: { lane: number; s: number; dir: number; lat: number; flown: number };
+  /** Log v94 (Battery Point's Blackout, BossRound `passes`): a stealth jet
+   *  in off the top edge. A 'dive' flies down until `turnY`, then turns
+   *  onto the convoy's line (BATTERY_PASS.radius) and runs along it the way
+   *  `dir` says (+1 east); a 'drop' flies straight down. `flown`: px since
+   *  it came on. */
+  pass?: { entry: 'dive' | 'drop'; dir: number; turnY: number; flown: number };
   /** Bank angle (radians, + = right wing down), from how hard it turns. */
   bank?: number;
   /** Bomber: guided missiles still aboard, and seconds since the last drop. */
@@ -529,6 +535,11 @@ export interface Launch {
   aim?: BeatAim;
   /** An encounter's easy filler (Beat `filler`, log v47). */
   filler?: boolean;
+  /** Log v94: a Blackout jet's pass on Battery Point, fixed as its warning
+   *  goes up (events.ts planPass): how it comes in, at x (the top edge's
+   *  'dive' and 'drop'), and the line `y` a 'dive' turns onto (a 'side'
+   *  pass flies `y` from `side`, as any jet). `dir`: a dive's run, +1 east. */
+  pass?: { entry: JetEntry; x: number; y: number; dir: number };
   /** A Rocket Truck (log v42, Saltgate Canal): the pop-up road it takes
    *  (its index; absent, one at random), its salvos (absent, its own) and
    *  its speed driving in (× its own). */
@@ -6111,6 +6122,11 @@ function launch(g: Game, l: Launch): void {
     launchPlane(g, l);
     return;
   }
+  // Log v94: a Blackout jet's pass on Battery Point, warned of and planned.
+  if (l.pass) {
+    launchPass(g, l);
+    return;
+  }
   // The stealth aircraft: no warning, so their line is picked now.
   // (An encounter's own comes from the side its beat names: log v45.)
   if (isPlaneKind(l.kind)) {
@@ -6341,6 +6357,48 @@ export function launchPlane(g: Game, l: Launch): void {
   th.bombs = l.kind === 'bomber' ? PLANE.bombs : l.kind === 'stealthBomber' ? FOE.stealthBomber.bombs : 0;
   th.dropT = 99;
   if (l.sow) sowMines(th, l.sow, SOW.rack);
+}
+
+/** Log v94: a Blackout jet on the pass its warning showed (Launch `pass`). */
+function launchPass(g: Game, l: Launch): void {
+  const P = l.pass!;
+  if (P.entry === 'side') {
+    launchPlane(g, { ...l, y: P.y });
+    return;
+  }
+  const th = spawnThreat(g, l.kind, P.x, -60, 'air');
+  if (l.enc) th.enc = l.enc;
+  th.side = P.dir;
+  th.heading = Math.PI / 2;
+  th.bank = 0;
+  th.target = CARRIER_TARGET;
+  th.hits = [];
+  th.bombs = 0;
+  th.dropT = 99;
+  th.pass = { entry: P.entry, dir: P.dir, turnY: P.y - BATTERY_PASS.radius, flown: 0 };
+}
+
+/** The path a pass will fly (its warning's line), from where it comes on to
+ *  where it leaves the screen, every 16 px or so. */
+export function passPath(p: NonNullable<Launch['pass']>, side: number): Point[] {
+  const out: Point[] = [];
+  const R = BATTERY_PASS.radius;
+  if (p.entry === 'side') {
+    out.push({ x: side > 0 ? 0 : VIEW.width, y: p.y }, { x: side > 0 ? VIEW.width : 0, y: p.y });
+    return out;
+  }
+  if (p.entry === 'drop') {
+    out.push({ x: p.x, y: 0 }, { x: p.x, y: VIEW.height });
+    return out;
+  }
+  const turnY = p.y - R;
+  out.push({ x: p.x, y: 0 }, { x: p.x, y: turnY });
+  for (let k = 1; k <= 12; k++) {
+    const a = (k / 12) * (Math.PI / 2);
+    out.push({ x: p.x + p.dir * R * (1 - Math.cos(a)), y: turnY + R * Math.sin(a) });
+  }
+  out.push({ x: p.dir > 0 ? VIEW.width : 0, y: p.y });
+  return out;
 }
 
 /** Log v49 (The Rig Field): where an encounter's launch off rig station
@@ -6821,6 +6879,26 @@ function updatePlane(g: Game, th: Threat, dt: number): void {
     const gp = routePose(g, { ...r, s: gunS });
     gx = gp.x;
     gy = gp.y;
+  } else if (th.pass) {
+    // Log v94: a Blackout pass off the top edge: down, and a dive turns
+    // onto the convoy's line on BATTERY_PASS.radius.
+    const P = th.pass;
+    const step = th.speed * dt;
+    const was = th.heading;
+    if (P.entry === 'dive' && th.y >= P.turnY) {
+      const turn = (th.speed / BATTERY_PASS.radius) * dt;
+      th.heading += clamp(angleDiff(P.dir > 0 ? 0 : Math.PI, th.heading), -turn, turn);
+    }
+    const rate = angleDiff(th.heading, was) / Math.max(dt, 1e-6);
+    th.bank = (th.bank ?? 0) + clamp(clamp(rate * 0.9, -1.05, 1.05) - (th.bank ?? 0), -2.5 * dt, 2.5 * dt);
+    tx = Math.cos(th.heading);
+    ty = Math.sin(th.heading);
+    th.x += tx * step;
+    th.y += ty * step;
+    P.flown += step;
+    inside = P.flown - 60;
+    gx = th.x + tx * PLANE.gunLead;
+    gy = th.y + ty * PLANE.gunLead;
   } else {
     th.x += side * th.speed * dt;
     // How far onto the screen it has flown from its entry edge.
@@ -6920,6 +6998,8 @@ function updatePlane(g: Game, th: Threat, dt: number): void {
     const off = th.x < -120 || th.x > VIEW.width + 120 || th.y < -120 || th.y > VIEW.height + 120;
     if (past && off) th.dead = true;
     if (r.flown > 6000) th.dead = true;
+  } else if (th.pass) {
+    if (th.x < -120 || th.x > VIEW.width + 120 || th.y > VIEW.height + 120 || th.pass.flown > 6000) th.dead = true;
   } else if (th.x < -120 || th.x > VIEW.width + 120) th.dead = true;
 }
 
@@ -8979,7 +9059,8 @@ function rawTti(g: Game, th: Threat): number {
     let best = Infinity;
     for (const s of g.ships) {
       // Round a bend, ahead and across are measured along its route.
-      const f = th.route ? planeFrame(g, th, s, th.x, th.y, tx, ty, th.route.s) : { along: (s.x - th.x) * side, across: s.y - th.y };
+      // (Log v94: a Blackout pass off the top edge, along its heading.)
+      const f = th.route ? planeFrame(g, th, s, th.x, th.y, tx, ty, th.route.s) : th.pass ? planeFrame(g, th, s, th.x, th.y, tx, ty) : { along: (s.x - th.x) * side, across: s.y - th.y };
       const ahead = f.along - lead;
       if (ahead >= 0 && (isBomberKind(th.kind) || Math.abs(f.across) <= PLANE.band)) best = Math.min(best, ahead / th.speed);
     }
