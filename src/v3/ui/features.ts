@@ -185,34 +185,184 @@ function drawTide(ctx: CanvasRenderingContext2D, g: Game): void {
   label(ctx, text, gx, gy - 10, col, warn ? 36 : 28);
 }
 
+// ---------------------------------------------------------------------------
+// Saltgate's locks as a flight (r38-saltgate-lock, drawing only: the sim's
+// lock phases and 6 s waits are unchanged). The first lock lifts ships from
+// the sea up to the lake, the next lowers them again, and so on: the water
+// in the chamber rises or falls over the wait, lighter when high, darker
+// when low, with a wet band of wall that the water uncovers or drowns. A
+// pair of mitre gates at each end swings shut behind the ships and opens
+// ahead of them when the wait ends.
+
+/** How long a gate takes to swing, and the chamber to settle back to the
+ *  next ships' level after the last ones leave (seconds, drawing only). */
+const LOCK_SWING = 0.9;
+/** How much bigger (or smaller) a hull looks at the head of a lift than at
+ *  its foot. */
+const LOCK_LIFT = 0.08;
+
+const ease = (k: number): number => {
+  const c = Math.max(0, Math.min(1, k));
+  return c * c * (3 - 2 * c);
+};
+
+/** Does lock i lift ships (true) or lower them? They alternate: a flight. */
+const lockRises = (i: number): boolean => i % 2 === 0;
+
+/** The water in lock i's chamber, 0 (level with its foot) to 1 (its head). */
+export function lockLevel(g: Game, i: number): number {
+  const st = g.lockState[i];
+  const lock = g.map.locks?.[i];
+  if (!st || !lock) return 0;
+  const entry = lockRises(i) ? 0 : 1;
+  const exit = 1 - entry;
+  if (st.phase === 'fill') return entry + (exit - entry) * ease(st.t / (lock.wait || 1));
+  if (st.phase === 'out') return exit;
+  // Back to the entry's level for the next ships, as the entry gate opens.
+  return exit + (entry - exit) * ease(st.t / LOCK_SWING);
+}
+
+/** How open lock i's gates are, 0 shut to 1 open. */
+function lockGates(g: Game, i: number): { entry: number; exit: number } {
+  const st = g.lockState[i];
+  const k = ease(st.t / LOCK_SWING);
+  if (st.phase === 'in') return { entry: k, exit: 1 - k };
+  if (st.phase === 'fill') return { entry: 1 - k, exit: 0 };
+  return { entry: 0, exit: k };
+}
+
+/** A hull in a lock's chamber (or just out of it): the scale it is drawn
+ *  at as it rises or falls, how low it sits (0 high .. 1 low, its shadow),
+ *  and how much of that shows (1 in the chamber, fading over 80 px past
+ *  the exit gate). null: in no lock. */
+export function lockLift(g: Game, x: number, y: number): { scale: number; low: number; w: number } | null {
+  const locks = g.map.locks;
+  const ch = g.map.channels[0];
+  if (!locks || !ch || Math.abs(y - ch.y) > 90) return null;
+  for (let i = 0; i < locks.length; i++) {
+    const { x0, x1 } = locks[i];
+    if (x < x0 || x > x1 + 80) continue;
+    const entry = lockRises(i) ? 0 : 1;
+    const past = x > x1;
+    const level = past ? 1 - entry : lockLevel(g, i);
+    const w = past ? 1 - (x - x1) / 80 : 1;
+    return { scale: 1 + LOCK_LIFT * (level - entry) * w, low: 1 - level, w };
+  }
+  return null;
+}
+
 function drawLock(ctx: CanvasRenderingContext2D, g: Game, i: number, x0: number, x1: number): void {
   const st = g.lockState[i];
   const ch = g.map.channels[0];
   const hw = 66;
   const y = ch.y;
+  const top = y - hw;
+  const bot = y + hw;
+  const W = x1 - x0;
   const filling = st.phase === 'fill';
-  // The chamber's water rises while it fills.
-  const k = filling ? st.t / (g.map.locks![i].wait || 1) : st.phase === 'out' ? 1 : 0;
-  ctx.fillStyle = `rgba(127,200,255,${0.06 + 0.12 * k})`;
-  ctx.fillRect(x0, y - hw - 10, x1 - x0, hw * 2 + 20);
-  ctx.strokeStyle = 'rgba(255,209,102,0.55)';
-  ctx.lineWidth = 3;
-  ctx.setLineDash([12, 8]);
-  ctx.strokeRect(x0, y - hw - 10, x1 - x0, hw * 2 + 20);
-  ctx.setLineDash([]);
-  const gate = (x: number, open: boolean) => {
-    ctx.fillStyle = open ? 'rgba(255,209,102,0.25)' : GOLD;
-    ctx.fillRect(x - 6, y - hw - 16, 12, open ? 22 : hw * 2 + 32);
-    if (open) ctx.fillRect(x - 6, y + hw - 6, 12, 22);
-    ctx.fillStyle = open ? '#4ade80' : '#ff5a5a';
+  const level = lockLevel(g, i);
+  const low = 1 - level;
+  const rises = lockRises(i);
+  // The water's tone: deep and dark at the foot, bright at the head.
+  ctx.fillStyle = `rgba(2,10,20,${0.6 * low})`;
+  ctx.fillRect(x0, top, W, hw * 2);
+  ctx.fillStyle = `rgba(150,215,255,${0.28 * level})`;
+  ctx.fillRect(x0, top, W, hw * 2);
+  // While it moves: water boiling up from the culverts by the head gate as
+  // it fills, drawn down towards the foot gate as it empties.
+  if (filling) {
+    const gx = rises ? x1 - 22 : x0 + 22;
+    for (let k = 0; k < 5; k++) {
+      const p = (g.t * 0.9 + k / 5) % 1;
+      ctx.strokeStyle = `rgba(220,240,255,${0.45 * (1 - p)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(gx + (rises ? -1 : 1) * p * 26, y + (k - 2) * 24, 6 + p * 16, 3 + p * 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  // The walls' wet band: the stone the water has left, slick and dark, a
+  // green stain at the high-water mark, the waterline foaming at its foot,
+  // and the wall's shadow on the water while it is low.
+  const band = 3 + 19 * low;
+  const wall = (edge: number, dir: 1 | -1) => {
+    const shade = 10 * low;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(x0, dir > 0 ? edge : edge - band - shade, W, band + shade);
+    ctx.fillStyle = '#24312f';
+    ctx.fillRect(x0, dir > 0 ? edge : edge - band, W, band);
+    ctx.fillStyle = '#4f6b3a';
+    ctx.fillRect(x0, dir > 0 ? edge : edge - 3, W, 3);
+    ctx.strokeStyle = 'rgba(225,245,255,0.75)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(x, y - hw - 30, 9, 0, Math.PI * 2);
+    const wl = edge + dir * band;
+    for (let x = x0; x <= x1; x += 8) {
+      const yy = wl + dir * (1 + Math.sin(g.t * 3 + x * 0.15));
+      if (x === x0) ctx.moveTo(x, yy);
+      else ctx.lineTo(x, yy);
+    }
+    ctx.stroke();
+  };
+  wall(top, 1);
+  wall(bot, -1);
+  // The copings: pale stone along both walls, out past the gate recesses.
+  ctx.fillStyle = '#a7a296';
+  ctx.fillRect(x0 - 14, top - 9, W + 28, 9);
+  ctx.fillRect(x0 - 14, bot, W + 28, 9);
+  ctx.fillStyle = 'rgba(30,22,16,0.5)';
+  ctx.fillRect(x0 - 14, top - 2, W + 28, 2);
+  ctx.fillRect(x0 - 14, bot, W + 28, 2);
+  // Hulls in the chamber cast a longer shadow the lower they sit.
+  for (const s of g.ships) {
+    if (s.x < x0 || s.x > x1 + 80) continue;
+    const lift = lockLift(g, s.x, s.y);
+    if (!lift) continue;
+    const off = (2 + 9 * lift.low) * lift.w;
+    ctx.fillStyle = `rgba(0,6,12,${0.4 * lift.w})`;
+    ctx.beginPath();
+    ctx.ellipse(s.x + off * 0.5, s.y + off, (s.vip ? 70 : 34) + off * 0.6, 10 + off * 0.4, s.heading, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // The mitre gates: two leaves hinged on the walls that meet in a vee
+  // pointing at the higher water, and fold back against the walls to open.
+  const up = rises ? 1 : -1;
+  const M = 24;
+  const len = Math.hypot(M, hw);
+  const shut = Math.atan2(hw, up * M);
+  const open = up > 0 ? 0 : Math.PI;
+  const gates = lockGates(g, i);
+  const gate = (x: number, k: number, go: boolean) => {
+    const a = shut + (open - shut) * k;
+    ctx.lineCap = 'round';
+    for (const side of [1, -1] as const) {
+      const hy = side > 0 ? top : bot;
+      const ex = x + Math.cos(a) * len;
+      const ey = hy + side * Math.sin(a) * len;
+      ctx.strokeStyle = '#2a1d08';
+      ctx.lineWidth = 13;
+      ctx.beginPath();
+      ctx.moveTo(x, hy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      ctx.strokeStyle = k < 0.5 ? GOLD : '#b58f3e';
+      ctx.lineWidth = 7;
+      ctx.stroke();
+      ctx.fillStyle = '#2a1d08';
+      ctx.beginPath();
+      ctx.arc(x, hy, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.lineCap = 'butt';
+    ctx.fillStyle = go ? '#4ade80' : '#ff5a5a';
+    ctx.beginPath();
+    ctx.arc(x, top - 24, 9, 0, Math.PI * 2);
     ctx.fill();
   };
-  gate(x0, st.phase === 'in');
-  gate(x1, st.phase === 'out');
+  gate(x0, gates.entry, st.phase === 'in');
+  gate(x1, gates.exit, st.phase === 'out');
   const secs = Math.ceil(lockCountdown(g, i));
-  const word = st.phase === 'in' ? `ENTER · ${secs}` : st.phase === 'fill' ? `FILLING · ${secs}` : `LEAVE`;
+  const word = st.phase === 'in' ? `ENTER · ${secs}` : filling ? `${rises ? '▲ RISING' : '▼ LOWERING'} · ${secs}` : `LEAVE`;
   label(ctx, word, (x0 + x1) / 2, y + hw + 40, filling ? GOLD : '#dfeef7', 20);
   if (filling) bar(ctx, (x0 + x1) / 2, y + hw + 48, x1 - x0 - 30, st.t / (g.map.locks![i].wait || 1), GOLD);
 }
