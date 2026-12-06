@@ -564,11 +564,14 @@ export interface IntroCard {
 
 /** The boss intro (log v30, replacing v29's single banner): cards popping
  *  up one after another through the calm before a boss round. Round 1:
- *  "BOSS ROUND", then "All ship lives restored" (the player, 2026-12-05:
- *  "it still says back to six ships. It should just say like lives fully
- *  restored"; 2026-12-04 to 12-05 it read "Ship lives reset" over "Back to
- *  N ships"; `restored` false: no restore, only the ships left, `left`,
- *  which carry over), then
+ *  "BOSS ROUND", then "Convoy restored" in green over "All lives restored"
+ *  (the player, 2026-12-06: "it should've just said that at the bottom not
+ *  the whole green text ... just say all lives restored", the green title
+ *  kept as it was before. 2026-12-04 it read "Ship lives reset" over "Back
+ *  to N ships", 12-05 "All ship lives restored" over "Lives fully
+ *  restored"; before that "Convoy restored" over "N ships can still be
+ *  lost". `restored` false: no restore, only the ships left, `left`, which
+ *  carry over), then
  *  the boss's name, then "Boss 1/3". Rounds 2 and 3: "Boss 2/3" (round 12:
  *  was "Round 1 of 3"). */
 export function bossIntroCards(id: EventId, run: number, runs: number, left: number, restored: boolean, name: string = EVENTS[id].name): IntroCard[] {
@@ -578,7 +581,7 @@ export function bossIntroCards(id: EventId, run: number, runs: number, left: num
   if (run !== 1) return [{ ...round, at: 0, until: d * 1.5 }];
   const cards: Omit<IntroCard, 'at' | 'until'>[] = [
     { key: 'boss', title: 'Boss round' },
-    restored ? { key: 'restore', title: 'All ship lives restored', sub: 'Lives fully restored' } : { key: 'restore', title: `${ships} left`, sub: 'lives carry over' },
+    restored ? { key: 'restore', title: 'Convoy restored', sub: 'All lives restored' } : { key: 'restore', title: `${ships} left`, sub: 'lives carry over' },
     { key: 'name', eyebrow: 'The boss', title: name },
     { ...round, sub: `Survive the next ${runs} rounds` },
   ];
