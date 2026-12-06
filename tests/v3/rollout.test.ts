@@ -138,13 +138,17 @@ describe('chapters 1-4 play the rebuilt maps in the campaign', () => {
     }
   });
 
-  it('a chapter 2-4 map: what is new is one line, in its history (log 97, newest) and its look', () => {
+  it('a chapter 2-4 map: what is new is one line, in its history (log 97, nothing older above it) and its look', () => {
     for (const id of MAP_ORDER.filter((m) => chapterOf(m) > 1)) {
       const line = REBUILT_NOTE[id];
       expect(line, id).toBeTruthy();
-      // (Newer changes since go above it: log v99, Dreadnought Pass and Sowers' Reach.)
-      expect(MAP_HISTORY[id].history[0].log, id).toBeGreaterThanOrEqual(97);
-      const top = MAP_HISTORY[id].history.find((h) => h.log === 97)!;
+      // The rollout entry; a later change (a drawing-only one on the same
+      // log, say) may sit above it, never one from before it.
+      const hist = MAP_HISTORY[id].history;
+      const at = hist.findIndex((h) => h.title === 'Rolled out to the campaign');
+      expect(at, id).toBeGreaterThanOrEqual(0);
+      for (const h of hist.slice(0, at)) expect(h.log, id).toBeGreaterThanOrEqual(97);
+      const top = hist[at];
       expect(top.log, id).toBe(97);
       expect(top.date, id).toBe('2026-12-06');
       expect(top.title, id).toBe('Rolled out to the campaign');
