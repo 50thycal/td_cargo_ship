@@ -53,6 +53,8 @@ import {
   CITADEL,
   SOW,
   TOW,
+  CAMPAIGN_TOWS,
+  LIGHTHOUSE,
   FIRESHIP,
   POST,
   VIP,
@@ -1475,7 +1477,10 @@ function startWave(g: Game): void {
       }
     // The Archipelago (log v37, MAP_SIGNATURE `kind`): one of the map's own
     // threat kinds (a drone mothership) in place of the enemy.
-    units.push({ kind: k < signed ? (sig!.kind ?? FOES[sig!.foe!].kind) : FOES[id].kind, size });
+    // Log v96 (the Black Strait, MAP_SIGNATURE `mix`): some of the signed
+    // ones come as stealth aircraft in place of the map's own.
+    const mixed = sig?.mix && rulesFrom(g, sig.mix.log) ? sig.mix.waves[g.wave]?.[k] : undefined;
+    units.push({ kind: k < signed ? (sig!.kind ?? FOES[mixed ?? sig!.foe!].kind) : FOES[id].kind, size });
   }
   // The lab's authored encounters: what each will send comes out of the
   // wave as it now stands (after the aircraft and the new enemies took
@@ -1601,6 +1606,16 @@ function startWave(g: Game): void {
   if (hidden) raids.forEach((raid, r) => (raid.quiet = raidUnits[r].length > 0 && raidUnits[r].every((u) => u.kind === 'mine')));
   g.raids = raids;
   if (authored.length) planEncounters(g, authored, queue, lead, spec.duration);
+  // Log v96 (the Rig Field with no encounter layer: the campaign before
+  // the rollout, Free Play; the player: "way too easy without the oil rigs
+  // being replaced"): a relief rig towed in for each station down as the
+  // wave opens (CAMPAIGN_TOWS). No die is cast, so the rest of the wave is
+  // as it was.
+  if (!g.enc && g.wave >= CAMPAIGN_TOWS.from && g.wave <= 10 && rulesFrom(g, CAMPAIGN_TOWS.log)) {
+    const down = rigStations(g).filter((i) => g.baseDown[i]).length;
+    const most = CAMPAIGN_TOWS.most[Math.min(g.wave - CAMPAIGN_TOWS.from, CAMPAIGN_TOWS.most.length - 1)];
+    for (let k = 0; k < Math.min(down, most); k++) queue.push({ at: lead + spec.duration * (CAMPAIGN_TOWS.first + k * CAMPAIGN_TOWS.gap), kind: 'rig', base: -1 });
+  }
   if (ebbStrike && g.ebb) {
     const base = sig!.ebbBase ?? 0;
     for (let k = 0; k < ebbStrike; k++) {
@@ -6194,7 +6209,10 @@ function launch(g: Game, l: Launch): void {
       const keep = g.threats.find((t) => t.kind === 'citadel' && t.base === l.base && !t.dead);
       if (keep) keep.shotT = g.t;
     }
-    if (l.aim) aimBeat(g, th, l.aim, l.inLane);
+    // Log v96: a shell the enemy turned on the Black Strait's lighthouse
+    // (LIGHTHOUSE.share) keeps that aim, an authored one's too, so the
+    // rebuilt waves (whose shells are nearly all authored) shell it as well.
+    if (l.aim && (l.aim === 'post' || !atLighthouse(g, th))) aimBeat(g, th, l.aim, l.inLane);
     if (l.called) th.called = true;
     if (l.paired) th.paired = true;
     if (l.spotter !== undefined) th.src = l.spotter;
@@ -7964,10 +7982,32 @@ const postIndex = (t: number) => POST_TARGET - t;
 /** How far from the Delta's buoy a tap still throws it. */
 export const FORK_RADIUS = 34;
 
-/** Can a structure still be hit? (A lost radar or a knocked-out battery can't.) */
+/** Can a structure still be hit? (A lost radar or a knocked-out battery
+ *  can't; nor the Black Strait's lighthouse in a log before 96, when it
+ *  was only drawn, or while it is out.) */
 function postUp(g: Game, i: number): boolean {
   const st = g.posts[i];
+  if (g.map.posts?.[i]?.kind === 'lighthouse' && !rulesFrom(g, LIGHTHOUSE.log)) return false;
   return !!st && !st.lost && st.downT <= 0;
+}
+
+/** Log v96: the Black Strait's lighthouse (the map's post of that kind):
+ *  its index, and how it shines now: 1 whole, LIGHTHOUSE.dim after a hit,
+ *  0 while it is out. A map with none, or a log before 96: 1. */
+export function lighthouseIndex(g: Game): number {
+  return g.map.posts?.findIndex((p) => p.kind === 'lighthouse') ?? -1;
+}
+/** Log v96: is this threat on its way to the lighthouse? */
+export function atLighthouse(g: Game, th: Threat): boolean {
+  const i = lighthouseIndex(g);
+  return i >= 0 && th.target === POST_TARGET - i;
+}
+export function lighthouseGlow(g: Game): number {
+  const i = lighthouseIndex(g);
+  const st = g.posts[i];
+  if (i < 0 || !st || !rulesFrom(g, LIGHTHOUSE.log)) return 1;
+  if (st.downT > 0) return 0;
+  return st.hp < g.map.posts![i].hp ? LIGHTHOUSE.dim : 1;
 }
 
 /** Heavies and guided go for the supertanker while it is out; some missiles
@@ -7979,7 +8019,15 @@ function aimSpecial(g: Game, th: Threat, pool: Ship[], rng: RNG): void {
     return;
   }
   if (!g.map.posts || !['guided', 'heavy', 'ballistic', 'supersonic'].includes(th.kind)) return;
-  const up = g.map.posts.map((_, i) => i).filter((i) => postUp(g, i));
+  // Log v96: some of the Black Strait's shells go for its lighthouse while
+  // it is lit (LIGHTHOUSE.share; postUp says no for a log before 96, so no
+  // die is cast there).
+  const lamp = lighthouseIndex(g);
+  if (lamp >= 0 && th.kind === 'ballistic' && postUp(g, lamp) && rng.chance(LIGHTHOUSE.share)) {
+    th.target = POST_TARGET - lamp;
+    return;
+  }
+  const up = g.map.posts.map((_, i) => i).filter((i) => g.map.posts![i].kind !== 'lighthouse' && postUp(g, i));
   if (up.length && rng.chance(POST.targetShare)) th.target = POST_TARGET - rng.pick(up);
 }
 
@@ -8006,7 +8054,7 @@ function damagePost(g: Game, i: number, amount: number, by: ThreatKind, imp?: Te
   }
   st.hp = 0;
   if (def.kind === 'radar') st.lost = true;
-  else st.downT = POST.batteryDown;
+  else st.downT = def.kind === 'lighthouse' ? LIGHTHOUSE.dark : POST.batteryDown;
   addFx(g, 'boom', def.x, def.y, { life: 1.1, r: 56 });
   cue(g, st.lost ? 'post.lost' : 'post.down', def.x, def.y);
   g.events.push({ kind: 'post', post: i, down: true, lost: st.lost });
@@ -8043,6 +8091,8 @@ function updatePosts(g: Game, dt: number): void {
       }
       return;
     }
+    // Log v96: the lighthouse fires nothing (relit above once it is out).
+    if (p.kind === 'lighthouse') return;
     st.fireT -= dt;
     if (st.fireT > 0) return;
     const target = lured(g, p.x, p.y, p.reach, g.threats

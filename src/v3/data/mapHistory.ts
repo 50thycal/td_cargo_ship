@@ -470,8 +470,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   rigs: {
-    look: 'Each rig shows its shots left (32 standing); watch the new tug tow. Do the rigs feel sturdy but fair, and are waves 1–3 busy enough? Trucks keep off each other now: do any still pile up?',
+    look: 'From wave 4, do tugs tow relief rigs in where you brought rigs down, and do they keep the later waves from going easy? Each rig shows its shots left (32 standing); do the rigs feel sturdy but fair? Trucks keep off each other now: do any still pile up?',
     history: [
+      {
+        date: '2026-12-06',
+        log: 96,
+        title: 'Relief rigs in the campaign too',
+        what: 'The campaign plays this map without the rebuild’s encounters (chapter 3 is not rolled out yet), and the relief tows came only with those, so a rig brought down stayed down. Now, with no encounters, every wave from 4 opens with a tug towing a relief rig in for a downed station (one a wave), the same tow as on the card: 10 to sink on the way, it stands with 20 and fires its missile as it docks. The Test Lab card’s tows are unchanged (they were there all along).',
+        why: 'Your campaign run (won, 1 ship lost): “I thought there were supposed to be additional oil rigs brought in, but I haven’t seen any … should be floated in like they were before,” and “way too easy without the oil rigs being replaced.”',
+      },
       NO_OVERLAP,
       {
         date: '2026-11-22',
@@ -490,8 +497,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   lantern: {
-    look: 'Always dark now: does the lighthouse (a tower, a soft beam, a turning lamp) read on your phone? Does a threat the beam finds ping? Do the shells from the dark bank behind you still feel fair without a star shell? Trucks keep off each other now: do any still pile up? Do the call-out cards stay off the silos?',
+    look: 'The enemy now shells the lighthouse: do you see the red ring and “SHELL ON THE LIGHTHOUSE” in time, and is it worth a shot to keep the beam? Does the dimmed, flickering beam and then the dark (with its countdown) read? On the card: do the stealth strafers and bombers (waves 6-10 and the boss) feel right in the dark, and is the boss still about as hard?',
     history: [
+      {
+        date: '2026-12-06',
+        log: 96,
+        title: 'The lighthouse is a target; stealth aircraft in the dark',
+        what: 'The enemy shells the lighthouse: about one shell in ten aimed at a ship goes for it instead (and on the card the boss sends one or two at it a round). A red ring closes on the tower while a shell is on its way. One hit dims the beam (shorter, narrower, flickering), a second puts it out for 12 s (“LIGHTHOUSE OUT” and a countdown), then it is relit whole. In the campaign and on the card. On the card only: from wave 6 one siege gun a wave comes as a Stealth Strafer or a Stealth Bomber instead (three of each over waves 6-10), and the Bombardment adds a stealth strafer each round and a stealth bomber in rounds 2 and 3, in place of one of the guns on the dark bank.',
+        why: 'Your runs (lost twice at wave 10, then won): “make sure [stealth bombers and stealth fighters are] on here cause that would work really well with [the darkness]” and “The enemy should be able to attack the light tower.”',
+      },
       NO_OVERLAP,
       {
         date: '2026-11-24',
