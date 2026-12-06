@@ -17,7 +17,7 @@ Build under test: log v83 (build 2026-12-02T10:52), iPhone 874x402, touch.
 | Lee of Marrow | v3-20261203171129-53802 | won, wave 13 (paused 9 h) | 7 (W6 1, W7 1, W9 1, W12 1, W13 3) | 12/12 (8 at the low) | Gravity Well 3, Shrapnel 3, Airstrike 3 | Proximity Fuse 3, Damage Control 2, Big Magazine 5 | none saved |
 | The Gauntlet | v3-20261204022231-91721 | won, wave 13 | 4 (W6, W7, W8, W9 one each) | 12/12 | Aegis 3, Shrapnel 3, Airstrike 3 | same as Marrow | none saved |
 | Harbor Mouth | v3-20261204023938-91722 | won, wave 13 | 8 (W7 1, W8 1, W10 2, W11 1, W13 3) | 12/12 | Drone Screen 3, Seeker 3, Overdrive 3 | Wide Warhead 5, Armor Plating 2, Big Magazine 5 | none saved |
-| (chapter 2) The Island | v3-20261204030804-72090 | quit at wave 10 | 3 | 12/12 | Airstrike 3, Shield 2, Railgun 3 | Wide Warhead 5, Armor Plating 2, Big Magazine 5 | none (quit) |
+| (chapter 2) The Island | v3-20261204030804-72090 | **won**, wave 13 (corrected Dec 6: this row said "quit at wave 10"; the log ends `won`, the Gunship Wall rounds 11-13 in its events) | 5 | 12/12 | Airstrike 3, Shield 3, Railgun 3 | Wide Warhead 5, Armor Plating 2, Big Magazine 5 | none saved |
 
 Four of four chapter 1 maps played this pass were won, with 4 to 8 ships lost.
 
@@ -107,7 +107,7 @@ ramp is even.
   much going on on the screen so take a look and do that performance there"
   (three Rocket Trucks and a hydra on screen)
 
-### The Island (quit at wave 10, chapter 2)
+### The Island (won, wave 13, chapter 2; this heading said "quit at wave 10" until Dec 6)
 - Wave 1: "also, the map preview where it shows the new enemy attacks and the
   new player attacks it should show? If they have not been revealed yet, so
   you have to actually see it in the game over that to be shown."
@@ -115,6 +115,10 @@ ramp is even.
   carrier. They just overlapped and crossed over it. They should explode it"
 - Wave 3: "also make sure those attack submarines are aware where the carrier
   is and aiming for it though aiming around it if they need"
+- Boss round 3 (03:22 UTC, found in the log on Dec 6, docs/design/v3-rollout-reconcile.md):
+  "for this [boss] level, the helicopters all come in one line they should
+  come from multiple directions and they're also overlap each other so it
+  looks like one is actually like two or three" (open: r38-island-gunships)
 
 ## What each note became
 
@@ -500,6 +504,25 @@ Notes (verbatim in tools/v3/map-rules/review-2026-12-06b.json) and what each bec
 | Black Strait: add stealth bombers and jets; the enemy should attack the light tower | build, log v96 |
 | Recommended only after a first loss on the map, and in the map briefing; "Recommended for <map>"; drop the Armory's card count | build, UI |
 | Siren prompt says "helpers" (old term) | build, UI (and a sweep for leftover terms) |
+
+## Dec 6 (14:01-14:26 UTC): Dreadnought Pass cleared (campaign, v94)
+
+Found in the logs after the hub's last read (docs/design/v3-rollout-reconcile.md). The old campaign version (chapter 3 was not rolled out until log v97).
+
+| Log | Result | Skips | Armory | Weapons at the end |
+| --- | --- | --- | --- | --- |
+| v3-20261206140143-92579 | lost W10 (6; carrier 4/12) | none | reload 5, plating 4, drops 5 | Airstrike 3, Focus 3, Overdrive 2 |
+| v3-20261206141341-92580 | lost W9 (6) | 1-5 | reload 5, plating 4, drops 5 | Bomber Wing 3, Thermobaric 2, Shrapnel 3 |
+| v3-20261206142113-92581 | **won**, 3 lost (unlocks Smugglers' Coves) | 1-7 | reload 5, plating 4, drops 5 | Frigate 3, Drone Screen 3, Bomber Wing 3 |
+
+Notes, verbatim, and what each became:
+
+| Note | Became |
+| --- | --- |
+| (92579, 14:07) "so this map is very boring. Dreadnought should show a lot more often than when it does and the round can end before the dreadnought is destroyed kind of treated like the behemoth the oil taker ... it'll just still be there because right now, as soon as there's no dreadnought, it's extremely boring ... make sure it's pacing for where it should be in the campaign as well this is the 15th map, shouldn't be this easy" | open: r38-dreadnought-pace |
+| (92579, 14:13) "all right, so I guess it's getting a lot better that I like the last three rounds [the boss]; just increase the pace a little bit if the ship is not there on some of the early rounds" | open: r38-dreadnought-pace |
+| (92580, 14:16) "The frag fragments weapon drop destroyed the dreadnought way too fast, so take a look at that and make sure that the dreadnought can't be destroyed by any weapon drops like quickly" | already in the rebuilt map (shots counted, an area burst one shot), which the campaign plays from log v97 |
+| (menu, 14:21) the supply tanker: long-press a weapon drop and the next cargo ship carries it to use later; lost if that ship sinks | open: r38-supply-tanker |
 
 ## Corrections and Dec 6 Dreadnought runs (from the rollout reconcile)
 

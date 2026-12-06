@@ -1,4 +1,74 @@
-# The rollout, chapter 1 (log v79, 2026-11-29)
+# The rollout
+
+## Chapters 2-4 (log v97, 2026-12-06)
+
+**What the player said.** On the hub (`r36-rollout`), asked which chapters to roll out next: "2, 3 and 4", and "any notes that conflict with what was already built, just marry the 2 ideas and ask me questions where need be". The notes from the old-map runs are sorted against the rebuilt maps in `docs/design/v3-rollout-reconcile.md`; this build is that doc's "Rebuilt-data changes still needed", items 1, 2, 3, 8 and 9. Its six questions (`r38-…`: the Behemoth's boss, the Island's gunships, Saltgate's lock look, the Dreadnought's pace, the supply tanker, replay pay) wait for the player and are not built here.
+
+**The switch.** `src/v3/data/rollout.ts`: `ROLLED_OUT_CHAPTERS = [1, 2, 3, 4]` (same shape: a list of chapter numbers), and `ROLLOUT_LOG = { 1: 79, 2: 97, 3: 97, 4: 97 }`, the log version from which each chapter's campaign runs play the rebuilt maps. `rolledOut(map, logV = LOG_VERSION)` and `campaignSetup(map, logV = LOG_VERSION)` take a log version, so a tool asking about an older log gets what that build played (a v94 Saltgate run: no setup). As for chapter 1, nothing is decided in the sim: the screen starts a campaign run with the map card's production setup (its authored encounters, rev 4, v1, and its own convoy) and the log carries both. A log without them, every chapter 2-4 campaign run before v97, replays on the old waves. `LOG_VERSION` 97; no rule changed, so every version before stays in `LOG_REPLAYS` (`[81 … 94, 97]`, and 95 and 96 when they merge).
+
+**What the player meets.** Every chapter 2-4 map now plays its rebuilt waves, encounters, convoy and boss rounds in the campaign: everything the reconcile doc lists as "switched on only with the encounter layer" (each map's own boss, the v93 Sowers mine ring and jets, the v94 Battery passes, hidden mines, shot-counted rigs and Dreadnought, Saltgate's Rocket Trucks, enemy fire at the Battery's guns). The campaign deals the chapter's weapons in its drafts, as before.
+
+- **The briefing's boss name** now reads the rebuilt boss's own name (`eventName` with the run's encounter rev): Saltgate says "Gatecrashers", the Rig Field "Rig Barrage", Dreadnought Pass "The Dreadnought", chapter 4 its bosses' names. It said the old event's name before (only chapter 1, whose bosses keep their names, was rolled out).
+- **A one-time "Rebuilt" caption.** The first time the player opens the briefing of a chapter 2-4 map they had played before the update (a best score or a clear on it), a caption over the foot of the map's picture says what is new: "Rebuilt: <one line>". The lines are the reconcile doc's "What's new when you replay", in `src/v3/data/rebuilt.ts`. It is remembered in the seen record (`map:rebuilt-<map>`, so Settings → Show tips again shows it again), kept while that briefing is redrawn (equipping a card, the Armory and back), and gone once the briefing is left. A map the player never played (chapter 4 today) has no caption: its own first-play hint is the introduction. The caption sits on the picture so Sail stays on a 402 px phone screen (`img/rollout/briefing-rebuilt.png`).
+- **Map history.** Each of the 15 maps has a "Rolled out to the campaign" entry at the top of its history (`mapHistory.ts`, 2026-12-06, log 97, the map's line) and a new `look` for the Test Lab's map notes, taken from the same lines, with the open question where one applies.
+
+**Saves.** Nothing in the save changes, and nothing is rebased:
+
+- Progress (`unlocked`, `open`, `cleared`, `best`, `armory`, `equipped`, `scrap`, `scrapEarned`, `economyV`) is not touched. Every chapter 1-3 map stays cleared and unlocked; Smugglers' Coves is the next map, and its first campaign play is the rebuilt one. `tests/v3/rollout.test.ts` loads the player's save as it stood on Dec 6 (15 maps cleared, 16 open, 2,035 Scrap, 15 kinds of card, `economyV` 2): every field comes back as it was and the stored record is not rewritten.
+- A best score set on an old map stands until a rebuilt run beats it.
+- A win on a map already cleared pays a repeat clear (805 Scrap and one card find), as now (tested; `r38-replay-pay` waits for the player).
+- **A run in progress on an old map continues on the old waves.** A saved run is its log; its log has no setup, so it replays as it was. `tests/v3/fixtures/old-saves/campaign-{sowers,saltgate}-v94.json` are real saves made by the v94 build (its bot and `makeRunSave`, mid-wave 4, the rebased Armory); the test checks `canContinue`, restores each to its fingerprint, finds no encounters or convoy, carries it on to the next draft as a v94 log that replays to itself, and checks that a new run of the same map today has the rebuilt setup in a v97 log.
+- The Rig Field's v96 tows on the old campaign map (`CAMPAIGN_TOWS`, `!g.enc`) now run only when an old log replays (the rebuilt map has had its own tows since log v49); the code stays for replays, with a comment saying so.
+
+**Recommended loadouts.** `src/v3/data/recommendedLoadout.ts` re-swept for chapters 2-4 on the rebuilt maps (`tools/v3/loadout/sweep.ts`, the "you" bot at BOT_REV 6, the campaign's run of each map). New option `--armory=rebased`: each card is played in the player's rebased Armory (Quick Reload 5, Armor Plating 3, Supply Lines 4: the bot refit's `--armory=rebased`), in place of the one in its bay, at level 3; the baseline is that Armory as it is. From chapter 2 on a player has an Armory, and with none at all the bot won 0-10% of these maps, so the old ranking was mostly by waves reached. Chapter 1's rows are as they were (cards alone, log v91). Seeds from 900: 24 a map for chapters 2-3, 16 for chapter 4 (log v97; 4,063 + 1,360 runs; the Rig Field and the Black Strait again, 816 runs, after v95 and v96 merged). Top two a bay, won with that card:
+
+| Map | Seeds | Baseline won | Gun | Hull | Supply |
+| --- | --- | --- | --- | --- | --- |
+| island | 24 | 58% | Proximity Fuse 75%, Heavy Shells 58% | Armor Plating 58%, Damage Control 54% | Supply Lines 63%, Stockpile 46% |
+| behemoth | 24 | 50% | Heavy Shells 83%, Quick Reload 42% | Lifeboats 54%, Armor Plating 50% | Stockpile 58%, Deep Magazine 50% |
+| needle | 24 | 83% | Heavy Shells 96%, Proximity Fuse 92% | Armor Plating 83%, Deck Guns 71% | Quartermaster 92%, Long Loads 88% |
+| archipelago | 24 | 79% | Heavy Shells 79%, Proximity Fuse 67% | Armor Plating 79%, Boilers 67% | Supply Lines 79%, Long Loads 79% |
+| saltgate | 24 | 83% | Quick Reload 92%, Proximity Fuse 75% | Damage Control 92%, Armor Plating 83% | Supply Lines 92%, Stockpile 83% |
+| battery | 24 | 42% | Heavy Shells 75%, Fast Motors 75% | Damage Control 54%, Armor Plating 42% | Long Loads 54%, Quartermaster 50% |
+| sowers | 24 | 58% | Heavy Shells 67%, Quick Reload 54% | Armor Plating 58%, Deck Guns 46% | Deep Magazine 58%, Quartermaster 50% |
+| rigs | 24 | 54% | Quick Reload 21%, Armor Piercing 21% | Lifeboats 58%, Deck Guns 54% | Long Loads 75%, Stockpile 63% |
+| lantern | 24 | 75% | Heavy Shells 79%, Quick Reload 50% | Armor Plating 75%, Damage Control 71% | Quartermaster 83%, Long Loads 71% |
+| dreadnought | 24 | 67% | Proximity Fuse 67%, Wide Warhead 67% | Armor Plating 67%, Deck Guns 58% | Supply Lines 83%, Stockpile 67% |
+| coves | 16 | 88% | Heavy Shells 88%, Quick Reload 69% | Armor Plating 88%, Damage Control 75% | Supply Lines 88%, Long Loads 75% |
+| delta | 16 | 38% | Heavy Shells 38%, Armor Piercing 31% | Armor Plating 38%, Damage Control 25% | Quartermaster 19%, Stockpile 19% |
+| crossing | 16 | 38% | Heavy Shells 50%, Proximity Fuse 50% | Damage Control 44%, Armor Plating 38% | Deep Magazine 38%, Stockpile 31% |
+| tide | 16 | 63% | Fast Motors 81%, Heavy Shells 63% | Armor Plating 63%, Damage Control 50% | Long Loads 69%, Supply Lines 63% |
+| citadel | 16 | 75% | Heavy Shells 63%, Armor Piercing 63% | Armor Plating 75%, Damage Control 63% | Long Loads 75%, Deep Magazine 75% |
+
+Armor Plating at level 3 is the baseline's own card, so its row is the baseline. The Gun bay's cards are at level 3 against the baseline's Quick Reload 5, so a gun card's gain is measured against a stronger card than the other bays'. With 16-24 seeds a row moves about ±10 points: read the order, not the digits.
+
+**The bands, on the rebuilt maps** (not retuned here). `tools/v3/map-report/quick.ts --campaign --armory=rebased`, the "you" bot (BOT_REV 6), 48 seeds from 900, with `--skip=1-5` (the player's real setup) and without. The band is the bot's 50-70% (rule `m-difficulty`: the "you" bot's win rate in the chapter's band; every rebuild was tuned to it). The rule's tries per chapter (chapter 2 about 2, chapter 3 2-3, chapter 4 3-4) would put a player at roughly 50%, 33-50% and 25-33%.
+
+| Map (chapter) | Skip 1-5: won, lost 1-10 | Every wave: won, lost 1-10 | Against 50-70% |
+| --- | --- | --- | --- |
+| island (2) | 67%, 3.04 | 63%, 3.38 | in / in |
+| behemoth (2) | 35%, 2.06 | 52%, 2.40 | **under** / in |
+| needle (2) | 79%, 1.98 | 83%, 1.73 | **over** / **over** |
+| archipelago (2) | 81%, 2.40 | 69%, 2.75 | **over** / in |
+| saltgate (2) | 88%, 1.58 | 85%, 2.44 | **over** / **over** |
+| battery (3) | 65%, 3.35 | 52%, 3.73 | in / in |
+| sowers (3) | 63%, 3.46 | 63%, 3.56 | in / in |
+| rigs (3) | 38%, 4.60 | 60%, 4.06 | **under** / in |
+| lantern (3) | 77%, 3.06 | 73%, 3.73 | **over** / **over** |
+| dreadnought (3) | 73%, 1.85 | 73%, 2.79 | **over** / **over** |
+| coves (4) | 90%, 2.40 | 81%, 2.77 | **over** / **over** |
+| delta (4) | 40%, 4.54 | 38%, 5.10 | **under** / **under** |
+| crossing (4) | 33%, 2.63 | 29%, 3.10 | **under** / **under** |
+| tide (4) | 38%, 3.58 | 58%, 2.92 | **under** / in |
+| citadel (4) | 73%, 2.52 | 77%, 3.23 | **over** / **over** |
+
+Over the band in both setups: Needle, Saltgate, the Black Strait, Dreadnought Pass, the Coves and the Citadel (the Archipelago with the skip). Under it in both: the Delta and Dunmar Crossing (and with the skip only, the Behemoth, the Rig Field and the Tide). The bot's Armory here is the player's rebased one (Quick Reload 5, Armor Plating 3, Supply Lines 4), not the chapter's Test Lab Armory most rebuilds were tuned with. Nothing is retuned here; the Dreadnought's pace is open (`r38-dreadnought-pace`). The Rig Field and the Black Strait were read again (bands and loadout rows) after log v95 and v96 merged (v96 changed both maps); the other 13 maps were read on v94 plus this build, and v95 (Dual Wield, trucks that steer) moved the bot by less than the dice in its own reads.
+
+**Card and campaign are the same game.** `tools/v3/rollout/compare.ts --check --seeds=8 --armory=rebased` on the 15 maps (seeds 900-907): the card with the chapter's weapons and the campaign are identical run for run on every map (exit 0), and `tests/v3/rollout.test.ts` replays one seed of ten maps the same way.
+
+**Files.** `src/v3/data/rollout.ts`, `src/v3/data/rebuilt.ts` (new), `src/v3/data/mapHistory.ts`, `src/v3/data/recommendedLoadout.ts`, `src/v3/sim/playlog.ts`, `src/v3/ui/app.ts`, `src/v3/ui/style.css`; `tools/v3/loadout/{sweep,play}.ts`, `tools/v3/rollout/compare.ts` (`--armory=rebased`); `tests/v3/rollout.test.ts`, `tests/v3/fixtures/old-saves/campaign-{sowers,saltgate}-v94.json`; `e2e/v3-rollout.mjs` (the caption once, Saltgate's boss name, a v97 log with the setup, the save kept).
+
+## Chapter 1 (log v79, 2026-11-29)
 
 **What the player said.** All 20 maps are rebuilt to the map and wave rules, but only in the Test Lab; the campaign still played the old waves and bosses. The player's call: move the rebuilt maps into the campaign **one chapter at a time, chapter 1 first, and wait for their OK before the next chapter**. And: "Yes, but then also make sure the new tools are in there too for the Tesla [Test Lab] when I'm doing the campaign as well, make that like a setting where I can play the campaign like the production with them with my Tesla lab settings that we have, so one that I want to have too is level skip so it just skips onto the next one and goes directly to the draft screen. Just gotta help speed things up here."
 
@@ -81,6 +151,8 @@ The last two columns are the same game: run for run identical on all 480 seeds (
 `src/v3/data/rollout.ts` (new), `sim/game.ts` (`skipWave`, `canSkipWave`, `finishWave`), `sim/playlog.ts` (the `'w'` command, `tools`, `LOG_REPLAYS`), `sim/mapReportPlay.ts` (`campaign`, `chapterCards`), `ui/app.ts`, `ui/lab.ts`, `ui/style.css`, `data/mapHistory.ts`, `data/lab.ts` (Ready to test); tests `tests/v3/rollout.test.ts`; `e2e/v3-rollout.mjs`; `tools/v3/rollout/compare.ts`.
 
 ## Screenshots (874 x 402 @2x)
+
+- `img/rollout/briefing-rebuilt.png` (log v97): the Island's first briefing after the update, the "Rebuilt" caption over the foot of the map's picture, Sail in view.
 
 - `img/rollout/tools-switch.png`: Test Lab, Tools, the switch (on).
 - `img/rollout/pause-tools.png`: the pause menu of a run with the tools: Skip wave and Skip map (44 px), the line saying what is played and that nothing is banked, LAB TOOLS in the HUD.

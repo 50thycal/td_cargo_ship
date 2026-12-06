@@ -6,18 +6,26 @@
 // bosses; a switch per chapter; old saves still load; the Test Lab's tools
 // are a setting that is off; a skipped wave goes to the next draft and
 // counts as nothing.
+//
+// Chapters 2-4 (log v97, docs/design/v3-rollout.md "Chapters 2-4"): the
+// player's OK, "2, 3 and 4". Every map plays its rebuilt waves; a log before
+// 97 replays (and a run saved then continues) on the old waves; the save is
+// kept whole.
 
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MAP_ORDER, chapterOf, type MapId } from '../../src/v3/data/maps';
 import { ENCOUNTER_REV, VERSION_DEFAULT, hasEncounters } from '../../src/v3/data/encounters';
 import { labCard, mapCardId, mapProduction } from '../../src/v3/data/lab';
-import { ROLLED_OUT_CHAPTERS, campaignSetup, rolledOut } from '../../src/v3/data/rollout';
+import { ROLLED_OUT_CHAPTERS, ROLLOUT_LOG, campaignSetup, rolledOut } from '../../src/v3/data/rollout';
+import { REBUILT_NOTE } from '../../src/v3/data/rebuilt';
+import { MAP_HISTORY } from '../../src/v3/data/mapHistory';
+import { isUnlocked, loadProgress, recordResult, type Progress } from '../../src/v3/platform/save';
+import { kv } from '../../src/v3/platform/store';
 import { applyConvoy } from '../../src/v3/sim/convoy';
 import { applyEncounters, canSkipWave, createGame, skipWave, step, type Game } from '../../src/v3/sim/game';
 import { LOG_REPLAYS, LOG_VERSION, Recorder, logTelemetry, replay, replaysHere } from '../../src/v3/sim/playlog';
 import { playReportRun } from '../../src/v3/sim/mapReportPlay';
-import { BotRun, PERSONAS } from '../../src/v3/sim/mimic';
 import { Restorer, printDiff, runPrint, samePrint } from '../../src/v3/sim/resume';
 import { canContinue, makeRunSave, type RunSave } from '../../src/v3/platform/runSave';
 import { hashText } from '../../src/v3/sim/telemetry';
@@ -97,47 +105,55 @@ function playUntil(g: Game, rec: Recorder, until: (g: Game) => boolean, max = 60
   }
 }
 
-describe('chapter 1 plays the rebuilt maps in the campaign', () => {
-  it('the rollout lists chapter 1 only: the next chapters wait for the player', () => {
-    expect(ROLLED_OUT_CHAPTERS).toEqual([1]);
-    for (const id of MAP_ORDER) expect(rolledOut(id), id).toBe(chapterOf(id) === 1);
-    expect(MAP_ORDER.filter(rolledOut).sort()).toEqual([...CHAPTER_ONE].sort());
+describe('chapters 1-4 play the rebuilt maps in the campaign', () => {
+  it('the rollout lists every chapter: chapter 1 from log v79, chapters 2-4 from v97', () => {
+    expect(ROLLED_OUT_CHAPTERS).toEqual([1, 2, 3, 4]);
+    expect(ROLLOUT_LOG).toEqual({ 1: 79, 2: 97, 3: 97, 4: 97 });
+    expect(LOG_VERSION).toBe(98);
+    for (const id of MAP_ORDER) expect(rolledOut(id), id).toBe(true);
   });
 
-  it('a chapter-1 map is set up as its Test Lab card is: the same encounters and convoy', () => {
-    for (const id of CHAPTER_ONE) {
+  it('gated on the log version: a run of v94 (or 96) had chapter 1 only, as it was played', () => {
+    for (const id of MAP_ORDER) {
+      for (const v of [79, 94, 96]) {
+        expect(rolledOut(id, v), `${id} v${v}`).toBe(chapterOf(id) === 1);
+        if (chapterOf(id) > 1) expect(campaignSetup(id, v), `${id} v${v}`).toEqual({ encounters: null, convoy: null });
+      }
+      expect(rolledOut(id, 78), id).toBe(false);
+      expect(rolledOut(id, 97), id).toBe(true);
+    }
+  });
+
+  it('every map is set up as its Test Lab card is: the same encounters and convoy', () => {
+    for (const id of MAP_ORDER) {
       const card = labCard(mapCardId(id))!;
       const plan = labRunPlan(card, defaultSetup(card, parseLabProgress(null)), null);
       const set = campaignSetup(id);
       expect(set.encounters, id).toEqual({ rev: ENCOUNTER_REV, version: VERSION_DEFAULT });
       expect(set.encounters, id).toEqual(plan.encounters);
       expect(set.convoy, id).toEqual(plan.convoy);
+      expect(set.convoy, id).not.toBeNull();
       expect(hasEncounters(id)).toBe(true);
       expect(mapProduction(id).encounters).toBe(true);
     }
   });
 
-  it('a chapter-2 to 4 map is set up as before: no encounters, no convoy policy', () => {
-    for (const id of MAP_ORDER.filter((m) => chapterOf(m) > 1)) expect(campaignSetup(id), id).toEqual({ encounters: null, convoy: null });
-  });
-
-  it('the switch is one line: listing a chapter turns its maps on', () => {
-    const list = ROLLED_OUT_CHAPTERS as number[];
-    list.push(2);
-    try {
-      for (const id of MAP_ORDER.filter((m) => chapterOf(m) === 2)) {
-        expect(rolledOut(id), id).toBe(true);
-        expect(campaignSetup(id).encounters, id).toEqual({ rev: ENCOUNTER_REV, version: VERSION_DEFAULT });
-      }
-      expect(rolledOut('delta')).toBe(false);
-    } finally {
-      list.pop();
+  it('a chapter 2-4 map: what is new is one line, in its history (log 97, the newest up to 97; a later change sits above it) and its look', () => {
+    for (const id of MAP_ORDER.filter((m) => chapterOf(m) > 1)) {
+      const line = REBUILT_NOTE[id];
+      expect(line, id).toBeTruthy();
+      const top = MAP_HISTORY[id].history.find((h) => h.log <= 97)!;
+      expect(top.log, id).toBe(97);
+      expect(top.date, id).toBe('2026-12-06');
+      expect(top.title, id).toBe('Rolled out to the campaign');
+      expect(top.what, id).toContain(line!);
+      expect(MAP_HISTORY[id].look, id).not.toMatch(/Test Lab:|In the campaign: \w/);
     }
-    expect(rolledOut('island')).toBe(false);
+    for (const id of CHAPTER_ONE) expect(REBUILT_NOTE[id], id).toBeUndefined();
   });
 
-  it('a campaign run of a chapter-1 map plays its authored encounters, and its log carries them and replays', () => {
-    for (const id of ['strait', 'kesh'] as const) {
+  it('a campaign run plays its authored encounters, and its log carries them and replays (chapter 1, and 2-4 from v97)', () => {
+    for (const id of ['strait', 'kesh', 'island', 'saltgate', 'sowers', 'coves'] as const) {
       const { g, rec } = campaignRun(id, 31);
       expect(g.enc, id).not.toBeNull();
       expect(g.convoy?.setup.policy, id).toBe('tactical');
@@ -166,12 +182,12 @@ describe('chapter 1 plays the rebuilt maps in the campaign', () => {
   it('the campaign and the map\'s Test Lab card are the same game (same bot, seed and Armory; the card dealing only its chapter\'s weapons as the campaign does)', () => {
     // The bot plays the card's full run (the lab's `plays: full`) and the
     // campaign's run of the map on the same seed: every number is the same.
-    for (const [map, seed] of [['strait', 900], ['kesh', 901], ['marrow', 902], ['gauntlet', 903], ['harbor', 904]] as const) {
+    for (const [map, seed] of [['strait', 900], ['kesh', 901], ['marrow', 902], ['gauntlet', 903], ['harbor', 904], ['island', 905], ['saltgate', 906], ['rigs', 907], ['dreadnought', 908], ['citadel', 909]] as const) {
       const card = playReportRun(map, seed, { chapterCards: true }).digest;
       const camp = playReportRun(map, seed, { campaign: true }).digest;
       expect(JSON.stringify(camp), map).toBe(JSON.stringify(card));
     }
-  }, 120_000);
+  }, 300_000);
 });
 
 describe('a run saved before the rollout still loads and plays on its own waves', () => {
@@ -183,7 +199,7 @@ describe('a run saved before the rollout still loads and plays on its own waves'
   // but the menu no longer offers to continue a save of a log version this
   // build does not replay.
   it('v78 is no longer a version this build replays (log v81)', () => {
-    expect(LOG_REPLAYS).toEqual([81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 98]);
+    expect(LOG_REPLAYS).toEqual([81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98]);
     expect(replaysHere(78)).toBe(false);
     expect(replaysHere(76)).toBe(false);
     expect(replaysHere(75)).toBe(false);
@@ -215,12 +231,102 @@ describe('a run saved before the rollout still loads and plays on its own waves'
     });
   }
 
-  it('a map of a chapter not rolled out has no setup, so the same run today is the run before', () => {
-    // A campaign run of a later-chapter map is started with nothing added: its
-    // log has no encounters or convoy and is the log v78 made.
-    const run = new BotRun('island', 9, { persona: PERSONAS.you });
-    expect(run.rec.log.encounters).toBeUndefined();
-    expect(campaignSetup('island')).toEqual({ encounters: null, convoy: null });
+});
+
+describe('chapters 2-4: a run in progress on an old map continues on its old waves (log v97)', () => {
+  const load = (name: string): RunSave => JSON.parse(readFileSync(`tests/v3/fixtures/old-saves/${name}.json`, 'utf8'));
+
+  it('every log version a run could have been saved on before 97 is still one this build replays', () => {
+    for (let v = 81; v <= 94; v++) expect(replaysHere(v), `v${v}`).toBe(true);
+    expect(replaysHere(LOG_VERSION)).toBe(true);
+  });
+
+  // Real saves from the v94 build (its BotRun and makeRunSave, the player's
+  // rebased Armory), mid-wave 4 on a chapter 3 and a chapter 2 map.
+  for (const name of ['campaign-sowers-v94', 'campaign-saltgate-v94']) {
+    it(`${name}: continues, replays to the saved game on the old waves, and goes on as the same run`, () => {
+      const save = load(name);
+      expect(save.logVersion).toBe(94);
+      expect(save.log.encounters).toBeUndefined();
+      expect(save.log.convoy).toBeUndefined();
+      expect(canContinue(save)).toBe(true);
+      const r = new Restorer(save.log, save.step, save.commands);
+      while (!r.run(500));
+      expect(samePrint(save.print, runPrint(r.game)), printDiff(save.print, runPrint(r.game)).join('; ')).toBe(true);
+      // The old waves: no authored encounters, no convoy policy.
+      expect(r.game.enc).toBeNull();
+      expect(r.game.convoy).toBeNull();
+      const rec = Recorder.resume(r.game, save.log, save.mark, 'test');
+      expect(rec.log.v).toBe(94);
+      playUntil(r.game, rec, (x) => x.wave >= save.wave + 1 && x.phase === 'draft');
+      expect(r.game.enc).toBeNull();
+      const log = rec.finish('quit');
+      expect(log.v).toBe(94);
+      expect(log.encounters).toBeUndefined();
+      const again = replay(log);
+      again.events = [];
+      r.game.events = [];
+      expect(digest(again)).toBe(digest(r.game));
+      // A new run of the same map today plays the rebuilt one.
+      const fresh = campaignRun(save.log.map, save.log.seed);
+      expect(fresh.g.enc).not.toBeNull();
+      expect(fresh.g.convoy).not.toBeNull();
+      expect(fresh.rec.log.v).toBe(98);
+    }, 60_000);
+  }
+});
+
+describe('chapters 2-4: the save is kept whole (log v97)', () => {
+  // The player's save at the last journal entry (Dec 6, 14:26 UTC): every map
+  // of chapters 1-3 cleared, Smugglers' Coves open, 2,035 Scrap, 15 kinds of
+  // card, the economy already rebased (economyV 2).
+  const MAPS_1_3 = MAP_ORDER.slice(0, 15);
+  const theirs = (): Progress => ({
+    unlocked: 16,
+    best: Object.fromEntries(MAPS_1_3.map((m, i) => [m, { score: 20000 + 100 * i, wave: 13 }])),
+    cards: 49,
+    armory: { reload: 5, plating: 4, drops: 5, magazine: 3, pierce: 2, fuse: 1, warhead: 1, motor: 1, heavy: 1, repair: 1, pointdef: 1, boilers: 1, lifeboats: 1, stockpile: 1, longload: 1 },
+    equipped: { gun: 'reload', hull: 'plating', supply: 'drops' },
+    cleared: [...MAPS_1_3],
+    armoryV: 3,
+    scrap: 2035,
+    scrapEarned: 14210,
+    open: [],
+    mapsV: 2,
+    economyV: 2,
+  });
+
+  it('loads with every cleared map, unlock, best, Scrap, card and level as it was, and no rebase', () => {
+    const raw = JSON.stringify(theirs());
+    kv.setItem('straitwatch.v3.progress', raw);
+    const p = loadProgress();
+    const want = theirs();
+    expect(p.unlocked).toBe(16);
+    expect(p.cleared).toEqual(want.cleared);
+    expect(p.best).toEqual(want.best);
+    expect(p.scrap).toBe(2035);
+    expect(p.scrapEarned).toBe(want.scrapEarned);
+    expect(p.cards).toBe(49);
+    for (const [id, lv] of Object.entries(want.armory)) expect(p.armory[id as keyof typeof p.armory], id).toBe(lv);
+    expect(p.equipped).toEqual(want.equipped);
+    expect(p.economyV).toBe(2);
+    expect(p.economyNotice).toBeUndefined();
+    // Not rewritten: nothing to convert.
+    expect(kv.getItem('straitwatch.v3.progress')).toBe(raw);
+    for (const m of MAPS_1_3) expect(isUnlocked(p, m), m).toBe(true);
+    expect(isUnlocked(p, 'coves')).toBe(true);
+    expect(isUnlocked(p, 'delta')).toBe(false);
+  });
+
+  it('a win on a rebuilt map already cleared pays a repeat clear, as now', () => {
+    kv.setItem('straitwatch.v3.progress', JSON.stringify(theirs()));
+    const p = loadProgress();
+    const res = recordResult(p, 'island', { score: 100, wave: 13, cleared: true, wavesCleared: 10, waves: 10, boss: 3 }, () => 0);
+    expect(res.firstClear).toBe(false);
+    expect(res.best).toBe(false);
+    expect(res.cards).toHaveLength(1);
+    expect(p.best.island).toEqual(theirs().best.island);
+    expect(p.cleared.filter((m) => m === 'island')).toHaveLength(1);
   });
 });
 
