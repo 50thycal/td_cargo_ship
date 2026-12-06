@@ -29,11 +29,47 @@ Test Lab, campaign tools (Skip wave / Skip map). On top of that:
   out of the bundle (`deploy/web-beta/capacitor-core.stub.ts`).
 - **Watch mode** (a bot plays the run) and the bot's code.
 - The page's test hook (`window.__v3`).
-- **No telemetry.** The beta sends nothing anywhere: the play-log module is
-  the store build's no-op (`platform/playlogStore.store.ts`), and the page's
-  Content-Security-Policy only allows its own address (`connect-src 'self'`).
-  It never posts to `/api/playlog` (the playtest log store), and the beta's
-  Vercel project has no API routes at all.
+- **The playtest log store.** The beta never posts to `/api/playlog`; its
+  own Vercel project doesn't even have that route. Its play logs and
+  feedback go to its own endpoint and store (below).
+
+## Play logs and feedback (the owner's choice, 2026-12-06)
+
+Anonymous, kept apart from the playtest data:
+
+- **Client** (`platform/betaShare.ts`, swapped in as the beta's
+  `playlogStore`: `platform/playlogStore.beta.ts`): a random install id (v4
+  UUID made in the browser), the run's play log after each wave and at the
+  end, with notes/dev/Test Lab parts dropped and the user agent replaced by a
+  device class (`ios`, `android`, `mac`, `windows`, `linux`, `other`). Records
+  that don't get through are kept (the last 5) and resent at the next launch.
+- **Consent:** on first launch one line says what is shared, with OK and a
+  Privacy link (`showConsentOnce`). Logs are on by default;
+  **Settings → Share play data** turns them off (and drops anything pending).
+- **Feedback** (`ui/betaFeedback.ts`): "Send feedback" on the pause menu and
+  the result screen opens a plain text box (2,000 characters), sent with the
+  map, wave and run id. No voice, ratings or Test Lab tags. Feedback is sent
+  even with logs off, since the tester pressed Send.
+- **Server** (`deploy/web-beta/api/beta-log.ts`, schema in `_schema.ts`):
+  `POST /api/beta-log` takes JSON only, same origin only, at most 1 MB, and
+  validates strictly (unknown fields, notes, a raw user agent, a malformed id
+  are rejected). Rate limits: 40 records per install per 10 min, 10 feedback
+  per install per hour, 120 per source per 10 min (the source is a hash of
+  the IP, kept in memory only, never stored). Records go to the beta's own
+  private Blob store: `beta/runs/<install>/<run>.json` (overwritten as the run
+  goes) and `beta/feedback/<install>/<time>-<rand>.json`. Nothing about the
+  sender (IP, headers, user agent) is stored.
+- **Reading them** is like the playtest logs, on a protected deployment URL
+  only (`straitwatch-<hash>-50cals-projects.vercel.app`, behind Vercel
+  login): `GET /api/beta-log` (index, `?kind=runs|feedback`),
+  `?path=<path>` (one record), `?all=1&kind=feedback&limit=50`.
+- **Privacy page**: `/privacy.html` (`deploy/web-beta/privacy.html`), linked
+  from the consent line, Settings and the menu's corner.
+
+**The Blob store** has to be created by the owner (the tools can't): Vercel →
+straitwatch → Storage → Create → Blob, name `straitwatch-beta-logs`, access
+**Private**, connect it to the straitwatch project (all environments). Until
+then the endpoint answers 503 and the game keeps the records to resend.
 
 ## How the dev code is cut out
 
@@ -66,11 +102,14 @@ A renamed method or field only warns at build time; then
   and emails; allows only the privacy-policy link; checks the share card,
   manifest and `og.png` (1200x630).
 - `npm run e2e:beta` (`e2e/web-beta.mjs`): serves `dist-beta/` with the
-  Vercel project's real headers and plays it on a phone held sideways
+  Vercel project's real headers and a stand-in `/api/beta-log` that judges
+  each post with the endpoint's own schema and plays it on a phone held sideways
   (874x402), upright (the "turn your phone" screen) and a desktop: menu,
   chapter 3 coming soon, Settings, Armory, wave 1 of The Strait, reload and
-  Continue, storage refused. It fails on any error, CSP violation or request
-  off the site, and reports the cold-cache download.
+  Continue, storage refused, the consent line, a run log sent, feedback
+  from the pause menu, Share play data off (then no log), the privacy page.
+  It fails on any error, CSP violation, request off the site or a post the
+  schema rejects, and reports the cold-cache download.
 
 ## The page and share card
 
@@ -97,8 +136,8 @@ same-origin COOP/CORP. Vercel serves HTTPS only (http redirects).
 
 The project is not linked to Git, so merges don't publish anything: a deploy
 is made on purpose, from a pushed commit (Vercel MCP `create_deployment` with
-`gitSource`, or the dashboard's Redeploy). Previews are behind Vercel login;
-production is public.
+`gitSource`, or the dashboard's Redeploy). Deployment URLs and previews are behind Vercel login;
+the production domain is public once live.
 
 ### The project today
 
@@ -113,9 +152,12 @@ production is public.
 ### Go live
 
 1. Vercel → straitwatch → Settings → Deployment Protection → Vercel
-   Authentication: change **All Deployments** to **Only Preview
-   Deployments** → Save. (Or ask a session: Vercel MCP `update_project`
-   with `ssoProtection: { deploymentType: "preview" }`.)
+   Authentication: change **All Deployments** to **Standard Protection**
+   (all deployments except production domains) → Save. Not "Only Preview
+   Deployments": that would leave the per-deployment URLs public, and the
+   log endpoint's reads rely on those being behind login. (Or ask a
+   session: Vercel MCP `update_project` with `ssoProtection:
+   { deploymentType: "all_except_custom_domains" }`.)
 2. Open https://straitwatch-lake.vercel.app in a private window: the game
    loads without a login.
 3. Optional: check the card in a link-preview tool, then post.

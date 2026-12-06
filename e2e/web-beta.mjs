@@ -20,6 +20,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node
 import { extname, join, normalize } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { chromium, devices } from 'playwright-core';
+// The endpoint's own schema (run with --experimental-strip-types).
+import { parseRecord } from '../deploy/web-beta/api/_schema.ts';
 
 const ROOT = 'dist-beta';
 const SHOTS = 'e2e/shots/web-beta';
@@ -38,8 +40,21 @@ const headersFor = (path) => {
   return out;
 };
 let served = 0;
+/** What the game posted to /api/beta-log, as the endpoint would judge it. */
+const posted = [];
 const server = createServer((req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (path === '/api/beta-log' && req.method === 'POST') {
+    let body = '';
+    req.on('data', (c) => (body += c));
+    req.on('end', () => {
+      const r = parseRecord(body);
+      posted.push({ ok: r.ok, error: r.ok ? null : r.error, record: r.ok ? r.record : null, ct: req.headers['content-type'] });
+      res.writeHead(r.ok ? 200 : r.status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(r.ok ? { ok: true } : { error: r.error }));
+    });
+    return;
+  }
   let file = normalize(join(ROOT, path === '/' ? 'index.html' : path));
   if (!file.startsWith(ROOT) || !existsSync(file) || statSync(file).isDirectory()) {
     res.writeHead(404, headersFor(path));
@@ -165,6 +180,12 @@ const browser = await chromium.launch({ executablePath: findChromium(), args: ['
   const done = watch(page, 'desktop');
   await menu(page);
   check((await page.getAttribute('meta[name="app-flavor"]', 'content')) === 'beta', 'desktop: the page is the beta flavour');
+  // First launch: the consent line, once.
+  check(!!(await page.$('[data-beta-consent]')), 'desktop: first launch shows the play-data line');
+  check(await page.isVisible('#beta-privacy'), 'desktop: the menu shows the Privacy link');
+  await page.screenshot({ path: `${SHOTS}/desktop-consent.png` });
+  await page.click('[data-beta-consent] button');
+  check(!(await page.$('[data-beta-consent]')), 'desktop: OK dismisses it');
   check((await page.$('[data-free-play]')) === null, 'desktop: no Free Play button');
   check((await page.$('[data-lab]')) === null, 'desktop: no Test Lab button');
   check((await page.$('.v3-menu-note')) === null, 'desktop: no Note button');
@@ -207,6 +228,12 @@ const browser = await chromium.launch({ executablePath: findChromium(), args: ['
   await page.waitForSelector('[data-map]');
   // A wave of The Strait.
   const end = await playWave(page, 'desktop', 1366, 768);
+  const runs = posted.filter((p) => p.record?.kind === 'run');
+  check(runs.length > 0, `desktop: the run's log was sent to /api/beta-log (${runs.length})`);
+  check(posted.every((p) => p.ok && p.ct?.startsWith('application/json')), `desktop: every post passes the endpoint's schema${posted.find((p) => !p.ok) ? ` (${posted.find((p) => !p.ok).error})` : ''}`);
+  check(runs.every((p) => ['ios', 'android', 'mac', 'windows', 'linux', 'other'].includes(p.record.log.device.ua) && !('notes' in p.record.log)), 'desktop: logs carry a device class, no user agent or notes');
+  // Feedback from the result/draft screen's pause: open pause, send a note.
+  await page.keyboard.press('Escape').catch(() => undefined);
   console.log('      stored:', await page.evaluate(() => Object.keys(localStorage).map((k) => `${k} (${localStorage.getItem(k).length})`).join(', ')));
   // Mid-run, the save is the run itself (progress is written when a run ends).
   const before = await page.evaluate(() => ({ run: localStorage.getItem('straitwatch.v3.run'), seen: localStorage.getItem('straitwatch.v3.seen') }));
@@ -214,6 +241,7 @@ const browser = await chromium.launch({ executablePath: findChromium(), args: ['
   // Reload: the save is still there.
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('[data-map]');
+  check(!(await page.$('[data-beta-consent]')), 'desktop: the play-data line is not shown again');
   const after = await page.evaluate(() => ({ run: localStorage.getItem('straitwatch.v3.run'), seen: localStorage.getItem('straitwatch.v3.seen'), cont: !!document.querySelector('[class*="v3-continue"]') }));
   check(!!after.run && after.seen === before.seen, 'desktop: the save is still there after a reload (the page re-saves the run as it closes)');
   if (end === 'draft') {
@@ -224,7 +252,27 @@ const browser = await chromium.launch({ executablePath: findChromium(), args: ['
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${SHOTS}/desktop-continued.png` });
     check(true, 'desktop: the saved run continues');
+    // Feedback from the pause menu.
+    // Pick a weapon (wave 2 starts), then pause.
+    await page.click('.v2-draft .v2-card:not(.locked)');
+    await page.waitForFunction(() => !document.querySelector('[data-screen].open'), null, { timeout: 15000 });
+    await page.click('.v2-pause');
+    await page.waitForSelector('.v3-beta-feedback', { timeout: 15000 });
+    await page.click('.v3-beta-feedback');
+    await page.fill('.beta-fb textarea', 'Smoke test: wave 1 felt fine.');
+    await page.screenshot({ path: `${SHOTS}/desktop-feedback.png` });
+    await page.click('[data-beta-feedback-send]');
+    await page.waitForSelector('.beta-fb', { state: 'detached', timeout: 5000 });
+    const fbs = posted.filter((p) => p.record?.kind === 'feedback');
+    check(fbs.length === 1 && fbs[0].record.where === 'pause' && fbs[0].record.map === 'strait', 'desktop: feedback from the pause menu was sent, with its map');
   }
+  // The privacy page loads under the same CSP.
+  const priv = await ctx.newPage();
+  const privDone = watch(priv, 'privacy page');
+  await priv.goto(`${ORIGIN}/privacy.html`);
+  check(/How to opt out/.test((await priv.textContent('body')) ?? ''), 'privacy page: says how to opt out');
+  privDone();
+  await priv.close();
   await page.screenshot({ path: `${SHOTS}/desktop-after-reload.png` });
   check(!(await page.evaluate(() => Object.keys(localStorage).some((k) => /playlogs|\.dev|\.lab|notes/.test(k) && localStorage.getItem(k)?.length > 2))), 'desktop: no play logs, dev, notes or Test Lab data kept');
   done();
@@ -251,7 +299,19 @@ const browser = await chromium.launch({ executablePath: findChromium(), args: ['
   check((await page.textContent('.v3-full-flag').catch(() => null)) === 'COMING SOON', 'phone landscape: chapter 3 is flagged COMING SOON');
   await page.tap('[data-chapter="1"]');
   await page.waitForTimeout(300);
+  // Opt out in Settings, then play: no play log is sent.
+  await page.tap('[data-beta-consent] button').catch(() => undefined);
+  await page.tap('.v2-settings-btn');
+  await page.waitForSelector('[data-setting="beta-share"]');
+  await page.tap('[data-setting="beta-share"]');
+  await page.waitForTimeout(200);
+  check((await page.getAttribute('[data-setting="beta-share"]', 'aria-checked')) === 'false', 'phone landscape: Share play data turns off');
+  await page.screenshot({ path: `${SHOTS}/phone-settings.png` });
+  await page.tap('.v3-back');
+  await page.waitForSelector('[data-map]');
+  const phoneInstall = await page.evaluate(() => localStorage.getItem('straitwatch.v3.beta.install'));
   await playWave(page, 'phone', 874, 402);
+  check(!posted.some((p) => p.record?.kind === 'run' && p.record.install === phoneInstall), 'phone landscape: with sharing off, no play log is sent');
   await page.reload({ waitUntil: 'load' });
   await page.waitForSelector('[data-map]');
   check(!!(await page.evaluate(() => localStorage.getItem('straitwatch.v3.run'))) && !!(await page.$('[class*="v3-continue"]')), 'phone landscape: the run is kept after a reload (Continue)');

@@ -1,0 +1,173 @@
+// The public web beta's sharing (docs/WEB_BETA.md): anonymous play logs and
+// feedback, sent to the beta's own endpoint (deploy/web-beta/api/beta-log.ts,
+// its own Blob store; never the playtest log store). Only the beta build uses
+// this (playlogStore.beta.ts, ui/betaFeedback.ts, main.ts).
+//
+// Anonymous: a random install id made on this device, a coarse device class
+// instead of the browser's user agent, and nothing typed but the feedback a
+// tester chooses to send. Play logs are on by default, said once on first
+// launch (showConsentOnce), and turned off in Settings.
+
+import type { PlayLog } from '../sim/playlog';
+import { kv } from './store';
+
+export const ENDPOINT = '/api/beta-log';
+const INSTALL_KEY = 'straitwatch.v3.beta.install';
+const SHARE_KEY = 'straitwatch.v3.beta.share';
+const SEEN_KEY = 'straitwatch.v3.beta.consent';
+const PENDING_KEY = 'straitwatch.v3.beta.pending';
+/** Play-log parts the beta never sends: playtest notes and ratings, dev,
+ *  Test Lab and tools records (the beta has none; dropped to be sure). */
+const DROP = ['notes', 'rating', 'notesOnly', 'dev', 'lab', 'tools', 'skips', 'control', 'campaign'] as const;
+/** Under the endpoint's 1 MB cap, with room. */
+const MAX_BODY = 900 * 1024;
+
+function read(key: string): string | null {
+  try {
+    return kv.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function write(key: string, value: string): void {
+  try {
+    kv.setItem(key, value);
+  } catch {
+    // storage refused (private mode): this session only
+  }
+}
+
+let sessionInstall: string | null = null;
+
+/** This device's random id (a v4 UUID), made on first use. */
+export function installId(): string {
+  const kept = read(INSTALL_KEY);
+  if (kept && /^[0-9a-f-]{36}$/.test(kept)) return kept;
+  sessionInstall ??= crypto.randomUUID();
+  write(INSTALL_KEY, sessionInstall);
+  return sessionInstall;
+}
+
+/** Are play logs shared? On unless turned off in Settings. */
+export function shareOn(): boolean {
+  return read(SHARE_KEY) !== 'off';
+}
+
+export function setShare(on: boolean): void {
+  write(SHARE_KEY, on ? 'on' : 'off');
+  if (!on) write(PENDING_KEY, '[]');
+}
+
+/** The browser's family, in place of its user agent. */
+export function uaClass(ua = navigator.userAgent): 'ios' | 'android' | 'mac' | 'windows' | 'linux' | 'other' {
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+  if (/Android/.test(ua)) return 'android';
+  if (/Macintosh|Mac OS X/.test(ua)) return 'mac';
+  if (/Windows/.test(ua)) return 'windows';
+  if (/Linux|CrOS/.test(ua)) return 'linux';
+  return 'other';
+}
+
+/** The log as the beta sends it: no notes or dev parts, a device class for a
+ *  user agent, and the inputs dropped if it would not fit. */
+export function anonymize(log: PlayLog): PlayLog {
+  const out = { ...log } as Record<string, unknown>;
+  for (const k of DROP) delete out[k];
+  const d = log.device;
+  out.device = { w: Math.round(d?.w ?? 0) || 1, h: Math.round(d?.h ?? 0) || 1, dpr: d?.dpr || 1, touch: !!d?.touch, ua: uaClass() };
+  const fits = JSON.stringify(out).length < MAX_BODY;
+  return (fits ? out : { ...out, commands: [], truncated: true }) as unknown as PlayLog;
+}
+
+async function post(body: unknown): Promise<boolean> {
+  const text = JSON.stringify(body);
+  try {
+    const res = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: text, keepalive: text.length < 60_000, credentials: 'omit' });
+    // 4xx (bad record, too many) won't get better by resending.
+    return res.ok || (res.status >= 400 && res.status < 500);
+  } catch {
+    return false;
+  }
+}
+
+interface Pending {
+  id: string;
+  body: unknown;
+}
+
+function pending(): Pending[] {
+  try {
+    const list = JSON.parse(read(PENDING_KEY) ?? '[]') as Pending[];
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Keep a record to send again (the newest few; a run keeps only its last). */
+function keep(p: Pending): void {
+  write(PENDING_KEY, JSON.stringify([...pending().filter((x) => x.id !== p.id), p].slice(-5)));
+}
+
+function drop(id: string): void {
+  write(PENDING_KEY, JSON.stringify(pending().filter((x) => x.id !== id)));
+}
+
+/** Send a run's log (each wave, and at the end; one record per run). */
+export async function shareRun(log: PlayLog): Promise<boolean> {
+  if (!shareOn()) return false;
+  const body = { kind: 'run', install: installId(), log: anonymize(log) };
+  const ok = await post(body);
+  if (ok) drop(`run:${log.id}`);
+  else keep({ id: `run:${log.id}`, body });
+  return ok;
+}
+
+/** Send a tester's feedback. Sent even with play logs off: they typed it to
+ *  send it. */
+export async function shareFeedback(f: { where: 'pause' | 'result' | 'menu'; text: string; build: string; map?: string; wave?: number; runId?: string }): Promise<boolean> {
+  const body = { kind: 'feedback', install: installId(), at: new Date().toISOString(), ...f, text: f.text.trim().slice(0, 2000) };
+  const ok = await post(body);
+  if (!ok) keep({ id: `fb:${body.at}`, body });
+  return ok;
+}
+
+/** Launch: send what didn't get through last time. */
+export async function flushPending(): Promise<number> {
+  let n = 0;
+  for (const p of pending()) {
+    if ((p.body as { kind?: string }).kind === 'run' && !shareOn()) continue;
+    if (await post(p.body)) {
+      drop(p.id);
+      n++;
+    }
+  }
+  return n;
+}
+
+/** First launch: one line on what is shared, with Settings and the privacy
+ *  page named. Shown once; dismissed with OK. */
+export function showConsentOnce(root: HTMLElement): void {
+  if (read(SEEN_KEY)) return;
+  const bar = document.createElement('div');
+  bar.className = 'beta-consent';
+  bar.setAttribute('role', 'status');
+  bar.dataset.betaConsent = '1';
+  const text = document.createElement('span');
+  text.append('Beta: Straitwatch sends anonymous play logs (no names or emails) to help tune the game. Turn it off in Settings. ');
+  const link = document.createElement('a');
+  link.href = './privacy.html';
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = 'Privacy';
+  text.append(link);
+  const ok = document.createElement('button');
+  ok.type = 'button';
+  ok.textContent = 'OK';
+  ok.addEventListener('click', () => {
+    write(SEEN_KEY, '1');
+    bar.remove();
+  });
+  bar.append(text, ok);
+  root.append(bar);
+}
