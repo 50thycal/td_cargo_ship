@@ -358,9 +358,12 @@ export const SOW = { near: 60, far: 130, across: 190, every: 0.25, line: 0.6, ra
  *  ships' course as they reach it, unseen until it is inside the ring
  *  (within `across` of its line: SOW's, plus the way out). Seen 150 px
  *  out, a mine gives a ship more warning than one that surfaced as it
- *  landed, so each sowing bomber (a wave's and the Carpet Run's) carries
- *  `more` mines, keeping the map as hard. */
-export const SOW_FAR = { near: 200, far: 300, out: 120, across: 310, more: 1 } as const;
+ *  landed (and the ship holds for it), so to keep the waves as hard a
+ *  wave's sowing bomber carries `rack` more guided missiles for the ships
+ *  its mines have halted (SOW.rack + rack), and the lead bomber of each
+ *  of the Carpet Run's vees `vee` (none before, no added armor; all three
+ *  carrying one made the rounds about 0.35 ships harder than before). */
+export const SOW_FAR = { near: 200, far: 300, out: 120, across: 310, rack: 1, vee: 1 } as const;
 
 /** Log v49 (The Rig Field, MAP_SIGNATURE `kind: 'rig'`, lab only): a
  *  relief rig towed in along the rig line from the edge nearer its station,

@@ -461,6 +461,10 @@ describe('every beat is legal on its map at its wave', () => {
           );
           const games = seeds.map((seed) => {
             const g = createGame(map, seed, w);
+            // (Dreadnought Pass from log v99: a wave without its patrolling
+            // battleship sends DREAD_PATROL.idle more of its own fire, as
+            // MAP_FIRE does, on purpose; the budget is read as before.)
+            if (map === 'dreadnought') g.logV = 98;
             applyEncounters(g, VER(version));
             return g;
           });
@@ -1556,9 +1560,10 @@ describe('Sowers\' Reach\'s boss rounds (log v48, MAP_BOSS): the Carpet Run sows
   const fired = (r: { fire?: { kind: string; count?: number }[] }, kind: string) => (r.fire ?? []).filter((f) => f.kind === kind).reduce((a, f) => a + (f.count ?? 1), 0);
   it('more vees of stealth bombers each round, closer together, each sowing mines ahead of the convoy, with mines off the chutes and fire at the lead ship', () => {
     // (Seed 226: the tryhard bot plays all three rounds there; tools/v3/sowers/probe-boss.ts.
-    // Log v93's harder rounds moved it from 220, which now ends in round 2.)
-    const off = playMimic('sowers', 226, opts);
-    const old = playMimic('sowers', 226, { ...opts, encounters: { rev: 3, version: 'v1' } });
+    // Log v93's harder rounds moved it from 220, which now ends in round 2;
+    // log v99's bombers sowing further out from 226 to 228.)
+    const off = playMimic('sowers', 228, opts);
+    const old = playMimic('sowers', 228, { ...opts, encounters: { rev: 3, version: 'v1' } });
     // Before the layer: the event's own two vees of three, and nothing else.
     expect(old.game.eventLog).toEqual(off.game.eventLog);
     expect(old.log.commands).toEqual(off.log.commands);
@@ -1567,7 +1572,7 @@ describe('Sowers\' Reach\'s boss rounds (log v48, MAP_BOSS): the Carpet Run sows
       expect(e.sent.stealthBomber).toBe(6);
       expect((e.sent.mine ?? 0) + (e.sent.ballistic ?? 0) + (e.sent.guided ?? 0)).toBe(0);
     }
-    const on = playMimic('sowers', 226, { ...opts, encounters: VER('v1') });
+    const on = playMimic('sowers', 228, { ...opts, encounters: VER('v1') });
     const rounds = MAP_BOSS.sowers!.rounds!;
     expect(on.game.eventLog.map((e) => [e.id, e.run])).toEqual([['carpet-run', 1], ['carpet-run', 2], ['carpet-run', 3]]);
     const done = on.game.eventLog.filter((e) => e.outcome !== 'broken' || e.run! < 3);
@@ -2338,6 +2343,8 @@ describe('a chapter 2 map\'s signature threat (log v33, round 9: MAP_SIGNATURE)'
 
   it('a sowing bomber lays its mines in the water just ahead of a ship, and fires no missile', () => {
     const g = createGame('sowers', 5, 4);
+    // (As before log v99: from 99 it sows further out, tests/v3/dreadSowers99.test.ts.)
+    g.logV = 98;
     applyEncounters(g, VER('v1'));
     g.tempo = { ...g.tempo, lossLimit: 999 };
     g.carrierHp = 999;
@@ -2431,6 +2438,8 @@ describe('a chapter 2 map\'s signature threat (log v33, round 9: MAP_SIGNATURE)'
   it('Dreadnought Pass (log v51): each pass under the layer has its own numbers and moment, a glimpse on wave 1 turns back; the campaign and the shared wave pass as before', () => {
     const passOf = (w: number, layer: boolean | 'shared', seed = 2) => {
       const g = createGame('dreadnought', seed, w);
+      // (The passes as before log v99; from 99 it patrols: tests/v3/dreadSowers99.test.ts.)
+      g.logV = 98;
       if (layer) applyEncounters(g, layer === 'shared' ? { ...VER('v1'), only: [] } : VER('v1'));
       g.tempo = { ...g.tempo, lossLimit: 999 };
       g.carrierHp = 999;

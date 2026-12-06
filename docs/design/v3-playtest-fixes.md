@@ -1060,3 +1060,44 @@ So the Rig Field campaign is harder (the player found it "way too easy"; the bot
 **No rule changed.** A log is its own setup: a log before 97 has none on a chapter 2-4 map and replays (or continues, as a saved run) on the old waves. So every version before 97 stays in `LOG_REPLAYS` (`[81 … 97]`: 95 and 96 were built beside this and merged first). Tests: `tests/v3/rollout.test.ts` (two real v94 saves, Sowers' Reach and Saltgate Canal, mid-wave 4, continue on the old waves; the player's Dec 6 save loads whole with no rebase; a win on a cleared rebuilt map pays a repeat clear; every map's campaign setup is its card's; the card with the chapter's weapons and the campaign are the same game run for run on ten maps).
 
 **Replays.** `LOG_VERSION` 97. Pins moved with `pins.py 94 97` (then 95 97 and 96 97 as those merged) and the `LOG_VERSION` / `LOG_REPLAYS` checks; the map-lab baseline was rewritten (`npm run v3:map-lab -- baseline --write`): the stored runs play the same game, only the version and hash differ.
+
+## Log v99: the Dreadnought patrols every wave; Sowers' bombers sow further out (2026-12-06; built on 97 and 98)
+
+**What the player approved** (hub, option 0 each). `r38-dreadnought-pace`: "Every wave from 3, damage carries over, a new one two waves after a sinking", from the notes on the old map: "very boring … the Dreadnought should show a lot more often … the round can end before the Dreadnought is destroyed, like the Behemoth's tanker … as soon as there's no Dreadnought it's extremely boring … the 15th map shouldn't be this easy", and "increase the pace if the ship is not there on some of the early rounds". `r36-bomber-mines`: "Sow further out" (v93 left stealth bombers sowing 60-130 px ahead of a ship, inside the 150 px ring, so most of their mines popped up as they landed). Both in the rebuilt map data (the layer), which the campaign plays since v97.
+
+**(1) The Dreadnought's patrol** (`encounters.ts DREAD_PATROL`, `game.ts patrolLaunch / patrolStep / stowPatrol`, behind `rulesFrom(g, 99)` and the layer):
+- From wave 3 the battleship is on the board every wave. A new one steams in from the east edge; then it patrols the deep channel at 20 px/s (28 on wave 10), west along a leg 30 px north of its old course and back east along one 30 px south, turning round a 30 px radius 260 px in from each edge (`patrolCourse`). It never leaves.
+- A wave can end with it afloat: once the wave's own fire is out (its queue, trucks and encounter sets) it and its turrets hold fire (`waveFireOut`), and the patrolling ship and its turrets count as standing for the wave's end (`standing`). As the wave ends they leave the board (`stowPatrol`, `Game.dreadCarry`) and come back as the next wave starts, the same threats: the hull's shots counted, a turret shot out stays out, on the new wave's broadside and cadence. Not in a bonus wave or the boss rounds (the boss's own Dreadnought, `MAP_BOSS`, is unchanged).
+- Sunk, the next one steams in two waves later (`Game.dreadSunk`, `DREAD_PATROL.again`). A wave without it (wave 2, and the wave after a sinking) sends half as much fire again of its own (`DREAD_PATROL.idle` 0.5, `addFire` as `MAP_FIRE` does).
+- Per wave (a new ship's hull and turrets; the broadside and cadence for whichever is out): hull 80 / 80 / 80 / 90 / 90 / 90 / 100 / 100 shots on waves 3-10 (the passes were 40 / 45 / 50 / 50), 8 a turret (was 5), a broadside every 9 / 8 / 8 / 8 / 9 / 9 / 6 / 5 s. Wave 1 keeps its glimpse (`DREAD_PASSES[1]`).
+
+Tried on the way (96 seeds, campaign, rebased Armory): the old pass numbers on patrol (40-50 hull, 5 a turret): won 81% (48 seeds), the bot sinking it nearly every wave it showed; hull 60-75, turret 6, cadence 8: 54-61%, but waves 9-10 easier than before (0.53 / 0.51) since it was often sunk or absent; hull 80-100 and turret 8: 63%; plus idle 0.5 and the faster cadence on 9-10: 56% (kept).
+
+**(2) Sowers' bombers sow further out** (`config.ts SOW_FAR`, `game.ts sowAhead / sowRoute / sowOut`, `events.ts` Carpet Run vee, behind `rulesFrom(g, 99)` on a map with hidden mines and the ring, `mineSight`): a sowing bomber flies 120 px further up-current (its signature line and every vee row) and lays a mine 200-300 px ahead of a ship (within 310 px of its line), so the mine drifts onto the ships' course unseen and surfaces at the ring like a chute's. Laid that far out a mine gives a ship ~3.6 s of warning and the automatic hold, where one popping up beside it gave almost none, so the waves read about 0.5 ships a run easier and the Carpet Run about 0.2-0.3 a round. To keep the map as hard: a wave's sowing bomber carries one guided missile more for the ships its mines halt (4, `SOW_FAR.rack`), and the lead bomber of each Carpet Run vee one (none before, `SOW_FAR.vee`, no added armor). Tried: one mine more a bomber (no change, 72% won); a guided missile on all three vee bombers (boss +0.35 a round, won 45%).
+
+`tools/v3/sowers/sow-far.ts` (rebased Armory, campaign, `--tough`, 24 seeds), the bombers' mines:
+
+| | v97 rules (`--log=96`) | v99 |
+|---|---|---|
+| waves 4-7: a run, in sight as laid, hit a hull a run | 8.5, 196 of 205, 0.38 | 8.3, 0 of 199, 0.08 |
+| waves 8-10 | 6.3, 141 of 150, 0.33 | 7.3, 0 of 174, 0.17 |
+| Carpet Run | 34.3, 747 of 822, 1.96 | 40.3, 128 of 966 (the vee's south row, over the lane), 1.17 |
+| guided missiles off sowing bombers, waves 4-7 / 8-10 / boss | 2.5 / 2.4 / 0 | 2.8 / 2.6 / 2.0 |
+
+**Numbers** (`map-report/quick.ts --armory=rebased --campaign`, the "you" bot, 96 seeds from 900; "before" is this build with `--log=96`, the v97 rules):
+
+| | Before | After |
+|---|---|---|
+| Dreadnought Pass | won 76%, waves 1-10 2.51, boss 0.49 / 0.87 / 1.99 | won 56%, 3.81, boss 0.76 / 0.94 / 1.78 |
+| Dreadnought, per wave 1-10 | 0.00 0.03 0.05 0.03 0.20 0.10 0.22 0.26 0.90 0.73 | 0.00 0.06 0.20 0.11 0.30 0.09 0.55 1.19 0.88 0.64 |
+| Sowers' Reach | won 61%, 3.60, boss 0.90 / 1.46 / 1.66 | won 63%, 3.59, boss 0.96 / 1.46 / 1.58 |
+| Sowers, waves 4 / 8 / 10 | 0.10 / 0.98 / 0.73 | 0.11 / 0.82 / 0.87 |
+| Sowers `--tough` | 4.39, boss 0.85 / 1.52 / 1.89 | 4.42, boss 0.93 / 1.54 / 1.68 |
+
+Chapter 3's band on the same read (48 seeds, v97 rules): the Battery won 52% (3.71), the Rig Field 60% (4.06), the Black Strait 73% (3.73). The Dreadnought (the chapter's finale) moves from the easiest of the five to the second hardest.
+
+`tools/v3/dreadnought/patrol.ts` (48 seeds, campaign): with v99 the battleship is on the board on 100 / 100 / 79 / 79 / 48 / 77 / 86 / 68% of waves 3-10 (v97: waves 3, 6, 9, 10 only), sunk 0.0-0.5 a wave, carried into about half the waves from 4 with 20-60 hull shots left; the bot shoots its turrets out in the wave it comes in, so a carried ship comes back without them.
+
+**Tests.** `tests/v3/dreadSowers99.test.ts` (a new ship on waves 3-10 with its wave's numbers, none on wave 2 and more fire; the course up and down, turning inside the edges; carried over between waves with its shots and its lost turret; holding fire once the wave's fire is out; a new one two waves after a sinking; the bombers' mines 200-300 px ahead, hidden and outside the ring, a v98 log's inside it). Moved: `darkDread.test.ts` and the pass and sowing tests in `encounters.test.ts` play as a v98 log; the encounter budget check reads Dreadnought Pass as a v98 log (the idle fire is on purpose, as `MAP_FIRE`); the Carpet Run test to seed 228 (`tools/v3/sowers/probe-boss.ts`: 226 now ends in round 2); `rollout.test.ts` finds the rollout entry by its log (v99 entries sit above it on two maps); the version pins (`pins.py 97 99`, the `LOG_VERSION` / `LOG_REPLAYS` checks).
+
+**Replays.** `LOG_VERSION` 99 on top of 97 (and 98, built beside it), `LOG_REPLAYS` `[81 ... 97, 99]`: only a Dreadnought Pass or Sowers' Reach log under the layer differs, and it replays by its own rules. The map-lab baseline was rewritten (`npm run v3:map-lab -- baseline --write`): the stored runs play the same game, only the version and hash differ.

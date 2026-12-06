@@ -6476,7 +6476,7 @@ export function launchPlane(g: Game, l: Launch): void {
   th.hits = [];
   th.bombs = l.kind === 'bomber' ? PLANE.bombs : l.kind === 'stealthBomber' ? FOE.stealthBomber.bombs : 0;
   th.dropT = 99;
-  if (l.sow) sowMines(th, sowCount(g, l.sow), SOW.rack);
+  if (l.sow) sowMines(th, l.sow, sowRack(g, SOW.rack));
 }
 
 /** Log v94: a Blackout jet on the pass its warning showed (Launch `pass`). */
@@ -6634,11 +6634,12 @@ function dockRig(g: Game, th: Threat): void {
 
 /** Log v48 (Sowers' Reach): a bomber that sows `n` mines in place of its
  *  missiles. */
-export function sowMines(th: Threat, n: number, rack = 0): void {
+export function sowMines(th: Threat, n: number, rack = 0, armor = true): void {
   th.sow = true;
   th.bombs = n;
   if (rack > 0) {
     th.sowRack = rack;
+    if (!armor) return;
     th.hp += SOW.armor;
     th.maxHp = th.hp;
   }
@@ -6661,10 +6662,16 @@ function sowFar(g: Game): boolean {
   return mineSight(g) && rulesFrom(g, 99);
 }
 
-/** Log v99: the mines a sowing bomber carries (SOW_FAR.more more, sown far
- *  out). */
-export function sowCount(g: Game, n: number): number {
-  return n + (sowFar(g) ? SOW_FAR.more : 0);
+/** Log v99: the guided missiles a sowing bomber carries for the ships its
+ *  mines have halted (SOW_FAR.rack more, sown far out). */
+export function sowRack(g: Game, n: number): number {
+  return n + (sowFar(g) ? SOW_FAR.rack : 0);
+}
+
+/** Log v99: the guided missiles each bomber of the Carpet Run's vee
+ *  carries for the ships its mines have halted (SOW_FAR.vee; none before). */
+export function sowVee(g: Game): number {
+  return sowFar(g) ? SOW_FAR.vee : 0;
 }
 
 /** Log v99: how far (signed px on y) a sowing bomber's line moves

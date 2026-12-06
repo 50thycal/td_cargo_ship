@@ -37,7 +37,7 @@ import type { AbilityId } from '../data/abilities';
 import type { Point } from '../data/maps';
 import { laneAt, laneLength } from './lanes';
 import { crossingSpot, foeData, launchFoe, spotterLife, offMapGun, onLand, seesLane, siegeSpotAt, subRooms, subSite, subSpot, wetRun } from './foes';
-import { CARRIER_TARGET, launchBoss, addFx, branchMouth, raiseShield, callCargoPlane, clamp, cue, dist, launchPlane, pathLength, pickBase, raiseRig, rigAt, rigStations, rulesFrom, shipAhead, sowCount, sowMines, sowOut, spawnThreat, targetable, type Game, type Ship, type Threat } from './game';
+import { CARRIER_TARGET, launchBoss, addFx, branchMouth, raiseShield, callCargoPlane, clamp, cue, dist, launchPlane, pathLength, pickBase, raiseRig, rigAt, rigStations, rulesFrom, shipAhead, sowMines, sowOut, sowVee, spawnThreat, targetable, type Game, type Ship, type Threat } from './game';
 
 /** One step of an event's script: at `at` s into the event, do `op`
  *  (the event's own), the `k`th of them. */
@@ -1309,7 +1309,9 @@ function run(g: Game, ev: EventRun, s: EventStep): void {
           if (lat !== 0) t.x -= side * E.behind;
           // Log v48 (Sowers' Reach, lab only): the vee sows a carpet of
           // mines ahead of the convoy in place of its missiles.
-          if (R?.sow) sowMines(t, sowCount(g, R.sow));
+          // (Log v99: the lead bomber also SOW_FAR.vee guided missiles for
+          // the ships its mines halt, sown far out; no more armor.)
+          if (R?.sow) sowMines(t, R.sow, lat === 0 ? sowVee(g) : 0, false);
         }
         sent(ev, 'stealthBomber');
       }
