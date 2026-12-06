@@ -97,7 +97,7 @@ const ENEMIES: LabCard[] = [
   enemy('siege', 'It rises out of a hatch and hides between salvos: can you catch it while it is up?', ['railgun', 'lance', 'fullSteam']),
   enemy('rocketTruck', 'Salvos of five red rockets: does red read as "can\'t stop it, hit the truck"?', ['railgun', 'lance', 'bomberWing']),
   enemy('cloud', 'New fire on the water, and only the fire hurts: does it read, and do you kill the missile far out?', ['flak', 'railgun', 'lance']),
-  enemy('lure', 'It rises out of the water: do your helpers all turn on it inside its yellow ring?', ['droneScreen', 'gunships', 'cutter']),
+  enemy('lure', 'It rises out of the water: do your Auto weapons all lock on to it inside its yellow ring?', ['droneScreen', 'gunships', 'cutter']),
   enemy('armored', 'Can you see the bank (the yellow ring) and time your shots?', ['thermo', 'well', 'boomerang']),
   enemy('torpedoSub', 'Its torpedoes now go one by one, each at a ship: can you read the lines in time? Sub, torpedoes or move?', ['airstrike', 'bomberWing', 'fullSteam']),
   enemy('spotter', 'It comes and goes now, hits kept, and calls shells in from off the map: do you see them coming?', ['railgun', 'aegis', 'shield']),
@@ -371,7 +371,7 @@ export const LAB_CHANGES: Record<string, { round: number; what: string }[]> = {
     { round: 3, what: 'Leads its ship and comes in on the bow' },
     { round: 5, what: 'New fire on the water; the burst does no damage, only the fire; a little faster' },
   ],
-  lure: [{ round: 2, what: 'Rises out of the water; wide ring; every helper fires at it' }],
+  lure: [{ round: 2, what: 'Rises out of the water; wide ring; every Auto weapon locks on to it' }],
   tender: [
     { round: 2, what: 'Sails in from the edge and keeps clear of other boats' },
     { round: 5, what: 'Now called the Repair Ship' },
@@ -468,7 +468,7 @@ export const LAB_CHANGES: Record<string, { round: number; what: string }[]> = {
   'combo-armored-hydra': [{ round: 8, what: 'New pair: a Hydra arrives with two armored drones' }],
   'combo-spotter-dive': [{ round: 8, what: 'New pair: dive bombers put their circles on the painted ship' }],
   'combo-tender-truck': [{ round: 8, what: 'New pair: the Repair Ship moors off the truck\'s road and mends it' }],
-  'combo-lure-stealth': [{ round: 8, what: 'New pair: stealth strafers come in while the beacon draws your helpers' }],
+  'combo-lure-stealth': [{ round: 8, what: 'New pair: stealth strafers come in while the beacon draws your Auto weapons\' lock-on' }],
   'combo-guard-spotter': [{ round: 8, what: 'New pair: a ring of guards flies in round the Spotter' }],
   // Round 5 (docs/design/v3-special-events-build.md): the special events;
   // round 6 (docs/design/v3-events-round6.md): the player's notes on them.
@@ -593,7 +593,7 @@ const ROUND11_B: Record<string, string> = {
   'w-aegis': 'Fires only at what is about to hit a hull (missiles, bombs, drones), never at the aircraft',
   'w-cutter': 'Only cuts: a tap fires no shell (it says SWIPE TO CUT), and its cut now hits beacons',
   'w-focus': 'The dial on the left button shows your slow motion left, not the boost\'s own time',
-  lure: 'Every weapon you fire now hurts it: cuts, seekers, jets, blades, clouds and burning lines (your helpers still can\'t)',
+  lure: 'Every weapon you fire now hurts it: cuts, seekers, jets, blades, clouds and burning lines (your Auto weapons still can\'t)',
   'ev-beacon-strike': 'Every weapon you fire now hurts the beacons, the Laser Cutter too',
 };
 for (const [id, what] of Object.entries(ROUND11_B)) LAB_CHANGES[id] = [...(LAB_CHANGES[id] ?? []), { round: 11, what }];
