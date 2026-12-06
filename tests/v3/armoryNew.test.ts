@@ -283,8 +283,10 @@ describe('Lifeboats (reworked, log 44): mended hulls and extra lives, level by l
     let took = 0;
     // (Seed 38 for 34: from log v92, a missile truck near the convoy fires
     // only ballistics and drones, and none of 31-37 loses a ship the bot
-    // takes a lifeboat for; 38 is the first that does.)
-    for (const seed of [31, 32, 33, 38]) {
+    // takes a lifeboat for; 38 is the first that does. Seed 35 for 38 from
+    // the bot refit of Dec 6: 35 is the first of 31-38 where the refit "you"
+    // does.)
+    for (const seed of [31, 32, 33, 35]) {
       const run = new BotRun('gauntlet', seed, { armory: { lifeboats: 5 } });
       run.advance(Infinity);
       const log = run.finish();

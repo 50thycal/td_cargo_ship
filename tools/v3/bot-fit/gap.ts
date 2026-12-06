@@ -30,6 +30,7 @@ const maps = opt('maps')?.split(',');
 const ids = opt('ids')?.split(',');
 const personas = (opt('personas') ?? 'you').split(',');
 const dice = Number(opt('dice') ?? 8);
+if (personas.includes('player')) throw new Error('"player" names the player\'s side');
 const picks = !args.includes('--own-picks');
 for (const p of personas) if (!PERSONAS[p]) throw new Error(`no persona ${p}`);
 
@@ -110,7 +111,7 @@ for (const l of logs) {
     kind: 'campaign',
     setup: { seed: l.seed, armory: l.armory ?? {}, firstWave: l.firstWave, ...(l.skips?.waves.length ? { skips: l.skips.waves } : {}) },
   };
-  const sides = byMap.get(l.map) ?? [{ name: 'you', runs: [] }, ...personas.map((p) => ({ name: p, runs: [] as Read[] }))];
+  const sides = byMap.get(l.map) ?? [{ name: 'player', runs: [] }, ...personas.map((p) => ({ name: p, runs: [] as Read[] }))];
   byMap.set(l.map, sides);
   sides[0].runs.push(you);
   const line: string[] = [];
@@ -121,7 +122,7 @@ for (const l of logs) {
     line.push(`${p}: won ${Math.round((ms.filter((r) => r.won).length / ms.length) * 100)}%, wave ${(ms.reduce((a, r) => a + r.wave, 0) / ms.length).toFixed(1)}, lost ${lost.toFixed(1)}`);
     rows.push({ id: l.id, map: l.map, persona: p, won: ms.filter((r) => r.won).length / ms.length, wave: ms.reduce((a, r) => a + r.wave, 0) / ms.length, lost });
   });
-  console.log(`${l.map.padEnd(11)} ${l.id} v${l.v} ${ok ? 'exact' : 'NOT EXACT'}  ${JSON.stringify(l.armory)} skips ${l.skips?.waves.join(',') || '-'}  you: ${l.end} wave ${l.summary.wave}, lost ${l.summary.lost}  |  ${line.join('  |  ')}`);
+  console.log(`${l.map.padEnd(11)} ${l.id} v${l.v} ${ok ? 'exact' : 'NOT EXACT'}  ${JSON.stringify(l.armory)} skips ${l.skips?.waves.join(',') || '-'}  player: ${l.end} wave ${l.summary.wave}, lost ${l.summary.lost}  |  ${line.join('  |  ')}`);
 }
 
 const f2 = (v: number) => (Number.isFinite(v) ? v.toFixed(2) : '  - ');
@@ -157,7 +158,7 @@ const summary = (rs: Read[]) => {
   };
 };
 const out: Record<string, unknown> = {};
-const all: Side[] = [{ name: 'you', runs: [] }, ...personas.map((p) => ({ name: p, runs: [] as Read[] }))];
+const all: Side[] = [{ name: 'player', runs: [] }, ...personas.map((p) => ({ name: p, runs: [] as Read[] }))];
 for (const [map, sides] of byMap) {
   sides.forEach((s, k) => all[k].runs.push(...s.runs));
   console.log(`\n== ${map} (${sides[0].runs.length} runs)`);
@@ -172,6 +173,7 @@ for (const [map, sides] of byMap) {
     console.log(`           dry/wave  ${dryW.map((v, k) => `${name(k + 1)}:${Number.isFinite(v) ? v.toFixed(0) : '-'}`).join(' ')}`);
     console.log(`           sunk 6-10 ${JSON.stringify(Object.fromEntries(Object.entries(causes(s.runs, 6, 10)).map(([k, v]) => [k, +v.toFixed(2)])))}  boss ${JSON.stringify(Object.fromEntries(Object.entries(causes(s.runs, 11, 13)).map(([k, v]) => [k, +v.toFixed(2)])))}`);
     console.log(`           taps/s ${p.tapsPerSec.toFixed(2)} fire ${p.fireShare.toFixed(2)} dry ${p.dryShare.toFixed(2)} empty ${p.emptyShare.toFixed(2)} kills/shot ${p.killsPerShot.toFixed(2)} react ${p.react.toFixed(2)} urgent ${p.urgent.toFixed(2)} tti ${p.tti.toFixed(2)} uses/min ${p.usesPerMin.toFixed(2)} rest ${p.rest.toFixed(2)} burst ${p.burst.toFixed(2)}`);
+    console.log(`           react by kind ${JSON.stringify(Object.fromEntries(Object.entries(p.reactBy).map(([k, v]) => [k, +v.toFixed(2)])))}`);
     console.log(`           untapped ${JSON.stringify(Object.fromEntries(Object.entries(p.untapped).map(([k, v]) => [k, +v.toFixed(2)])))}  grab ${JSON.stringify(Object.fromEntries(Object.entries(p.grab).map(([k, v]) => [k, +v.toFixed(2)])))}`);
     o[s.name] = { ...sm, lostW, dryW, causes610: causes(s.runs, 6, 10), causesBoss: causes(s.runs, 11, 13), pool: { ...p, fun: undefined } };
   }
