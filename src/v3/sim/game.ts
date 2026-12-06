@@ -1623,6 +1623,10 @@ function startWave(g: Game): void {
   // being replaced"): a relief rig towed in for each station down as the
   // wave opens (CAMPAIGN_TOWS). No die is cast, so the rest of the wave is
   // as it was.
+  // Since log v97 (the rollout, chapters 2-4) every campaign run of the
+  // Rig Field has the layer and its own tows, so for the campaign this is
+  // replay-only: a v96 campaign log, or a run saved on v96 and continued.
+  // It still serves a run with no layer (Free Play).
   if (!g.enc && g.wave >= CAMPAIGN_TOWS.from && g.wave <= 10 && rulesFrom(g, CAMPAIGN_TOWS.log)) {
     const down = rigStations(g).filter((i) => g.baseDown[i]).length;
     const most = CAMPAIGN_TOWS.most[Math.min(g.wave - CAMPAIGN_TOWS.from, CAMPAIGN_TOWS.most.length - 1)];

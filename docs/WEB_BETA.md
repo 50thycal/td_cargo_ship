@@ -10,9 +10,11 @@ flavour (`beta`) and its own Vercel project, kept apart from the playtest site
   Chapters 3 and 4 show in the menu, locked, flagged **COMING SOON**. Tapping
   one says so. Nothing is for sale.
 - Chapter 2 plays its **rebuilt** waves and bosses by default (the Test Lab
-  version). Only the beta does this: the main campaign's rollout
-  (`src/v3/data/rollout.ts`, chapter 1) is unchanged. Set at build time with
-  `BETA_ROLLOUT`: `2` (default), `none` (the old chapter 2), or e.g. `2,3`.
+  version). Set at build time with `BETA_ROLLOUT`: `2` (default), `none`, or
+  e.g. `2,3`. Since log v97 the main campaign's rollout
+  (`src/v3/data/rollout.ts` `ROLLED_OUT_CHAPTERS`) is chapters 1-4, so every
+  build plays chapters 2-4 rebuilt and `BETA_ROLLOUT` adds nothing (`none` no
+  longer brings back the old chapter 2).
 - The normal Armory, unlocks and economy, the briefing, tips, call-outs,
   sound, Endless mode after a cleared map, Continue for a run left mid-game.
 - Saves stay in the browser (`localStorage`). With storage refused (private
