@@ -12,7 +12,7 @@
 // user agent, no headers; only the record itself.
 
 import { get, list, put } from '@vercel/blob';
-import { Limiter, parseRecord, recordPath } from './_schema';
+import { Limiter, parseRecord, recordPath } from './_schema.js';
 
 const READ_HOST_RE = /^(straitwatch-[a-z0-9]{9}-50cals-projects\.vercel\.app|localhost(:\d+)?)$/;
 const PATH_RE = /^beta\/(runs|feedback)\/[0-9a-f-]{36}\/[0-9A-Za-z-]{1,80}\.json$/;
