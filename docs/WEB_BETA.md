@@ -99,3 +99,39 @@ The project is not linked to Git, so merges don't publish anything: a deploy
 is made on purpose, from a pushed commit (Vercel MCP `create_deployment` with
 `gitSource`, or the dashboard's Redeploy). Previews are behind Vercel login;
 production is public.
+
+### The project today
+
+- Vercel project **straitwatch** (team 50cal's projects), root directory
+  `deploy/web-beta`, Node 22, not linked to Git.
+- Public address: **https://straitwatch-lake.vercel.app** (plain
+  `straitwatch.vercel.app` belongs to someone else).
+- Until the owner says go, **every** deployment, production included, is
+  behind Vercel login (Deployment Protection: Vercel Authentication on "All
+  Deployments"), so X can't read the share card yet either.
+
+### Go live
+
+1. Vercel → straitwatch → Settings → Deployment Protection → Vercel
+   Authentication: change **All Deployments** to **Only Preview
+   Deployments** → Save. (Or ask a session: Vercel MCP `update_project`
+   with `ssoProtection: { deploymentType: "preview" }`.)
+2. Open https://straitwatch-lake.vercel.app in a private window: the game
+   loads without a login.
+3. Optional: check the card in a link-preview tool, then post.
+
+### Ship a new beta build
+
+From a pushed commit (normally the base branch after a merge):
+`create_deployment` with `gitSource {type: github, org: 50thycal, repo:
+td_cargo_ship, ref: <branch>}`, project `straitwatch`, `target:
+production`. Or Vercel → straitwatch → Deployments → ⋯ → Redeploy. The
+build runs `check:beta`; a failing check fails the deploy and the live site
+stays as it was.
+
+### A custom domain
+
+Vercel → straitwatch → Settings → Domains → Add (buy one there, or point an
+existing one's DNS as Vercel shows). Then set the project's environment
+variable `BETA_SITE_URL` to `https://<domain>` and redeploy, so the share
+card names it.

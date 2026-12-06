@@ -20,15 +20,13 @@ import { BETA_ROLLOUT } from '../platform/flavor';
 
 /** The chapters (1-4) whose maps play their rebuilt waves and bosses in
  *  the campaign. Chapters 2-4 wait for the player's OK. */
-const CAMPAIGN_ROLLOUT: readonly number[] = [1];
+export const ROLLED_OUT_CHAPTERS: readonly number[] = [1];
 
-/** What this build rolls out: the campaign's list, plus (in the public web
- *  beta only, platform/flavor.ts BETA_ROLLOUT) the beta's own chapters. */
-export const ROLLED_OUT_CHAPTERS: readonly number[] = [...new Set([...CAMPAIGN_ROLLOUT, ...BETA_ROLLOUT])].sort();
-
-/** Does this map's campaign run use the rebuilt waves? */
+/** Does this map's campaign run use the rebuilt waves? The public web beta
+ *  adds its own chapters (platform/flavor.ts BETA_ROLLOUT, empty elsewhere). */
 export function rolledOut(map: MapId): boolean {
-  return ROLLED_OUT_CHAPTERS.includes(chapterOf(map));
+  const chapter = chapterOf(map);
+  return ROLLED_OUT_CHAPTERS.includes(chapter) || BETA_ROLLOUT.includes(chapter);
 }
 
 /** What a campaign run of this map is set up with besides the base game: the
