@@ -309,6 +309,15 @@ export const MINE = {
    *  mine within this share of `surface` pauses by itself (game.ts
    *  minePace, on the maps whose convoy has `autoHold`). */
   holdShare: 1 / 3,
+  /** Log v93 (the player on Sowers' Reach: "there's like a visible line ...
+   *  or a bubble around the cargo ships for it to be detected"): a hidden
+   *  mine surfaces once it drifts within `detect` px of a ship's middle (a
+   *  ring drawn faintly round each ship), whatever its course; the carrier
+   *  still by the `surface` rule. About where a mine on a ship's course
+   *  surfaced before (median 150 px of the nearest ship). A mine laid unseen
+   *  shows only a ripple and a word at the chute (`cue` s apart at most). */
+  detect: 150,
+  cue: 2.5,
 } as const;
 
 /** Log v48 (Sowers' Reach, MAP_SIGNATURE `sow`, and its Carpet Run under the

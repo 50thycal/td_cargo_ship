@@ -63,7 +63,7 @@ import { canContinue, canSaveRuns, clearRun, loadRun, makeRunSave, saveRun, time
 import { CAT_LABEL, GESTURE_HINT, ROSTER, gestureOf, isBoost, isPrototype, newInChapter } from '../data/roster';
 import { FOES, FOES_BUILT, RED_FOES, foeDebutTag, newOnTag, foesInChapter, type FoeSetting } from '../data/foes';
 import { foeSetting, launchFoe, mapDebut, redShots, tappedRedShot } from '../sim/foes';
-import { applyEncounters, applyLab, canSkipWave } from '../sim/game';
+import { applyEncounters, applyLab, canSkipWave, focusBank } from '../sim/game';
 import { campaignSetup, rolledOut } from '../data/rollout';
 import { labDone, labWaves, type LabSetup, type LabStats } from '../sim/lab';
 import { LAB_CARDS, LAB_ROUND, cardRev, labCard, mapCardId, type LabCard } from '../data/lab';
@@ -1677,7 +1677,7 @@ export class App {
     // boost ends): the thumb on the button holds the new one.
     if (on && this.focusPointer !== null && !g!.finger) this.rec?.focus(true);
     const bank = on ? b!.bank : 0;
-    const full = on ? AB.focus.bank[b!.level - 1] : 1;
+    const full = on ? focusBank(g!, b!.level) : 1;
     const key = on ? `${bank.toFixed(1)}|${g!.focusing ? 1 : 0}` : '';
     if (key === this.focusKey) return;
     this.focusKey = key;
