@@ -205,7 +205,7 @@ describe('a run saved before the rollout still loads and plays on its own waves'
   // but the menu no longer offers to continue a save of a log version this
   // build does not replay.
   it('v78 is no longer a version this build replays (log v81)', () => {
-    expect(LOG_REPLAYS).toEqual([81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 100]);
+    expect(LOG_REPLAYS).toEqual([81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 100]);
     expect(replaysHere(78)).toBe(false);
     expect(replaysHere(76)).toBe(false);
     expect(replaysHere(75)).toBe(false);

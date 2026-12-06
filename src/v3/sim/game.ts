@@ -7719,9 +7719,17 @@ export function truckPayload(g: Game, x: number, y: number, kind: ThreatKind): T
   return truckClose(g, x, y) ? 'ballistic' : kind;
 }
 
-/** Log v92: is a ship within TRUCK.close of a truck at (x, y)? */
+/** Log v92: is a ship within TRUCK.close of a truck at (x, y)? (Log v98:
+ *  150 px; a log of 92-97 keeps its 260, TRUCK.closeOld.) */
 export function truckClose(g: Game, x: number, y: number): boolean {
-  return targetable(g).some((s) => dist(s.x, s.y, x, y) < TRUCK.close);
+  const reach = truckReach(g);
+  return targetable(g).some((s) => dist(s.x, s.y, x, y) < reach);
+}
+
+/** The truck rule's reach this game (log v98: TRUCK.close, before it
+ *  TRUCK.closeOld). */
+export function truckReach(g: Game): number {
+  return rulesFrom(g, 98) ? TRUCK.close : TRUCK.closeOld;
 }
 
 function setState(r: Raider, state: RaiderState): void {
