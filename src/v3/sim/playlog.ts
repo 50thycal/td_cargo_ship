@@ -880,8 +880,26 @@ import type { EncounterSetup } from '../data/encounters';
  *      cluster missile. All four are gated on the log's version
  *      (rulesFrom(g, 92)): 81-91 replay by their own rules and stay in
  *      LOG_REPLAYS beside 92. Bot numbers: docs/design/v3-playtest-fixes.md,
- *      "Log v92". */
-export const LOG_VERSION = 92;
+ *      "Log v92".
+ *  93: three notes from the player (2026-12-06). (1) Focus level 2 no
+ *      longer adds time (the bank is 10 s at every level, AB.focus.bank;
+ *      `bankOld` before): every shot fired in slow motion from level 2 flies
+ *      AB.focus.shotSpeed (3) times as fast, for its whole flight, after
+ *      slow motion ends too (Interceptor `fast`, game.ts focusFast);
+ *      Deadeye keeps its 3x hit as well. (2) Sowers' Reach under the layer
+ *      (HIDDEN_MINES): a hidden mine surfaces once it drifts within
+ *      MINE.detect (150 px) of a ship's middle, a faint ring drawn round
+ *      each ship (game.ts mineSight, mineDetected; the carrier by the old
+ *      rule); a mine laid unseen off a chute shows a ripple and "MINES IN
+ *      THE WATER" at the chute, a sowing bomber "MINES SOWN" over it in
+ *      place of the splash where the mine went in ('ripple' fx). (3) The
+ *      Carpet Run (MAP_BOSS sowers) brings stealth strafers (1 / 2 / 2 a
+ *      round) and a vee more (3 / 4 / 4); a log before 93 plays its old
+ *      rounds (BossTune `was`). All gated on the log's version
+ *      (rulesFrom(g, 93)): 81-92 replay by their own rules and stay in
+ *      LOG_REPLAYS beside 93. Bot numbers: docs/design/v3-playtest-fixes.md,
+ *      "Log v93". */
+export const LOG_VERSION = 93;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -902,8 +920,10 @@ export const LOG_VERSION = 92;
  *  own version (Game.logV): 81-90 replay by their own rules.
  *  92 (subs always fire, the Nuke takes every kind, subs clear of land,
  *  trucks close in fire ballistics and drones) is gated the same way:
- *  81-91 replay by their own rules. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92];
+ *  81-91 replay by their own rules.
+ *  93 (Focus level 2's fast shots, Sowers' mine ring, the Carpet Run's
+ *  strafers) is gated the same way: 81-92 replay by their own rules. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {
