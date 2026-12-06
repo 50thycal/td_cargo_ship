@@ -922,3 +922,45 @@ Focus: the "you" bot (map report, combo sweep) never holds the Focus button, so 
 **Tests.** `tests/v3/focusSowers93.test.ts`. Moved: the level-2 text check in `v3.test.ts`; the Carpet Run test in `encounters.test.ts` to seed 226 (220 now ends in round 2; `probe-boss.ts`); the log-version pins (`pins.py 92 93`, and the `LOG_VERSION` / `LOG_REPLAYS` checks).
 
 **Replays.** `LOG_VERSION` 93, `LOG_REPLAYS` `[81 ... 93]`: all three changes are behind `rulesFrom(g, 93)`, so a log of 81-92 replays by its own rules. The map-lab baseline was rewritten (`npm run v3:map-lab -- baseline --write`): all 12 runs play the same game; only the version and hash differ.
+
+## Log v94: the Blackout's jets come from every direction (2026-12-06)
+
+**What the player said** (pause note in The Battery's boss round, log v3-20261205133213-2364, won): "with this boss round with the stealth fighters, they should come in from multiple and it's just for this boss round so someone can come in from the top and then turn in and then do the stray or just go from top to the bottom just had more variation cause it's very boring just coming from left to right".
+
+**The jets.** The boss is the Blackout (`events.ts`, MAP_BOSS `battery`: `BATTERY_BOSS_ROUNDS`), and its fighters are the Stealth Strafer (`stealthJet`: 3 hits, 315 px/s, guns from 350 px in). Before, each one came off the left or right edge in turn, straight along the line with the most ships on it, with no warning (the stealth jet's identity). Battery Point's lane is straight (y 430), so every pass was the same flat line.
+
+**Now** (lab only, under the encounter layer, as every boss round): each round's `passes` (data/encounters.ts `BossRound`) says how each jet comes in, a different order each round:
+
+- **side**: as before, off the left or right edge along the convoy's line;
+- **dive**: in off the top edge, straight down, then a quarter turn onto the convoy's line on a 180 px circle (1.75 rad/s at 315 px/s, a little gentler than a plane round a lane's bend, `PLANE.turnRate` 2.4) and a run along it, east or west at random; it comes on where its run takes in a good stretch of the convoy (`BATTERY_PASS.diveX`: x 60-420 for an east-bound one, its mirror for a west-bound one);
+- **drop**: straight down from the top edge across the lane, over where a ship picked at random will be (40 px either way at most), and out at the bottom.
+
+Rounds: 8 jets (side, dive, drop, side, dive, side, drop, dive) 1.9 s apart; 9 (dive, side, drop, dive, dive, side, drop, dive, side) 1.85 s apart; 10 (drop, dive, side, drop, dive, side, dive, drop, dive, side) 1.8 s apart. Before: 7 / 8 / 9, 2.4 / 2.3 / 2.2 s apart. The shells and heavies at the shore guns are as they were.
+
+**The warning.** Every pass, the side ones too, is planned and warned of `BATTERY_PASS.warn` (1.6 s, shorter than the strike jet's 2.2) before the jet comes on (`events.ts planPass`; the jet goes on `g.queue` with its `pass`, `game.ts launchPass`): its whole path drawn over the night in the strafer's orange (the band its guns will rake, a running dashed line down its middle, the dive's turn drawn as it will fly it: `game.ts passPath`, `vectors.ts passWarning`), chevrons where it comes on, "✈ STEALTH RUN", and the aircraft warning cue. Its step comes 1.6 s earlier in the round, so the first jet is over the lane when it was before.
+
+**Why more jets.** With the mix and the warnings alone the boss was much easier: a side pass rakes the whole convoy's line, a dive part of it, a drop one or two ships (your usual Armory, 48 seeds: 0.15 / 0.33 / 0.30 ships lost a round, from 0.48 / 0.61 / 1.00). The warning itself is not what eased it (0.2 s in place of 1.6 read about the same); the shorter strafes are. So one more jet a round, closer together, and the dives start further over (x 60-420, first 160-760).
+
+**Numbers** (`npx vite-node tools/v3/map-report/quick.ts -- --map=battery --seeds=48`, seeds 900-947 and 948-995 pooled, ships lost a boss round over the runs that reached it):
+
+| Armory | before (v92) | after (v94) |
+|---|---|---|
+| your usual (`--armory=player`; 59 runs reached the boss) | 0.39 / 0.70 / 1.05 | 0.46 / 0.75 / 0.93 |
+| yours now (`--levels=reload:5,plating:3,drops:4`; 90) | 0.43 / 0.29 / 0.59 | 0.28 / 0.31 / 0.54 |
+
+Each round within 0.15 ships of before. Waves 1-10 are untouched (the same losses, 4.21 / 4.58 and 1.98 / 2.08 on the two seed sets). Won: your usual Armory 69 -> 67% (900-947) and 54 -> 52% (948-995), one run each lost in the boss; yours now 94 -> 94% on both.
+
+**Gated on the log.** `rulesFrom(g, 94)` (`events.ts passesOn`): a log of 81-93 replays its boss with every jet from the side and no warning. `LOG_VERSION` 94 on top of 93 (Focus and Sowers, built beside it), `LOG_REPLAYS` `[81 ... 94]`. Pins moved with `pins.py 93 94` after 93 merged; the map-lab baseline was rewritten (`npm run v3:map-lab -- baseline --write`).
+
+**Tests.** `tests/v3/batteryPasses.test.ts`: every round has side, dive and drop passes and no two rounds the same order; in a boss played through, every jet is warned of 1.6 s ahead, a drop flies straight down and out at the bottom, a dive comes off the top and ends on the convoy's line flying level, both ways; the warning's path is the path it flies; a v93 game keeps every jet from the side with no warning.
+
+**The allied shore guns, for r34-battery** (nothing changed; `tools/v3/battery/guns.ts`, 48 seeds, bot "you"). Two guns on the headland at (1085, 652) and (1210, 646), `MapDef.posts`, 3 hits each, reach 330 px (so they cover the east of the lane, about x 800-1500, and the lane's far edge only just). Each fires on its own one shell every 1.3 s (`POST.batteryGap`) at the nearest threat in reach not already covered by shots in the air (`updatePosts`); the shell is the player's own (speed, blast, Armory). A hit on a gun at 0 knocks it out for 12 s (`POST.batteryDown`), then it is back whole; 22% of the enemy's shells, guided, supersonic and heavies pick a standing gun (`POST.targetShare`), and encounters aim more at them.
+
+| | your usual Armory | yours now |
+|---|---|---|
+| waves 1-10, a run | 77 shots, 67 hits, 37 kills: 8.4% of the run's kills | 76 shots, 67 hits, 37 kills: 7.9% |
+| boss rounds, a run (3 rounds) | 27 shots, 25 hits, 3.2 kills: 12% | 28 shots, 27 hits, 3.9 kills: 15% |
+| a gun down | 2% of the time (waves), 18% (boss) | 2%, 15% |
+| enemy hits on the guns | 3.7 a run (waves), 3.6 (boss) | 3.6, 3.0 |
+
+What they kill (your usual Armory, all runs): drones 919 of 15,646, ballistics 470 of 1,320 (a third of all shells), guided 108 of 982, heavies 102 of 736, stealth jets 80 of 1,199. So they fire about every 1.3 s, are seldom down outside the boss, and take about one kill in twelve: they are a steady help with the shells over the east, and little against the swarms and the jets.

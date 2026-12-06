@@ -898,8 +898,18 @@ import type { EncounterSetup } from '../data/encounters';
  *      rounds (BossTune `was`). All gated on the log's version
  *      (rulesFrom(g, 93)): 81-92 replay by their own rules and stay in
  *      LOG_REPLAYS beside 93. Bot numbers: docs/design/v3-playtest-fixes.md,
- *      "Log v93". */
-export const LOG_VERSION = 93;
+ *      "Log v93".
+ *  94: Battery Point's boss rounds (the player, the Blackout, 2026-12-05:
+ *      "they should come in from multiple [directions] ... it's very boring
+ *      just coming from left to right"). Each round's stealth jets come in
+ *      by BossRound `passes`: from the side as before, off the top edge with
+ *      a turn onto the convoy's line ('dive'), or straight down across the
+ *      lane ('drop'), each warned of BATTERY_PASS.warn s ahead (events.ts
+ *      planPass, game.ts launchPass). Gated on the log's version
+ *      (rulesFrom(g, 94)): a log before 94 replays with every jet from the
+ *      side and no warning, so 81-93 stay in LOG_REPLAYS beside 94. Bot
+ *      numbers: docs/design/v3-playtest-fixes.md, "Log v94". */
+export const LOG_VERSION = 94;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -922,8 +932,11 @@ export const LOG_VERSION = 93;
  *  trucks close in fire ballistics and drones) is gated the same way:
  *  81-91 replay by their own rules.
  *  93 (Focus level 2's fast shots, Sowers' mine ring, the Carpet Run's
- *  strafers) is gated the same way: 81-92 replay by their own rules. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93];
+ *  strafers) is gated the same way: 81-92 replay by their own rules.
+ *  94 (the Blackout's passes on Battery Point) is gated the same way: only
+ *  a log that reached Battery Point's boss differs, and it replays by its
+ *  own rules. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

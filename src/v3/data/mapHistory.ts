@@ -393,8 +393,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   battery: {
-    look: 'The two shore guns are redrawn: a concrete emplacement ringed with sandbags, a shield plate, a breech, a banded barrel with a muzzle brake, and a flash and kick when they fire. Do they read as coastal guns now, and can you still tell when one is knocked out? A sub may now send a torpedo at the carrier; the Blackout boss is always dark.',
+    look: 'The Blackout boss\'s stealth jets now come from several directions: some still from the sides, some in off the top edge and turning onto the convoy\'s line, some straight down across the lane, a different mix each round. Each pass is warned of first: its path lit in orange and "STEALTH RUN" where it comes on. Can you read each warning in the dark in time, and is the boss about as hard as before? The two shore guns are redrawn too.',
     history: [
+      {
+        date: '2026-12-06',
+        log: 94,
+        title: 'Boss jets from every direction',
+        what: 'In the Blackout (the boss rounds) the stealth jets no longer all cross from left or right. Each round mixes three entries in its own order: from the side along the convoy as before; in off the top edge, then a turn onto the convoy\'s line and a run along it, east or west; and straight down from the top across the lane over one ship. Where a jet comes on changes from pass to pass. Every pass is warned of 1.6 s ahead: its whole path drawn over the dark, chevrons at its edge and "STEALTH RUN". The jets come a little closer together (8 / 9 / 10 a round, from 7 / 8 / 9) so the boss stays about as hard: bot, your usual Armory, 96 seeds, ships lost a boss round 0.46 / 0.75 / 0.93 (0.39 / 0.70 / 1.05 before). Waves 1-10 are unchanged.',
+        why: 'Your note in the boss round: "they should come in from multiple ... someone can come in from the top and then turn in ... or just go from top to the bottom ... it\'s very boring just coming from left to right."',
+      },
       {
         date: '2026-12-05',
         log: 91,
