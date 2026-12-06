@@ -948,8 +948,23 @@ import type { EncounterSetup } from '../data/encounters';
  *      setup, so a log before 97 (no setup on a chapter 2-4 map) replays the
  *      old waves, and a run saved on an old map continues on them. 81-96
  *      stay in LOG_REPLAYS beside 97 (a run in progress must continue).
- *      Built on 95 and 96. */
-export const LOG_VERSION = 97;
+ *      Built on 95 and 96.
+ *  98: three answers on chapter 1-2 maps (hub, 2026-12-06, option 0 each).
+ *      (1) r35-harbor-trucks: the truck rule's reach (game.ts truckReach,
+ *      TRUCK.close) is 150 px, where it was 260 (TRUCK.closeOld), so only
+ *      a point-blank truck fires ballistics and drones in place of what it
+ *      carries. (2) r38-behemoth-boss: the Behemoth Run's rebuilt boss
+ *      (MAP_BOSS behemoth) brings back a pack of red boss subs beside the
+ *      lead sub (2, 3, 3), with fewer strike jets (`was`:
+ *      BEHEMOTH_BOSS_ROUNDS_V97 before 98). (3) r38-island-gunships: the
+ *      Gunship Wall's helicopters stand in two staggered rows, each in off
+ *      its own edge at its own moment and out the way it came, so no two
+ *      overlap (events.ts wallEntry). All gated on the log's version
+ *      (rulesFrom(g, 98)): 81-97 replay by their own rules and stay in
+ *      LOG_REPLAYS beside 98. Built beside 97 (the rollout of chapters
+ *      2-4), merged after it. Bot numbers: docs/design/v3-playtest-fixes.md,
+ *      "Log v98". */
+export const LOG_VERSION = 98;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -985,8 +1000,10 @@ export const LOG_VERSION = 97;
  *  97 (the rollout, chapters 2-4) changes no rule: a log before it carries
  *  no rollout setup on a chapter 2-4 map and replays the old waves, so
  *  every version before it stays (a run in progress on an old map
- *  continues on its old waves: tests/v3/rollout.test.ts). */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97];
+ *  continues on its old waves: tests/v3/rollout.test.ts).
+ *  98 (the truck rule at 150 px, the Behemoth's sub pack, the Gunship
+ *  Wall's rows) is gated the same way: 81-97 replay by their own rules. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

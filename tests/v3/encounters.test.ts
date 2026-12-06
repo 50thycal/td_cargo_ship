@@ -1099,12 +1099,14 @@ describe('chapter 2\'s boss rounds (rev 4, MAP_BOSS): the Island and the Behemot
   /** What a round adds, by kind (MAP_BOSS `fire`). */
   const fired = (r: { fire?: { kind: string; count?: number }[] }, kind: string) => (r.fire ?? []).filter((f) => f.kind === kind).reduce((a, f) => a + (f.count ?? 1), 0);
   it('The Island\'s Gunship Wall: helicopters, swarms, and shells and missiles off the island, building up', () => {
-    const off = playMimic('island', 201, opts);
-    const old = playMimic('island', 201, { ...opts, encounters: { rev: 3, version: 'v1' } });
+    // Seed 207 (log v98: on 201 the tryhard bot now clears a round of the
+    // rows in under 15 s, or does not reach the third).
+    const off = playMimic('island', 207, opts);
+    const old = playMimic('island', 207, { ...opts, encounters: { rev: 3, version: 'v1' } });
     expect(old.game.eventLog).toEqual(off.game.eventLog);
     expect(old.log.commands).toEqual(off.log.commands);
     expect(off.game.eventLog.map((e) => e.sent.attackHeli)).toEqual([4, 4, 4]);
-    const on = playMimic('island', 201, { ...opts, encounters: VER('v1') });
+    const on = playMimic('island', 207, { ...opts, encounters: VER('v1') });
     const rounds = MAP_BOSS.island!.rounds!;
     expect(on.game.eventLog.map((e) => [e.id, e.run])).toEqual([['gunship-wall', 1], ['gunship-wall', 2], ['gunship-wall', 3]]);
     expect(on.game.eventLog.map((e) => e.sent.attackHeli)).toEqual(rounds.map((r) => r.helis));
@@ -1137,10 +1139,10 @@ describe('chapter 2\'s boss rounds (rev 4, MAP_BOSS): the Island and the Behemot
         expect((e.sent.guided ?? 0) + (e.sent.heavy ?? 0), `run ${e.run}`).toBe(0);
       }
     }
-    // Seed 212: the tryhard bot, starting at the boss with no weapon, sees
+    // Seed 221: the tryhard bot, starting at the boss with no weapon, sees
     // all three rounds (log v90's harder rounds: seed 204 no longer reaches
-    // the third).
-    const on = playMimic('behemoth', 212, { ...opts, encounters: VER('v1') });
+    // the third; log v98's: 212 neither).
+    const on = playMimic('behemoth', 221, { ...opts, encounters: VER('v1') });
     const rounds = MAP_BOSS.behemoth!.rounds!;
     expect(on.game.eventLog.map((e) => [e.id, e.run])).toEqual([['wolf-pack', 1], ['wolf-pack', 2], ['wolf-pack', 3]]);
     // A round the run is lost in stops short, so it is checked up to there.
@@ -1152,13 +1154,17 @@ describe('chapter 2\'s boss rounds (rev 4, MAP_BOSS): the Island and the Behemot
     expect(done.map((e) => e.sent.heavy ?? 0)).toEqual(done.map((e) => fired(rounds[e.run! - 1], 'heavy')));
     expect(done.map((e) => e.sent.guided ?? 0)).toEqual(done.map((e) => fired(rounds[e.run! - 1], 'guided')));
     for (const r of rounds) {
-      // The supertanker is what it goes for: jets down its lane and a heavy
-      // at it every round.
-      expect(r.fire!.some((f) => f.kind === 'strafer' && f.aim === 'vip')).toBe(true);
-      expect(r.fire!.some((f) => f.kind === 'heavy' && f.aim === 'vip')).toBe(true);
-      // Round 9 (r9-ch2-split): led by what the Shield cannot stop. Jets
-      // outnumber everything it can (subs, heavies, guided missiles).
-      // (Log v90: the lead sub counts as one of the subs.)
+      // The supertanker is what it goes for: a jet strike every round, and
+      // something at the tanker (jets down its lane, or a heavy).
+      expect(r.fire!.some((f) => f.kind === 'strafer')).toBe(true);
+      expect(r.fire!.some((f) => (f.kind === 'strafer' || f.kind === 'heavy') && f.aim === 'vip')).toBe(true);
+    }
+    // Log v98 (r38-behemoth-boss: "Both: jet strike and a red sub pack each
+    // round, re-tuned"): a pack of 2, 3 then 3 red boss subs beside the lead
+    // sub. The rounds of logs 90-97 (`was`) were led by what the Shield
+    // cannot stop (round 9, r9-ch2-split): jets outnumbered everything it can.
+    expect(rounds.map((r) => [r.packs, r.lead])).toEqual([[[2], 1], [[3], 1], [[3], 1]]);
+    for (const r of MAP_BOSS.behemoth!.was!.rounds) {
       const subs = r.packs!.reduce((a, n) => a + n, 0) + (r.lead ?? 0);
       expect(fired(r, 'strafer'), 'jets lead').toBeGreaterThan(subs + fired(r, 'heavy') + fired(r, 'guided'));
       expect(subs, 'what is left of the Wolf Pack').toBeLessThanOrEqual(2);
@@ -2939,7 +2945,7 @@ describe('Tidewater Flats (log v61): the tide\'s clock a wave, the crowd, the eb
   };
 
   it('no ship ever changes lane, a ship on the flats makes no way while the water is low and is stuck there, and none stalls once the tide is in (the card, waves 1-10 and the boss, three seeds)', () => {
-    for (const seed of [5, 11, 29]) {  // log v84: seed 3's run lost its ships early once the bot's Flak ticked slower
+    for (const seed of [5, 11, 31]) {  // log v84: seed 3's run lost its ships early once the bot's Flak ticked slower; log v98: seed 29's once trucks fired what they carry from 150 px
       const r = sweepTide(seed, true, 13);
       expect(r.switched.slice(0, 3), `seed ${seed}`).toEqual([]);
       expect(r.movedAground.slice(0, 3), `seed ${seed}`).toEqual([]);

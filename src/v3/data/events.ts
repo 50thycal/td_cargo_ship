@@ -348,8 +348,23 @@ export const EV = {
   /** `helis` helicopters on station in a line `off` px off the lane, fire
    *  from `hold` s, each `turn` s after the one to its left; `hp` hits and
    *  `volleys` volleys each (the design's "six hits each is a lot");
-   *  `swarms` drone swarms of `size` for company. */
-  'gunship-wall': { helis: 4, hp: 4, volleys: 4, turn: 0.75, hold: 6.5, off: 95, swarms: 3, size: 5 },
+   *  `swarms` drone swarms of `size` for company.
+   *  Log v98 (the player, the Island's boss: "the helicopters all come in
+   *  one line, they should come from multiple directions, and they overlap
+   *  each other so it looks like one is actually two or three"; hub
+   *  r38-island-gunships): the stations stand in two staggered rows, every
+   *  other one `rows` px further off the lane, so no two are nearer than
+   *  `clear` px (rotor to rotor and tail); the outer `floor((n - 1) / 2)` on
+   *  each side fly in off the left or right edge along their row, the rest
+   *  straight in off the edge beyond the wall (the top on the Island), each
+   *  `enter` s after the one before, sides in turn, and each leaves the way
+   *  it came. Before: all at once, along one line off the left or right.
+   *  Spread out, no shot's blast takes two stacked helicopters at once any
+   *  more, which made the boss harder for the bot (rebuilt rounds 0.68 /
+   *  1.42 / 1.91 -> 0.65 / 1.81 / 2.79 ships), so from 98 each fires
+   *  `rowVolleys` volleys, `rowTurn` s after the one to its left (0.47 /
+   *  1.28 / 2.10). */
+  'gunship-wall': { helis: 4, hp: 4, volleys: 4, turn: 0.75, hold: 6.5, off: 95, swarms: 3, size: 5, rows: 100, enter: 0.6, clear: 90, rowVolleys: 3, rowTurn: 1.6 },
   /** Packs of periscopes (`packs`: how many in each), `gap` s apart; each
    *  pack's subs fire `stagger` s after each other. Round 6: each sub fires
    *  a spread of `spread` torpedoes (two or three) on headings at least
