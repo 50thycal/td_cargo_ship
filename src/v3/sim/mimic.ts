@@ -21,7 +21,7 @@ import type { FormationId } from '../data/formations';
 import type { MapId } from '../data/maps';
 import { makeRng, type RNG } from '../../sim/rng';
 import { BRIDGE, type ThreatKind } from '../data/config';
-import { applyEncounters, applyFreePlay, applyLab, boostLevel, branchBurning, canFire, createGame, freeLevelPick, goldBombWorth, lifeCardWorth, quieterBranch, rerollWorth, step, switchLane, timeToImpact, worthShooting, type FreePlaySetup, type Game, type TapResult, type Tempo, type Threat } from './game';
+import { applyEncounters, applyFreePlay, applyLab, boostLevel, branchBurning, canFire, canSkipWave, createGame, freeLevelPick, goldBombWorth, lifeCardWorth, quieterBranch, rerollWorth, step, switchLane, timeToImpact, worthShooting, type FreePlaySetup, type Game, type TapResult, type Tempo, type Threat } from './game';
 import { isBoost } from '../data/roster';
 import { Recorder, SIM_DT, type GhostResult, type PlayLog } from './playlog';
 import { pickupLocked } from './foes';
@@ -859,6 +859,9 @@ export interface RunOpts {
   encounters?: EncounterSetup;
   pilot?: PilotSkill;
   undefended?: boolean;
+  /** Waves it skips as each starts (the campaign's Skip wave, log v80; the
+   *  player skips waves 1-5 of a map they know: bot refit, Dec 6). */
+  skips?: readonly number[];
 }
 
 /** A bot game played a slice at a time, recorded: the ghost check runs one
@@ -871,6 +874,7 @@ export class BotRun {
   private guard = 0;
   private pilot: ConvoyPilot | null = null;
   private shoots = true;
+  private skips: readonly number[];
 
   constructor(
     map: MapId,
@@ -886,6 +890,7 @@ export class BotRun {
     if (opts.convoy) applyConvoy(g, opts.convoy);
     if (opts.pilot && opts.pilot !== 'never') this.pilot = new ConvoyPilot(opts.pilot, seed);
     this.shoots = !opts.undefended;
+    this.skips = opts.skips ?? [];
     const rec = (this.rec = new Recorder(g, {
       build: opts.build ?? 'sim',
       startedAt: new Date(0).toISOString(),
@@ -921,6 +926,7 @@ export class BotRun {
   /** Play up to `steps` sim steps; true once the game is over. */
   advance(steps: number): boolean {
     for (let n = 0; n < steps && !this.done; n++, this.guard++) {
+      if (this.skips.length && this.game.phase === 'wave' && this.skips.includes(this.game.wave) && canSkipWave(this.game)) this.rec.skipWave();
       if (this.shoots) this.bot.act(this.game, this.io);
       else if (this.game.phase === 'draft') this.io.pick(this.game.offer[0]);
       this.pilot?.act(this.game, (id) => this.rec.command(id));

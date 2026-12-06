@@ -32,6 +32,12 @@ export const LATEST_ARMORY: ArmoryLevels = { warhead: 5, pointdef: 4, drops: 3 }
  *  5, Big Magazine 4): a third "good player" yardstick (`--armory=plating`),
  *  read beside `latest` (the first two runs) from chapter 3 on. */
 export const PLATING_ARMORY: ArmoryLevels = { reload: 5, plating: 5, magazine: 4 };
+/** The player's rebased Armory (Dec 4-6, chapters 2-3, logs v88-v92: Quick
+ *  Reload 5, Armor Plating 3, Supply Lines 4; three cards, nothing else):
+ *  `--armory=rebased`. Note `--armory=player --levels=reload:5,plating:3,drops:4`
+ *  is NOT this: it keeps PLAYER_ARMORY's Damage Control 4 and Stockpile 5 on
+ *  top, two cards the player no longer has (bot refit, Dec 6). */
+export const REBASED_ARMORY: ArmoryLevels = { reload: 5, plating: 3, drops: 4 };
 
 /** Taps under this many real seconds apart are one burst. */
 export const BURST_GAP = 0.3;
@@ -118,6 +124,17 @@ export function measureFun(log: PlayLog, dice = 3): Pick<RunMeasure, 'fun' | 'sa
 const grabKind = (p: { kind: string; weapon?: string }) => (p.kind === 'weapon' ? (p.weapon === 'supplyRun' ? 'supply' : 'weapon') : p.kind);
 
 const diff = (xs: number[]) => xs.map((v, k) => v - (k ? xs[k - 1] : 0));
+/** Per-wave values placed by wave number (index 0 = wave 1): a skipped wave
+ *  (the campaign's Skip wave) has no record and reads 0 (bot refit, Dec 6:
+ *  before, a run that skipped waves 1-4 had its wave 5 read as wave 1). */
+const byWave = (waves: { wave: number }[], xs: number[]) => {
+  const out: number[] = [];
+  waves.forEach((w, k) => {
+    while (out.length < w.wave - 1) out.push(0);
+    out[w.wave - 1] = (out[w.wave - 1] ?? 0) + xs[k];
+  });
+  return out;
+};
 
 /** The game speed in use at each step (a person's slider 's', a bot's own 'p'). */
 function speedAt(cmds: LogCommand[], who: 'you' | 'bot', fallback: number): (stepN: number) => number {
@@ -181,8 +198,8 @@ export function measure(log: PlayLog, who: 'you' | 'bot', opts: { react?: boolea
     end: log.end ?? 'quit',
     wave: s.wave,
     won: log.end === 'won' || s.cleared,
-    lost: diff(waves.map((w) => w.lost)),
-    sec: diff(waves.map((w) => w.t)),
+    lost: byWave(waves, diff(waves.map((w) => w.lost))),
+    sec: byWave(waves, diff(waves.map((w) => w.t))),
     shots: s.shots,
     kills,
     taps: { ...(last?.taps ?? { fire: 0, pickup: 0, dry: 0, empty: 0 }) },
