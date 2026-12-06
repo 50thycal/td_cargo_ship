@@ -47,6 +47,9 @@ export interface ReportPlayOpts {
    *  the campaign deals them (the card asks for every weapon): the card
    *  and the campaign are then the same game. */
   chapterCards?: boolean;
+  /** Waves the bot skips as each starts (the campaign's Skip wave; only a
+   *  campaign run can skip). The player skips waves 1-5 of a map they know. */
+  skips?: readonly number[];
 }
 
 export interface ReportPlay {
@@ -71,6 +74,7 @@ export function playReportRun(map: MapId, seed: number, o: ReportPlayOpts = {}):
     ...(camp ? (camp.convoy ? { convoy: camp.convoy } : {}) : plan.convoy ? { convoy: plan.convoy } : {}),
     ...(camp ? (camp.encounters && !o.noEncounters ? { encounters: camp.encounters } : {}) : plan.encounters ? { encounters: plan.encounters } : {}),
     ...(o.pilot ? { pilot: o.pilot } : {}),
+    ...(o.skips ? { skips: o.skips } : {}),
   });
   const g = run.game;
   if (o.tough) {

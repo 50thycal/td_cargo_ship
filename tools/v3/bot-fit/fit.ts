@@ -51,8 +51,11 @@ export const FIT_MAPS: MapId[] = ['strait', 'gauntlet', 'harbor'];
 
 /** Which of the player's logs the fit reads. */
 export function playerRun(l: PlayLog): 'card' | 'campaign' | null {
-  // A Test Lab retry or skip (round 12) is not a whole run from wave 1.
-  if (!l.summary || l.device?.ua === 'mimic' || l.dev?.watch || l.retry || l.tools || l.skips?.waves.length || l.skips?.mapSkipped) return null;
+  // A Test Lab retry or skip (round 12) is not a whole run from wave 1. A
+  // campaign run with waves skipped (Skip wave, log v80) is: the player
+  // skips waves 1-5 of a map they know, and a mirror skips the same waves
+  // (bot refit, Dec 6). A skipped map is not.
+  if (!l.summary || l.device?.ua === 'mimic' || l.dev?.watch || l.retry || l.tools || l.skips?.mapSkipped) return null;
   // A Test Lab Watch run (log v65) the bot played, all or part of: its
   // waves, losses and outcome are not the player's alone.
   if (!handPlayed(l)) return null;
@@ -66,7 +69,7 @@ export interface PlayerRun extends RunMeasure {
   /** How the run was set up, as its log has it: what a mirrored bot run
    *  copies (the seed, the Armory upgrades in use, the Test Lab card's
    *  setup, or none for a campaign run), and the cards picked. */
-  setup: Pick<PlayLog, 'seed' | 'armory' | 'firstWave' | 'lab' | 'encounters' | 'convoy' | 'tempo' | 'freePlay'>;
+  setup: Pick<PlayLog, 'seed' | 'armory' | 'firstWave' | 'lab' | 'encounters' | 'convoy' | 'tempo' | 'freePlay'> & { skips?: number[] };
   /** How hard the player said they tried, 1-5 (round 11: the run's Effort
    *  rating, or its map card's scorecard; absent: not rated). A run at
    *  LOW_EFFORT or under is a weak sample of how the player plays. */
@@ -96,7 +99,7 @@ function loadPlayer(dir: string): PlayerRun[] {
     const l = JSON.parse(readFileSync(`${dir}/${f}`, 'utf8')) as PlayLog;
     const kind = playerRun(l);
     if (!kind) continue;
-    const setup: PlayerRun['setup'] = { seed: l.seed, armory: l.armory ?? {}, firstWave: l.firstWave };
+    const setup: PlayerRun['setup'] = { seed: l.seed, armory: l.armory ?? {}, firstWave: l.firstWave, ...(l.skips?.waves.length ? { skips: l.skips.waves } : {}) };
     for (const k of ['lab', 'encounters', 'convoy', 'tempo', 'freePlay'] as const) if (l[k]) (setup as Record<string, unknown>)[k] = l[k];
     const effort = runEffort(l);
     out.push({ ...compact(measure(l, 'you')), kind, setup, ...(effort !== undefined ? { effort } : {}) });
@@ -148,6 +151,7 @@ export function mirrorLog(you: PlayerRun, persona: string, dice: number, picks =
     ...(st.lab ? { lab: st.lab } : {}),
     ...(st.encounters ? { encounters: st.encounters } : {}),
     ...(st.convoy ? { convoy: st.convoy } : {}),
+    ...(st.skips ? { skips: st.skips } : {}),
   });
   if (picks) {
     const bot = (run as unknown as { bot: { choose: (g: Game) => { id: CardId } } }).bot;

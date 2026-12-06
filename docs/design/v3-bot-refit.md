@@ -248,3 +248,130 @@ So the change does not close the boss-round gap (the bot still loses about 1.6×
 **Still off (recorded biases).**
 - **RECORDED BIAS, new: the bot grabs pickups faster than the player**, about 1.25 s from a drop against the player's 1.6–2.0 s (weapons, ammo, repairs). It leans toward the bot doing better with pickups than the player. Slowing it was not tried: the bot already loses more than the player in waves 1–5 and the boss rounds, and a slower grab would widen that.
 - The bot takes Overdrive in a lull more strictly than the player (75% of Overdrive takes with nothing under 2 s, against the player's 57%), and taps a little more under Overdrive (1.65× against 1.48×); its shots match.
+
+## Bot refit, Dec 6
+
+**Why.** The quick bot read (`quick.ts --armory=player --levels=reload:5,plating:3,drops:4`) won Sowers' Reach 96%, The Battery 56–94%, Needle 79–90% and Behemoth 85%. The player lost 4 of 5 Sowers runs, 3 of 4 on the Battery, 3 of 4 on Needle and a Behemoth replay at wave 5: two to three times the bot's ships. This round asks whether the bot plays differently from the player, or plays a different game.
+
+**The player's runs.** The 22 hand-played runs of Dec 4–6 (logs v83–v92) on Behemoth, Needle, Archipelago, Saltgate, The Battery and Sowers' Reach that were won or lost (quits and a skipped map left out), now in `tools/v3/bot-fit/logs`. All are campaign runs; 9 skipped waves (1–4, 1–5, or 1–7 on Needle and Archipelago). This build replays 20 of them exactly (a v83 Behemoth and a v88 Needle run diverge late; their mirrors still use their seed, Armory and picks).
+
+**The new ruler: `tools/v3/bot-fit/gap.ts`.** Each run is mirrored by the bot on its own seed, Armory, draft picks **and skipped waves** (`BotRun` option `skips`, new), 6 dice a run. It reads, by map, both sides: won, ships lost a wave (over the runs that played it), what sank them in waves 6–10 and the boss rounds, dry taps a wave, and the habits (taps, kills a shot, reaction by kind, threats let through untapped, pickup times) on every wave that replays exactly. Two harness bugs fixed on the way:
+- `fit.ts` left out every run with a skipped wave (now mirrored; a skipped *map* is still left out);
+- `measure.ts` read a run's losses by position, so a run that skipped waves 1–4 had its wave 5 read as wave 1 (now by wave number).
+
+```
+npx vite-node tools/v3/bot-fit/gap.ts -- --personas=you-b5,you --dice=6 [--maps=sowers] [--json=out.json]
+npx vite-node tools/v3/map-report/quick.ts -- --map=sowers --seeds=48 --armory=rebased --campaign --skip=1-5   # the player's setup today
+```
+
+### The gap is the setup (bucket A), not the hands
+
+The quick read played a different game from the player's, in three ways:
+
+1. **Two Armory cards the player does not have.** `--armory=player` is `PLAYER_ARMORY` (Quick Reload 5, Damage Control 4, Stockpile 5), and `--levels` adds *on top*, so the bot ran five cards. The player's rebased Armory is three: Quick Reload 5, Armor Plating 3, Supply Lines 4 (new preset `--armory=rebased`, `REBASED_ARMORY`).
+2. **The Test Lab card, not the campaign.** `quick.ts` plays the map's card: the map's waves with the rebuild's layers on (its encounters, its boss and its convoy policy). The player plays the campaign, and chapters 2–3 are not rolled out (`ROLLED_OUT_CHAPTERS = [1]`): Needle, Archipelago, Saltgate, Battery and Sowers play there **without those layers** (the plain waves and the campaign's old boss). `--campaign` plays that. (The card's weapon pool is not the difference: the Battery card with only chapter 3's weapons in the drafts, `--chapter-cards`, is won 63%.)
+3. **Skip wave.** The player skips waves 1–5 on maps they know. A skipped wave still deals its draft, but the convoy starts afresh at wave 6 (2 ships on the water against 21–30 when played). `--skip=1-5` does it.
+
+Fresh seeds (900–947), the boosts-fit bot (`you-b5`, the "you" before this round), won %, ships lost in waves 1–10:
+
+| Map | Quick read as quoted (card, 5 Armory cards) | Card, rebased Armory | Campaign, rebased | Campaign, rebased, skip 1–5 |
+|---|---|---|---|---|
+| Sowers' Reach | 96%, 2.04 | 73%, 3.50 | 42%, 4.50 | 40%, 4.15 |
+| The Battery | 94%, 1.98 | 69%, 3.40 | 19%, 4.73 | 15%, 4.88 |
+| Needle | 79–90% | 77%, 2.38 | 31%, 4.40 | 38%, 3.63 |
+| Behemoth | 85% | 50%, 2.46 | 67%, 2.96 | 60%, 2.69 |
+
+On the player's own setup the bot already lost about what the player loses. Mirrored on the player's 22 runs (same seed, Armory, picks and skips):
+
+| | Player (22 runs) | Bot before (`you-b5`, 6 dice) |
+|---|---|---|
+| Won | 27% | 36% |
+| Ships lost, waves 1–10, a run | 5.27 | 4.41 |
+| Lost a wave, waves 6 / 7 / 8 / 9 / 10 | 0.32 / 0.89 / 1.32 / 1.20 / 1.64 | 0.61 / 0.81 / 1.07 / 1.19 / 1.38 |
+| Lost a boss round | 0.44 (18 rounds) | 0.86 (170) |
+| Sunk by ballistics, a wave (6–10) | 0.41 | 0.29 |
+| Sunk by strafers, a wave (6–10) | 0.07 | 0.26 |
+| Ballistics given no tap | 47% | 32% |
+| Reaction, median (s) | 0.98 | 0.62 |
+| Taps on an empty rack | 8% (Sowers 15%, Battery 10%) | 6% (Sowers 7%, Battery 10%) |
+| Taps a second / kills a shot | 1.41 / 0.71 | 1.33 / 0.75 |
+| Weapon pickups a minute | 3.5 | 4.2 |
+
+Waves 6–10 match within the dice. What was left is the cause mix:
+- **Ballistics get through on the player more, because a launch is not spotted sooner than anything else.** The player's reaction to a ballistic (0.8–1.2 s by map) is about their reaction to a drone or a strafer. The bot kept round 12's "a launch flash is hard to miss" (×0.7 on its reaction), so it tapped two ballistics in three where the player taps one in two.
+- **The rack.** The player keeps tapping through an empty rack: 15% of taps on Sowers, and 9% on the November maps against the bot's 3–4%. On The Battery the two already matched (10% each): its 44–70 dry taps a run are the Battery's ammo bill, and the bot pays it too. The player's dry taps bunch in waves 7–10 (Sowers: 20–72 in wave 7).
+- Shot timing and target choice match: taps at the most urgent threat 53% / 57%, seconds to impact at the tap 2.5–3.4 s on both sides map by map, bursts and rests the same. Pickups: the bot is a little quicker (0.9 s against 1.1–1.3 s).
+
+### The change (`src/v3/sim/mimic.ts`, `BOT_REV` 6)
+
+`YOU` is the boosts fit with two knobs moved; the boosts fit is kept as `YOU_B5` (`you-b5`) to compare against.
+
+| Knob | Boosts fit | Dec 6 |
+|---|---|---|
+| `reactBy.ballistic` | 0.7 (a launch spotted faster) | 1.1 (no faster than anything else) |
+| `waitDry` (waits for the reload before a burst) | 0.7 | 0.35 |
+| `dryStop` (a dry tap ends the burst) | 0.3 | 0.1 |
+
+Three candidates were tried on both sets of runs (the ballistic only; the ballistic and the rack at 0.5 / 0.2; every reaction 1.3× slower): `results/calibration-2026-12-06-candidates.json` (its "you" column is `you-b5`). All three read the same within the dice; slowing every reaction read the November boss rounds worse. The try-hard keeps quick eyes on a ballistic (×0.7) and is now built from the persona it sharpens, so the frozen map-lab bot (`TRYHARD_R12`) cannot move with a refit of "you". The other personas build on the new "you".
+
+### After
+
+Mirrored on the player's 22 runs (`results/gap-2026-12-06.json`, both bots, on the log v93 build; the same run on v92: `gap-2026-12-06-b5.json`, whose per-map "you" is the bot, and the player alone: `gap-2026-12-06-player.json`). Log v93 (Focus, Sowers' hidden mines, the Carpet Run) moved none of these numbers: its Sowers changes are on the rebuilt card, which the campaign does not play yet, and no mirror drafts Focus. The Sowers card itself did move on v93: with the rebased Armory the boosts fit wins it 48% and the refit 81% (48 seeds; 73% and 65% on v92), so re-read it before acting on it. Won, ships lost in waves 1–10 a run, ships lost a boss round:
+
+| Map (player runs) | Player | Bot before | Bot after |
+|---|---|---|---|
+| Sowers' Reach (4) | 25%, 5.50, 0.00 (3 rounds) | 46%, 4.33, 0.21 | 46%, 4.21, 0.24 |
+| The Battery (4) | 25%, 5.00, 0.67 (3) | 13%, 4.92, 2.12 | 21%, 4.83, 1.35 |
+| Needle (5) | 20%, 5.00, 1.33 (3) | 40%, 4.23, 1.27 | 30%, 4.07, 1.26 |
+| Behemoth (3) | 33%, 5.33, 0.00 (3) | 50%, 4.00, 0.33 | 33%, 4.28, 0.56 |
+| Saltgate (4) | 25%, 5.75, 0.33 (3) | 13%, 5.46, 2.00 | 8%, 5.92, 2.00 |
+| Archipelago (2) | 50%, 5.00, 0.33 (3) | 75%, 2.50, 0.00 | 33%, 4.75, 0.00 |
+| **All (22)** | **27%, 5.27, 0.44 (18)** | **36%, 4.41, 0.86 (170)** | **28%, 4.66, 0.86 (132)** |
+
+All runs, after: waves 6–10 lose 0.51 / 0.79 / 1.31 / 1.41 / 1.42 a wave (player 0.32 / 0.89 / 1.32 / 1.20 / 1.64); ballistics sink 0.35 a wave (player 0.41, before 0.29); ballistics untapped 36% (player 47%); dry taps 7% (player 8%). A lost run ends at 6 ships on both sides, so "lost 1–10" is capped alike. Per map the player has 2–5 runs: read the map rows as direction, the "All" row as the fit.
+
+Fresh seeds, the player's setup today (`--armory=rebased --campaign --skip=1-5`, seeds 900–947), won %, ships lost waves 1–10, ships lost a boss round (B1 / B2 / B3):
+
+| Map | Bot before (`you-b5`) | Bot after (`you`) |
+|---|---|---|
+| Sowers' Reach | 40%, 4.15, 0.11 / 0.11 / 0.16 | 31%, 4.63, 0.07 / 0.00 / 0.07 |
+| The Battery | 15%, 4.88, 1.31 / 1.69 / 1.44 | 23%, 4.92, 0.89 / 1.33 / 1.50 |
+| Needle | 38%, 3.63, 1.36 / 1.36 / 1.43 | 31%, 4.42, 0.90 / 1.81 / 1.56 |
+| Behemoth | 60%, 2.69, 0.39 / 0.45 / 0.59 | 67%, 2.81, 0.29 / 0.59 / 0.39 |
+| Saltgate | 6%, 5.56, 2.40 / 1.67 / 1.00 | 10%, 5.67, 2.10 / 1.70 / 0.86 |
+| Archipelago | 54%, 3.83, 0.00 / 0.00 / 0.00 | 50%, 4.56, 0.00 / 0.00 / 0.00 |
+
+**The November fit holds.** Calibration on the 30 runs of `player.json` (Strait, Kesh, Marrow, Gauntlet and Harbor map cards and the campaign runs), 3 dice a run (`results/calibration-2026-12-06.json`):
+
+| | Player | Bot before (`you-b5`) | Bot after |
+|---|---|---|---|
+| Ships lost, waves 1–5 | 0.63 | 0.50 | 0.39 |
+| Ships lost, waves 6–10 | 3.43 | 3.47 | 3.51 |
+| Ships lost a boss round | 0.78 | 1.11 | 1.05 |
+| Taps on an empty rack | 0.09 | 0.03 | 0.05 |
+| Ballistics given no tap | 0.33 | 0.26 | 0.28 |
+| Boss a round: Strait / Kesh / Gauntlet / Harbor / Marrow | 0.17 / 0.92 / 1.25 / 0.67 / 0.67 | 1.59 / 0.67 / 0.80 / 1.27 / 0.42 | 1.40 / 0.61 / 1.11 / 1.00 / 0.62 |
+
+Waves 1–5 read 0.39–0.60 across the candidates on 3 dice: noise.
+
+### Still off (recorded biases)
+
+- **RECORDED BIAS, new: the bot loses to strafers where the player loses to ballistics.** In waves 6–10 strafers sink 0.28 a wave on the bot against 0.07 on the player, though the bot taps more of them. Total losses match; which threat takes them does not. It leans toward reading strafer-heavy waves too hard and ballistic-heavy waves a little easy.
+- **RECORDED BIAS, kept: the boss rounds read about 2× the player's** (0.86 a round against 0.44 on these maps; 1.05 against 0.78 on the November maps). The player's sample here is 18 rounds.
+- **RECORDED BIAS, new: waves 3–5, when the player plays them, cost the player more** (0.36 / 0.71 / 1.00 a wave over the runs that played them, against 0.1–0.3 on the bot). These are the waves the player now skips; read as low effort, not fitted.
+- **RECORDED BIAS, kept: the bot is quicker to the first tap** (0.65 s against 0.98 s; November 0.55 against 0.93) and to a pickup.
+
+### What it means for the maps
+
+The player's December losses are not the player playing worse than the bot. They are the maps they play:
+
+- **In the campaign as it is today** (chapters 2–3 without the rebuild's layers, the player's three-card Armory, waves 1–5 skipped), the honest bot wins The Battery about 1 run in 4–6 (15–23%), Needle about 1 in 3 (31–38%), Sowers' Reach 1 in 3 (31–40%), Saltgate 1 in 10. Against the plan (`m-difficulty`: chapter 2 about 2 tries, chapter 3 two to three), **Needle and Saltgate (chapter 2) and The Battery (chapter 3) are harder than the target; Sowers' Reach (chapter 3) is at the hard edge of its band.**
+- **The rebuilt maps the hub tunes are the Test Lab cards**, which the campaign does not play yet. With the player's real Armory the bot wins them far more: Sowers 73%, the Battery 69%, Needle 77% (the boosts fit); 65%, 73% and 83% (the refit); 60%, 63% and 83% with only the chapter's weapons in the drafts (`--chapter-cards`, the refit). The "2–3×" gap came from reading the rebuilt cards with two extra Armory cards against the player's losses on the campaign's un-rebuilt maps. Easing the rebuilt maps on the strength of the December losses would ease the wrong maps.
+- So easing, if any, belongs to the campaign waves the player meets today, or the answer is to roll the rebuilt chapters out. The rebuilt cards should be re-read with `--armory=rebased` before any easing.
+
+### Baselines
+
+- The map-lab baseline and the test scenarios play `YOU_R12` / `TRYHARD_R12`, frozen; the try-hard knobs now read from the persona they sharpen, so a refit cannot move them. Not rewritten.
+- `BOT_REV` 6: the combo sweep's cache keys on it and plays again.
+- Three tests pin a seed on which the bot does a thing, and the refit moved the dice: `armoryNew` (a Lifeboats run that takes a life: seed 35 for 38), `overlap` (the Strait run that piles trucks with the lanes off: 905 for 903), `round12fixes` (wave 1 of every rebuilt map loses no ship: seeds 11, 13, 14 for 11-13; the Rig Field's seed 12 lets a wave-1 drone through, as the boosts fit did on 15 and 20). `botBoosts` checks the refit is the boosts fit with exactly its three knobs moved.
+- The bot reports (`report.ts`), the loadout sweep and the Recommended loadout table play "you" and move with the refit; they are not re-run here (each is read per map when a map is tuned). `PLAYER_ARMORY` is unchanged (it is the November yardstick the reports name); the player's own today is `--armory=rebased`.
