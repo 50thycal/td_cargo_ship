@@ -162,10 +162,13 @@ for (const [w, h] of SIZES) {
   await p.screenshot({ path: `${SHOT_DIR}/${tag}-reset-confirm.png` });
   await p.click('text=Cancel');
   await p.waitForSelector('.v2-settings');
+  await p.evaluate(() => localStorage.setItem('straitwatch.v3.revealed', JSON.stringify({ v: 1, ids: ['threat:hydra', 'weapon:railgun'] })));
   await p.click('[data-reset]');
   await p.click('[data-confirm-reset]');
   await p.waitForSelector('.v2-map-card');
   const afterReset = await p.evaluate(() => JSON.parse(localStorage.getItem('straitwatch.v3.progress') ?? 'null'));
+  // The briefing's "?" chips come back: what was met is forgotten (Dec 6).
+  check((await p.evaluate(() => localStorage.getItem('straitwatch.v3.revealed'))) === null, `${tag}: reset forgets the enemies and weapons met (the briefing hides them again)`);
   const openCards = await p.$$eval('.v2-map-card:not(.locked)', (cs) => cs.length);
   check(!afterReset || (afterReset.unlocked === 1 && afterReset.cleared.length === 0), `${tag}: reset cleared progress`);
   check(openCards === 1, `${tag}: after reset only map 1 is open (${openCards})`);
