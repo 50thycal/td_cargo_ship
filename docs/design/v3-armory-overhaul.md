@@ -677,3 +677,21 @@ The table is measured, not guessed (`tools/v3/loadout/sweep.ts`; it writes `src/
 | Citadel of Vey | 4 | 12 | 0% | Heavy Shells 0%, Quick Reload 0% | Damage Control 17%, Armor Plating 0% | Long Loads 8%, Deep Magazine 0% |
 
 Read with care: with no Armory the bot wins almost nothing (0-10%), so a single level-3 card moves the won % by a few runs out of 20 (or 12), with about 10 points of noise either way; where every card in a bay is at 0% the order is by waves reached. What stands out across the maps: **Damage Control** leads the Hull bay on 15 of 20 maps (Armor Plating on The Strait and Battery Point, Deck Guns on the Gauntlet, Harbor Mouth and the Crossing); **Heavy Shells** leads the Gun bay on 11 maps, most from chapter 2 on (Wide Warhead leads three of chapter 1's five); the Supply bay is close everywhere (Long Loads, Stockpile and Deep Magazine trade the lead).
+
+## Supply Tanker (2026-12-06, LOG_VERSION 100)
+
+The player's note: "Supply tanker: long press a weapon drop … the next cargo ship that spawns is the one that is holding that backup weapon drop … if that ship gets sunk then they lose it … tap that ship whenever they want before it crosses the screen." On the hub (r38-supply-tanker): "yes, but it needs to be in the hull category … it'll be a ship holding the extra one." Branch `claude/v3-supply-tanker`. A new Hull card, id `tanker` (the Hull bay has six cards and the Armory 18). It is about keeping a weapon drop for later: nothing else about the hulls changes.
+
+| Level | Tankers at once | The stored drop fires at | A tanker takes | A tanker home |
+| --- | --- | --- | --- | --- |
+| 1 | 1 | the weapon's level | its usual hits | loses its drop |
+| 2 | 1 | one level up | its usual hits | loses its drop |
+| 3 | 1 | one level up | one more hit | loses its drop |
+| 4 | 2 | one level up | one more hit | loses its drop |
+| 5 | 2 | one level up | one more hit | passes it to the next ship |
+
+How it plays: hold a weapon drop (0.45 s; a gold ring fills, "HOLD TO STORE") and it is stored instead of taken. The next cargo ship to sail carries it under a gold crate with the weapon's icon and name; a tap on that ship fires it where the ship is, as if picked up then. Sunk, the drop is lost. A plain tap on a drop still takes it, and with no room on a tanker (or no card) a drop is taken on the finger going down as before. The rules, the bot's policy and the numbers are in `docs/design/v3-playtest-fixes.md`, "Log v100". In code: `TANKERS`, `TANKER_UP`, `TANKER_GUARD`, `TANKER_RELAY` in `armory.ts`; `stashDrop`, `boardStash`, `fireStash`, `stashShipAt`, `stashWorth`, `stashFireDue` in `game.ts`; the long press in `app.ts` (`storePress`, `storeStep`); the crate and the ring in `render.ts` (`drawStash`, `drawStorePress`).
+
+Measured with the loadout sweep (`--armory=rebased`, level 3, in place of Armor Plating 3), two maps a chapter: it lands in the middle of the Hull bay (3rd to 6th of six), behind Armor Plating and Damage Control, about level with Lifeboats, ahead of Deck Guns and Boilers on most maps. At level 5 it reaches Armor Plating 3's win rate on Island (58%) and Battery Point (46%). Not added to the recommended-loadout table: that waits for a full sweep.
+
+Screenshots at 874x402: `docs/design/img/tanker/` (the card, the long press, a tanker with its crate).
