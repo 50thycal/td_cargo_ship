@@ -8082,6 +8082,44 @@ export const DREAD_PASSES: Record<number, DreadPass> = {
   10: { hp: 50, at: 1, plus: 0, speed: 45, first: 3, every: 6.5, broadside: ['drone', 'drone', 'ballistic', 'guided', 'drone', 'drone', 'drone'] },
 };
 
+/** Log v99 (hub r38-dreadnought-pace, the player: "very boring … the
+ *  Dreadnought should show a lot more often … the round can end before the
+ *  Dreadnought is destroyed, like the Behemoth's tanker … the 15th map
+ *  shouldn't be this easy"; and "increase the pace if the ship is not there
+ *  on some of the early rounds"). Under the layer, from wave `from` the
+ *  battleship is on the board every wave: it steams in from the east edge
+ *  and patrols the deep channel at `speed` px/s, west along one leg and back
+ *  east along the other (`legs` px either side of the map's boss path),
+ *  turning at the edges round a `turn` px radius (the turns' middles `ends`
+ *  px in from each edge). A wave can end with it afloat: it holds fire once
+ *  the wave's own fire is out, and comes back next wave as it was, its hull
+ *  shots counted and its turrets lost carried over (game.ts dreadCarry), as
+ *  the Citadel's are. Sunk, the next one steams in `again` waves later. A
+ *  wave without it (wave 2, and the wave after a sinking) sends `idle` more
+ *  of its own fire (as MAP_FIRE does). Each wave's numbers (`waves`): `hp`
+ *  and `turretHp` for a new ship, the broadside, cadence and aim for
+ *  whichever ship is out (DreadPass; `speed` overrides). Wave 1 keeps its
+ *  glimpse (DREAD_PASSES[1]). */
+export const DREAD_PATROL = {
+  from: 3,
+  again: 2,
+  speed: 20,
+  legs: 30,
+  turn: 30,
+  ends: 260,
+  idle: 0.3,
+  waves: {
+    3: { hp: 60, turretHp: 6, first: 6, every: 9, broadside: ['drone', 'ballistic', 'drone', 'drone'], aim: 'lead' },
+    4: { hp: 60, turretHp: 6, first: 4, every: 8, broadside: ['drone', 'ballistic', 'drone', 'drone'] },
+    5: { hp: 65, turretHp: 6, first: 4, every: 8, broadside: ['drone', 'ballistic', 'drone', 'drone'] },
+    6: { hp: 65, turretHp: 6, first: 4, every: 8, broadside: ['drone', 'ballistic', 'drone', 'drone'] },
+    7: { hp: 70, turretHp: 6, first: 4, every: 8, broadside: ['drone', 'ballistic', 'guided', 'drone', 'drone'] },
+    8: { hp: 70, turretHp: 6, first: 4, every: 8, broadside: ['drone', 'ballistic', 'guided', 'drone', 'drone'] },
+    9: { hp: 75, turretHp: 6, first: 4, every: 8, broadside: ['drone', 'drone', 'guided', 'drone', 'drone', 'drone'] },
+    10: { hp: 75, turretHp: 6, first: 3, every: 6.5, speed: 28, broadside: ['drone', 'drone', 'ballistic', 'guided', 'drone', 'drone', 'drone'] },
+  } as Record<number, DreadPass>,
+} as const;
+
 /** A wave's Dreadnought pass under the layer (rev 4, a map with passes,
  *  not the shared wave), or undefined: the map's own (`boss.waves`, at the
  *  wave's start, as the campaign). */

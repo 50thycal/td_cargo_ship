@@ -938,8 +938,18 @@ import type { EncounterSetup } from '../data/encounters';
  *      the lighthouse (`was`: LANTERN_BOSS_ROUNDS_V95 before 96). All gated
  *      on the log's version (rulesFrom(g, 96)): 81-94 replay by their own
  *      rules and stay in LOG_REPLAYS beside 95 and 96. Bot numbers:
- *      docs/design/v3-playtest-fixes.md, "Log v96". */
-export const LOG_VERSION = 96;
+ *      docs/design/v3-playtest-fixes.md, "Log v96".
+ *  99: (1) Dreadnought Pass under the layer (hub r38-dreadnought-pace):
+ *      from wave 3 the battleship patrols every wave (DREAD_PATROL), a wave
+ *      can end with it afloat and it comes back next wave with its hull's
+ *      shots and lost turrets carried over; sunk, the next one comes two
+ *      waves on; a wave without it sends more of its own fire. (2) Sowers'
+ *      Reach (hub r36-bomber-mines): sowing bombers lay their mines
+ *      200-300 px ahead of a ship from a line further up-current
+ *      (config.ts SOW_FAR), outside the ring. Gated on the log's version
+ *      (rulesFrom(g, 99)): 81-96 replay by their own rules. Built on 97
+ *      and 98. Bot numbers: docs/design/v3-playtest-fixes.md, "Log v99". */
+export const LOG_VERSION = 99;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -971,8 +981,11 @@ export const LOG_VERSION = 96;
  *  96 (the Rig Field's relief tows with no layer, the Black Strait's
  *  lighthouse as a target, its stealth aircraft) is gated the same way:
  *  only a Rig Field or Black Strait log differs, and it replays by its own
- *  rules. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96];
+ *  rules.
+ *  99 (the Dreadnought's patrol, Sowers' bombers sowing further out) is
+ *  gated the same way: only a Dreadnought Pass or Sowers' Reach log under
+ *  the layer differs, and it replays by its own rules. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 99];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

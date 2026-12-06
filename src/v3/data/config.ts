@@ -347,6 +347,19 @@ export const MINE = {
  *  across the whole lane. */
 export const SOW = { near: 60, far: 130, across: 190, every: 0.25, line: 0.6, rack: 3, armor: 1 } as const;
 
+/** Log v99 (hub r36-bomber-mines, "Sow further out"): on a map whose mines
+ *  stay hidden until a ship comes near (MINE.detect, Sowers' Reach), a
+ *  sowing bomber lays its mines `near` to `far` px ahead of a ship, not
+ *  SOW's 60-130 (inside the ring, so most surfaced as they landed), and
+ *  flies `out` px further up-current (its signature line and the Carpet
+ *  Run's vee alike), so a mine laid that far ahead still drifts onto the
+ *  ships' course as they reach it, unseen until it is inside the ring
+ *  (within `across` of its line: SOW's, plus the way out). Seen 150 px
+ *  out, a mine gives a ship more warning than one that surfaced as it
+ *  landed, so each sowing bomber (a wave's and the Carpet Run's) carries
+ *  `more` mines, keeping the map as hard. */
+export const SOW_FAR = { near: 200, far: 300, out: 120, across: 310, more: 1 } as const;
+
 /** Log v49 (The Rig Field, MAP_SIGNATURE `kind: 'rig'`, lab only): a
  *  relief rig towed in along the rig line from the edge nearer its station,
  *  at `speed` px/s, `hp` hits to sink on the way. Docked, it stands at a
