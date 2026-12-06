@@ -67,6 +67,7 @@ decays, and what the ledger exists to make visible.
 | 2026-08-07 | `straitwatchlog_r9` (pirateNarrows, steadyHands+salvageTeams) | 9 | **SETUP MISMATCH (5)** — 6/20 probes match | — (baseline) | — |
 | 2026-08-07 | same log, after the harness fixes below | 9 | **6/20 match, 9 drift, 4 open** (whole sweep)<br>**11/20 match, 5 drift, 2 open** (vs `automation`) | A ×4, B ×5 | C ×1, D ×2 |
 | 2026-08-16 | `straitwatchlog_r8` (pirateNarrows, **bare** commander, lost on quota R8) | 8 | before: **10/21 match, 6 drift, 3 open**<br>after: **12/21 match, 5 drift, 3 open** | B ×1 (whole draft now spent) + 2 dead probes replaced | C ×1, D ×3 |
+| 2026-12-06 | V3: 22 campaign runs, Dec 4-6 (logs v83-v92; Needle, Archipelago, Saltgate, Battery, Sowers, Behemoth) | 5-13 | **SETUP MISMATCH (3)**: the quick read had 2 extra Armory cards, the Test Lab card in place of the campaign, no Skip wave. On the player's setup: bot won 36% / player 27%, waves 6-10 within the dice | A ×3 (`--armory=rebased`, `--campaign`, `--skip`; skips mirrored; losses read by wave number), C ×2 closed (ballistics spotted no sooner; the reload waited for less) | C ×3 (strafers vs ballistics, boss ×2, first tap quicker), D ×1 (waves 3-5 played loosely). `docs/design/v3-bot-refit.md`, "Bot refit, Dec 6" |
 
 ---
 

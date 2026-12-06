@@ -109,8 +109,10 @@ describe('trucks on the roads of every map', () => {
       // from log v84 (the bot's Flak ticks half as often) seed 909 does not
       // either; from log v86 (napalm leaves the sky alone) seed 903 does not;
       // from log v91 (the slower Air Strike jet that shoots ahead) seed 902
-      // does not, and 903 does again (the only one of 900-911).
-      const maps: [MapId, number][] = [['kesh', 900], ['harbor', 900], ['marrow', 900], ['battery', 900], ['strait', 903]];
+      // does not, and 903 does again (the only one of 900-911); from the bot
+      // refit of Dec 6 (a ballistic spotted no sooner) 903 does not, and 905
+      // is the first of 900-905 that does.
+      const maps: [MapId, number][] = [['kesh', 900], ['harbor', 900], ['marrow', 900], ['battery', 900], ['strait', 905]];
       for (const [map, seed] of maps) {
         const n = watched(map, seed).sustained.length;
         expect(n, `${map} piled up with the lanes off`).toBeGreaterThan(0);
