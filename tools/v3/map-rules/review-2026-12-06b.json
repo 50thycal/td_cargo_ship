@@ -1,0 +1,155 @@
+{
+ "date": "2026-12-06",
+ "source": "play logs 2026-12-06 12:59-13:52 UTC (v94, campaign); hub answers: none new",
+ "runs": [
+  {
+   "log": "v3-20261206125919-92575",
+   "map": "rigs",
+   "v": 94,
+   "end": "won",
+   "lastWave": 13,
+   "lost": 1,
+   "skips": [],
+   "armory": {
+    "reload": 5,
+    "plating": 3,
+    "drops": 4
+   }
+  },
+  {
+   "log": "v3-20261206132654-92576",
+   "map": "lantern",
+   "v": 94,
+   "end": "lost",
+   "lastWave": 10,
+   "lost": 6,
+   "skips": [],
+   "armory": {
+    "reload": 5,
+    "plating": 3,
+    "drops": 5
+   }
+  },
+  {
+   "log": "v3-20261206133941-92577",
+   "map": "lantern",
+   "v": 94,
+   "end": "lost",
+   "lastWave": 10,
+   "lost": 6,
+   "skips": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "armory": {
+    "reload": 5,
+    "plating": 4,
+    "drops": 5
+   }
+  },
+  {
+   "log": "v3-20261206134854-92578",
+   "map": "lantern",
+   "v": 94,
+   "end": "won",
+   "lastWave": 13,
+   "lost": 3,
+   "skips": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "armory": {
+    "reload": 5,
+    "plating": 4,
+    "drops": 5
+   }
+  }
+ ],
+ "notes": [
+  {
+   "log": "v3-20261206125919-92575",
+   "map": "rigs",
+   "at": "2026-12-06T13:14:55.492Z",
+   "where": "pause",
+   "text": "The two ballistic Mitchell missile launched trucks that just went. I've kind of an awkward in your action where the Joe for each other just kind of slide it backwards so anyways make that look more like natural and realistic. then also I thought there were supposed to be additional oil rigs brought in, but I haven't seen any oil. Rig should be floated in like they were before. you know after they get destroyed."
+  },
+  {
+   "log": "v3-20261206125919-92575",
+   "map": "rigs",
+   "at": "2026-12-06T13:18:41.319Z",
+   "where": "pause",
+   "text": "The Truck thing just happened again so just another FYI there with the dual wheel I think we need them look at how that's working. It seems like when I pick up more weapons while the dual oil is active. It doesn't really affect anything so I say the level one dual wheel is just you know you get the dual wheeled level two it makes makes it last just a little bit longer. I don't know whatever it is right now, but I think the last one should be well OK so the way that it works right now is the dual wheels seems like whenever you pick up a drop weapon. It doesn't affect any at times. Maybe you pick up the actual dual wheel one it will affect the rest of the times to cool down. That is not cool down. But the duration the weapon is active so just take a look at how that works make sure it makes sense and put it in the arm logs or on the hub how we want to revise that."
+  },
+  {
+   "log": "v3-20261206125919-92575",
+   "map": "rigs",
+   "at": "2026-12-06T13:20:34.462Z",
+   "where": "review",
+   "text": "yeah, way too easy without the oil rigs being replaced so I'll make sure you add that back in"
+  },
+  {
+   "log": "v3-20261206132654-92576",
+   "map": "lantern",
+   "at": "2026-12-06T13:29:46.957Z",
+   "where": "pause",
+   "text": "not sure if we added in stealth bombers and still fighters this Matt but yeah make sure they're on here cause that would work really well with"
+  },
+  {
+   "log": "v3-20261206132654-92576",
+   "map": "lantern",
+   "at": "2026-12-06T13:35:54.503Z",
+   "where": "pause",
+   "text": "The enemy should be able to attack the lake tower. Haven't really noticed them doing that such as make sure that's a thing."
+  },
+  {
+   "log": "v3-note-20261206133928",
+   "map": "strait",
+   "at": "2026-12-06T13:39:28.332Z",
+   "where": "menu",
+   "text": "in the armory don't need to have the total card count found on the upper right like it says 44 right now that you don't need that snap you can remove it also for the recommended for that toggle habit say somewhere either above or somewhere near it the same I recommended for XX which actually should be filled in with whatever map name that player is currently on"
+  },
+  {
+   "log": "v3-20261206133941-92577",
+   "map": "lantern",
+   "at": "2026-12-06T13:42:21.323Z",
+   "where": "pause",
+   "text": "yeah, so following my notes on the due wheels as a little one is just you're allowed to have two weapons at the same time when dual wheels active your weapons that are picked up during dual wheel will match the same duration that's currently the dual wheel and then for level two, the dual wheel will last extra two seconds longer for each weapon pick up, grabbed during the duration of dual wheel and then level three it will be times two weapon drops during the duration of dual wheel so redo those levels"
+  },
+  {
+   "log": "v3-20261206133941-92577",
+   "map": "lantern",
+   "at": "2026-12-06T13:44:13.932Z",
+   "where": "pause",
+   "text": "on the siren bonus round if the players survive, they get there lives reset total"
+  },
+  {
+   "log": "v3-note-20261206134850",
+   "map": "strait",
+   "at": "2026-12-06T13:48:50.133Z",
+   "where": "menu",
+   "text": "then also another note on the recommendation toggle like I said it should only show up after the players played that map for the first time so they have to play at least once fail for the recommendation to show up, but then also show that NEER the loadouts on when the map is selected, and then the players can select the toggle on there too, and it'll highlight which ones are recommended for this"
+  },
+  {
+   "log": "v3-20261206134854-92578",
+   "map": "lantern",
+   "at": "2026-12-06T13:51:27.742Z",
+   "where": "pause",
+   "text": "on the siren attack or siren bones around the prompt says helpers lock on it should say auto lock on Bowie's something like that the helpers I think it's just a old carryover term"
+  }
+ ],
+ "triage": {
+  "dual wield": "build v95",
+  "siren lives": "build v95",
+  "truck slide": "build v95",
+  "rig refloat": "build v96",
+  "lantern stealth + light tower": "build v96",
+  "recommend gating/briefing/label, armory count": "build UI",
+  "helpers wording": "build UI"
+ },
+ "player_chat_2026-12-06": "Next: a V1 release checklist before the App Store. Three swipe reviews (Tinder-style cards, yes / no + comment): every visual asset down to projectiles, every piece of text with context, every sound. Add to the checklist, do not build yet; propose what else belongs on it."
+}
