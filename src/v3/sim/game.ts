@@ -381,6 +381,9 @@ export interface Interceptor {
   pz?: number[];
   blast?: number;
   dmg?: number;
+  /** Focus level 2 (log v93): fired in slow motion, it flies this many times
+   *  its speed, for its whole flight. */
+  fast?: number;
   /** The weapon loaded when it was fired: its burst does what that weapon
    *  does (flak, a freeze, a vortex, Tesla arcs), even if the weapon ran out
    *  while it flew. */
@@ -420,7 +423,9 @@ export type FxKind = 'fireball' | 'boom' | 'splash' | 'tracer' | 'rounds' | 'lau
   // Phase 3.
   | 'shatter'
   // Log v80: a span of the Sharra Bridge cut in two.
-  | 'spancut';
+  | 'spancut'
+  // Log v93: mines laid unseen (Sowers' Reach): rings on the water.
+  | 'ripple';
 
 export interface Fx {
   kind: FxKind;
@@ -2874,7 +2879,8 @@ function fireWeapon(g: Game, w: Weapon, x: number, y: number, threat: Threat | n
         // Hyper Overdrive's second shell lands as far aside as it left.
         const m = muzzle(g, x, y);
         const c = g.map.carrier;
-        g.interceptors.push({ id: g.nextId++, x: m.x, y: m.y - 6, target: null, tx: x + m.x - c.x, ty: y + m.y - c.y, life: 0, src: 'gun', tap: true, weapon: { ...w }, ...(twinSide ? { twin: true } : {}) });
+        const fast = focusFast(g);
+        g.interceptors.push({ id: g.nextId++, x: m.x, y: m.y - 6, target: null, tx: x + m.x - c.x, ty: y + m.y - c.y, life: 0, src: 'gun', tap: true, weapon: { ...w }, ...(fast !== 1 ? { fast } : {}), ...(twinSide ? { twin: true } : {}) });
         if (!twinSide) cue(g, 'gun.fire', c.x, c.y);
       }
       return 'fire';
@@ -3965,6 +3971,7 @@ function fireSeekers(g: Game, level: number, x: number, y: number, radius: numbe
       blast: AB.seeker.blast,
       dmg,
       retarget: level >= 3,
+      ...(focusFast(g) !== 1 ? { fast: focusFast(g) } : {}),
       ...(twinSide ? { twin: true } : {}),
     });
   }
@@ -5135,7 +5142,7 @@ function startBoost(g: Game, id: AbilityId, level: number, x: number, y: number)
   if (id === 'shield') g.boost.hits = AB.shield.hits[k];
   switch (id) {
     case 'focus':
-      g.boost.bank = AB.focus.bank[k];
+      g.boost.bank = focusBank(g, level);
       break;
     case 'supplyRun':
       // Ammo, a repair and your gear, in turn (Test Lab round 5: "it can be
@@ -6213,7 +6220,12 @@ export function spawnThreat(g: Game, kind: ThreatKind, x: number, y: number, ori
   g.threats.push(th);
   if (g.tel) g.tel.spawn(g, th, origin);
   if (g.lab) labCame(g, th);
-  if (th.hidden) return th;
+  if (th.hidden) {
+    // Log v93: off a chute, a ripple and a word at the chute, not where the
+    // mine goes (a sowing bomber's own word: the bomber's sow code).
+    if (origin !== 'air' && mineSight(g)) mineCue(g, x, y, 'MINES IN THE WATER');
+    return th;
+  }
   // Launch flash by where it came from: a base's red flare, a column of spray
   // off a submarine's deck, a truck's smaller flash (round 4: the base flare
   // drawn over a sub or a truck hid it completely).
@@ -6854,8 +6866,11 @@ function updatePlane(g: Game, th: Threat, dt: number): void {
         m.src = th.id;
         cue(g, 'mine.drop', th.x, th.y);
         // Log v55: a hidden mine goes into the water with a splash under
-        // the bomber, and is gone from sight until a ship comes close.
-        if (m.hidden) addFx(g, 'splash', th.x, th.y, { life: 0.5, r: 16 });
+        // the bomber, and is gone from sight until a ship comes close. Log
+        // v93: no splash where it went in (it gave the mine away); a word
+        // over the bomber says it is sowing.
+        if (m.hidden && mineSight(g)) mineCue(g, th.x, th.y, 'MINES SOWN');
+        else if (m.hidden) addFx(g, 'splash', th.x, th.y, { life: 0.5, r: 16 });
         g.origins.air -= 1;
         g.origins.child += 1;
       }
@@ -7253,6 +7268,18 @@ function assigned(g: Game, threatId: number): number {
   return n;
 }
 
+/** Focus's full bank of slow motion at `level` (log v93: 10 s at every
+ *  level; a log before it keeps 15 s from level 2). */
+export function focusBank(g: Game, level: number): number {
+  return (rulesFrom(g, 93) ? AB.focus.bank : AB.focus.bankOld)[level - 1];
+}
+
+/** Focus from level 2 (log v93): a shot fired in slow motion flies
+ *  AB.focus.shotSpeed times as fast, and keeps it after slow motion ends. */
+function focusFast(g: Game): number {
+  return rulesFrom(g, 93) && g.focusing && boostLevel(g, 'focus') >= 2 ? AB.focus.shotSpeed : 1;
+}
+
 /** Can a tap fire anything right now? (Bot + UI share this.) */
 export function canFire(g: Game): boolean {
   return g.overdriveT > 0 || boostLevel(g, 'overdrive') > 0 || g.ammo >= 1;
@@ -7269,10 +7296,12 @@ function fireAt(g: Game, th: Threat, tags: Weapon[] = loadedWeapons(g)): boolean
   // Deadeye (Focus MAX) multiplies the hit.
   const deadeye = g.focusing && boostLevel(g, 'focus') >= ABILITY_MAX ? AB.focus.damage : 1;
   const dmg = g.stats.hitDamage * deadeye;
+  const fast = focusFast(g);
   const shoot = (t: Threat, from: Point = muzzle(g, t.x, t.y)) =>
     g.interceptors.push({
       id: g.nextId++, x: from.x, y: from.y - 6, target: t.id, tx: t.x, ty: t.y, life: 0, src: 'gun', tap: true,
       weapon: w ? { ...w } : undefined,
+      ...(fast !== 1 ? { fast } : {}),
       ...(also.length ? { also } : {}),
       ...(dmg !== g.stats.hitDamage ? { dmg } : {}),
       ...(twinSide ? { twin: true } : {}),
@@ -7374,7 +7403,7 @@ function updateInterceptors(g: Game, dt: number): void {
       continue;
     }
     let th = it.target === null ? undefined : g.threats.find((o) => o.id === it.target && !o.dead);
-    const speed = it.src === 'seeker' ? AB.seeker.speed : g.stats.interceptorSpeed;
+    const speed = (it.src === 'seeker' ? AB.seeker.speed : g.stats.interceptorSpeed) * (it.fast ?? 1);
     if (!th && it.target !== null) {
       // Swarm Pod: a seeker whose target is gone finds the nearest other.
       th = it.retarget ? nearestThreat(g, it.x, it.y) : undefined;
@@ -8235,7 +8264,9 @@ function updateTurret(g: Game, th: Threat, dt: number): void {
 function updateMine(g: Game, th: Threat, dt: number): void {
   const c = g.map.current ?? { x: 0, y: 1 };
   const k = th.speed / (Math.hypot(c.x, c.y) || 1);
-  if (th.hidden && (g.steps + th.id) % 3 === 0 && mineNear(g, th, c.x * k, c.y * k)) surfaceMine(g, th);
+  if (th.hidden && mineSight(g)) {
+    if (mineDetected(g, th, c.x * k, c.y * k)) surfaceMine(g, th);
+  } else if (th.hidden && (g.steps + th.id) % 3 === 0 && mineNear(g, th, c.x * k, c.y * k)) surfaceMine(g, th);
   // Log v55: a hidden mine that has drifted past every lane is gone (out of
   // sight it would only hold the wave open, drifting on to the edge).
   if (th.hidden && g.map.channels.every((ch) => th.y > ch.y + ch.halfWidth + 60)) {
@@ -8353,7 +8384,32 @@ function mineNear(g: Game, th: Threat, vx: number, vy: number): boolean {
   return onCarrier(g, th.x + vx * S, th.y + vy * S);
 }
 
-/** A hidden mine surfaces (log v55): in sight, a target, with a splash. */
+/** Log v93 (the player on Sowers' Reach: "basically there's like a visible
+ *  line that needs to cross or a bubble around the cargo ships for it to be
+ *  detected"): do this game's hidden mines surface by the ring round each
+ *  ship (MINE.detect), with a cue where they are laid unseen? A log before
+ *  93 keeps the v55 rule (mineNear: a ship's course onto it). */
+export function mineSight(g: Game): boolean {
+  return hiddenMines(g) && rulesFrom(g, 93);
+}
+
+/** Log v93: a hidden mine within MINE.detect of a ship's middle, or (the
+ *  carrier has no ring) drifting onto the carrier within MINE.surface s. */
+function mineDetected(g: Game, th: Threat, vx: number, vy: number): boolean {
+  for (const s of g.ships) if (dist(s.x, s.y, th.x, th.y) <= MINE.detect + (s.vip ? 24 : 0)) return true;
+  return onCarrier(g, th.x + vx * MINE.surface, th.y + vy * MINE.surface);
+}
+
+/** Log v93: mines laid unseen, a ripple and a word where they were laid (a
+ *  chute on the shore, a sowing bomber), at most once a MINE.cue s there. */
+function mineCue(g: Game, x: number, y: number, text: string): void {
+  if (g.fx.some((f) => f.kind === 'text' && f.text === text && f.age < MINE.cue && dist(f.x, f.y, x, y) < 260)) return;
+  addFx(g, 'ripple', x, y, { life: 1.2, r: 30 });
+  addFx(g, 'text', x, y - 26, { life: 1.4, text });
+}
+
+/** A hidden mine surfaces (log v55): in sight, a target, with a splash
+ *  (and a red ring as it bobs up: ui/features.ts). */
 function surfaceMine(g: Game, th: Threat): void {
   th.hidden = false;
   th.surfacedT = g.t;
