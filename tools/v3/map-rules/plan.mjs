@@ -70,8 +70,9 @@ export const SETTLED = [
 // ---- Where the build stands. Sessions update this.
 export const STATUS = {
   updated: '2026-12-06',
-  headline: 'Overnight (Dec 6): your notes from The Battery and Sowers’ Reach (both cleared) are built and merged. #300 UI: the briefing hides enemies you haven’t met in play, no more “first here”, weapons say “not used yet”, and the boss intro reads “Convoy restored” over “All lives restored”. #302 log v93: Focus level 2 keeps 10 s and makes shots fired in slow motion fly 3× as fast (Deadeye too); Sowers mines stay hidden until they come within a ring round a ship, with a cue where they are laid; the Sowers boss adds stealth jets and more bomber vees. #301 log v94: The Battery’s boss jets dive from the top, turn in, or drop straight down, each warned. The bot refit (#303) found the big one: your campaign still plays the old chapter 2-3 maps (only chapter 1 is rolled out), so these Sowers and Battery changes, and the rebuilt boss rounds, only show in the Test Lab. First question below: roll out chapters 2 and 3.',
+  headline: 'Dec 6, afternoon: your Rig Field and Black Strait notes are being built (log v95: Dual Wield redone, Siren Field restores lives, trucks no longer slide; log v96: rigs float back in, stealth bombers and jets on the Black Strait, the enemy targets the light tower; UI: Recommended only after a first loss and in the briefing, “Recommended for <map>”, the Armory card count gone, “helpers” wording fixed). New: the V1 release checklist (phase below, items in Needs you): your three swipe reviews (art, text, sound) plus 14 more I propose. Mark each Approve, Change or Cut. The rollout question (chapters 2 and 3) is still first: your Rig Field and Black Strait runs were the old versions.',
   phases: [
+    { id: 'release', name: 'V1 release checklist (App Store)', state: 'next', detail: 'Your three swipe reviews, not built yet: (1) art: every visual asset as a card, down to each projectile, effect and icon (the game draws them in code, so each card renders the real drawing, alone and in context); swipe right looks good, left opens a comment box; (2) text: every player-facing string as a card with where and when it shows (screen, trigger, a small screenshot); (3) sound: every one of the 241 sound files and music cues, played on the card with what triggers it. Each review saves your marks to the hub database and the next session builds from them. Proposed additions are in Needs you (r37-…).' },
     { id: 'rules', name: 'Map and wave rules', state: 'done', detail: '31 rules: 26 approved; 6 rewritten from your notes and answers (marked in “The plan”). Round 1 questions all answered.' },
     { id: 'bots', name: 'Bots that play like you', state: 'done', detail: 'Refit from your 18 runs, each replayed by the bot with your own setup and Armory upgrades. Boss rounds: 1.37 ships a round before, 1.03 now (you: 0.52). Waves 1–5: 1.19 before, 0.69 now (you: 0.50). The fix: you grab pickups faster as the stakes rise (0.4–0.8 s in boss rounds); the bot only looked between bursts. It also plays at 1× with your Armory now. Still off: the Strait’s and Harbor’s boss rounds read harder to the bot than to you (about 1.3 a round where you lose 0), so their targets are set on the bot’s scale.' },
     { id: 'scorecard', name: 'The new scorecard', state: 'done', detail: 'Live in the Test Lab (#161). Before you rate, it shows your last scores for this map and the others; your run’s waves in a strip with the moments the game marked, to pick best and weakest; one “compared with the map you rated last” question; and only Fun, Difficulty, Play again and a note.' },
@@ -200,6 +201,7 @@ export const STATUS = {
     { n: 165, title: 'After your playtest: Harbor round 3, the supersonic, the iOS check (play log v27)', state: 'merged' },
   ],
   log: [
+    { date: '2026-12-06', what: 'Read 4 runs and 10 notes from this afternoon (review-2026-12-06b.json): Rig Field won (1 lost), the Black Strait lost twice at wave 10 then won (both chapter 3, the campaign’s old versions). Building: log v95 (Dual Wield redone to your levels: pickups during it last its remaining time, +2 s a pickup at L2, 2× drops at L3; surviving the Siren Field bonus wave restores all lives; missile trucks that meet no longer slide backwards), log v96 (destroyed rigs float back in; stealth bombers and jets on the Black Strait and the enemy shelling the light tower), and UI (Recommended only after a first loss on a map and in the map briefing; “Recommended for <map>”; the Armory card count removed; “helpers” replaced). Added the V1 release checklist: your three swipe reviews (art, text, sound) and 14 proposed items.' },
     { date: '2026-12-06', what: 'Read 10 runs and 9 notes (Dec 5 13:08 to Dec 6 03:12 UTC; review-2026-12-06.json; notes in docs/design/v3-campaign-v1.md). Cleared The Battery (after 3 losses) and Sowers’ Reach (after 4); lost a Behemoth replay at wave 5. Checked v92 first: the bot on v91 and v92 with your Armory reads the same on Sowers (96%), easier on Behemoth (69% → 85%), and Kesh’s boss round 3 1.96 → 1.60, so v92 did not make these maps harder. Merged #300 (UI): briefing hides enemies not met in play (a reveal only when one spawns in your game; Reset progress now clears the list, which it never did, so old reveals stayed), drops “first here”, weapon chips say “not used yet” and count only once picked or loaded; boss intro “Convoy restored” over “All lives restored”. #302 (log v93): Focus bank 10 s at every level, from level 2 shots fired in slow motion fly 3× as fast for their whole flight, Deadeye keeps ×3 damage; Sowers: a hidden mine surfaces within 150 px of a ship (faint ring round each ship), “MINES IN THE WATER” or “MINES SOWN” marks where they went in, the bomber splash that gave them away is gone; Carpet Run: 3/4/4 bomber vees (was 2/3/3) and 1/2/2 stealth jets; bot with your levels: boss rounds 0.75/1.04/1.25 → 0.87/1.55/1.71, won 96% → 88%. #301 (log v94): The Battery’s boss jets come from the side, dive from the top and turn in, or drop straight down at a ship, each warned 1.6 s with its path in orange; 8/9/10 jets a round to keep the rounds as hard (bot within 0.15 ships a round of before). The two shore guns, measured: about 1 kill in 12, a third of all enemy shells, little against swarms and jets. #303 (bot refit): the gap was the setup, not your play: the quick read gave the bot two Armory cards you don’t have, played the rebuilt maps your campaign doesn’t have yet, and never skipped waves. Mirrored on your 22 Dec 4-6 runs the bot now wins 28% (you 27%), 4.66 ships lost in waves 1-10 (you 5.27). In your campaign as it is the bot wins The Battery 15-23%, Needle 31-38%, Saltgate 6-10%, Sowers 31-40%; the rebuilt cards with your Armory 60-83%.' },
     { date: '2026-12-05', what: 'Merged #295 (UI, no log change): “Passive” renamed “Auto”; briefing enemy chips all show their kind, “first here” only on the true debut (Saltgate no longer claims the Attack Helicopter); a weapon dealt in a draft counts as met; the Lance aim line runs from the carrier through your finger to the sea edge; the Armory badge counts card kinds (“3 of 17 cards found”). Chapters 1-2 text proofread, nothing else wrong. The Battery’s white edge slots did not show in browser shots: a phone screenshot is asked for below. #296 (Armory, no log change): scrap +15% (45 a wave, 60 a boss round, 175 a clear, 290 a first clear, 115 a repeat card); projection: first card maxed at map 6 in 99% of careers, map 5 with one loss a map; 20 maps in about 4.5-6.7 h; a Recommended switch in the Armory (top two cards per bay for the map, from a bot sweep; a tip on a lost run’s result screen); Battery Point’s shore guns redrawn as coastal guns. #297 (log v92): subs with no open-water line fire across the lane (your Saltgate wave 3 sub fired 0, now 2); the Nuke kills every enemy kind including subs under periscope (rigs, turrets, Citadel and spans still take 3 hits); every sub spot is moved clear of land (Run the Canal and the Wolf Pack put subs on the bank); trucks within 260 px of a ship launch ballistics instead of guided payloads, Rocket Trucks fire rockets; the wave rating keeps Effort. Bot (plating Armory): Saltgate 85% → 88%, Harbor 44% → 67%, Kesh 81% → 73% (its boss round 3 1.26 → 2.35 ships, being traced).' },
     { date: '2026-12-05', what: 'Read 11 more runs and 14 notes (03:18 to 13:15 UTC). Cleared Needle, Archipelago and Saltgate (first clears; you used Skip wave on Needle and Archipelago), lost Saltgate three times before the clear and The Battery twice at waves 7-8 (44 and 70 dry taps). Bot on The Battery, 48 seeds: your Armory (Quick Reload 5, Plating 3, Magazine 3) wins 56%, the Armor Piercing 2 set 35%, your pre-rebase Armory 85%; you lose two to three times the bot’s ships there and on Needle. Building three PRs from your notes; your scrap note (+15%) is taken as the answer to the Armory-costs question (costs stay).' },
@@ -295,6 +297,90 @@ export const STATUS = {
 
 // ---- What needs the player now. Only new things; new ids each round.
 export const NEEDS = [
+  {
+    id: 'r37-rc-rollout',
+    kind: 'item',
+    title: 'Release checklist: Roll out all 20 maps and check each against its band',
+    text: 'Every chapter in the campaign plays the rebuilt map; each map read by the refit bot (your Armory, your skips) and inside its chapter’s band; then one full campaign playthrough timed against the 5-6 h target.',
+  },
+  {
+    id: 'r37-rc-fresh-eyes',
+    kind: 'item',
+    title: 'Release checklist: Fresh-eyes test with 2-3 people who have never played',
+    text: 'Watch them play chapter 1 without help: do they understand the convoy, the rack, the draft and the Armory? Their first-run logs go through the same note reader.',
+  },
+  {
+    id: 'r37-rc-store-build',
+    kind: 'item',
+    title: 'Release checklist: Lock down the store build',
+    text: 'Hide or remove developer tools from the App Store build: Test Lab, Skip wave, the notes button, the Free Play weapon picker, dev panels; confirm play-log upload behaves as decided (next item).',
+  },
+  {
+    id: 'r37-rc-privacy',
+    kind: 'item',
+    title: 'Release checklist: Privacy: play logs, policy and App Store labels',
+    text: 'Decide whether the shipped game uploads play logs (opt-in, anonymous, or off), write a privacy policy page, and fill in the App Store privacy labels to match.',
+  },
+  {
+    id: 'r37-rc-iap',
+    kind: 'item',
+    title: 'Release checklist: In-app purchases end to end',
+    text: 'Decide what is sold and at what price; set the products up in App Store Connect; test buy, restore purchases and refunds in the sandbox and TestFlight.',
+  },
+  {
+    id: 'r37-rc-gamecenter',
+    kind: 'item',
+    title: 'Release checklist: Game Center: leaderboards and achievements',
+    text: 'Choose which boards and achievements ship, set them up in App Store Connect, test sign-in and posting.',
+  },
+  {
+    id: 'r37-rc-devices',
+    kind: 'item',
+    title: 'Release checklist: Device and performance pass',
+    text: 'The oldest iPhone we support and an iPad: frame rate in the busiest boss rounds, heat and battery over 30 minutes, safe areas and the notch, a call or alarm mid-wave, leaving and resuming the app, the silent switch and music from other apps.',
+  },
+  {
+    id: 'r37-rc-saves',
+    kind: 'item',
+    title: 'Release checklist: Save safety',
+    text: 'Every old save migrates (including the Armory rebase), a run resumes after the app is killed, Reset progress clears everything, and the save survives an app update and an iCloud restore.',
+  },
+  {
+    id: 'r37-rc-settings',
+    kind: 'item',
+    title: 'Release checklist: Settings and accessibility',
+    text: 'Volume per channel (sound, alerts, music), haptics on/off, reduce motion, and a colour-blind check of the threat colours and warnings.',
+  },
+  {
+    id: 'r37-rc-tutorial',
+    kind: 'item',
+    title: 'Release checklist: First-run and tutorial pass',
+    text: 'The first five minutes: what the game teaches, in what order, and whether the first map is gentle enough without the Armory.',
+  },
+  {
+    id: 'r37-rc-listing',
+    kind: 'item',
+    title: 'Release checklist: App Store listing',
+    text: 'Name and subtitle, description and keywords, screenshots for each required iPhone and iPad size, a short preview video (the clip tools in video/ can cut it), icon check, age rating, category, support URL.',
+  },
+  {
+    id: 'r37-rc-crashes',
+    kind: 'item',
+    title: 'Release checklist: Crash and error reporting',
+    text: 'Catch errors and crashes in the shipped game so problems in the field reach us, within the privacy choice above.',
+  },
+  {
+    id: 'r37-rc-legal',
+    kind: 'item',
+    title: 'Release checklist: Credits and licences',
+    text: 'Check every sound file’s source and licence, fonts and libraries; a credits screen; a quick check that the name Straitwatch is free to use on the store.',
+  },
+  {
+    id: 'r37-rc-testflight',
+    kind: 'item',
+    title: 'Release checklist: TestFlight beta, then App Review',
+    text: 'A TestFlight round with a few outside players before submitting, and a pass over Apple’s review guidelines (purchases, placeholder content, the privacy labels).',
+  },
   {
     id: 'r36-rollout',
     kind: 'question',
