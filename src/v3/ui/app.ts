@@ -63,7 +63,7 @@ import { canContinue, canSaveRuns, clearRun, loadRun, makeRunSave, saveRun, time
 import { CAT_LABEL, GESTURE_HINT, ROSTER, gestureOf, isBoost, isPrototype, newInChapter } from '../data/roster';
 import { FOES, FOES_BUILT, RED_FOES, foeDebutTag, newOnTag, foesInChapter, type FoeSetting } from '../data/foes';
 import { foeSetting, launchFoe, mapDebut, redShots, tappedRedShot } from '../sim/foes';
-import { applyEncounters, applyLab, canSkipWave } from '../sim/game';
+import { applyEncounters, applyLab, canSkipWave, focusBank } from '../sim/game';
 import { campaignSetup, rolledOut } from '../data/rollout';
 import { labDone, labWaves, type LabSetup, type LabStats } from '../sim/lab';
 import { LAB_CARDS, LAB_ROUND, cardRev, labCard, mapCardId, type LabCard } from '../data/lab';
@@ -135,7 +135,7 @@ import { chromeSvg, MARK_SVG } from './chrome';
 import { calm, mapThumb, quietGame, thumbNow } from './thumbs';
 import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RAID_LOOK, RIPPLE_LIFE, drawFrame, loadedFill, setStaticLayers, type Ripple } from './render';
 import { clearAll, kv } from '../platform/store';
-import { clearSeen, isRevealed, meet, reveal, seenTypes, type SeenId } from '../platform/seen';
+import { REVEALED_KEY, clearSeen, isRevealed, meet, reveal, seenTypes, type SeenId } from '../platform/seen';
 import { mapDebutsFoe } from '../data/mapRules';
 import { PRIVACY_URL, STORE, VERSION } from '../platform/flavor';
 import { haptic, hapticForCue, hapticsAvailable, hapticsEnabled, setHapticsEnabled } from '../platform/haptics';
@@ -1677,7 +1677,7 @@ export class App {
     // boost ends): the thumb on the button holds the new one.
     if (on && this.focusPointer !== null && !g!.finger) this.rec?.focus(true);
     const bank = on ? b!.bank : 0;
-    const full = on ? AB.focus.bank[b!.level - 1] : 1;
+    const full = on ? focusBank(g!, b!.level) : 1;
     const key = on ? `${bank.toFixed(1)}|${g!.focusing ? 1 : 0}` : '';
     if (key === this.focusKey) return;
     this.focusKey = key;
@@ -2090,8 +2090,8 @@ export class App {
           // "have it say 'boss round', then 'live reset', then what it is,
           // like 'drone swarm', then 'round one', so each text is like a new
           // card pop up"): the event card itself plays a sequence through
-          // the calm (bossIntroCards): BOSS ROUND, All ship lives restored
-          // (the player, 2026-12-05: "lives fully restored"), the boss's name, Round 1 of 3;
+          // the calm (bossIntroCards): BOSS ROUND, Convoy restored over All
+          // lives restored (the player, 2026-12-06), the boss's name, Boss 1/3;
           // rounds 2 and 3 one card, Round 2 of 3. The convoy restore is
           // round 7's (restoreConvoy, under ENDING.threeRuns): with it off,
           // the second card reads the losses left as they are.
@@ -4005,7 +4005,7 @@ export class App {
     const hiddenChip = (kind: 'weapon' | 'enemy', what: string): HTMLElement => {
       const chip = el('span', `v3-new-chip v3-hidden-chip${kind === 'enemy' ? ' v3-foe-chip' : ''}`);
       chip.dataset.hidden = `${kind}:${what}`;
-      chip.append(el('b', 'v3-hidden-mark', '?'), el('b', '', kind === 'weapon' ? 'New weapon' : 'New enemy'), el('i', '', 'not met yet'));
+      chip.append(el('b', 'v3-hidden-mark', '?'), el('b', '', kind === 'weapon' ? 'New weapon' : 'New enemy'), el('i', '', kind === 'weapon' ? 'not used yet' : 'not met yet'));
       return chip;
     };
     if (arrivals.length) {
@@ -4028,11 +4028,10 @@ export class App {
       boxes.push(box);
     }
     // The enemy build: the chapter's new enemies, the one this map leads
-    // with marked. Every chip names the enemy's kind; the map that is the
-    // enemy's debut (the first map to lead with it) adds "first here". The
-    // Dec 5 playtest (Saltgate, wave 1): Saltgate read "Attack Helicopter ·
-    // first here" in place of its kind, though the Island had brought it
-    // (a chapter's fifth map leads with its first map's enemy again).
+    // with marked (its border, on the map that is its debut). A chip reads
+    // the enemy's name and kind, nothing more (the Dec 6 notes: "get rid of
+    // the first here text"). An enemy not met in one of the player's runs
+    // yet is a "?" (platform/seen.ts: met = it appeared in play).
     const foes = foesInChapter(chapterOf(id));
     if (foes.length) {
       const lead = mapDebut(id);
@@ -4048,7 +4047,7 @@ export class App {
         }
         const chip = el('span', `v3-new-chip v3-foe-chip${f === first ? ' first' : ''}`);
         chip.title = FOES[f].blurb;
-        chip.append(el('b', '', FOES[f].name), el('i', '', f === first ? `${FOES[f].cat} · first here` : FOES[f].cat));
+        chip.append(el('b', '', FOES[f].name), el('i', '', FOES[f].cat));
         list.append(chip);
       }
       box.append(list);
@@ -4210,7 +4209,9 @@ export class App {
     row.append(
       button('Cancel', 'v2-btn primary', () => this.showSettings()),
       button('Reset progress', 'v2-btn v3-danger', () => {
-        clearAll(['straitwatch.v3.progress', 'straitwatch.v3.seen', 'straitwatch.v3.tips', 'straitwatch.v3.freeplay']);
+        // The briefing's "?" chips come back too: what was met before a
+        // reset is not met in this campaign.
+        clearAll(['straitwatch.v3.progress', 'straitwatch.v3.seen', 'straitwatch.v3.tips', 'straitwatch.v3.freeplay', REVEALED_KEY]);
         this.progress = loadProgress();
         this.freeSetup = loadFreeSetup();
         this.menuChapter = 0;
@@ -4963,6 +4964,16 @@ export class App {
     }
   }
 
+  /** The player picks a draft card. A weapon picked has been used: the map
+   *  briefing may name it from now on (platform/seen.ts). Only a pick or a
+   *  load counts, not a card dealt (the Dec 6 notes: "not used yet"; #295
+   *  had counted every card dealt). */
+  private pickCard(g: Game, id: CardId, replace?: AbilityId): void {
+    if (!this.rec || g.phase !== 'draft' || !g.offer.includes(id)) return;
+    this.rec.pick(id, replace);
+    if (!this.playback && !isSpecialCard(id)) reveal(`weapon:${id}`);
+  }
+
   /** The draft: three weapons. With all slots full a new one can still be
  *  taken: tap it, then tap the held weapon it replaces. */
   private showDraft(g: Game, swapping: AbilityId | null = null, freeing = false): void {
@@ -4993,7 +5004,7 @@ export class App {
       if (swapping && id) {
         const chip = button(label, 'v2-slot swap', () => {
           this.audio.ui('card.pick');
-          this.rec?.pick(swapping, id);
+          this.pickCard(g, swapping, id);
         });
         chip.dataset.sfx = 'card';
         chip.dataset.slot = id;
@@ -5008,11 +5019,6 @@ export class App {
       slots.append(chip);
     }
     this.picking = false;
-    // A weapon dealt as a card has been met: the map briefing may name it
-    // from now on (platform/seen.ts). The Dec 5 playtest (Saltgate, wave 1):
-    // only a weapon loaded in play counted, so a chapter's weapon seen in
-    // drafts but never picked stayed a "?" on its fifth map.
-    if (!this.playback) for (const id of g.offer) if (!isSpecialCard(id)) reveal(`weapon:${id}`);
     const cards = g.offer.map((id, i) => {
       const special = isSpecialCard(id);
       const lvl = special ? 0 : (g.levels[id] ?? 0);
@@ -5038,7 +5044,7 @@ export class App {
           const wave = g.wave;
           setTimeout(() => {
             this.picking = false;
-            if (this.game === g && g.phase === 'draft' && g.wave === wave) this.rec?.pick(id);
+            if (this.game === g && g.phase === 'draft' && g.wave === wave) this.pickCard(g, id);
           }, PICK_BEAT_MS);
         } else if (swappable && !isSpecialCard(id)) {
           this.audio.ui('card.swap');

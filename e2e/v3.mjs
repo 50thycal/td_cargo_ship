@@ -359,7 +359,7 @@ try {
     const log = window.__v3.log();
     return { v: log.v, acts: log.commands.filter((c) => c[1] === 'a').length, game: log.game, armory: log.armory };
   });
-  check(logged.v === 92 && logged.acts === 0 && logged.game === 'v3' && logged.armory.warhead === 2 && logged.armory.pointdef === 1 && logged.armory.magazine === 2, `log v${logged.v}: taps only, the armory recorded`);
+  check(logged.v === 94 && logged.acts === 0 && logged.game === 'v3' && logged.armory.warhead === 2 && logged.armory.pointdef === 1 && logged.armory.magazine === 2, `log v${logged.v}: taps only, the armory recorded`);
 
   // ---- Defend to the draft ----
   await equip(page, []);
@@ -1202,6 +1202,9 @@ try {
     await lp.waitForSelector('[data-start]');
     const ch3 = await lp.evaluate(() => document.querySelector('[data-new-weapons]')?.dataset.newWeapons ?? null);
     check(ch1 === null && ch3 === 'grapnel bomberWing orbital dualWield focus', `the briefing names the weapons a chapter brings (Home Waters: none; Dark Water: ${ch3})`);
+    // Dec 6 notes: a weapon not used yet is a "?" chip that says so.
+    const hidW = await lp.evaluate(() => [...document.querySelectorAll('[data-new-weapons] [data-hidden]')].map((c) => c.querySelector('i')?.textContent ?? '').join('|'));
+    check(hidW === Array(5).fill('not used yet').join('|'), `a fresh save's briefing hides the chapter's weapons, each "not used yet" (${hidW})`);
     await lp.click('[data-start]');
     await lp.waitForSelector('.playing');
     await lp.evaluate(() => { const g = window.__v3.game(); g.queue = []; g.threats = []; g.raiderQueue = []; g.raiders = []; });
@@ -1212,6 +1215,16 @@ try {
     const offer = await lp.evaluate(() => [...document.querySelectorAll('.v2-card')].map((c) => ({ id: c.dataset.upgrade, debut: c.dataset.debut ?? null, tag: c.querySelector('.v3-card-debut')?.textContent ?? null })));
     const debut = offer.filter((o) => o.debut);
     check(debut.length >= 1 && debut.every((o) => ['grapnel', 'bomberWing', 'orbital', 'dualWield', 'focus'].includes(o.id) && /^New on Dark Water$/.test(o.tag)), `the first draft in Dark Water deals one of its new weapons, marked on the card (${JSON.stringify(offer)})`);
+    // Dec 6 notes ("not used yet"): a weapon only dealt is not revealed to
+    // the briefing; picked, it is.
+    const revealedW = () => lp.evaluate(() => (JSON.parse(localStorage.getItem('straitwatch.v3.revealed') || '{"ids":[]}').ids ?? []).filter((i) => i.startsWith('weapon:')));
+    const dealtOnly = (await revealedW()).filter((i) => debut.some((o) => `weapon:${o.id}` === i));
+    check(dealtOnly.length === 0, `a weapon dealt as a draft card is not counted as used (${dealtOnly.join(',') || 'none'})`);
+    await lp.waitForTimeout(500);
+    const take = debut[0].id;
+    await lp.click(`.v2-card[data-upgrade="${take}"]`);
+    await lp.waitForFunction((id) => (JSON.parse(localStorage.getItem('straitwatch.v3.revealed') || '{"ids":[]}').ids ?? []).includes(`weapon:${id}`), take, { timeout: 5000 }).catch(() => null);
+    check((await revealedW()).includes(`weapon:${take}`), `a weapon picked in the draft counts as used (${take})`);
     await lp.close();
   }
 
@@ -1343,8 +1356,10 @@ try {
     await ep.click('[data-chapter="1"]');
     await ep.click('[data-map]:not(.locked)');
     await ep.waitForSelector('[data-start]');
-    const foes = await ep.evaluate(() => ({ list: document.querySelector('[data-new-enemies]')?.dataset.newEnemies ?? null, first: document.querySelectorAll('.v3-foe-chip.first').length }));
+    const foes = await ep.evaluate(() => ({ list: document.querySelector('[data-new-enemies]')?.dataset.newEnemies ?? null, first: document.querySelectorAll('.v3-foe-chip.first').length, text: [...document.querySelectorAll('.v3-brief-foes .v3-new-chip')].map((c) => c.textContent).join('|') }));
     check(foes.list === 'sprinter hydra rocketTruck' && foes.first === 1, `the briefing names the enemies a chapter brings, the map's first marked (${foes.list}, ${foes.first} first)`);
+    // Dec 6 notes: each chip is the enemy's name and kind, "first here" gone.
+    check(foes.text === 'Sprint Dronesstrike|Hydra Missilestrike|Rocket Truckplatform', `the briefing's enemy chips read name and kind only, no "first here" (${foes.text})`);
     // The preview shows only what the player has seen in a game (the Island
     // note): a fresh save's briefing hides every new enemy and weapon behind a
     // "?"; one met in a run is named from then on.
@@ -1438,7 +1453,7 @@ try {
       const e = p.results.diveBomber?.at(-1);
       return { verdict: e?.verdict, note: e?.note, round: e?.round, rev: e?.rev, logVerdict: log?.labResult?.verdict, logRound: log?.labResult?.round, v: log?.v, old: !!document.querySelector('[data-card="diveBomber"]') };
     });
-    check(saved.verdict === 'keep' && saved.note === 'reads fine' && saved.round === 13 && saved.rev === 5 && saved.logVerdict === 'keep' && saved.logRound === 13 && saved.v === 92 && !saved.old, `the verdict is kept on the device, with its round and the card's version, and rides in the test's log; back on the hub, which lists no old card (${JSON.stringify(saved)})`);
+    check(saved.verdict === 'keep' && saved.note === 'reads fine' && saved.round === 13 && saved.rev === 5 && saved.logVerdict === 'keep' && saved.logRound === 13 && saved.v === 94 && !saved.old, `the verdict is kept on the device, with its round and the card's version, and rides in the test's log; back on the hub, which lists no old card (${JSON.stringify(saved)})`);
     // An event card starts straight into its event on its own map, its card
     // shown; Run it again (in place of Bring one) starts it over.
     await tp.goto(`${BASE_URL}/v3.html?lab=ev-drone-storm`, { waitUntil: 'networkidle' });
@@ -1701,7 +1716,7 @@ try {
     }
     const seq = cards.map((c) => `${c.n} ${c.key}: ${c.eyebrow ? `${c.eyebrow} / ` : ''}${c.name}${c.sub ? ` / ${c.sub}` : ''} @${c.t}s`).join(' | ');
     check(cards.map((c) => c.key).join() === 'boss,restore,name,round', `round 11 (log v30): four cards pop up in turn, boss round, the convoy, the boss, the round (${seq})`);
-    check(/^Boss round$/i.test(cards[0]?.name ?? '') && /^All ship lives restored$/i.test(cards[1]?.name ?? '') && /^Lives fully restored$/i.test(cards[1]?.sub ?? '') && cards[2]?.name === 'Afterburner Rush' && /^Boss 1\/3$/.test(cards[3]?.name ?? '') && /Survive the next 3 rounds/.test(cards[3]?.sub ?? ''), `the cards read BOSS ROUND, All ship lives restored (Lives fully restored), the boss's name, Boss 1/3 (${seq})`);
+    check(/^Boss round$/i.test(cards[0]?.name ?? '') && /^Convoy restored$/i.test(cards[1]?.name ?? '') && /^All lives restored$/i.test(cards[1]?.sub ?? '') && cards[2]?.name === 'Afterburner Rush' && /^Boss 1\/3$/.test(cards[3]?.name ?? '') && /Survive the next 3 rounds/.test(cards[3]?.sub ?? ''), `the cards read BOSS ROUND, Convoy restored (All lives restored), the boss's name, Boss 1/3 (${seq})`);
     check(cards.every((c) => c.pop && c.launched === 0), `each card pops in, and nothing flies while they read (${seq})`);
     // Rounds 2 and 3: one short card each, Boss 2/3 and Boss 3/3 (round 12).
     const later = new Set();

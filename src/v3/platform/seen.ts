@@ -125,11 +125,14 @@ export function clearSeen(): void {
 // attacks and new player attacks" should show only "if they have not been
 // revealed yet, so you have to actually see it in the game"). The briefing
 // names a chapter's new enemies and weapons; one the player has not met in
-// play shows as a hidden "?" chip. Revealed = met in a run (recorded here
-// the moment it appears, is loaded or (a weapon) is dealt as a draft card,
-// whatever the Call-outs setting) or
-// already met as a tip card (a save from before this memory). Settings →
-// Show tips again does not hide previews again.
+// play shows as a hidden "?" chip. Revealed = met in one of the player's
+// runs, recorded here the moment it happens whatever the Call-outs setting:
+// an enemy when it first appears in play (the sim's `debut` event), a weapon
+// when it is picked in a draft or loaded (the Dec 6 notes: "not used yet";
+// a card only dealt does not count). A briefing, the Free Play picker or a
+// replay never reveals. Also revealed: already met as a tip card (the seen
+// memory above, written in play too). Settings → Show tips again does not
+// hide previews again; Reset progress does.
 
 /** Where the revealed list lives. */
 export const REVEALED_KEY = 'straitwatch.v3.revealed';

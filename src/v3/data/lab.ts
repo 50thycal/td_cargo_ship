@@ -114,7 +114,7 @@ const ENEMIES: LabCard[] = [
 /** Weapons changed since they were last played: first (Test Lab round 8:
  *  the player's round-7 weapon notes; then round 5's, from round 4). */
 const REWORKED: Partial<Record<AbilityId, string>> = {
-  focus: 'Hold the left button to slow time; its dial is now your slow motion left, not the boost\'s time. Clear?',
+  focus: 'Level 2 no longer adds time (10 s at every level): shots fired in slow motion fly 3× as fast, even after it ends. Better?',
   wildCard: 'From level 2 each pickup also brings one random Auto weapon (frigates, gunships, drones...) for 8 s. Fun?',
   grapnel: 'A thrown threat now bursts on the first threat it hits; a tough one keeps its health and flies on. Right?',
   overdrive: 'Shorter now: free rounds last 8 s at level 1, 11 s at level 2 and 15 s at MAX (were 18 / 21 / 21). Still worth a slot?',
@@ -713,6 +713,7 @@ export interface ReadyToTest {
 }
 
 export const READY_TO_TEST: ReadyToTest[] = [
+  { map: 'sowers', log: 93, tag: 'Polished', note: 'Mines hide until inside a ship\'s ring; jets and more bombers in the boss. Fair?' },
   { map: 'island', log: 86, tag: 'Polished', note: 'Torpedoes now explode on the carrier (3 hp); subs aim at it. Shoot them. Fair?' },
   { map: 'behemoth', log: 86, tag: 'Polished', note: 'Subs may send a torpedo at the carrier, and it now hits (3 hp). Shootable in time?' },
   { map: 'marrow', log: 86, tag: 'Polished', note: 'Napalm (Air Strike level 3) burns only the ground and sea, not missiles or drones.' },
@@ -723,7 +724,6 @@ export const READY_TO_TEST: ReadyToTest[] = [
   { map: 'gauntlet', log: 76, tag: 'Polished', note: 'The Rocket Convoy backs out in its own lane, not through the column. Any overlaps left?' },
   { map: 'coves', log: 75, tag: 'Polished', note: 'Boats surface from the caves, keep off the ships and fire from afar. Longer boss. Better?' },
   { map: 'dreadnought', log: 74, tag: 'Polished', note: 'Takes shots like the rigs (count on it), tougher turrets, and a long sinking. Hard enough?' },
-  { map: 'sowers', log: 70, tag: 'Polished', note: 'Still automatic, but sown mines land closer and bombers shoot back. Stops cost. Fair?' },
   { map: 'tide', log: 68, tag: 'Polished', note: 'The whole sea pulls back, slowly; ships left on the flats stay stuck till high tide.' },
   { map: 'citadel', log: 67, tag: 'Polished', note: 'Destroyed once (~70 shots), a ruin till the boss rebuilds it; new look. Better?' },
   { map: 'lantern', log: 67, tag: 'Polished', note: 'Always dark, no star shells; a new lighthouse, beam and lamp. Readable on a phone?' },

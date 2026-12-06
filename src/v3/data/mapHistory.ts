@@ -393,8 +393,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   battery: {
-    look: 'The two shore guns are redrawn: a concrete emplacement ringed with sandbags, a shield plate, a breech, a banded barrel with a muzzle brake, and a flash and kick when they fire. Do they read as coastal guns now, and can you still tell when one is knocked out? A sub may now send a torpedo at the carrier; the Blackout boss is always dark.',
+    look: 'The Blackout boss\'s stealth jets now come from several directions: some still from the sides, some in off the top edge and turning onto the convoy\'s line, some straight down across the lane, a different mix each round. Each pass is warned of first: its path lit in orange and "STEALTH RUN" where it comes on. Can you read each warning in the dark in time, and is the boss about as hard as before? The two shore guns are redrawn too.',
     history: [
+      {
+        date: '2026-12-06',
+        log: 94,
+        title: 'Boss jets from every direction',
+        what: 'In the Blackout (the boss rounds) the stealth jets no longer all cross from left or right. Each round mixes three entries in its own order: from the side along the convoy as before; in off the top edge, then a turn onto the convoy\'s line and a run along it, east or west; and straight down from the top across the lane over one ship. Where a jet comes on changes from pass to pass. Every pass is warned of 1.6 s ahead: its whole path drawn over the dark, chevrons at its edge and "STEALTH RUN". The jets come a little closer together (8 / 9 / 10 a round, from 7 / 8 / 9) so the boss stays about as hard: bot, your usual Armory, 96 seeds, ships lost a boss round 0.46 / 0.75 / 0.93 (0.39 / 0.70 / 1.05 before). Waves 1-10 are unchanged.',
+        why: 'Your note in the boss round: "they should come in from multiple ... someone can come in from the top and then turn in ... or just go from top to the bottom ... it\'s very boring just coming from left to right."',
+      },
       {
         date: '2026-12-05',
         log: 91,
@@ -422,8 +429,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   sowers: {
-    look: 'A bomber now sows its mines 60-130 px ahead of a ship, then fires at the ships it stopped. Watch the stops under that fire: is the automatic pause still fair, and the bomber worth shooting first? Trucks keep off each other now: do any still pile up? Do the call-out cards stay off the silos?',
+    look: 'Each ship now has a faint dashed ring: a mine stays out of sight until it drifts inside one, then pops up with a red ring. Off a chute you only see a ripple and MINES IN THE WATER at the chute. Can you tell where to look, and is there time to shoot or let the ship stop? The boss brings stealth jets and a vee of bombers more: harder in a fair way?',
     history: [
+      {
+        date: '2026-12-06',
+        log: 93,
+        title: 'Mines show inside a ring round each ship; jets in the boss',
+        what: 'A mine, from a chute or a stealth bomber, stays hidden until it drifts within 150 px of a ship (the faint dashed ring round each ship), then pops up with a splash and a red ring; the ship stops by itself if it is in its way, or you shoot it. A mine laid unseen shows only a ripple and MINES IN THE WATER at its chute, or MINES SOWN over a bomber; no splash where it went in. The Carpet Run brings stealth jets (1, 2, 2 a round, no warning) and a vee of bombers more (3, 4, 4 vees).',
+        why: 'Your notes: “the mines weren’t supposed to show up until they got close to a cargo ship ... a bubble around the cargo ships for it to be detected ... if they launched from the shore, you shouldn’t see that”, and after clearing it: “add in fighter stealth jets to the boss level and more stealth bombers too to make it harder.” The bot with your Armory loses about 0.3 to 0.8 more a boss round.',
+      },
       NO_OVERLAP,
       {
         date: '2026-11-24',

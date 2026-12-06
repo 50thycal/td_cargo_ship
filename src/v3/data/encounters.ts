@@ -7512,6 +7512,9 @@ export interface BossTune {
    *  encounter layer, when its rounds are a new boss on the map's event
    *  (the event's id stays; the campaign plays the event as it was). */
   name?: string;
+  /** Log v93: the rounds a log before `before` plays (the rounds above are
+   *  the ones from that log version on; sim/events.ts bossRound). */
+  was?: { before: number; rounds: BossRound[] };
   /** Log v62: the parade's Missile Trucks (BossRound `parade`): their
    *  speed along the road (px/s; log v71: the ordinary Missile Truck, which
    *  no shot can hit), and the seconds each raises its missile before it
@@ -7625,6 +7628,15 @@ export interface BossRound {
   jets?: number;
   jetAt?: number;
   jetGap?: number;
+  /** Log v94 (Battery Point's Blackout; the player: "they should come in
+   *  from multiple [directions] ... it's very boring just coming from left
+   *  to right"): how each of the round's jets comes in, in turn (BATTERY_PASS
+   *  has the rules). 'side': off the left or right edge along the convoy, as
+   *  before; 'dive': in off the top edge, then a turn onto the convoy's line
+   *  and a run along it, east or west; 'drop': straight down from the top
+   *  edge across the lane, over one ship. Each is warned of first. Absent
+   *  (or a log before 94): every jet from the side, with no warning. */
+  passes?: JetEntry[];
   /** Sowers' Reach's Carpet Run (log v48): `vees` vees of three stealth
    *  bombers (the event's own: 2), the first `veeAt` s into the round,
    *  `veeGap` s apart (the event's: 11), `veeHp` hits each (the event's: 3),
@@ -7939,10 +7951,26 @@ export const SALTGATE_TRUCK = { speed: 161, lift: 2.4 };
  *  enemy's first target. Rising: more fire at the guns and the jets closer
  *  together each round. */
 export const BATTERY_BOSS_ROUNDS: BossRound[] = [
-  { jets: 7, jetAt: 2, jetGap: 2.4, fire: [{ kind: 'ballistic', at: 1, count: 2, gap: 1, base: 2, aim: 'post' }, { kind: 'heavy', at: 3, count: 1, base: 1, aim: 'post' }] },
-  { jets: 8, jetAt: 2, jetGap: 2.3, fire: [{ kind: 'ballistic', at: 1, count: 2, gap: 1, base: 2, aim: 'post' }, { kind: 'heavy', at: 3, count: 1, base: 1, aim: 'post' }] },
-  { jets: 9, jetAt: 2, jetGap: 2.2, fire: [{ kind: 'ballistic', at: 1, count: 3, gap: 1, base: 2, aim: 'post' }, { kind: 'heavy', at: 3, count: 1, base: 1, aim: 'post' }, { kind: 'heavy', at: 7, count: 1, base: 3, aim: 'post' }] },
+  { jets: 8, jetAt: 2, jetGap: 1.9, passes: ['side', 'dive', 'drop', 'side', 'dive', 'side', 'drop', 'dive'], fire: [{ kind: 'ballistic', at: 1, count: 2, gap: 1, base: 2, aim: 'post' }, { kind: 'heavy', at: 3, count: 1, base: 1, aim: 'post' }] },
+  { jets: 9, jetAt: 2, jetGap: 1.85, passes: ['dive', 'side', 'drop', 'dive', 'dive', 'side', 'drop', 'dive', 'side'], fire: [{ kind: 'ballistic', at: 1, count: 2, gap: 1, base: 2, aim: 'post' }, { kind: 'heavy', at: 3, count: 1, base: 1, aim: 'post' }] },
+  { jets: 10, jetAt: 2, jetGap: 1.8, passes: ['drop', 'dive', 'side', 'drop', 'dive', 'side', 'dive', 'drop', 'dive', 'side'], fire: [{ kind: 'ballistic', at: 1, count: 3, gap: 1, base: 2, aim: 'post' }, { kind: 'heavy', at: 3, count: 1, base: 1, aim: 'post' }, { kind: 'heavy', at: 7, count: 1, base: 3, aim: 'post' }] },
 ];
+
+/** How a Blackout jet comes in (BossRound `passes`, log v94). */
+export type JetEntry = 'side' | 'dive' | 'drop';
+
+/** Log v94: the Blackout's passes on Battery Point. Each jet is warned of
+ *  `warn` s before it comes on (its path drawn, chevrons at its edge: the
+ *  stealth jet's warning is shorter than the strike jet's PLANE.warn 2.2 s),
+ *  and its step in the round comes that much earlier, so it is over the
+ *  lane when it was before. A 'dive' turns onto the convoy's line on a
+ *  `radius` px circle (at 315 px/s, 1.75 rad/s: a little wider than a
+ *  plane on a lane's bend, PLANE.turnRate 2.4), coming on between `diveX`
+ *  (east-bound; the mirror west-bound) so its run along the line is long
+ *  enough to strafe. A 'drop' comes down over where a ship will be as it
+ *  crosses the lane (a ship picked at random), `dropMiss` px either way of
+ *  it at most, clear of the edges by `edge`. */
+export const BATTERY_PASS = { warn: 1.6, radius: 180, diveX: [60, 420] as const, dropMiss: 40, edge: 120 };
 
 /** Sowers' Reach's Carpet Run (log v48, docs/design/v3-ch3-sowers.md): vees
  *  of three stealth bombers across the lane (before: 2 vees of 3, 11 s
@@ -7951,11 +7979,28 @@ export const BATTERY_BOSS_ROUNDS: BossRound[] = [
  *  of mines just ahead of the convoy in place of its missiles, while the
  *  chutes drop more and the silos fire at the lead ship. Rising: more vees,
  *  closer together, more mines and more fire each round. */
-export const SOWERS_BOSS_ROUNDS: BossRound[] = [
+export const SOWERS_BOSS_ROUNDS_V92: BossRound[] = [
   { vees: 2, veeAt: 1, veeGap: 8, veeHp: 3, sow: 3, fire: [{ kind: 'mine', at: 0, count: 3, gap: 1.2, base: 6 }, { kind: 'ballistic', at: 6, count: 3, gap: 0.8, base: 3, aim: 'lead' }, { kind: 'guided', at: 11, count: 1, base: 4, aim: 'lead' }, { kind: 'ballistic', at: 7, count: 1, gap: 0.8, base: 3, aim: 'lead' }] },
   { vees: 3, veeAt: 1, veeGap: 6, veeHp: 3, sow: 3, fire: [{ kind: 'mine', at: 0, count: 3, gap: 1.2, base: 7 }, { kind: 'ballistic', at: 6, count: 3, gap: 0.8, base: 3, aim: 'lead' }, { kind: 'guided', at: 11, count: 1, base: 4, aim: 'lead' }, { kind: 'ballistic', at: 7, count: 2, gap: 0.8, base: 3, aim: 'lead' }] },
   { vees: 3, veeAt: 1, veeGap: 5.5, veeHp: 3, sow: 3, fire: [{ kind: 'mine', at: 0, count: 3, gap: 1.2, base: 7 }, { kind: 'mine', at: 0, count: 3, gap: 1.2, base: 5 }, { kind: 'ballistic', at: 5, count: 3, gap: 0.8, base: 3, aim: 'lead' }, { kind: 'guided', at: 9, count: 2, gap: 3, base: 4, aim: 'lead' }, { kind: 'ballistic', at: 7, count: 2, gap: 0.8, base: 3, aim: 'lead' }] },
 ];
+
+/** Log v93 (the player, after clearing Sowers' Reach: "add in fighter
+ *  stealth jets to the boss level and more stealth bombers too to make it
+ *  harder"): the Carpet Run's rounds with a vee more each (3 / 4 / 4, the
+ *  third closer together) and stealth strafers (`jets`, Battery Point's
+ *  Blackout jets: no warning, a strafing run down the lane) between the
+ *  vees, 2 / 3 / 4 a round, from alternate sides. The rest as in v92
+ *  (SOWERS_BOSS_ROUNDS_V92, which a log before 93 plays). Bot numbers:
+ *  docs/design/v3-playtest-fixes.md, "Log v93". */
+export const SOWERS_BOSS_ROUNDS: BossRound[] = SOWERS_BOSS_ROUNDS_V92.map((r, k) => ({
+  ...r,
+  vees: [3, 4, 4][k],
+  veeGap: [6.5, 5.5, 5.5][k],
+  jets: [1, 2, 2][k],
+  jetAt: [5, 4, 6][k],
+  jetGap: [6, 5, 4.5][k],
+}));
 
 /** The Rig Field's Rig Barrage (log v49, docs/design/v3-ch3-rigs.md), in
  *  place of the Dive Circus (before: 8 dive bombers on a 2.3 s beat and 3
@@ -8255,7 +8300,7 @@ export const MAP_BOSS: Partial<Record<EncounterMap | RebuiltMap, BossTune>> = {
   saltgate: { rounds: SALTGATE_BOSS_ROUNDS, name: 'Gatecrashers', truck: SALTGATE_TRUCK },
   // Chapter 3 (BATTERY_BOSS_ROUNDS above).
   battery: { rounds: BATTERY_BOSS_ROUNDS },
-  sowers: { rounds: SOWERS_BOSS_ROUNDS },
+  sowers: { rounds: SOWERS_BOSS_ROUNDS, was: { before: 93, rounds: SOWERS_BOSS_ROUNDS_V92 } },
   // Chapter 3's finale (DREAD_BOSS_ROUNDS above): the Dreadnought itself,
   // on the Fire Mission's spotters.
   dreadnought: { rounds: DREAD_BOSS_ROUNDS, name: 'The Dreadnought' },
