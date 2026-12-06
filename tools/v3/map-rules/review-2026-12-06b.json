@@ -151,5 +151,16 @@
   "recommend gating/briefing/label, armory count": "build UI",
   "helpers wording": "build UI"
  },
- "player_chat_2026-12-06": "Next: a V1 release checklist before the App Store. Three swipe reviews (Tinder-style cards, yes / no + comment): every visual asset down to projectiles, every piece of text with context, every sound. Add to the checklist, do not build yet; propose what else belongs on it."
+ "player_chat_2026-12-06": "Next: a V1 release checklist before the App Store. Three swipe reviews (Tinder-style cards, yes / no + comment): every visual asset down to projectiles, every piece of text with context, every sound. Add to the checklist, do not build yet; propose what else belongs on it.",
+ "chat_answers": {
+  "r36-rollout": {
+   "choice": "Chapters 2, 3 and 4",
+   "text": "definitely start rolling that out for chapters 2 and 3. I haven’t played 4 yet, so you should do that as well … any notes that conflict with what was already built, just marry the 2 ideas and ask me questions where need be.",
+   "at": "2026-12-06"
+  },
+  "beta": {
+   "text": "separate URL on Vercel; yes, collect feedback and logs from beta testers",
+   "at": "2026-12-06"
+  }
+ }
 }
