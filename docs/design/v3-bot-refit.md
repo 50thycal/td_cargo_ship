@@ -316,7 +316,7 @@ Three candidates were tried on both sets of runs (the ballistic only; the ballis
 
 ### After
 
-Mirrored on the player's 22 runs (`results/gap-2026-12-06.json`; before: `gap-2026-12-06-b5.json`, whose per-map "you" is the bot; the player alone: `gap-2026-12-06-player.json`). Won, ships lost in waves 1–10 a run, ships lost a boss round:
+Mirrored on the player's 22 runs (`results/gap-2026-12-06.json`, both bots, on the log v93 build; the same run on v92: `gap-2026-12-06-b5.json`, whose per-map "you" is the bot, and the player alone: `gap-2026-12-06-player.json`). Log v93 (Focus, Sowers' hidden mines, the Carpet Run) moved none of these numbers: its Sowers changes are on the rebuilt card, which the campaign does not play yet, and no mirror drafts Focus. The Sowers card itself did move on v93: with the rebased Armory the boosts fit wins it 48% and the refit 81% (48 seeds; 73% and 65% on v92), so re-read it before acting on it. Won, ships lost in waves 1–10 a run, ships lost a boss round:
 
 | Map (player runs) | Player | Bot before | Bot after |
 |---|---|---|---|
