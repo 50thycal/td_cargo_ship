@@ -42,7 +42,7 @@ function watchSubs(g: Game, seconds: number, each?: (g: Game) => void): Map<numb
 describe('log v92: the version', () => {
   it('92 and on (97 now), and 81-91 still replay (each change gated on the log\'s own version)', () => {
     expect(LOG_VERSION).toBe(97);
-    expect(LOG_REPLAYS).toEqual([81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 97]);
+    expect(LOG_REPLAYS).toEqual([81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 97]);
     const g = createGame('saltgate', 1, 1);
     expect(rulesFrom(g, 92)).toBe(true);
     g.logV = 91;

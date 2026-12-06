@@ -2106,7 +2106,9 @@ export class App {
           } else this.showEventCard(ev.id, ev.wave, ev.bonus ? 'bonus' : '', eventName(ev.id, g.map.id, g.enc?.setup.rev));
           break;
         case 'specialEnd':
-          this.showEventOutcome(ev.id, ev.outcome, ev.bonus, ev.runs ? bossShort(ev.run!, ev.runs) : '', eventName(ev.id, g.map.id, g.enc?.setup.rev));
+          // Log v95: a Siren Field survived restores the convoy; its outcome
+          // card says so.
+          this.showEventOutcome(ev.id, ev.outcome, ev.bonus, ev.runs ? bossShort(ev.run!, ev.runs) : '', eventName(ev.id, g.map.id, g.enc?.setup.rev), g.events.some((e) => e.kind === 'restore' && e.bonus === ev.id));
           break;
         case 'encounter': {
           // Round 12: an encounter's call-out as its warning shows (v2, Set
@@ -2120,7 +2122,8 @@ export class App {
           // Round 7's experiment: the convoy back to full before the ending
           // (said on the boss intro's second card when the first boss round
           // starts with it, log v30).
-          if (!g.events.some((e) => e.kind === 'special' && !e.bonus && e.run === 1)) this.showBanner('SHIP LIVES RESET', 'Every ship back, and the carrier\'s hull repaired, for the boss rounds.', { icon: 'info' }, null);
+          // (After a bonus wave, log v95: said on its outcome card.)
+          if (!ev.bonus && !g.events.some((e) => e.kind === 'special' && !e.bonus && e.run === 1)) this.showBanner('SHIP LIVES RESET', 'Every ship back, and the carrier\'s hull repaired, for the boss rounds.', { icon: 'info' }, null);
           break;
         case 'wave': {
           // A special event's wave has its own card instead.
@@ -2304,7 +2307,7 @@ export class App {
   }
 
   /** A special event is over: its outcome, and what it paid. */
-  private showEventOutcome(id: EventId, outcome: EventOutcome, bonus: number, tag: string, name: string = EVENTS[id].name): void {
+  private showEventOutcome(id: EventId, outcome: EventOutcome, bonus: number, tag: string, name: string = EVENTS[id].name, restored = false): void {
     const card = this.eventCard;
     this.bossIntro = null;
     delete card.dataset.bossCard;
@@ -2315,7 +2318,10 @@ export class App {
       el('span', 'v3-event-eyebrow', `${name}${tag ? ` · ${tag}` : ''}`),
       el('b', 'v3-event-name', OUTCOME_NAME[outcome]),
       el('span', 'v3-event-bonus', bonus ? `+${bonus.toLocaleString()} bonus` : outcome === 'broken' ? 'No bonus' : ''),
+      ...(restored ? [el('span', 'v3-event-restored', 'All lives restored')] : []),
     );
+    if (restored) card.dataset.restored = '1';
+    else delete card.dataset.restored;
     this.audio.ui('notice');
     this.flashEventCard(3600);
   }

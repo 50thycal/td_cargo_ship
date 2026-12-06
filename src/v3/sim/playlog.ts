@@ -909,6 +909,21 @@ import type { EncounterSetup } from '../data/encounters';
  *      (rulesFrom(g, 94)): a log before 94 replays with every jet from the
  *      side and no warning, so 81-93 stay in LOG_REPLAYS beside 94. Bot
  *      numbers: docs/design/v3-playtest-fixes.md, "Log v94".
+ *  95: the player's Rig Field and Black Strait runs, 2026-12-06. (1) Dual
+ *      Wield's levels redone: 15 s at every level (AB.dualWield.time; it
+ *      was 20 s from level 2, `timeOld`); a weapon picked up while it runs
+ *      lasts as long as it does (as before), and from level 2 each such
+ *      pickup adds AB.dualWield.extend (2 s) to it and so to both hands
+ *      (game.ts dualExtend); Arsenal Drop's 2x drops as before. (2) A Siren
+ *      Field survived restores the convoy as a boss intro does (game.ts
+ *      finishWave, BONUS_RESTORE; events.ts restoreConvoy). (3) Trucks: a
+ *      pop-up or Rocket Truck is not put on a pop-up road another one is
+ *      still on (trucks.ts startClear `deadEnd`), and a truck changes lanes
+ *      only while it drives, steering, looking ahead (trucks.ts steerStep),
+ *      where it slid across standing and backed out past the one behind.
+ *      All gated on the log's version (rulesFrom(g, 95)): 81-94 replay by
+ *      their own rules and stay in LOG_REPLAYS beside 95. Bot numbers:
+ *      docs/design/v3-playtest-fixes.md, "Log v95".
  *  97: the rollout, chapters 2-4 (the player's OK, 2026-12-06, hub
  *      r36-rollout: "2, 3 and 4"; docs/design/v3-rollout.md, "Chapters 2-4").
  *      A campaign run of any of the 20 maps is started with its map card's
@@ -918,7 +933,7 @@ import type { EncounterSetup } from '../data/encounters';
  *      setup, so a log before 97 (no setup on a chapter 2-4 map) replays the
  *      old waves, and a run saved on an old map continues on them. 81-96
  *      stay in LOG_REPLAYS beside 97 (a run in progress must continue).
- *      Built after 95 and 96, which merge first. */
+ *      Built on 95 (and 96). */
 export const LOG_VERSION = 97;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
@@ -946,11 +961,13 @@ export const LOG_VERSION = 97;
  *  94 (the Blackout's passes on Battery Point) is gated the same way: only
  *  a log that reached Battery Point's boss differs, and it replays by its
  *  own rules.
+ *  95 (Dual Wield's levels, the Siren Field's restore, trucks that steer)
+ *  is gated the same way: 81-94 replay by their own rules.
  *  97 (the rollout, chapters 2-4) changes no rule: a log before it carries
  *  no rollout setup on a chapter 2-4 map and replays the old waves, so
  *  every version before it stays (a run in progress on an old map
  *  continues on its old waves: tests/v3/rollout.test.ts). */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 97];
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 97];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

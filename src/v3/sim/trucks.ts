@@ -21,7 +21,7 @@
 // `LANES.on` is the switch the audit and the tests flip to read the game
 // without it.
 
-import { alongPath } from './game';
+import { alongPath, rulesFrom } from './game';
 import { onLand } from './foes';
 import type { Game } from './game';
 import { RAIDER_SCALE, ROCKET_SCALE, TRUCK_BODY, TRUCK_GAP, groundBodies, onScreen, overlapDepth, truckBody, truckClear } from './overlap';
@@ -34,6 +34,17 @@ export const LANES = {
   speed: 90,
   /** The longest a truck waits for the way to clear (s); after that it goes on. */
   holdMax: 10,
+  /** Log v95: a truck changes lanes only while it drives, steering: at most
+   *  this many px across for each px along (about 31 degrees). */
+  steer: 0.6,
+  /** Log v95: how far ahead (px, along its road) a truck looks for one in
+   *  its way, so it steers into the lane beside in time. */
+  look: 90,
+  /** Log v95: how fast its nose turns to the way it steers (rad/s). */
+  yawRate: 4,
+  /** Log v95: stuck this long with no steered way (s), it falls back on the
+   *  log v76 rule (sliding across where it stands), so nothing stalls. */
+  slideAfter: 2,
 };
 /** A truck that could not be put on its road waits this long (s) and tries again. */
 export const TRUCK_RETRY = 0.25;
@@ -42,6 +53,9 @@ export const TRUCK_RETRY = 0.25;
 export interface Lane {
   lat?: number;
   held?: number;
+  /** Log v95: its nose turned off the road's heading while it steers across
+   *  (rad; drawn and tested with it). */
+  yaw?: number;
 }
 
 /** The lane's offset: a body's width and a little air. */
@@ -60,21 +74,134 @@ const approach = (from: number, to: number, by: number): number => (to > from ? 
 /** One step of a truck along its road, from `dist` to the `want` it would
  *  drive to. Returns the distance it gets to, and sets `lane`. `scale` is
  *  the body it is drawn with (RAIDER_SCALE, ROCKET_SCALE). */
-export function driveStep(g: Game, id: number, kind: string, path: Point[], dist: number, want: number, lane: Lane, scale: number, dt: number): number {
+export function driveStep(g: Game, id: number, kind: string, path: Point[], dist: number, want: number, lane: Lane, scale: number, dt: number, to = want): number {
+  if (LANES.on && rulesFrom(g, 95)) return steerStep(g, id, kind, path, dist, want, lane, scale, dt, to);
+  return slideStep(g, id, kind, path, dist, want, lane, scale, dt);
+}
+
+/** Log v95 (the player, Rig Field, wave 9: "the two ballistic missile
+ *  launch trucks ... go into each other and just kind of slide backwards, so
+ *  make that look more natural"). Before, a truck driving in behind one at
+ *  the end of its road waited on the road, and the one in front, done,
+ *  slid sideways where it stood into the lane beside and backed out past
+ *  it. Now a truck changes lanes only while it drives, steering
+ *  (LANES.steer, its nose turned the way it goes), and it looks LANES.look
+ *  px ahead: one standing in its way, it steers into the lane beside in
+ *  time and parks there, so the one in front backs straight out. With no
+ *  steered way it queues behind; standing, it never slides. Stuck
+ *  LANES.slideAfter s, the log v76 rule takes over, so nothing stalls. */
+function steerStep(g: Game, id: number, kind: string, path: Point[], dist: number, want: number, lane: Lane, scale: number, dt: number, to: number): number {
+  const lat0 = lane.lat ?? 0;
+  const yaw0 = lane.yaw ?? 0;
+  const move = want - dist;
+  // Standing (raising, firing, waiting its turn): it stays as it is.
+  if (move === 0) return dist;
+  const now = roadPose(path, dist, lat0);
+  const nowBody = truckBody(id, kind, now.x, now.y, now.heading + yaw0, scale);
+  const others = groundBodies(g, false, false).filter((b) => b.id !== id && (b.id < id || overlapDepth(nowBody, b) === 0));
+  const W = laneWidth(scale);
+  const sign = move > 0 ? 1 : -1;
+  const across = Math.abs(move) * LANES.steer;
+  // Looking ahead (no further than where it is going: `to`, its stop or the
+  // road's start), a truck under way the same way on the same road is not
+  // in its way (a column drives on together).
+  const ahead = sign > 0 ? Math.min(to, want + LANES.look) : Math.max(to, want - LANES.look);
+  const along = underWay(g, path, sign);
+  const aheadOthers = others.filter((b) => !along.has(b.id));
+  const clearAhead = (lat: number): boolean => {
+    const at = roadPose(path, ahead, lat);
+    return truckClear(truckBody(id, kind, at.x, at.y, at.heading, scale), aheadOthers);
+  };
+  const clearAt = (d: number, lat: number, yaw: number): boolean => {
+    const at = roadPose(path, d, lat);
+    return truckClear(truckBody(id, kind, at.x, at.y, at.heading + yaw, scale), others);
+  };
+  // Where its nose points for a step `dl` across: the way it goes.
+  // (Backing, it keeps its wheels straight: a turned body swinging its
+  // rear round is what wedges two trucks at a crossing.)
+  const yawFor = (dl: number): number => {
+    const aim = sign > 0 ? Math.atan2(dl, move) : 0;
+    return approach(yaw0, aim, LANES.yawRate * dt);
+  };
+  const tries = [...new Set([0, lat0, W, -W])];
+  const go = (lat: number): number => {
+    lane.lat = lat === 0 ? undefined : lat;
+    const yaw = yawFor(lat - lat0);
+    lane.yaw = Math.abs(yaw) < 1e-6 ? undefined : yaw;
+    lane.held = undefined;
+    return want;
+  };
+  // A lane clear for the step and LANES.look px on: steer for it.
+  for (const c of tries) {
+    if (c !== 0 && !laneOk(g, path, want, c)) continue;
+    const lat = approach(lat0, c, across);
+    if (!clearAhead(c)) continue;
+    if (!clearAt(want, lat, yawFor(lat - lat0))) continue;
+    return go(lat);
+  }
+  // None clear that far: on in the lane it is in while the step is clear
+  // (it queues up behind the one in its way).
+  if (clearAt(want, lat0, yawFor(0))) return go(lat0);
+  // Nowhere to go: it waits, its wheels straightening where there is room
+  // (a turned body is what wedges two trucks at a crossing); stuck long,
+  // the old rule.
+  const held = (lane.held ?? 0) + dt;
+  lane.held = held;
+  if (yaw0 !== 0) {
+    const yaw = approach(yaw0, 0, LANES.yawRate * dt);
+    if (clearAt(dist, lat0, yaw)) lane.yaw = yaw === 0 ? undefined : yaw;
+  }
+  if (held < LANES.slideAfter) return dist;
+  return slideStep(g, id, kind, path, dist, want, lane, scale, dt);
+}
+
+/** Is a truck that backs out (a pop-up, a Rocket Truck) on this road? */
+function roadTaken(g: Game, path: Point[]): boolean {
+  for (const r of g.raiders) if (r.kind === 'popup' && sameRoad(r.path, path)) return true;
+  for (const t of g.threats) if (!t.dead && t.kind === 'rocketTruck' && t.foe?.path && sameRoad(t.foe.path, path)) return true;
+  return false;
+}
+
+const sameRoad = (a: Point[], b: Point[]): boolean => {
+  const n = a.length - 1;
+  const m = b.length - 1;
+  return a[0].x === b[0].x && a[0].y === b[0].y && a[n].x === b[m].x && a[n].y === b[m].y;
+};
+
+/** The trucks driving `sign` way (1: in, -1: backing or driving off) along
+ *  this road now. */
+function underWay(g: Game, path: Point[], sign: number): Set<number> {
+  const out = new Set<number>();
+  for (const r of g.raiders) {
+    if (r.kind === 'sub' || r.kind === 'parade' || !sameRoad(r.path, path)) continue;
+    if (sign > 0 ? r.state === 'drive' : r.state === 'reverse') out.add(r.id);
+  }
+  for (const t of g.threats) {
+    const f = t.foe;
+    if (t.dead || t.kind !== 'rocketTruck' || !f?.path || !sameRoad(f.path, path)) continue;
+    if (sign > 0 ? f.state === 0 && !(f.stall ?? 0) : f.state === 4) out.add(t.id);
+  }
+  return out;
+}
+
+/** Log v76's step (a log before 95; a log 95 truck stuck LANES.slideAfter s). */
+function slideStep(g: Game, id: number, kind: string, path: Point[], dist: number, want: number, lane: Lane, scale: number, dt: number): number {
   const lat0 = lane.lat ?? 0;
   if (!LANES.on || (want === dist && lat0 === 0)) return want;
   // A truck already sunk into another one that is younger (it came on
   // behind, or the wait ran out on it) does not wait for it: it goes on, and
   // clear. One sunk into an older truck waits for that one to move on.
   const now = roadPose(path, dist, lat0);
-  const nowBody = truckBody(id, kind, now.x, now.y, now.heading, scale);
+  const nowBody = truckBody(id, kind, now.x, now.y, now.heading + (lane.yaw ?? 0), scale);
   const others = groundBodies(g, false, false).filter((b) => b.id !== id && (b.id < id || overlapDepth(nowBody, b) === 0));
   const W = laneWidth(scale);
   // The centre first, then the lane it is in, then the lanes beside the road.
   const tries = [...new Set([0, lat0, W, -W])];
+  // (Its nose as it is drawn: a log 95 truck that steered keeps its turn.)
+  const yaw = lane.yaw ?? 0;
   const clearAt = (d: number, lat: number): boolean => {
     const at = roadPose(path, d, lat);
-    return truckClear(truckBody(id, kind, at.x, at.y, at.heading, scale), others);
+    return truckClear(truckBody(id, kind, at.x, at.y, at.heading + yaw, scale), others);
   };
   for (const c of tries) {
     // The lane it is heading for must be clear where it is going, or it
@@ -109,9 +236,15 @@ function laneOk(g: Game, path: Point[], dist: number, lat: number): boolean {
 }
 
 /** Is the start of this road clear of every truck (so a truck coming on can
- *  be put there, drawn or not, without sinking into another)? */
-export function startClear(g: Game, path: Point[], rocket: boolean): boolean {
+ *  be put there, drawn or not, without sinking into another)? Log v95,
+ *  `deadEnd` (a pop-up road: a pop-up or a Rocket Truck drives in, fires
+ *  and backs out the way it came): the whole road must be free, so a second
+ *  truck never drives in behind one that has to back out past it (Rig
+ *  Field's road off the top edge is too short for it to steer round). It
+ *  comes by another road, or waits off screen until the first has gone. */
+export function startClear(g: Game, path: Point[], rocket: boolean, deadEnd = false): boolean {
   if (!LANES.on) return true;
+  if (deadEnd && rulesFrom(g, 95) && roadTaken(g, path)) return false;
   const p = roadPose(path, 0, 0);
   const scale = rocket ? ROCKET_SCALE : RAIDER_SCALE;
   return truckClear(truckBody(-1, 'start', p.x, p.y, p.heading, scale), groundBodies(g, false, false));
