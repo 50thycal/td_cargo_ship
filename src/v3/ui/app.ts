@@ -137,10 +137,10 @@ import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RAID_LOOK, RIPPLE_LIFE, drawFrame
 import { clearAll, kv } from '../platform/store';
 import { REVEALED_KEY, clearSeen, isRevealed, meet, reveal, seenTypes, type SeenId } from '../platform/seen';
 import { mapDebutsFoe } from '../data/mapRules';
-import { PRIVACY_URL, STORE, VERSION } from '../platform/flavor';
+import { BETA, PRIVACY_URL, STORE, VERSION } from '../platform/flavor';
 import { haptic, hapticForCue, hapticsAvailable, hapticsEnabled, setHapticsEnabled } from '../platform/haptics';
 import { earned, gameCenterAvailable, showGameCenter, submitBest, unlock } from '../platform/gamecenter';
-import { FREE_CHAPTERS, buyFullGame, chapterOwned, onEntitlementChange, ownsFullGame, purchasesAvailable, restoreFullGame, unlockPrice } from '../platform/unlock';
+import { FREE_CHAPTERS, buyFullGame, chapterComingSoon, chapterOwned, onEntitlementChange, ownsFullGame, purchasesAvailable, restoreFullGame, unlockPrice } from '../platform/unlock';
 
 const DT = 1 / 60;
 /** Continuing a saved run: the replay's share of each frame (ms), and the
@@ -2886,6 +2886,14 @@ export class App {
           this.prepare(id);
           return;
         }
+        if (forSale && chapterComingSoon(chapterOf(id))) {
+          // The web beta: nothing to buy, the chapter just isn't in it yet.
+          toast.textContent = `${CHAPTERS[chapterOf(id) - 1]?.name ?? 'This chapter'} is coming soon`;
+          toast.classList.remove('show');
+          void toast.offsetWidth;
+          toast.classList.add('show');
+          return;
+        }
         if (forSale) {
           this.showUnlock();
           return;
@@ -2899,7 +2907,8 @@ export class App {
         void toast.offsetWidth;
         toast.classList.add('show');
       });
-      if (forSale) card.setAttribute('aria-label', `${m.name}, part of the full game`);
+      if (forSale && chapterComingSoon(chapterOf(id))) card.setAttribute('aria-label', `${m.name}, coming soon`);
+      else if (forSale) card.setAttribute('aria-label', `${m.name}, part of the full game`);
       else if (locked) card.setAttribute('aria-label', `${m.name}, locked: clear ${MAPS[MAP_ORDER[i - 1]].name} to open it`);
       card.dataset.map = id;
       card.style.setProperty('--i', String(k));
@@ -2920,7 +2929,7 @@ export class App {
       pic.append(img);
       if (locked) pic.insertAdjacentHTML('beforeend', `<span class="v3-map-lock">${chromeSvg('lock', 22)}</span>`);
       if (fresh) pic.append(el('span', 'v3-map-flag', 'NEW'));
-      if (forSale && k === 0) pic.append(el('span', 'v3-map-flag v3-full-flag', 'FULL GAME'));
+      if (forSale && k === 0) pic.append(el('span', 'v3-map-flag v3-full-flag', chapterComingSoon(chapterOf(id)) ? 'COMING SOON' : 'FULL GAME'));
       const status = el('span', 'v2-map-best');
       if (best) {
         if (cleared) status.innerHTML = `${chromeSvg('check', 12)} ${best.score.toLocaleString()}`;
@@ -2948,7 +2957,7 @@ export class App {
     const status = el('div', 'v3-cic-status');
     status.setAttribute('aria-hidden', 'true');
     const sector = CHAPTERS.find((c) => c.n === this.menuChapter);
-    status.append(el('i', 'v3-led live'), el('b', '', 'CIC'), el('span', '', `SECTOR ${this.menuChapter} · ${sector?.name ?? ''}`), el('span', 'v3-cic-dim', `${p.cleared.length}/${MAP_ORDER.length} SECURED`));
+    status.append(el('i', 'v3-led live'), el('b', '', 'CIC'), el('span', '', `SECTOR ${this.menuChapter} · ${sector?.name ?? ''}`), el('span', 'v3-cic-dim', `${p.cleared.length}/${MAP_ORDER.filter((m) => !chapterComingSoon(chapterOf(m))).length} SECURED`));
     bar.append(status);
     const armory = button('', 'v3-top-btn v3-armory-btn', () => this.showArmory());
     armory.innerHTML = `${chromeSvg('anchor')}<span>Armory</span>`;
@@ -2963,13 +2972,17 @@ export class App {
     // Scrap banked for a level: the count lights amber.
     armory.dataset.scrap = String(p.scrap);
     armory.classList.toggle('v3-can-level', this.canLevel());
-    const freePlay = button('', 'v3-top-btn v3-free-btn', () => this.showFreePlay());
-    freePlay.innerHTML = `${chromeSvg('play', 16)}<span>Free Play</span>`;
-    freePlay.dataset.freePlay = '1';
     const settings = button('', 'v3-top-btn icon v2-settings-btn', () => this.showSettings());
     settings.innerHTML = chromeSvg('gear', 20);
     settings.setAttribute('aria-label', 'Settings');
-    bar.append(armory, freePlay);
+    bar.append(armory);
+    // Free Play's any-map, any-weapon setup is a test tool: not in the web beta.
+    if (!BETA) {
+      const freePlay = button('', 'v3-top-btn v3-free-btn', () => this.showFreePlay());
+      freePlay.innerHTML = `${chromeSvg('play', 16)}<span>Free Play</span>`;
+      freePlay.dataset.freePlay = '1';
+      bar.append(freePlay);
+    }
     // The Test Lab: test builds only (the player's answer: hidden in the
     // App Store build).
     if (!STORE) {
@@ -4169,7 +4182,7 @@ export class App {
       sound.push(this.switchRow('haptics', 'Haptics', 'A tap on kills, a thud when a ship is lost, a buzz for a cleared map.', hapticsEnabled(), (on) => setHapticsEnabled(on)));
     }
     const game: HTMLElement[] = [this.calloutRow(), this.tipsRow()];
-    if (!ownsFullGame()) {
+    if (!BETA && !ownsFullGame()) {
       const row = this.infoRow('Full game', `Chapter ${FREE_CHAPTERS} is free. One purchase opens chapters 2–4: fifteen more maps.`);
       row.append(button('Unlock', 'v2-btn primary v3-set-btn', () => this.showUnlock()));
       row.dataset.setting = 'unlock';
@@ -4195,7 +4208,7 @@ export class App {
       game.push(row);
     }
     const about: HTMLElement[] = [];
-    const privacy = this.infoRow('Privacy', 'Straitwatch collects no data. Your progress stays on this device.');
+    const privacy = this.infoRow('Privacy', BETA ? 'Straitwatch collects no data. Your progress stays in this browser.' : 'Straitwatch collects no data. Your progress stays on this device.');
     const link = el('a', 'v2-btn v3-set-btn v3-set-link', 'Policy');
     link.href = PRIVACY_URL;
     link.target = '_blank';
@@ -4203,7 +4216,7 @@ export class App {
     privacy.append(link);
     about.push(privacy);
     about.push(this.infoRow('Credits', 'Made by Calvin Wampol. Sounds: CC0. Icons: Feather (MIT).'));
-    const reset = this.infoRow('Reset progress', 'Locks every map but the first and clears scores and cards. Purchases stay.');
+    const reset = this.infoRow('Reset progress', BETA ? 'Locks every map but the first and clears scores and cards.' : 'Locks every map but the first and clears scores and cards. Purchases stay.');
     const resetBtn = button('Reset', 'v2-btn v3-set-btn v3-danger', () => this.confirmReset());
     resetBtn.dataset.reset = '1';
     reset.append(resetBtn);

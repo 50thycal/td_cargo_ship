@@ -12,3 +12,5 @@ assets-src/audio/uisfx/
 assets-src/audio/stems/
 __pycache__/
 video/out/
+dist-beta/
+deploy/web-beta/public/
