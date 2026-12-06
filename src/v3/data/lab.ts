@@ -114,6 +114,7 @@ const ENEMIES: LabCard[] = [
 /** Weapons changed since they were last played: first (Test Lab round 8:
  *  the player's round-7 weapon notes; then round 5's, from round 4). */
 const REWORKED: Partial<Record<AbilityId, string>> = {
+  dualWield: 'New levels: 15 s, and a weapon you pick up lasts as long as it does; level 2: each weapon picked up adds 2 s; MAX: weapons drop 2× as often. Does picking up count now?',
   focus: 'Level 2 no longer adds time (10 s at every level): shots fired in slow motion fly 3× as fast, even after it ends. Better?',
   wildCard: 'From level 2 each pickup also brings one random Auto weapon (frigates, gunships, drones...) for 8 s. Fun?',
   grapnel: 'A thrown threat now bursts on the first threat it hits; a tough one keeps its health and flies on. Right?',

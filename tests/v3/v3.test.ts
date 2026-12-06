@@ -1375,7 +1375,7 @@ describe('card text matches the numbers', () => {
     expect(L('supplyRun', 2)).toContain(`${AB.supplyRun.crates[1]} crates (${AB.supplyRun.load.slice(0, AB.supplyRun.crates[1]).filter((c) => c === 'gear').length} of them gear); kills drop ${AB.supplyRun.mult[1]}×`);
     expect(L('supplyRun', 3)).toContain(`Every ${AB.supplyRun.crate} s`);
     expect(L('dualWield', 1)).toContain(`Lasts ${T * AB.dualWield.time[0]} s`);
-    expect(L('dualWield', 2)).toBe(`Lasts ${T * AB.dualWield.time[1]} s`);
+    expect(L('dualWield', 2)).toBe(`Each weapon you pick up during it adds ${AB.dualWield.extend[1]} s, to it and both weapons`);
     expect(L('dualWield', 3)).toContain(`${AB.dualWield.drops[2]}× as often`);
     expect(L('wildCard', 2)).toContain(`for ${T * AB.wildCard.time} s; shots at level 2`);
     expect(AB.wildCard.passive[1]).toBe(1);

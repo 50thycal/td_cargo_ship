@@ -5251,6 +5251,13 @@ a.v3-lab-page {
   font-variant-numeric: tabular-nums;
 }
 
+/* Log v95: a Siren Field survived restores the convoy. */
+.v3-event-restored {
+  font-size: 13px;
+  font-weight: 800;
+  color: #5fd38a;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .v3-event-card {
     transition: none;
