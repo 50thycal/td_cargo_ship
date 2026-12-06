@@ -439,3 +439,41 @@ three times the bot's ships on chapter 2-3 maps with the rebased Armory.
 | Canal water rising and falling like a lock (Saltgate) | hub question r34-canal-lock |
 | Battery and Needle losses vs the bot | hub question r34-battery; recommended: refit the bot to the Dec 4-5 logs first |
 | Hub answers (13:17-13:20): r33 keep the rebase, leave Needle; Heavy Shells as built; Fuse waits on Heavy Shells; torpedoes kept; skipping free (tools are V1-only); first card maxed around map 5-6 | scrap boost tuned to map 5-6 (with the +15% build) |
+
+## Dec 5 13:08 to Dec 6 03:12 UTC: The Battery and Sowers' Reach cleared
+
+| Log | Map | v | Result | Skips | Armory |
+| --- | --- | --- | --- | --- | --- |
+| v3-20261205132251-2363 | The Battery | 91 | lost W8 (6) | none | reload 5, plating 3, magazine 3 |
+| v3-20261205133213-2364 | The Battery | 91 | **won**, first clear, 4 lost | 1-5 | reload 5, plating 3, drops 4 |
+| v3-20261205194731-38629 | Sowers' Reach | 92 | lost W10 (6) | none | reload 5, plating 3, drops 4 |
+| v3-20261206020431/38/45-22245..47 | Sowers / Rig Field / Sowers | 92 | quit, quit, lost W10 (6 to ballistics) | 1-4 | same |
+| v3-20261206023247-22248 | Sowers' Reach | 92 | lost W9 (6) | 1-4 | same |
+| v3-20261206023826-22249 | Sowers' Reach | 92 | **won**, first clear, 4 lost | 1-5 | same |
+| v3-20261206031259-71857 | The Behemoth Run | 92 | lost W5 (6) | none | same |
+
+Wave ratings now carry Effort (3-4 on Sowers).
+
+Notes, verbatim:
+- Battery W8 (lost): "pretty hard map overall to be honest I think you need to tone it down or make the Tourette's more useful Tourette's or the players batteries you know"
+- Battery (won), pause: "A new armory idea that we can add is weapon storage so with this army ability, the player can save a weapon drop for later so they can long press on one and then it'll see good and they activated whatever they want. ..."
+- Battery boss intro: "you're still messing up the lives thing so it should've just said that at the bottom not the whole green text. ... should just say all lies restored and then whatever it's in agreed text beforehand just keep whatever that said"
+- Battery boss: "with this boss round with the stealth fighters, they should come in from multiple ... someone can come in from the top and then turn in and then do the stray or just go from top to the bottom ... it's very boring just coming from left to right"
+- Menu: "on the start of the map, it still says shows all the new enemies. It should hide the ones that haven't been seen yet and then get rid of the first scene here text ... reveal them only after they've shown up for gameplay."
+- Menu: "for the player weapons make it say instead of not met yet say not used yet"
+- Sowers, pause: "I thought the mines weren't supposed to show up until they got close to a cargo ship ... a bubble around the cargo ships for it to be detected ... if they launched from the shore, you shouldn't see that maybe you could like have a little blurb or a pop ..."
+- Sowers, pause: "for the slow motion on that player boost, the second level ... should keep the same amount of time, but the player shot speed up a triple during the dead eye ... any shot that's shot during that will speed up even after you're done on the focus."
+- Menu (after clearing Sowers): "For [Sowers' Reach] you should add in fighter stealth jets Too of the boss level and more stealth bombers too to make it harder"
+
+v92 check (bot, 48 seeds, your Armory reload 5 / plating 3 / drops 4, v91 → v92): Sowers 96% → 96% (identical), Behemoth 69% → 85%, Kesh 88% → 83% (boss round 3 1.96 → 1.60). v92 did not make these maps harder; your Sowers and Behemoth losses (mostly ballistics, up to 6 in a wave) are a gap between you and the bot, as on Needle and The Battery.
+
+| Note | Became |
+| --- | --- |
+| Battery boss fighters from several directions | build, log v94 |
+| Focus level 2: same time, shots 3× speed (kept after) | build, log v93 |
+| Sowers mines unseen until near a ship, a cue when laid | build, log v93 |
+| Sowers boss: stealth jets and more stealth bombers | build, log v93 |
+| Briefing: hide unseen enemies, drop "first here"; "not used yet" | build, UI |
+| Boss intro: old title, "All lives restored" at the bottom | build, UI |
+| Battery too hard / allied guns more useful | the open r34-battery question, with your note |
+| Weapon storage Armory card | hub question (r36) |

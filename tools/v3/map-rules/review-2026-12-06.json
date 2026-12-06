@@ -1,0 +1,245 @@
+{
+ "date": "2026-12-06",
+ "source": "play logs 2026-12-05 13:08 to 2026-12-06 03:12 UTC (v91-v92); hub answers: none new",
+ "runs": [
+  {
+   "log": "v3-20261205130838-2362",
+   "map": "battery",
+   "v": 91,
+   "end": "lost",
+   "lastWave": 8,
+   "lost": 6,
+   "skips": [],
+   "armory": {
+    "reload": 5,
+    "plating": 3,
+    "magazine": 3
+   },
+   "scrap": 280
+  },
+  {
+   "log": "v3-20261205132251-2363",
+   "map": "battery",
+   "v": 91,
+   "end": "lost",
+   "lastWave": 8,
+   "lost": 6,
+   "skips": [],
+   "armory": {
+    "reload": 5,
+    "plating": 3,
+    "magazine": 3
+   },
+   "scrap": 380
+  },
+  {
+   "log": "v3-20261205133213-2364",
+   "map": "battery",
+   "v": 91,
+   "end": "won",
+   "lastWave": 13,
+   "lost": 4,
+   "skips": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "armory": {
+    "reload": 5,
+    "plating": 3,
+    "drops": 4
+   },
+   "scrap": 950
+  },
+  {
+   "log": "v3-20261205194731-38629",
+   "map": "sowers",
+   "v": 92,
+   "end": "lost",
+   "lastWave": 10,
+   "lost": 6,
+   "skips": [],
+   "armory": {
+    "reload": 5,
+    "plating": 3,
+    "drops": 4
+   },
+   "scrap": 520
+  },
+  {
+   "log": "v3-20261206020431-22245",
+   "map": "sowers",
+   "v": 92,
+   "end": "quit",
+   "lastWave": null,
+   "lost": null,
+   "skips": [
+    1
+   ],
+   "armory": {
+    "reload": 5,
+    "plating": 3,
+    "drops": 4
+   },
+   "scrap": null
+  },
+  {
+   "log": "v3-20261206020438-22246",
+   "map": "rigs",
+   "v": 92,
+   "end": "quit",
+   "lastWave": null,
+   "lost": null,
+   "skips": [],
+   "armory": {
+    "reload": 5,
+    "plating": 3,
+    "drops": 4
+   },
+   "scrap": null
+  },
+  {
+   "log": "v3-20261206020445-22247",
+   "map": "sowers",
+   "v": 92,
+   "end": "lost",
+   "lastWave": 10,
+   "lost": 6,
+   "skips": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "armory": {
+    "reload": 5,
+    "plating": 3,
+    "drops": 4
+   },
+   "scrap": 340
+  },
+  {
+   "log": "v3-20261206023247-22248",
+   "map": "sowers",
+   "v": 92,
+   "end": "lost",
+   "lastWave": 9,
+   "lost": 6,
+   "skips": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "armory": {
+    "reload": 5,
+    "plating": 3,
+    "drops": 4
+   },
+   "scrap": 295
+  },
+  {
+   "log": "v3-20261206023826-22249",
+   "map": "sowers",
+   "v": 92,
+   "end": "won",
+   "lastWave": 13,
+   "lost": 4,
+   "skips": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "armory": {
+    "reload": 5,
+    "plating": 3,
+    "drops": 4
+   },
+   "scrap": 985
+  },
+  {
+   "log": "v3-20261206031259-71857",
+   "map": "behemoth",
+   "v": 92,
+   "end": "lost",
+   "lastWave": 5,
+   "lost": 6,
+   "skips": [],
+   "armory": {
+    "reload": 5,
+    "plating": 3,
+    "drops": 4
+   },
+   "scrap": 295
+  }
+ ],
+ "notes": [
+  {
+   "log": "v3-20261205132251-2363",
+   "map": "battery",
+   "at": "2026-12-05T13:31:42.447Z",
+   "where": "review",
+   "text": "pretty hard map overall to be honest I think you need to tone it down or make the Tourette's more useful Tourette's or the players batteries you know"
+  },
+  {
+   "log": "v3-20261205133213-2364",
+   "map": "battery",
+   "at": "2026-12-05T13:35:50.685Z",
+   "where": "pause",
+   "text": "A new armory idea that we can add is weapon storage so with this army ability, the player can save a weapon drop for later so they can long press on one and then it'll see good and they activated whatever they want. Not sure how the levels can work on it, but it's stuff like brainstorm and not sure which one I would fall under probably the last one the yellow one that was at storage or whatever so yeah let's consider that."
+  },
+  {
+   "log": "v3-20261205133213-2364",
+   "map": "battery",
+   "at": "2026-12-05T13:43:49.866Z",
+   "where": "pause",
+   "text": "you're still messing up the lives thing so it should've just said that at the bottom not the whole green text. Need to say all eyes are stored so just at the bottom and should just say all lies restored and then whatever it's in agreed text beforehand just keep whatever that said like began or something."
+  },
+  {
+   "log": "v3-20261205133213-2364",
+   "map": "battery",
+   "at": "2026-12-05T13:44:58.957Z",
+   "where": "pause",
+   "text": "with this boss round with the stealth fighters, they should come in from multiple and it's just for this boss round so someone can come in from the top and then turn in and then do the stray or just go from top to the bottom just had more variation cause it's very boring just coming from left to right"
+  },
+  {
+   "log": "v3-note-20261205194633",
+   "map": "strait",
+   "at": "2026-12-05T19:46:33.897Z",
+   "where": "menu",
+   "text": "on the start of the map, it still says shows all the new enemies. It should hide the ones that haven't been seen yet and then get rid of the first scene here text that's after some of them. It should be just it's weapon name and then the category doesn't need to say first here and what you said, reveal them only after they've shown up for gameplay."
+  },
+  {
+   "log": "v3-note-20261205194702",
+   "map": "strait",
+   "at": "2026-12-05T19:47:02.494Z",
+   "where": "menu",
+   "text": "and then for the player weapons make it say instead of not met yet say not used yet"
+  },
+  {
+   "log": "v3-20261205194731-38629",
+   "map": "sowers",
+   "at": "2026-12-05T19:49:09.529Z",
+   "where": "pause",
+   "text": "I thought the mines weren't supposed to show up until they got close to a cargo ship where the carrier has so basically there's like a visible like a line that needs to cross or a bubble around the cargo ships for it to be detected and then the player can either stop the ships or they can try to shoot the minds quickly, but yeah, if they launched from the short, you shouldn't see that maybe you could like have a little blurb or a pop or something showing that like it's really something but you don't know where the minus until it's close"
+  },
+  {
+   "log": "v3-20261205194731-38629",
+   "map": "sowers",
+   "at": "2026-12-05T19:53:23.533Z",
+   "where": "pause",
+   "text": "for the slow motion on that player boost, the second level set of adding more time it should keep the same amount of time, but the player shot speed up a triple during the dead eye. we're not a dead eye just for level two yeah basically any shot that Sean during that will speed up even after you're done on the focus."
+  },
+  {
+   "log": "v3-note-20261206024637",
+   "map": "strait",
+   "at": "2026-12-06T02:46:37.028Z",
+   "where": "menu",
+   "text": "For slower reach you should add in fighter stealth jets Too ofthe boss level and more stealth bombers too tonmake it hardeNote:"
+  }
+ ]
+}
