@@ -29,7 +29,7 @@ import { BONUS_EVENTS, EV, EVENT, EVENTS, EVENT_MAPS, EVENT_WAVE, endingRuns, gr
 import { ROSTER } from '../data/roster';
 import { FOE } from '../data/foes';
 import { PLANE, RULES, SUB, THREATS, VIEW, isStructure, type PickupKind, type ThreatKind } from '../data/config';
-import { bossTune, paradeBeats, type BossFire, type BossRound } from '../data/encounters';
+import { BATTERY_PASS, bossTune, paradeBeats, type BossFire, type BossRound, type JetEntry } from '../data/encounters';
 import { buildBridge, dropSpans, guardVolley, liftSpans, lightSpans } from './bridge';
 import { layBeat, paradeCalls, paradeSpacing, paradeSpawns, type ParadeCall } from './parade';
 import { makeRng } from '../../sim/rng';
@@ -504,6 +504,45 @@ function fireSteps(R: BossRound | undefined): EventStep[] {
   return out;
 }
 
+/** Log v94: does this Blackout round send its jets on `passes` (Battery
+ *  Point's, from log 94)? */
+function passesOn(g: Game, R: BossRound | undefined): boolean {
+  return !!R?.passes?.length && rulesFrom(g, 94);
+}
+
+/** Log v94: plan a Blackout pass as its warning goes up. A 'side' pass
+ *  flies the line with the most ships on it (as any jet's), from `side`; a
+ *  'dive' comes on over the top edge at random and turns onto that line,
+ *  east or west at random (an east-bound one comes on in BATTERY_PASS.diveX,
+ *  a west-bound one in its mirror), so its run takes in a good stretch of
+ *  the convoy; a 'drop' comes down over where a ship picked at random will
+ *  be as it crosses (a little either way), or anywhere with no ship out. */
+function planPass(g: Game, entry: JetEntry, side: number): { entry: JetEntry; x: number; y: number; dir: number } {
+  const rng = g.rng.threats;
+  const P = BATTERY_PASS;
+  const ch = g.map.channels[0];
+  let y = ch.y;
+  let most = 0;
+  for (const s of g.ships) {
+    const n = g.ships.filter((o) => Math.abs(o.y - s.y) <= PLANE.band).length;
+    if (n > most) {
+      most = n;
+      y = s.y;
+    }
+  }
+  if (entry === 'side') return { entry, x: side > 0 ? 0 : VIEW.width, y, dir: side };
+  if (entry === 'dive') {
+    const dir = rng.chance(0.5) ? 1 : -1;
+    const east = rng.range(P.diveX[0], P.diveX[1]);
+    return { entry, x: dir > 0 ? east : VIEW.width - east, y, dir };
+  }
+  const ship = g.ships.length ? rng.pick(g.ships) : undefined;
+  const speed = THREATS.stealthJet.speed;
+  let x = rng.range(P.edge, VIEW.width - P.edge);
+  if (ship) x = shipAhead(g, ship, P.warn + (ship.y + 60) / speed).x + rng.range(-P.dropMiss, P.dropMiss);
+  return { entry, x: clamp(x, P.edge, VIEW.width - P.edge), y: ch.y, dir: 1 };
+}
+
 /** Launch step k of a round's added launches: out of its base (or the live
  *  bases that fire its kind, in turn), aimed as its beat says. */
 function fireStep(g: Game, ev: EventRun, k: number): void {
@@ -774,7 +813,10 @@ function plan(g: Game, ev: EventRun): EventStep[] {
       const E = EV.blackout;
       const R = bossRound(g, ev);
       const every = R?.jetGap ?? E.every;
-      return [...steps(R?.jets ?? E.strafers, (k) => (R?.jetAt ?? 0) + k * every, 'jet'), ...fireSteps(R)];
+      // Log v94: a round with `passes` warns of each jet BATTERY_PASS.warn s
+      // ahead, so its step comes that much earlier and the jet is on time.
+      const early = passesOn(g, R) ? BATTERY_PASS.warn : 0;
+      return [...steps(R?.jets ?? E.strafers, (k) => Math.max(0, (R?.jetAt ?? 0) + k * every - early), 'jet'), ...fireSteps(R)];
     }
     case 'carpet-run': {
       // Encounters rev 4 (lab only; docs/design/v3-ch3-sowers.md): Sowers'
@@ -1215,6 +1257,20 @@ function run(g: Game, ev: EventRun, s: EventStep): void {
       return;
     }
     case 'blackout': {
+      const R = bossRound(g, ev);
+      if (passesOn(g, R)) {
+        // Log v94: the pass is planned now and warned of; the jet comes on
+        // BATTERY_PASS.warn s later (game.ts launchPass).
+        const entry = R!.passes![s.k % R!.passes!.length];
+        const pass = planPass(g, entry, s.k % 2 ? -1 : 1);
+        g.queue.push({ at: g.waveT + BATTERY_PASS.warn, kind: 'stealthJet', base: -1, side: s.k % 2 ? -1 : 1, pass });
+        g.queue.sort((x, y) => x.at - y.at);
+        const at = entry === 'side' ? { x: pass.x, y: pass.y } : { x: pass.x, y: 0 };
+        if (g.tel) g.tel.warnAircraft(g, 'stealthJet', at.x, at.y, BATTERY_PASS.warn);
+        cue(g, 'aircraft.warn', at.x, at.y);
+        sent(ev, 'stealthJet');
+        return;
+      }
       launchPlane(g, { at: g.waveT, kind: 'stealthJet', base: -1, side: s.k % 2 ? -1 : 1 });
       sent(ev, 'stealthJet');
       return;
