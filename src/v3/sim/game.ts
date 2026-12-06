@@ -480,8 +480,9 @@ export type GameEvent =
   | { kind: 'special'; id: EventId; wave: number; bonus?: boolean; run?: number; runs?: number }
   | { kind: 'specialEnd'; id: EventId; outcome: EventOutcome; bonus: number; bonusEvent?: boolean; run?: number; runs?: number }
   /** Round 7's experiment: the convoy and the carrier restored to full
-   *  before the ending's first run. */
-  | { kind: 'restore' }
+   *  before the ending's first run; log v95, `bonus`: after surviving the
+   *  Siren Field bonus wave. */
+  | { kind: 'restore'; bonus?: EventId }
   /** The Map & Convoy Lab (round 12): an authored encounter starts (its
    *  warning is up), on a run with its call-outs on. */
   | { kind: 'encounter'; id: string };
@@ -603,9 +604,11 @@ export interface Raider {
   units: Unit[];
   fireT: number;
   /** Log v76: how far it is out in the lane beside its road (px), and how
-   *  long it has waited for the way to clear (s). */
+   *  long it has waited for the way to clear (s). Log v95: its nose's turn
+   *  off the road while it steers across (rad). */
   lat?: number;
   held?: number;
+  yaw?: number;
   /** An authored encounter's launcher: its id and its aim. */
   enc?: string;
   aim?: BeatAim;
@@ -5131,7 +5134,7 @@ function startBoost(g: Game, id: AbilityId, level: number, x: number, y: number)
   const k = level - 1;
   // Dual Wield and (Test Lab round 8) Overdrive last longer from level 2.
   // Boilers 5 (Armory): Full Steam lasts twice as long.
-  const t = g.stats.weaponTime * (id === 'dualWield' ? AB.dualWield.time[k] : id === 'overdrive' ? AB.overdrive.time[k] : id === 'fullSteam' ? g.stats.steamTime : 1);
+  const t = g.stats.weaponTime * (id === 'dualWield' ? (rulesFrom(g, 95) ? AB.dualWield.time : AB.dualWield.timeOld)[k] : id === 'overdrive' ? AB.overdrive.time[k] : id === 'fullSteam' ? g.stats.steamTime : 1);
   // Dual Wield again while it runs (Test Lab round 4: "if you pick up another
   // dual wield it should reset all your current weapons ... back to the full
   // duration"): the boost's clock starts over, and both hands with it.
@@ -5218,6 +5221,21 @@ function boostLoad(g: Game, w: Weapon): boolean {
   else if ((g.weapon2.t0 ?? 0) < (g.weapon.t0 ?? 0)) g.weapon2 = w;
   else g.weapon = w;
   return true;
+}
+
+/** Log v95 (the player: "the dual wield will last an extra two seconds
+ *  longer for each weapon pick up grabbed during the duration of dual
+ *  wield"): from level 2, a weapon picked up while Dual Wield runs adds
+ *  AB.dualWield.extend s to it, and both hands with it (they run on its
+ *  clock). Level 1: the weapon just lasts the time it has left. */
+function dualExtend(g: Game, x: number, y: number): void {
+  const b = g.boost;
+  if (b?.id !== 'dualWield' || !rulesFrom(g, 95)) return;
+  const add = AB.dualWield.extend[b.level - 1];
+  if (!add) return;
+  b.t += add;
+  for (const w of loadedWeapons(g)) w.t = b.t;
+  addFx(g, 'text', x, y + 6, { life: 1.1, text: `+${add} S DUAL WIELD` });
 }
 
 /** Supply Run's cargo plane: it crosses over open water mid-screen from a
@@ -5448,8 +5466,8 @@ function stepSim(g: Game, dt: number): void {
     // Log v76: a truck is not put down on top of another: a wave's pop-up
     // comes in by another road if its own is taken at the start, and any
     // truck waits for the road to clear.
-    if (sp.kind !== 'sub' && sp.kind !== 'parade' && !startClear(g, sp.path, false)) {
-      const other = sp.enc || sp.kind !== 'popup' ? undefined : g.map.roads.popups.find((r) => startClear(g, [r.from, r.to], false));
+    if (sp.kind !== 'sub' && sp.kind !== 'parade' && !startClear(g, sp.path, false, sp.kind === 'popup')) {
+      const other = sp.enc || sp.kind !== 'popup' ? undefined : g.map.roads.popups.find((r) => startClear(g, [r.from, r.to], false, true));
       if (!other) {
         sp.at = g.waveT + TRUCK_RETRY;
         g.raiderQueue.push(sp);
@@ -5528,6 +5546,7 @@ function finishWave(g: Game, skipped: boolean): void {
   // is its reward) and no wave record, and the draft the wave before it
   // earned comes now.
   const bonus = !!g.event?.bonus;
+  const bonusId = bonus ? g.event!.id : undefined;
   if (!bonus && !skipped) g.score += 200 * g.wave;
   // The lab's Hold ends with the wave, told of while the wave (or the
   // event's run) is still the telemetry's phase.
@@ -5535,6 +5554,11 @@ function finishWave(g: Game, skipped: boolean): void {
   // A special event is graded as its wave ends (its bonus is in the
   // wave's score).
   if (g.event) endEvent(g, false);
+  // Log v95 (the player, the Black Strait: "on the siren bonus round if the
+  // players survive, they get their lives reset total"): a Siren Field
+  // survived restores the convoy as a boss intro does (every ship's life
+  // back, the hulls mended, the carrier's hull full).
+  if (bonusId && BONUS_RESTORE.includes(bonusId) && rulesFrom(g, 95)) restoreConvoy(g, bonusId);
   clearField(g);
   if (!bonus) {
     if (!skipped) recordWave(g, 'cleared');
@@ -5552,6 +5576,9 @@ function finishWave(g: Game, skipped: boolean): void {
     openDraft(g);
   }
 }
+
+/** Bonus waves that restore the convoy when survived (log v95). */
+export const BONUS_RESTORE: EventId[] = ['siren-field'];
 
 /** Can the wave in play be skipped (log v80)? Only in the campaign run (not
  *  a Test Lab card's, which has its own jumps, nor Free Play's), in a plain
@@ -7686,7 +7713,7 @@ function updateRaider(g: Game, r: Raider, dt: number): void {
   const speed = r.kind === 'runner' ? TRUCK.runnerSpeed : TRUCK.speed;
   if (r.state === 'drive') {
     const next = r.kind === 'runner' ? r.stops[0] : r.length;
-    r.dist = driveStep(g, r.id, r.kind, r.path, r.dist, Math.min(r.dist + speed * dt, next ?? r.length), r, RAIDER_SCALE, dt);
+    r.dist = driveStep(g, r.id, r.kind, r.path, r.dist, Math.min(r.dist + speed * dt, next ?? r.length), r, RAIDER_SCALE, dt, next ?? r.length);
     if (next !== undefined && r.dist >= next) {
       if (r.kind === 'runner') r.stops.shift();
       setState(r, 'raise');
@@ -7706,12 +7733,13 @@ function updateRaider(g: Game, r: Raider, dt: number): void {
     if (r.kind === 'popup') setState(r, 'reverse');
     else setState(r, 'drive');
   } else if (r.state === 'reverse') {
-    r.dist = driveStep(g, r.id, r.kind, r.path, r.dist, Math.max(0, r.dist - speed * dt), r, RAIDER_SCALE, dt);
+    r.dist = driveStep(g, r.id, r.kind, r.path, r.dist, Math.max(0, r.dist - speed * dt), r, RAIDER_SCALE, dt, 0);
   }
   const p = roadPose(r.path, r.dist, r.lat ?? 0);
   r.x = p.x;
   r.y = p.y;
-  r.heading = p.heading;
+  // Log v95: its nose turned the way it steers (sim/trucks.ts).
+  r.heading = p.heading + (r.yaw ?? 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -8748,6 +8776,7 @@ function collect(g: Game, p: Pickup): void {
     const w: Weapon = { id, level, t: g.stats.weaponTime, t0: g.t };
     // Dual Wield: it joins the loaded weapon; otherwise it takes the gun.
     if (!boostLoad(g, w)) g.weapon = w;
+    dualExtend(g, p.x, p.y);
     if (id === 'cadence') g.beat = { last: -9, run: 0, armed: false, seen: -1 };
     // The same passive Wild Card brought is now loaded for real: the
     // loaded one takes over (no second set of frigates).

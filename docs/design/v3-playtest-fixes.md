@@ -964,3 +964,51 @@ Each round within 0.15 ships of before. Waves 1-10 are untouched (the same losse
 | enemy hits on the guns | 3.7 a run (waves), 3.6 (boss) | 3.6, 3.0 |
 
 What they kill (your usual Armory, all runs): drones 919 of 15,646, ballistics 470 of 1,320 (a third of all shells), guided 108 of 982, heavies 102 of 736, stealth jets 80 of 1,199. So they fire about every 1.3 s, are seldom down outside the boss, and take about one kill in twelve: they are a steady help with the shells over the east, and little against the swarms and the jets.
+
+## Log v95: Dual Wield redone, the Siren Field restores the convoy, trucks that steer (2026-12-06)
+
+**What the player said** (campaign runs: Rig Field, log v3-20261206125919-92575, won; the Black Strait). Paused in wave 10: "with the dual wield ... It seems like when I pick up more weapons while the dual wield is active it doesn't really affect anything ... take a look at how that works, make sure it makes sense", then: "level one is just you're allowed to have two weapons at the same time when dual wield is active; your weapons that are picked up during dual wield will match the same duration that's currently the dual wield. And then for level two, the dual wield will last an extra two seconds longer for each weapon pick up grabbed during the duration of dual wield, and then level three it will be times two weapon drops during the duration of dual wield." On the Black Strait: "on the siren bonus round if the players survive, they get their lives reset total". Rig Field, wave 9 (and again in wave 10): "The two ballistic missile launch trucks that just went, kind of an awkward interaction where they go into each other and just kind of slide backwards, so make that look more natural and realistic."
+
+**(1) Dual Wield: how it worked, and why a pickup did nothing.** The boost lasted 15 s (20 s from level 2, `AB.dualWield.time`), and both hands ran on its clock: every step each loaded weapon's time was set to the boost's (`updateTimers`), and both ended with it. A weapon picked up under it went to the free hand, or, both hands full, replaced the one loaded longer ago (`boostLoad`); the same weapon again replaced itself. None of it added time: its clock was the boost's. In the player's run the slots were Gunship Pair, Air Strike and Dual Wield (level 3 from wave 9), so every weapon drop was one of the two already in hand: each pickup put the same weapon back on the same clock, and nothing changed on screen. Only a second Dual Wield did something (it restarts the boost and both hands, Test Lab round 4), which is what the player noticed ("Maybe you pick up the actual dual wield one it will affect the rest of the times").
+
+**Now** (`rulesFrom(g, 95)`):
+- Level 1: hold two weapons, every tap fires both (one round). 15 s; a weapon picked up while it runs lasts exactly the time it has left (as before). Another Dual Wield restarts it (as before).
+- Level 2: 15 s (was 20; `timeOld` keeps 20 for a log before 95), and each weapon picked up while it runs, the same one again included, adds `AB.dualWield.extend` (2 s) to it, and so to both hands (`game.ts dualExtend`; "+2 S DUAL WIELD" over the pickup; the rings' full length is the boost's run so far plus what is left, so they jump up).
+- MAX (Arsenal Drop): the same, and weapons drop 2× as often while it lasts (unchanged).
+
+Level texts: "Hold two weapons: every tap fires both, for 1 round. Lasts 15 s; a weapon picked up meanwhile lasts as long as it does. Another restarts it" / "Each weapon you pick up during it adds 2 s, to it and both weapons" / "Weapons drop 2× as often while it lasts". The Test Lab's reworked line for Dual Wield says it.
+
+**(2) The Siren Field.** A Siren Field (the bonus wave after wave 6 with two Auto weapons held, on any campaign map, old or rebuilt, and a Test Lab map card's full run) that ends with the run still going now restores the convoy as the boss intro does (`events.ts restoreConvoy`, from `game.ts finishWave`, `BONUS_RESTORE`): the ships lost so far stop counting against the run's limit, every hull is mended and the carrier's hull is full. Its outcome card says "All lives restored" under the bonus (the "SHIP LIVES RESET" banner is not shown for it). A run lost inside the bonus wave is lost, as before.
+
+**(3) The trucks.** Replaying the player's log: in wave 9 two pop-ups were dealt Rig Field's road off the top edge (x 880, 128 px long, its tunnel at y -40) 4.5 s apart. The second drove in behind the first and waited on the road 66 px behind it (`trucks.ts driveStep`, log v76). The first, done, could not back out through it: it slid sideways where it stood, 40 px into the lane beside the road in 0.45 s, its nose never turning, then backed up that lane past the second while the second drove down: "they go into each other and slide backwards". Wave 10 played the same pair (trucks #1847 and #1850). The v94 audit below finds this on every map with pop-up roads: 31 s (card) and 67 s (campaign) of trucks sliding across while standing, and 55 / 140 trucks backing out past one driving in, over 6 runs a map.
+
+Now:
+- A pop-up road a pop-up or Rocket Truck is still on is taken (`startClear` with `deadEnd`): the next truck comes by another free road ("come in from a different way", as log v76 did for a road whose start was taken), or waits off screen in the tunnel until the first has backed out. An encounter's truck keeps its own road and waits. On Rig Field the second truck now comes down the road 4.5 s later, after the first has gone.
+- A truck changes lanes only while it drives, steering at most 0.6 px across a px along, its nose turned the way it goes (`steerStep`, `Lane.yaw`; backing it keeps its wheels straight), and it looks `LANES.look` (90 px, no further than its own stop) ahead for one standing in its way, so it steers into the lane beside in time and parks there. With no steered way it queues behind; standing it never slides. Stuck `LANES.slideAfter` (2 s), the v76 rule takes over, so nothing waits for ever.
+
+Truck audit (`playReportRun`, the "you" bot, player Armory, seeds 900-905, all 20 maps; scratch tool, not committed):
+
+| | card v94 | card v95 | campaign v94 | campaign v95 |
+|---|---|---|---|---|
+| truck-on-truck overlaps (> 0.5 s) | 0 | 5 (7.7 s) | 0 | 1 (0.8 s) |
+| sliding across while standing | 31.2 s | 0.2 s | 66.6 s | 0.6 s |
+| backing out past one driving in | 55 | 2 | 140 | 6 |
+| runs that stalled | 0 | 0 | 0 | 0 |
+
+The overlaps left: Harbor's card, seed 903, the Breakout: a stalled column truck moved by something that is not its driving (its distance along its road does not change while it moves: a weapon's pull, not traced further); Marrow's campaign seed 901: a runner held its 10 s (`LANES.holdMax`) behind a Rocket Truck firing on its route and then went on, the v76 rule. The backing past left: the Rocket Convoy's column on the Gauntlet, which stands on one road by design.
+
+**Gated on the log.** All three behind `rulesFrom(g, 95)`: a log of 81-94 replays by its own rules. `LOG_VERSION` 95, `LOG_REPLAYS` `[81 ... 95]`. Pins moved with `pins.py 94 95`; the map-lab baseline was rewritten (`npm run v3:map-lab -- baseline --write`): all 12 runs replay exactly.
+
+**Numbers.** Before -> after, 48 seeds from 900.
+
+| read | before | after |
+|---|---|---|
+| `check-one.ts rigs gunships,airstrike,dualWield 48` (forced kit to MAX, player Armory): ships lost a run / won / waves 1-10 / a boss round | 7.69 / 67% / 3.19 / 1.50 | 7.27 / 65% / 3.02 / 1.42 |
+| `check-one.ts strait railgun,scatter,dualWield 48` | 9.56 / 48% / 3.79 / 1.92 | 9.33 / 42% / 4.04 / 1.76 |
+| `check-one.ts kesh flak,seeker,dualWield 48` | 11.21 / 25% / 4.54 / 2.22 | 10.67 / 19% / 4.04 / 2.21 |
+| `quick.ts --map=rigs --armory=rebased --campaign --taste=gunships+airstrike+dualWield`: won, lost 1-10 | 23%, 4.83 | 27%, 4.81 |
+| the same on the Test Lab card | 65%, 3.94 | 67%, 3.77 |
+
+All within a standard error (about 0.4-0.6 ships a run). Dual Wield itself (rebased Armory, the player's picks as taste, 32 seeds, the same runs under each rule): Rig Field card 43.3 s of Dual Wield a run, 7.6 weapon pickups during it (v94) -> 42.7 s, 7.8 (v95); The Strait with Railgun + Scattergun 22.1 s, 4.4 -> 24.6 s, 4.3. So the 5 s level 2 lost is about made up by the pickups, and it now pays to grab them. The bots tap every pickup they can reach, so they can't show whether the player now goes for them more.
+
+**Tests.** `tests/v3/dualSiren95.test.ts` (each level, a v94 game's old levels; the Siren Field restore on the Black Strait, Dunmar Crossing and Rig Field, none in a v94 game; a pop-up road taken, and no truck sliding across standing (but a truck stuck 2 s, on the v76 rule) or backing past one driving in on any map, card and campaign). Moved: `boosts.test.ts` (level 2), `v3.test.ts` (the level-2 text), the version pins.
