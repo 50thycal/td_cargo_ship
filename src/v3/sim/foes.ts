@@ -235,8 +235,8 @@ export interface FoeData {
    *  spotter (in, paint, call the barrage, out the way it came). */
   prev?: number;
   mission?: boolean;
-  /** Where it leaves to (a Fire Mission spotter, a Supply Raid scavenger:
-   *  the way it came). */
+  /** Where it leaves to (a Fire Mission spotter, a Supply Raid scavenger,
+   *  log v98 a Gunship Wall helicopter: the way it came). */
   ex?: number;
   ey?: number;
   /** A guard: its orbit, the guards in its ring, and which ring. A Lure
@@ -1633,9 +1633,10 @@ function updateHeli(g: Game, th: Threat, f: FoeData, dt: number): void {
   let wx = f.px;
   let wy = f.py;
   if (f.state === 3) {
-    // Leaving: off the nearer side.
-    wx = th.x < VIEW.width / 2 ? -200 : VIEW.width + 200;
-    wy = th.y;
+    // Leaving: off the nearer side (log v98: a Gunship Wall's, the way it
+    // came, `ex`, `ey`).
+    wx = f.ex ?? (th.x < VIEW.width / 2 ? -200 : VIEW.width + 200);
+    wy = f.ey ?? th.y;
   }
   // Arrive: full speed far off, easing into the hover.
   const dx = wx - th.x;
@@ -1697,7 +1698,7 @@ function updateHeli(g: Game, th: Threat, f: FoeData, dt: number): void {
     f.py = next.y;
     f.state = 0;
     f.t = 0;
-  } else if (f.state === 3 && (th.x < -120 || th.x > VIEW.width + 120)) {
+  } else if (f.state === 3 && (th.x < -120 || th.x > VIEW.width + 120 || (f.ey !== undefined && (th.y < -120 || th.y > VIEW.height + 120)))) {
     th.dead = true;
   }
 }

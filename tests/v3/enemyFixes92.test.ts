@@ -41,8 +41,8 @@ function watchSubs(g: Game, seconds: number, each?: (g: Game) => void): Map<numb
 
 describe('log v92: the version', () => {
   it('92 and on (94 now), and 81-91 still replay (each change gated on the log\'s own version)', () => {
-    expect(LOG_VERSION).toBe(96);
-    expect(LOG_REPLAYS).toEqual([81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96]);
+    expect(LOG_VERSION).toBe(98);
+    expect(LOG_REPLAYS).toEqual([81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 98]);
     const g = createGame('saltgate', 1, 1);
     expect(rulesFrom(g, 92)).toBe(true);
     g.logV = 91;
@@ -234,12 +234,19 @@ describe('(4) a missile truck close to the convoy fires only ballistic missiles 
     for (let k = 0; k < 60 * 20 && !g.ships.some((s) => s.x > 300); k++) step(g, DT);
     const s = g.ships.find((o) => o.x > 300)!;
     for (const kind of ['hydra', 'cluster', 'heavy', 'supersonic', 'guided'] as ThreatKind[]) {
-      expect(truckPayload(g, s.x, s.y - 150, kind), kind).toBe('ballistic');
-      expect(truckPayload(g, s.x, s.y - TRUCK.close - 400, kind), kind).toBe(kind);
+      expect(truckPayload(g, s.x, s.y - 100, kind), kind).toBe('ballistic');
+      expect(truckPayload(g, s.x, s.y - TRUCK.closeOld - 400, kind), kind).toBe(kind);
     }
-    for (const kind of ['ballistic', 'drone'] as ThreatKind[]) expect(truckPayload(g, s.x, s.y - 150, kind)).toBe(kind);
+    for (const kind of ['ballistic', 'drone'] as ThreatKind[]) expect(truckPayload(g, s.x, s.y - 100, kind)).toBe(kind);
+    // Log v98 (r35-harbor-trucks): 150 px; a log of 92-97 keeps 260.
+    // (A point 200 px from that ship with no ship nearer than 150 px.)
+    expect(TRUCK.close).toBe(150);
+    const p = [[0, -200], [0, 200], [-200, 0], [200, 0]].map(([dx, dy]) => ({ x: s.x + dx, y: s.y + dy })).find((q) => g.ships.every((o) => Math.hypot(o.x - q.x, o.y - q.y) >= 150))!;
+    expect(truckPayload(g, p.x, p.y, 'cluster')).toBe('cluster');
+    g.logV = 97;
+    expect(truckPayload(g, p.x, p.y, 'cluster')).toBe('ballistic');
     g.logV = 91;
-    expect(truckPayload(g, s.x, s.y - 150, 'cluster')).toBe('cluster');
+    expect(truckPayload(g, s.x, s.y - 100, 'cluster')).toBe('cluster');
   });
 
   it('in play on Saltgate, Harbor Mouth and the Kesh Hook: no truck launches a Hydra, cluster, heavy, supersonic or guided with a ship that close', () => {

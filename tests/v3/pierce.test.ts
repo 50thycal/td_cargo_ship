@@ -80,7 +80,7 @@ describe('Armor Piercing', () => {
   });
 
   it('is a replayable version, and a save with no pierce key reads level 0', () => {
-    expect(LOG_VERSION).toBe(96);
+    expect(LOG_VERSION).toBe(98);
     expect(LOG_REPLAYS).toContain(86);
     expect(LOG_REPLAYS).toContain(87);
     expect(loadProgress().armory.pierce ?? 0).toBe(0);
