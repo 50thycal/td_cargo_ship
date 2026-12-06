@@ -19,5 +19,5 @@
       "palate-keys/*": ["./vendor/palate-keys/*"]
     }
   },
-  "include": ["src", "tests", "vite.config.ts"]
+  "include": ["src", "tests", "deploy", "vite.config.ts"]
 }
