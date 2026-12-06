@@ -16,4 +16,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      # The public web beta: its build, and the check that no dev, Test Lab
+      # or log-upload code and no private link is in it (docs/WEB_BETA.md).
+      - run: npx vite build --mode beta && npm run check:beta
       - run: npm test
