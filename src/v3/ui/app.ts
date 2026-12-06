@@ -6,6 +6,7 @@
 import {
   CARRIER,
   DEFAULT_SPEED,
+  LIGHTHOUSE,
   DEV_SPEED_STEPS,
   RULES,
   SPEED_STEPS,
@@ -2169,6 +2170,10 @@ export class App {
             this.showBanner('RADAR HIT', `${left} more ${left === 1 ? 'hit' : 'hits'} and it is lost.`, {}, null);
           }
           else if (def?.kind === 'battery' && ev.down) this.showBanner('BATTERY KNOCKED OUT', 'Back in a few seconds.', {}, null);
+          // Log v96: the Black Strait's lighthouse, shelled.
+          else if (def?.kind === 'lighthouse' && ev.down) this.showBanner('LIGHTHOUSE OUT', `The beam is dark for ${LIGHTHOUSE.dark} seconds.`, WARN, null);
+          else if (def?.kind === 'lighthouse' && g.posts[ev.post].hp < def.hp) this.showBanner('LIGHTHOUSE HIT', 'The beam is dimmed. One more shell puts it out.', {}, null);
+          else if (def?.kind === 'lighthouse') this.showBanner('LIGHTHOUSE RELIT', 'The beam is back.', {}, null);
           if (ev.down) this.shake = Math.max(this.shake, 10);
           break;
         }

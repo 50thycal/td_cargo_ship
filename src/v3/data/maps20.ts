@@ -438,6 +438,11 @@ const lantern: MapDef = {
   bomberLines: [238],
   vectors: { trucks: 2, subs: 3, strafers: 4, bombers: 6 },
   night: { light: { x: 652, y: 702 }, a0: -170, a1: -10, period: 8, width: 16, reach: 1000 },
+  // Log v96 (the player: "The enemy should be able to attack the light
+  // tower"): the lighthouse is a target. Two shells (2 points each) put it
+  // out: the first dims the beam, the second puts it out for LIGHTHOUSE.dark
+  // s. A log before 96 never targets it (game.ts postUp).
+  posts: [{ kind: 'lighthouse', x: 652, y: 708, hp: 4, reach: 0 }],
 };
 
 // ---------------------------------------------------------------------------

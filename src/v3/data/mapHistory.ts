@@ -492,6 +492,13 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     look: 'In the campaign now: rigs count your shots (32, with a counter on each), tugs tow relief rigs in from wave 4, more drones early, and a new boss, the Rig Barrage, where downed rigs rise again and fire together. With the tows, is it no longer "way too easy"? Do the rigs feel sturdy but fair?',
     history: [
       ROLLOUT_234('rigs'),
+      {
+        date: '2026-12-06',
+        log: 96,
+        title: 'Relief rigs in the campaign too',
+        what: 'The campaign plays this map without the rebuild’s encounters (chapter 3 is not rolled out yet), and the relief tows came only with those, so a rig brought down stayed down. Now, with no encounters, every wave from 4 opens with a tug towing a relief rig in for a downed station (one a wave), the same tow as on the card: 10 to sink on the way, it stands with 20 and fires its missile as it docks. The Test Lab card’s tows are unchanged (they were there all along).',
+        why: 'Your campaign run (won, 1 ship lost): “I thought there were supposed to be additional oil rigs brought in, but I haven’t seen any … should be floated in like they were before,” and “way too easy without the oil rigs being replaced.”',
+      },
       NO_OVERLAP,
       {
         date: '2026-11-22',
@@ -510,9 +517,16 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   lantern: {
-    look: 'In the campaign now: siege batteries rise by the dark bank from wave 4, stealth strafers and bombers from wave 6, and the Bombardment grows each round; the enemy shells the lighthouse too. Does the dark still feel fair with the stealth aircraft in it?',
+    look: 'In the campaign now: siege batteries rise by the dark bank from wave 4, stealth strafers and bombers from wave 6, and the Bombardment grows each round; the enemy shells the lighthouse too. When a shell goes for the lighthouse, do you see the red ring in time, and do the dimmed beam and then the dark (with its countdown) read? Does the dark still feel fair with the stealth aircraft in it?',
     history: [
       ROLLOUT_234('lantern'),
+      {
+        date: '2026-12-06',
+        log: 96,
+        title: 'The lighthouse is a target; stealth aircraft in the dark',
+        what: 'The enemy shells the lighthouse: about one shell in ten aimed at a ship goes for it instead (and on the card the boss sends one or two at it a round). A red ring closes on the tower while a shell is on its way. One hit dims the beam (shorter, narrower, flickering), a second puts it out for 12 s (“LIGHTHOUSE OUT” and a countdown), then it is relit whole. In the campaign and on the card. On the card only: from wave 6 one siege gun a wave comes as a Stealth Strafer or a Stealth Bomber instead (three of each over waves 6-10), and the Bombardment adds a stealth strafer each round and a stealth bomber in rounds 2 and 3, in place of one of the guns on the dark bank.',
+        why: 'Your runs (lost twice at wave 10, then won): “make sure [stealth bombers and stealth fighters are] on here cause that would work really well with [the darkness]” and “The enemy should be able to attack the light tower.”',
+      },
       NO_OVERLAP,
       {
         date: '2026-11-24',

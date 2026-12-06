@@ -924,6 +924,21 @@ import type { EncounterSetup } from '../data/encounters';
  *      All gated on the log's version (rulesFrom(g, 95)): 81-94 replay by
  *      their own rules and stay in LOG_REPLAYS beside 95. Bot numbers:
  *      docs/design/v3-playtest-fixes.md, "Log v95".
+ *  96: the Rig Field and the Black Strait (the player's campaign notes,
+ *      2026-12-06). (1) With no encounter layer (the campaign before the
+ *      rollout, Free Play) the Rig Field tows a relief rig in for each rig
+ *      station down as a wave opens, from wave 4 (config.ts CAMPAIGN_TOWS;
+ *      the Test Lab card's tows were already there). (2) The Black Strait's
+ *      lighthouse is an allied post (maps20.ts `posts`): LIGHTHOUSE.share of
+ *      the shells at a ship go for it instead while it is lit; one hit dims
+ *      the beam, two put it out for LIGHTHOUSE.dark s. (3) Under the layer,
+ *      MAP_SIGNATURE lantern `mix`: from wave 6 one of each wave's siege
+ *      guns comes as a stealth strafer or a stealth bomber; the Bombardment
+ *      (MAP_BOSS lantern) adds stealth strafers and bombers and shells at
+ *      the lighthouse (`was`: LANTERN_BOSS_ROUNDS_V95 before 96). All gated
+ *      on the log's version (rulesFrom(g, 96)): 81-94 replay by their own
+ *      rules and stay in LOG_REPLAYS beside 95 and 96. Bot numbers:
+ *      docs/design/v3-playtest-fixes.md, "Log v96".
  *  97: the rollout, chapters 2-4 (the player's OK, 2026-12-06, hub
  *      r36-rollout: "2, 3 and 4"; docs/design/v3-rollout.md, "Chapters 2-4").
  *      A campaign run of any of the 20 maps is started with its map card's
@@ -933,7 +948,7 @@ import type { EncounterSetup } from '../data/encounters';
  *      setup, so a log before 97 (no setup on a chapter 2-4 map) replays the
  *      old waves, and a run saved on an old map continues on them. 81-96
  *      stay in LOG_REPLAYS beside 97 (a run in progress must continue).
- *      Built on 95 (and 96). */
+ *      Built on 95 and 96. */
 export const LOG_VERSION = 97;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
@@ -963,11 +978,15 @@ export const LOG_VERSION = 97;
  *  own rules.
  *  95 (Dual Wield's levels, the Siren Field's restore, trucks that steer)
  *  is gated the same way: 81-94 replay by their own rules.
+ *  96 (the Rig Field's relief tows with no layer, the Black Strait's
+ *  lighthouse as a target, its stealth aircraft) is gated the same way:
+ *  only a Rig Field or Black Strait log differs, and it replays by its own
+ *  rules.
  *  97 (the rollout, chapters 2-4) changes no rule: a log before it carries
  *  no rollout setup on a chapter 2-4 map and replays the old waves, so
  *  every version before it stays (a run in progress on an old map
  *  continues on its old waves: tests/v3/rollout.test.ts). */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 97];
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

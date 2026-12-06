@@ -1759,15 +1759,22 @@ describe('the Black Strait\'s boss rounds (log v52, MAP_BOSS): the Bombardment w
     expect(done.map((e) => e.sent.siege)).toEqual(done.map((e) => rounds[e.run! - 1].guns! + rounds[e.run! - 1].dark!));
     for (const kind of ['ballistic', 'guided', 'cluster'] as const) expect(done.map((e) => e.sent[kind] ?? 0), kind).toEqual(done.map((e) => fired(rounds[e.run! - 1], kind)));
     for (const r of rounds) {
-      // The rest comes out of the dark bank (bases 4 and 5) at the lead ship.
+      // The rest comes out of the dark bank (bases 4 and 5) at the lead ship;
+      // log v96: shells off the far shore at the lighthouse ('post'), and
+      // stealth aircraft from the edges.
       for (const f of r.fire ?? []) {
+        if (f.kind === 'stealthJet' || f.kind === 'stealthBomber') continue;
         expect(MAPS.lantern.bases[f.base!].kinds).toContain(f.kind);
+        if (f.aim === 'post') continue;
         expect([4, 5]).toContain(f.base);
         expect(f.aim).toBe('lead');
       }
     }
-    // Guns on the dark bank from round 2 (the signature's place).
-    expect(rounds.map((r) => r.dark)).toEqual([0, 1, 2]);
+    // Guns on the dark bank from round 2 (the signature's place) until log
+    // v96, which sends stealth aircraft out of the dark in their place.
+    expect(MAP_BOSS.lantern!.was!.rounds.map((r) => r.dark)).toEqual([0, 1, 2]);
+    expect(rounds.map((r) => r.dark)).toEqual([0, 0, 0]);
+    for (const r of rounds.slice(1)) expect(r.fire!.some((f) => f.kind === 'stealthBomber')).toBe(true);
     // More each round (a gun is five hits and its salvos), the line no
     // further apart.
     const weight = rounds.map((r) => (r.guns! + r.dark!) * (5 + 2 * r.gunSalvos!) + 2 * (fired(r, 'ballistic') + fired(r, 'guided')) + 4 * fired(r, 'cluster'));
@@ -2288,7 +2295,10 @@ describe('a chapter 2 map\'s signature threat (log v33, round 9: MAP_SIGNATURE)'
     let guns = 0;
     for (let w = 1; w <= 10; w++)
       for (const seed of [1, 2, 3]) {
+        // (Log v96 mixes stealth aircraft in from wave 6:
+        // lanternRigs96.test.ts. Here the v52 signature, as a v95 log.)
         const on = createGame('lantern', seed, w);
+        on.logV = 95;
         applyEncounters(on, VER('v1'));
         const shared = createGame('lantern', seed, w);
         applyEncounters(shared, { ...VER('v1'), only: [] });

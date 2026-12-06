@@ -236,6 +236,26 @@ export const LOCK = { stand: 44, inTime: 8, outTime: 6, gateway: 14, grace: 6 } 
  *  knocks it out. */
 export const POST = { radarSlow: 0.65, targetShare: 0.22, batteryGap: 1.3, batteryDown: 12, hitRadius: 30 } as const;
 
+/** Log v96 (the Black Strait; the player: "The enemy should be able to
+ *  attack the light tower"): the lighthouse is an allied post the enemy
+ *  shells. `share` of the shells launched at a ship (not an authored
+ *  launch's, which keeps its aim) go for the lighthouse instead while it is
+ *  lit; its first hit dims the beam (to `dim` of its reach and width, and
+ *  it flickers), the second puts it out for `dark` s, then it is relit
+ *  whole. Draw only: the sim's bots never see the dark. */
+export const LIGHTHOUSE = { share: 0.07, dim: 0.6, dark: 12, log: 96 } as const;
+
+/** Log v96 (the Rig Field in the campaign; the player: "way too easy
+ *  without the oil rigs being replaced"): with no encounter layer (the
+ *  campaign before the rollout, Free Play), each wave from `from` tows in a
+ *  relief rig (TOW) for every rig station down as the wave opens, at most
+ *  `most[wave - from]` (the last for later waves), `first` and then `gap`
+ *  of the wave's length apart. The Test Lab card's tows (the signature and
+ *  the encounters) are as they were. Since log v97 every campaign run has
+ *  the layer, so in the campaign this is replay-only (a v96 log or saved
+ *  run); Free Play still has it. */
+export const CAMPAIGN_TOWS = { from: 4, most: [1], first: 0.15, gap: 0.3, log: 96 } as const;
+
 /** Fast attack boats: how hard they turn onto a ship (rad/s). */
 export const FASTBOAT = { turnRate: 2.2, hitRadius: 26 } as const;
 

@@ -5,6 +5,7 @@
 //       [--campaign] (the map as the campaign plays it, not its Test Lab card)
 //       [--chapter-cards] (the card with only its chapter's weapons in the drafts, as the campaign deals them)
 //       [--skip=1-5] (skip those waves as the player does, campaign only)
+//       [--log=94] (play by an older log's rules, to read a change gated on the log's version before and after on one build)
 // The player's own setup today (bot refit, Dec 6): --armory=rebased --campaign --skip=1-5.
 // Prints won %, ships lost per wave (over the runs that reached it) and the
 // boss rounds, and the action a wave (threats on the board at a moment,
@@ -34,7 +35,8 @@ if (skips && !campaign) throw new Error('--skip needs --campaign (a Test Lab car
 const taste = opt('taste')?.split('+') as AbilityId[] | undefined;
 const tough = args.includes('--tough');
 const from = Number(opt('from') ?? 900);
-const ds = Array.from({ length: n }, (_, k) => playReportRun(map, from + k, { armory, tough, noEncounters: args.includes('--no-enc'), ...(taste ? { taste } : {}), ...(persona ? { persona } : {}), ...(campaign ? { campaign } : {}), ...(skips ? { skips } : {}), ...(args.includes('--chapter-cards') ? { chapterCards: true } : {}) }).digest);
+const logV = opt('log') ? Number(opt('log')) : undefined;
+const ds = Array.from({ length: n }, (_, k) => playReportRun(map, from + k, { armory, tough, noEncounters: args.includes('--no-enc'), ...(taste ? { taste } : {}), ...(persona ? { persona } : {}), ...(campaign ? { campaign } : {}), ...(skips ? { skips } : {}), ...(args.includes('--chapter-cards') ? { chapterCards: true } : {}), ...(logV !== undefined ? { onStep: (g) => void (g.logV = logV) } : {}) }).digest);
 const W = 13;
 const reached = (w: number) => ds.filter((d) => d.reached.includes(w + 1));
 const lost = Array.from({ length: W }, (_, w) => {
@@ -44,7 +46,7 @@ const lost = Array.from({ length: W }, (_, w) => {
 const sum = (d: (typeof ds)[number], to: number) => d.lost.slice(0, to).reduce((x, y) => x + y, 0);
 const won = ds.filter((d) => d.won).length / n;
 console.log(
-  `${map}${persona ? ` persona=${persona}` : ''}${campaign ? ' campaign' : ''}${args.includes('--chapter-cards') ? ' chapter-cards' : ''}${skips ? ` skip=${skipSpec}` : ''} armory=${a}${opt('levels') ? '+' + opt('levels') : ''}${tough ? ' tough' : ''}${args.includes('--no-enc') ? ' no-enc' : ''}${taste ? ` taste=${taste.join('+')}` : ''}: won ${Math.round(won * 100)}%, lost 1-10 ${(ds.reduce((s, d) => s + sum(d, 10), 0) / n).toFixed(2)}, 1-5 ${(ds.reduce((s, d) => s + sum(d, 5), 0) / n).toFixed(2)}`,
+  `${map}${persona ? ` persona=${persona}` : ''}${campaign ? ' campaign' : ''}${args.includes('--chapter-cards') ? ' chapter-cards' : ''}${skips ? ` skip=${skipSpec}` : ''} armory=${a}${opt('levels') ? '+' + opt('levels') : ''}${tough ? ' tough' : ''}${args.includes('--no-enc') ? ' no-enc' : ''}${logV !== undefined ? ` log=${logV}` : ''}${taste ? ` taste=${taste.join('+')}` : ''}: won ${Math.round(won * 100)}%, lost 1-10 ${(ds.reduce((s, d) => s + sum(d, 10), 0) / n).toFixed(2)}, 1-5 ${(ds.reduce((s, d) => s + sum(d, 5), 0) / n).toFixed(2)}`,
 );
 console.log('  per wave ' + lost.map((v, k) => `${k < 10 ? k + 1 : 'B' + (k - 9)}:${Number.isFinite(v) ? v.toFixed(2) : '-'}`).join(' '));
 console.log('  reached  ' + Array.from({ length: W }, (_, w) => reached(w).length).join(' '));
