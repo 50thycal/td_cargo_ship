@@ -429,7 +429,7 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
         log: 93,
         title: 'Mines show inside a ring round each ship; jets in the boss',
         what: 'A mine, from a chute or a stealth bomber, stays hidden until it drifts within 150 px of a ship (the faint dashed ring round each ship), then pops up with a splash and a red ring; the ship stops by itself if it is in its way, or you shoot it. A mine laid unseen shows only a ripple and MINES IN THE WATER at its chute, or MINES SOWN over a bomber; no splash where it went in. The Carpet Run brings stealth jets (1, 2, 2 a round, no warning) and a vee of bombers more (3, 4, 4 vees).',
-        why: 'Your notes: “the mines weren’t supposed to show up until they got close to a cargo ship ... a bubble around the cargo ships for it to be detected ... if they launched from the shore, you shouldn’t see that”, and after clearing it: “add in fighter stealth jets to the boss level and more stealth bombers too to make it harder.” The bot with your Armory loses about 0.3 to 0.7 more a boss round.',
+        why: 'Your notes: “the mines weren’t supposed to show up until they got close to a cargo ship ... a bubble around the cargo ships for it to be detected ... if they launched from the shore, you shouldn’t see that”, and after clearing it: “add in fighter stealth jets to the boss level and more stealth bombers too to make it harder.” The bot with your Armory loses about 0.3 to 0.8 more a boss round.',
       },
       NO_OVERLAP,
       {
