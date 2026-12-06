@@ -113,7 +113,7 @@ try {
     const l = window.__v3.log();
     return { enc: g.enc?.setup.rev, convoy: !!g.convoy, map: g.map.id, v: l.v, logEnc: l.encounters?.rev, logConvoy: !!l.convoy };
   });
-  check(ch2.map === 'saltgate' && ch2.enc === 4 && ch2.convoy && ch2.v === 97 && ch2.logEnc === 4 && ch2.logConvoy, `the campaign's Saltgate plays its rebuilt waves, and its v97 log says so (${JSON.stringify(ch2)})`);
+  check(ch2.map === 'saltgate' && ch2.enc === 4 && ch2.convoy && ch2.v === 98 && ch2.logEnc === 4 && ch2.logConvoy, `the campaign's Saltgate plays its rebuilt waves, and its v98 log says so (${JSON.stringify(ch2)})`);
   await page.waitForTimeout(500);
   await page.locator('.v2-pause').click();
   await page.waitForSelector('.v2-pause-panel');

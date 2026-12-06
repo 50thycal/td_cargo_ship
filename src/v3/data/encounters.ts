@@ -7807,8 +7807,50 @@ export const ISLAND_BOSS_ROUNDS: BossRound[] = [
  *  before: 4 + 4, 5 + 4, 6 + 5). Bot, 96 seeds: boss rounds
  *  0.34 / 0.91 / 1.09 -> 0.63 / 1.14 / 1.17 (plating Armory, won 83% ->
  *  79%), 0.86 / 0.79 / 1.53 -> 1.39 / 1.95 / 2.03 (usual, 64% -> 34%),
- *  about the 1.5 / 2 / 2.5 `botTarget` asked. */
+ *  about the 1.5 / 2 / 2.5 `botTarget` asked.
+ *  Log v98 (hub r38-behemoth-boss, the player's answer: "Both: jet strike
+ *  and a red sub pack each round, re-tuned"): a pack of the red boss subs
+ *  (the v90 look, 1.5x torpedoes, each firing one to three) comes up beside
+ *  the lead sub, 2, 3 then 3 subs (`packs`; placed clear of land by
+ *  foes.ts subRoomAt), and fewer strike jets so the bot loses about a ship
+ *  a round: 1, 2 + 1, 3 + 1 jets (before 3 + 2, 3 + 3, 4 + 3), the heavy
+ *  at the tanker in round 1 only and no guided missile. Bot (rebased
+ *  Armory, the campaign after the rollout, every run to the boss, 96
+ *  seeds): boss rounds 0.88 / 1.69 / 2.35 -> 1.25 / 1.01 / 1.04.
+ *  BEHEMOTH_BOSS_ROUNDS_V97 are the rounds before. */
 export const BEHEMOTH_BOSS_ROUNDS: BossRound[] = [
+  {
+    packs: [2],
+    fast: 0,
+    lead: 1,
+    fire: [
+      { kind: 'heavy', at: 4, count: 1, base: 1, aim: 'vip' },
+      { kind: 'strafer', at: 5, count: 1 },
+    ],
+  },
+  {
+    packs: [3],
+    fast: 0,
+    lead: 1,
+    fire: [
+      { kind: 'strafer', at: 5, count: 2, gap: 2.6, aim: 'vip' },
+      { kind: 'strafer', at: 6.5, count: 1 },
+    ],
+  },
+  {
+    packs: [3],
+    fast: 0,
+    lead: 1,
+    fire: [
+      { kind: 'strafer', at: 5, count: 3, gap: 2.2, aim: 'vip' },
+      { kind: 'strafer', at: 6.3, count: 1 },
+    ],
+  },
+];
+
+/** The Behemoth Run's rounds of logs 90-97 (MAP_BOSS behemoth `was`): no
+ *  pack, one lead sub, 3 + 2, 3 + 3 and 4 + 3 strike jets. */
+export const BEHEMOTH_BOSS_ROUNDS_V97: BossRound[] = [
   {
     packs: [],
     fast: 0,
@@ -8377,7 +8419,7 @@ export const MAP_BOSS: Partial<Record<EncounterMap | RebuiltMap, BossTune>> = {
   // Chapter 2 (ISLAND_BOSS_ROUNDS, BEHEMOTH_BOSS_ROUNDS above): the map's
   // own event, rising round by round, with fire aimed at the map's problem.
   island: { rounds: ISLAND_BOSS_ROUNDS },
-  behemoth: { rounds: BEHEMOTH_BOSS_ROUNDS },
+  behemoth: { rounds: BEHEMOTH_BOSS_ROUNDS, was: { before: 98, rounds: BEHEMOTH_BOSS_ROUNDS_V97 } },
   needle: { rounds: NEEDLE_BOSS_ROUNDS },
   archipelago: { rounds: ARCHIPELAGO_BOSS_ROUNDS },
   saltgate: { rounds: SALTGATE_BOSS_ROUNDS, name: 'Gatecrashers', truck: SALTGATE_TRUCK },

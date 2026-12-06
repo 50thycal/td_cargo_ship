@@ -33,6 +33,16 @@ export interface MapNotes {
   history: MapIteration[];
 }
 
+/** The truck rule's reach cut to 150 px (log v98, hub r35-harbor-trucks):
+ *  on every map with missile trucks. */
+const TRUCK_RANGE: MapIteration = {
+  date: '2026-12-06',
+  log: 98,
+  title: 'Only point-blank trucks fire ballistics',
+  what: 'A Missile Truck fires only ballistic missiles and drones when a ship is within 150 px of it (it was 260 px); further out it fires what it carries again: Hydras, cluster missiles, heavies, supersonics, guided missiles. A Rocket Truck that close still fires rockets, not its cluster missile. Bot numbers: docs/design/v3-playtest-fixes.md, “Log v98”.',
+  why: 'Your answer on r35-harbor-trucks: shrink the range to about 150 px. At 260 px it changed most of Harbor Mouth’s trucks (they fire from 160-300 px) and made the map much easier.',
+};
+
 /** Trucks keep off each other, and the call-outs off the launchers (log
  *  v76): on every map. */
 const NO_OVERLAP: MapIteration = {
@@ -138,8 +148,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   kesh: {
-    look: 'Does it climb now, with real pressure by wave 3 and wave 10 as the top? Your last run broke in boss round 3 (5 ships): is that a spike or a fair finale? Trucks keep off each other now: do any still pile up? Do the call-out cards stay off the silos? Played in the campaign now too (chapter 1): does it play as the card did?',
+    look: 'Trucks fire what they carry again unless a ship is within 150 px: any truck still firing a cluster or a Hydra point-blank? Does it climb, with wave 10 as the top and a fair boss round 3? Played in the campaign now too (chapter 1): does it play as the card did?',
     history: [
+      TRUCK_RANGE,
       ROLLOUT_CH1,
       NO_OVERLAP,
       BUSY,
@@ -218,8 +229,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   harbor: {
-    look: 'Is the Breakout’s round 2 now the tense one, with round 3 no longer a wall? Can you shoot a supersonic as soon as it leaves the truck? Trucks keep off each other now: do any still pile up? Do the call-out cards stay off the silos? Played in the campaign now too (chapter 1): does it play as the card did?',
+    look: 'Trucks fire what they carry again unless a ship is within 150 px (it was 260): does Harbor feel as tense as before Dec 5, and is any point-blank truck still firing a Hydra or a cluster at a ship? Is the Breakout’s round 2 the tense one? Played in the campaign now too (chapter 1): does it play as the card did?',
     history: [
+      TRUCK_RANGE,
       ROLLOUT_CH1,
       NO_OVERLAP,
       {
@@ -239,8 +251,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   island: {
-    look: 'In the campaign now: attack helicopters off the island from wave 6, a debut wave for each new enemy (waves 3-5), and a Gunship Wall that grows each round (3, 4, then 5 helicopters, with shells and a guided missile). Does the map feel like its own now, and is the bigger Wall fair? (The helicopters still fly in from the sides in a line: your open question r38-island-gunships.)',
+    look: 'In the campaign now: attack helicopters off the island from wave 6, a debut wave for each new enemy (waves 3-5), and a Gunship Wall that grows each round (3, 4, then 5 helicopters, with shells and a guided missile). The Wall now comes in from the left, the right and the top, one helicopter at a time, into two staggered rows: can you tell every helicopter apart, and is it about as hard as before?',
     history: [
+      {
+        date: '2026-12-06',
+        log: 98,
+        title: 'The Gunship Wall from every side',
+        what: 'The boss’s helicopters no longer all fly in along one line: each comes in on its own, a moment after the one before, the outer ones off the left and right edges and the middle ones straight down from the top, and leaves the way it came. On station they stand in two staggered rows, every other one 100 px further back, so no two ever overlap, coming in or on station. Each fires 3 volleys (was 4), 1.6 s after the one to its left (was 0.75 s): spread out, one shot no longer takes two stacked helicopters, so the boss got harder until this was eased. Bot (every run to the boss): 0.68 / 1.42 / 1.91 ships a round before, 0.47 / 1.28 / 2.10 now.',
+        why: 'Your Island win, boss round 3: “the helicopters all come in one line, they should come from multiple directions, and they overlap each other so it looks like one is actually two or three”; your answer on r38-island-gunships: several directions in, a staggered wall on station, never overlapping.',
+      },
       ROLLOUT_234('island'),
       TORPEDO_CARRIER,
       NO_OVERLAP,
@@ -277,8 +296,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   behemoth: {
-    look: 'In the campaign now: from wave 4 jets and heavies go for the supertanker, no torpedo sub before wave 6, and the boss is the jet strike on the tanker plus a big lead sub firing a fan of five fast torpedoes (no pack of red subs: your open question r38-behemoth-boss). Can you keep the tanker alive, and is the boss about a ship a round?',
+    look: 'In the campaign now: from wave 4 jets and heavies go for the supertanker, no torpedo sub before wave 6, and each boss round has a jet strike plus a pack of red boss subs (2, 3, 3) beside the big lead sub with its fan of five. Can you keep the tanker alive, read every torpedo line in time, and is the boss about a ship a round?',
     history: [
+      {
+        date: '2026-12-06',
+        log: 98,
+        title: 'Jets and a red sub pack every round',
+        what: 'Each boss round now brings a pack of the red boss subs (dark red hull, red bands, torpedoes 1.5 times as fast, each firing one to three) beside the big lead sub with its fan of five: 2 subs in round 1, then 3 and 3. They come up only on open water, clear of land. To keep it fair there are fewer strike jets: 1, then 3, then 4 (was 5, 6, 7), the heavy cruise missile at the tanker in round 1 only, and no guided missile. Bot (every run to the boss): 0.88 / 1.69 / 2.35 ships a round before, 1.25 / 1.01 / 1.04 now.',
+        why: 'Your answer on r38-behemoth-boss: “Both: jet strike and a red sub pack each round, re-tuned.” The rebuilt boss had kept only the lead sub, and the pack you asked to make harder was gone.',
+      },
       ROLLOUT_234('behemoth'),
       {
         date: '2026-12-05',
@@ -346,8 +372,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   saltgate: {
-    look: 'In the campaign now: no torpedo subs; Rocket Trucks at the locks from wave 4, nine waves aimed at the ship held in a lock, and a new boss, the Gatecrashers (a parade of Missile Trucks you can\'t hit: shoot their missiles). Watch a lock through its 6 s: does the water read as rising in the west lock and falling in the east one, do the gates swing shut behind the ships and open ahead of them, and can you still see every missile over the chamber on your phone? Does guarding the held ship feel like the map\'s question?',
+    look: 'In the campaign now: no torpedo subs; Rocket Trucks at the locks from wave 4, nine waves aimed at the ship held in a lock, and a new boss, the Gatecrashers (a parade of Missile Trucks you can\'t hit: shoot their missiles). A truck within 150 px of a ship (was 260) fires only ballistics and drones. Watch a lock through its 6 s: does the water read as rising in the west lock and falling in the east one, do the gates swing shut behind the ships and open ahead of them, and can you still see every missile over the chamber on your phone? Does guarding the held ship feel like the map\'s question?',
     history: [
+      TRUCK_RANGE,
       {
         date: '2026-12-06',
         log: 97,

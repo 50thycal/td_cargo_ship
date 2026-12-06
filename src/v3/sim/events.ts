@@ -467,7 +467,25 @@ function bossRound(g: Game, ev: EventRun): BossRound | undefined {
 function gunshipRound(g: Game, ev: EventRun) {
   const E = EV['gunship-wall'];
   const R = bossRound(g, ev);
-  return { ...E, helis: R?.helis ?? E.helis, hp: R?.heliHp ?? E.hp, volleys: R?.volleys ?? E.volleys, swarms: R?.swarms ?? E.swarms, size: R?.size ?? E.size };
+  // Log v98: the rows' volleys and turn (EV `rowVolleys`, `rowTurn`).
+  const v98 = rulesFrom(g, 98);
+  return { ...E, helis: R?.helis ?? E.helis, hp: R?.heliHp ?? E.hp, volleys: R?.volleys ?? (v98 ? E.rowVolleys : E.volleys), turn: v98 ? E.rowTurn : E.turn, swarms: R?.swarms ?? E.swarms, size: R?.size ?? E.size };
+}
+
+/** Log v98: how the Gunship Wall's helicopter `k` of `n` (its station, left
+ *  to right) comes in: the outer floor((n - 1) / 2) on each side off the
+ *  left or right edge along their row, the rest straight in off the edge
+ *  beyond the wall ('far'); `order` is its place in the line-up (left,
+ *  right and far in turn, from the outside in), so each comes on
+ *  EV['gunship-wall'].enter s after the one before. */
+export function wallEntry(n: number, k: number): { edge: 'left' | 'right' | 'far'; order: number } {
+  const s = Math.floor((n - 1) / 2);
+  const left = Array.from({ length: s }, (_, i) => i);
+  const right = Array.from({ length: s }, (_, i) => n - 1 - i);
+  const mid = Array.from({ length: n - 2 * s }, (_, i) => s + i);
+  const seq: number[] = [];
+  for (let i = 0; seq.length < n; i++) for (const q of [left, right, mid]) if (i < q.length) seq.push(q[i]);
+  return { edge: k < s ? 'left' : k >= n - s ? 'right' : 'far', order: seq.indexOf(k) };
 }
 
 /** The Wolf Pack's numbers this run (the same). */
@@ -785,8 +803,10 @@ function plan(g: Game, ev: EventRun): EventStep[] {
     case 'gunship-wall': {
       // Encounters rev 4 (lab only; docs/design/v3-ch2-island.md): the
       // Island's boss rounds rise, each run its own numbers (MAP_BOSS).
+      // Log v98: each comes on at its own moment (wallEntry).
       const E = gunshipRound(g, ev);
-      return [...steps(E.helis, () => 0, 'heli'), ...steps(E.swarms, (k) => 2 + k * 5, 'swarm'), ...fireSteps(bossRound(g, ev))];
+      const v98 = rulesFrom(g, 98);
+      return [...steps(E.helis, (k) => (v98 ? wallEntry(E.helis, k).order * E.enter : 0), 'heli'), ...steps(E.swarms, (k) => 2 + k * 5, 'swarm'), ...fireSteps(bossRound(g, ev))];
     }
     case 'wolf-pack': {
       // Which subs carry a fast torpedo: `fast` of them, in all. Encounters
@@ -1187,8 +1207,28 @@ function run(g: Game, ev: EventRun, s: EventStep): void {
       }
       const ch = g.map.channels[0];
       const far = ch.y <= c.y ? -1 : 1;
-      const y = clamp(ch.y + far * (ch.halfWidth + E.off), 90, VIEW.height - 90);
+      const y0 = clamp(ch.y + far * (ch.halfWidth + E.off), 90, VIEW.height - 90);
       const x = VIEW.width * (0.2 + (0.6 * s.k) / Math.max(1, E.helis - 1));
+      if (rulesFrom(g, 98)) {
+        // Log v98 (the player: "they should come from multiple directions,
+        // and they overlap each other"): two staggered rows, each in off
+        // its own edge (wallEntry), and out the way it came.
+        const w = wallEntry(E.helis, s.k);
+        const back = y0 + far * E.rows;
+        const yRow = s.k % 2 === 0 ? y0 : back >= 90 && back <= VIEW.height - 90 ? back : y0 - far * E.rows;
+        const edge = w.edge === 'far' ? far : 0;
+        const from = w.edge === 'left' ? { x: -50, y: yRow } : w.edge === 'right' ? { x: VIEW.width + 50, y: yRow } : { x, y: edge < 0 ? -50 : VIEW.height + 50 };
+        const out = w.edge === 'left' ? { x: -200, y: yRow } : w.edge === 'right' ? { x: VIEW.width + 200, y: yRow } : { x, y: edge < 0 ? -200 : VIEW.height + 200 };
+        const heading = Math.atan2(yRow - from.y, x - from.x);
+        const th = spawnThreat(g, 'attackHeli', from.x, from.y, 'air');
+        th.target = CARRIER_TARGET;
+        th.heading = heading;
+        th.hp = th.maxHp = E.hp;
+        th.foe = foeData({ px: x, py: yRow, vx: Math.cos(heading) * 120, vy: Math.sin(heading) * 120, hold: g.waveT + E.hold - wallEntry(E.helis, s.k).order * E.enter, stay: true, volleys: E.volleys, wait: s.k * E.turn, ex: out.x, ey: out.y });
+        sent(ev, 'attackHeli');
+        return;
+      }
+      const y = y0;
       const side = x < VIEW.width / 2 ? 1 : -1;
       const th = spawnThreat(g, 'attackHeli', side > 0 ? -50 : VIEW.width + 50, y, 'air');
       th.target = CARRIER_TARGET;

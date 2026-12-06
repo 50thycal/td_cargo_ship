@@ -651,8 +651,13 @@ export const TRUCK = {
    *  ballistic missile (its red landing circle the warning). 260 px is about
    *  1.5 s of a cluster missile's flight, 2.6 s of a Hydra's and 1.2 s of a
    *  supersonic's with its rail; the bots' trucks fire from 85 to 330 px
-   *  (Saltgate's pop-ups from about 100, Harbor Mouth's from 160 to 300). */
-  close: 260,
+   *  (Saltgate's pop-ups from about 100, Harbor Mouth's from 160 to 300).
+   *  Log v98 (hub r35-harbor-trucks, the player's OK: "shrink the range to
+   *  about 150 px"): 260 took Harbor Mouth's bot from 44% to 67% won, as
+   *  most of its trucks fire from 160-300 px; at 150 only a point-blank
+   *  truck changes what it fires. `closeOld` for a log of 92-97. */
+  close: 150,
+  closeOld: 260,
 } as const;
 
 /** From which wave each vector joins a map, and how many per wave. */
