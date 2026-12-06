@@ -509,17 +509,17 @@ export const RECOMMENDED_BY_MAP: Partial<Record<string, BayRecommendation & { ba
     ]
   },
   "rigs": {
-    "base": 0.5,
+    "base": 0.54,
     "seeds": 24,
     "gun": [
       {
         "id": "reload",
         "won": 0.21,
-        "gain": -0.29
+        "gain": -0.33
       },
       {
         "id": "pierce",
-        "won": 0.17,
+        "won": 0.21,
         "gain": -0.33
       }
     ],
@@ -527,24 +527,24 @@ export const RECOMMENDED_BY_MAP: Partial<Record<string, BayRecommendation & { ba
       {
         "id": "lifeboats",
         "won": 0.58,
-        "gain": 0.08
+        "gain": 0.04
       },
       {
         "id": "pointdef",
-        "won": 0.5,
+        "won": 0.54,
         "gain": 0
       }
     ],
     "supply": [
       {
         "id": "longload",
-        "won": 0.71,
+        "won": 0.75,
         "gain": 0.21
       },
       {
-        "id": "quartermaster",
+        "id": "stockpile",
         "won": 0.63,
-        "gain": 0.13
+        "gain": 0.09
       }
     ]
   },
@@ -553,14 +553,14 @@ export const RECOMMENDED_BY_MAP: Partial<Record<string, BayRecommendation & { ba
     "seeds": 24,
     "gun": [
       {
-        "id": "reload",
-        "won": 0.63,
-        "gain": -0.12
+        "id": "heavy",
+        "won": 0.79,
+        "gain": 0.04
       },
       {
-        "id": "heavy",
-        "won": 0.58,
-        "gain": -0.17
+        "id": "reload",
+        "won": 0.5,
+        "gain": -0.25
       }
     ],
     "hull": [
@@ -570,21 +570,21 @@ export const RECOMMENDED_BY_MAP: Partial<Record<string, BayRecommendation & { ba
         "gain": 0
       },
       {
-        "id": "lifeboats",
-        "won": 0.5,
-        "gain": -0.25
+        "id": "repair",
+        "won": 0.71,
+        "gain": -0.04
       }
     ],
     "supply": [
       {
-        "id": "longload",
-        "won": 0.75,
-        "gain": 0
+        "id": "quartermaster",
+        "won": 0.83,
+        "gain": 0.08
       },
       {
-        "id": "stockpile",
-        "won": 0.67,
-        "gain": -0.08
+        "id": "longload",
+        "won": 0.71,
+        "gain": -0.04
       }
     ]
   },
@@ -911,35 +911,35 @@ export const RECOMMENDED_BY_CHAPTER: Partial<Record<number, BayRecommendation>> 
     "gun": [
       {
         "id": "heavy",
-        "won": 0.47,
-        "gain": -0.11
+        "won": 0.52,
+        "gain": -0.08
       },
       {
         "id": "reload",
-        "won": 0.47,
-        "gain": -0.12
+        "won": 0.44,
+        "gain": -0.15
       }
     ],
     "hull": [
       {
         "id": "plating",
-        "won": 0.58,
+        "won": 0.59,
         "gain": 0
       },
       {
         "id": "repair",
-        "won": 0.48,
-        "gain": -0.11
+        "won": 0.53,
+        "gain": -0.06
       }
     ],
     "supply": [
       {
-        "id": "longload",
-        "won": 0.59,
-        "gain": 0.01
+        "id": "quartermaster",
+        "won": 0.61,
+        "gain": 0.02
       },
       {
-        "id": "quartermaster",
+        "id": "longload",
         "won": 0.59,
         "gain": 0
       }

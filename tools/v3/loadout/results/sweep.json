@@ -1334,8 +1334,8 @@
   "armory": "rebased",
   "baseline": {
    "card": null,
-   "won": 0.5,
-   "wave": 11.63,
+   "won": 0.54,
+   "wave": 11.79,
    "lost": 5.46
   },
   "cards": [
@@ -1365,9 +1365,9 @@
    },
    {
     "card": "pierce",
-    "won": 0.17,
-    "wave": 9,
-    "lost": 6.21
+    "won": 0.21,
+    "wave": 9.17,
+    "lost": 6.33
    },
    {
     "card": "heavy",
@@ -1377,20 +1377,20 @@
    },
    {
     "card": "plating",
-    "won": 0.5,
-    "wave": 11.63,
+    "won": 0.54,
+    "wave": 11.79,
     "lost": 5.46
    },
    {
     "card": "pointdef",
-    "won": 0.5,
-    "wave": 11.67,
-    "lost": 6
+    "won": 0.54,
+    "wave": 11.83,
+    "lost": 6.08
    },
    {
     "card": "repair",
-    "won": 0.42,
-    "wave": 11.75,
+    "won": 0.46,
+    "wave": 11.83,
     "lost": 6.13
    },
    {
@@ -1402,8 +1402,8 @@
    {
     "card": "lifeboats",
     "won": 0.58,
-    "wave": 11.88,
-    "lost": 7.58
+    "wave": 11.96,
+    "lost": 7.67
    },
    {
     "card": "magazine",
@@ -1413,27 +1413,27 @@
    },
    {
     "card": "longload",
-    "won": 0.71,
-    "wave": 12.67,
-    "lost": 5.5
+    "won": 0.75,
+    "wave": 12.83,
+    "lost": 5.42
    },
    {
     "card": "drops",
     "won": 0.46,
-    "wave": 11.25,
-    "lost": 5.71
+    "wave": 11.38,
+    "lost": 6.13
    },
    {
     "card": "stockpile",
     "won": 0.63,
     "wave": 12.38,
-    "lost": 6.63
+    "lost": 6.58
    },
    {
     "card": "quartermaster",
-    "won": 0.63,
-    "wave": 12.5,
-    "lost": 6.42
+    "won": 0.58,
+    "wave": 12.33,
+    "lost": 6.33
    }
   ]
  },
@@ -1452,39 +1452,39 @@
   "cards": [
    {
     "card": "reload",
-    "won": 0.63,
-    "wave": 12,
-    "lost": 4.96
+    "won": 0.5,
+    "wave": 11.79,
+    "lost": 4.71
    },
    {
     "card": "warhead",
-    "won": 0.38,
-    "wave": 10.67,
-    "lost": 6
-   },
-   {
-    "card": "motor",
     "won": 0.5,
-    "wave": 11.71,
-    "lost": 5.63
-   },
-   {
-    "card": "fuse",
-    "won": 0.46,
-    "wave": 11.46,
-    "lost": 5.13
-   },
-   {
-    "card": "pierce",
-    "won": 0.38,
-    "wave": 11.13,
+    "wave": 11.21,
     "lost": 5.75
    },
    {
+    "card": "motor",
+    "won": 0.42,
+    "wave": 11.33,
+    "lost": 5.88
+   },
+   {
+    "card": "fuse",
+    "won": 0.5,
+    "wave": 11.42,
+    "lost": 5.79
+   },
+   {
+    "card": "pierce",
+    "won": 0.42,
+    "wave": 11.29,
+    "lost": 6.33
+   },
+   {
     "card": "heavy",
-    "won": 0.58,
-    "wave": 12,
-    "lost": 4.79
+    "won": 0.79,
+    "wave": 12.92,
+    "lost": 3.58
    },
    {
     "card": "plating",
@@ -1494,57 +1494,57 @@
    },
    {
     "card": "pointdef",
-    "won": 0.42,
-    "wave": 11.04,
-    "lost": 5.38
+    "won": 0.29,
+    "wave": 10.63,
+    "lost": 5.79
    },
    {
     "card": "repair",
-    "won": 0.46,
-    "wave": 12.46,
-    "lost": 6.58
+    "won": 0.71,
+    "wave": 12.83,
+    "lost": 6
    },
    {
     "card": "boilers",
-    "won": 0.38,
-    "wave": 11.08,
-    "lost": 6.21
+    "won": 0.25,
+    "wave": 10.88,
+    "lost": 6.29
    },
    {
     "card": "lifeboats",
-    "won": 0.5,
-    "wave": 11.96,
-    "lost": 7.67
+    "won": 0.33,
+    "wave": 10.96,
+    "lost": 7.25
    },
    {
     "card": "magazine",
     "won": 0.58,
-    "wave": 12.04,
-    "lost": 5.17
+    "wave": 12.17,
+    "lost": 5.21
    },
    {
     "card": "longload",
-    "won": 0.75,
-    "wave": 12.88,
-    "lost": 5.46
+    "won": 0.71,
+    "wave": 12.58,
+    "lost": 4.42
    },
    {
     "card": "drops",
-    "won": 0.67,
-    "wave": 12.38,
-    "lost": 4.75
+    "won": 0.58,
+    "wave": 12.17,
+    "lost": 5.33
    },
    {
     "card": "stockpile",
-    "won": 0.67,
-    "wave": 12.54,
-    "lost": 4.71
+    "won": 0.63,
+    "wave": 12.17,
+    "lost": 5.5
    },
    {
     "card": "quartermaster",
-    "won": 0.67,
-    "wave": 12.42,
-    "lost": 5.08
+    "won": 0.83,
+    "wave": 13.29,
+    "lost": 5.17
    }
   ]
  },

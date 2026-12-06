@@ -20,7 +20,7 @@
 - **A run in progress on an old map continues on the old waves.** A saved run is its log; its log has no setup, so it replays as it was. `tests/v3/fixtures/old-saves/campaign-{sowers,saltgate}-v94.json` are real saves made by the v94 build (its bot and `makeRunSave`, mid-wave 4, the rebased Armory); the test checks `canContinue`, restores each to its fingerprint, finds no encounters or convoy, carries it on to the next draft as a v94 log that replays to itself, and checks that a new run of the same map today has the rebuilt setup in a v97 log.
 - The Rig Field's v96 tows on the old campaign map (`CAMPAIGN_TOWS`, `!g.enc`) now run only when an old log replays (the rebuilt map has had its own tows since log v49); the code stays for replays, with a comment saying so.
 
-**Recommended loadouts.** `src/v3/data/recommendedLoadout.ts` re-swept for chapters 2-4 on the rebuilt maps (`tools/v3/loadout/sweep.ts`, the "you" bot at BOT_REV 6, the campaign's run of each map). New option `--armory=rebased`: each card is played in the player's rebased Armory (Quick Reload 5, Armor Plating 3, Supply Lines 4: the bot refit's `--armory=rebased`), in place of the one in its bay, at level 3; the baseline is that Armory as it is. From chapter 2 on a player has an Armory, and with none at all the bot won 0-10% of these maps, so the old ranking was mostly by waves reached. Chapter 1's rows are as they were (cards alone, log v91). Seeds from 900: 24 a map for chapters 2-3, 16 for chapter 4 (log v97; 4,063 + 1,360 runs). Top two a bay, won with that card:
+**Recommended loadouts.** `src/v3/data/recommendedLoadout.ts` re-swept for chapters 2-4 on the rebuilt maps (`tools/v3/loadout/sweep.ts`, the "you" bot at BOT_REV 6, the campaign's run of each map). New option `--armory=rebased`: each card is played in the player's rebased Armory (Quick Reload 5, Armor Plating 3, Supply Lines 4: the bot refit's `--armory=rebased`), in place of the one in its bay, at level 3; the baseline is that Armory as it is. From chapter 2 on a player has an Armory, and with none at all the bot won 0-10% of these maps, so the old ranking was mostly by waves reached. Chapter 1's rows are as they were (cards alone, log v91). Seeds from 900: 24 a map for chapters 2-3, 16 for chapter 4 (log v97; 4,063 + 1,360 runs; the Rig Field and the Black Strait again, 816 runs, after v95 and v96 merged). Top two a bay, won with that card:
 
 | Map | Seeds | Baseline won | Gun | Hull | Supply |
 | --- | --- | --- | --- | --- | --- |
@@ -31,8 +31,8 @@
 | saltgate | 24 | 83% | Quick Reload 92%, Proximity Fuse 75% | Damage Control 92%, Armor Plating 83% | Supply Lines 92%, Stockpile 83% |
 | battery | 24 | 42% | Heavy Shells 75%, Fast Motors 75% | Damage Control 54%, Armor Plating 42% | Long Loads 54%, Quartermaster 50% |
 | sowers | 24 | 58% | Heavy Shells 67%, Quick Reload 54% | Armor Plating 58%, Deck Guns 46% | Deep Magazine 58%, Quartermaster 50% |
-| rigs | 24 | 50% | Quick Reload 21%, Armor Piercing 17% | Lifeboats 58%, Deck Guns 50% | Long Loads 71%, Quartermaster 63% |
-| lantern | 24 | 75% | Quick Reload 63%, Heavy Shells 58% | Armor Plating 75%, Lifeboats 50% | Long Loads 75%, Stockpile 67% |
+| rigs | 24 | 54% | Quick Reload 21%, Armor Piercing 21% | Lifeboats 58%, Deck Guns 54% | Long Loads 75%, Stockpile 63% |
+| lantern | 24 | 75% | Heavy Shells 79%, Quick Reload 50% | Armor Plating 75%, Damage Control 71% | Quartermaster 83%, Long Loads 71% |
 | dreadnought | 24 | 67% | Proximity Fuse 67%, Wide Warhead 67% | Armor Plating 67%, Deck Guns 58% | Supply Lines 83%, Stockpile 67% |
 | coves | 16 | 88% | Heavy Shells 88%, Quick Reload 69% | Armor Plating 88%, Damage Control 75% | Supply Lines 88%, Long Loads 75% |
 | delta | 16 | 38% | Heavy Shells 38%, Armor Piercing 31% | Armor Plating 38%, Damage Control 25% | Quartermaster 19%, Stockpile 19% |
@@ -53,8 +53,8 @@ Armor Plating at level 3 is the baseline's own card, so its row is the baseline.
 | saltgate (2) | 88%, 1.58 | 85%, 2.44 | **over** / **over** |
 | battery (3) | 65%, 3.35 | 52%, 3.73 | in / in |
 | sowers (3) | 63%, 3.46 | 63%, 3.56 | in / in |
-| rigs (3) | 40%, 4.54 | 58%, 4.10 | **under** / in |
-| lantern (3) | 75%, 3.02 | 77%, 3.58 | **over** / **over** |
+| rigs (3) | 38%, 4.60 | 60%, 4.06 | **under** / in |
+| lantern (3) | 77%, 3.06 | 73%, 3.73 | **over** / **over** |
 | dreadnought (3) | 73%, 1.85 | 73%, 2.79 | **over** / **over** |
 | coves (4) | 90%, 2.40 | 81%, 2.77 | **over** / **over** |
 | delta (4) | 40%, 4.54 | 38%, 5.10 | **under** / **under** |
@@ -62,7 +62,7 @@ Armor Plating at level 3 is the baseline's own card, so its row is the baseline.
 | tide (4) | 38%, 3.58 | 58%, 2.92 | **under** / in |
 | citadel (4) | 73%, 2.52 | 77%, 3.23 | **over** / **over** |
 
-Over the band in both setups: Needle, Saltgate, the Black Strait, Dreadnought Pass, the Coves and the Citadel (the Archipelago with the skip). Under it in both: the Delta and Dunmar Crossing (and with the skip only, the Behemoth, the Rig Field and the Tide). The bot's Armory here is the player's rebased one (Quick Reload 5, Armor Plating 3, Supply Lines 4), not the chapter's Test Lab Armory most rebuilds were tuned with. Nothing is retuned here; the Dreadnought's pace is open (`r38-dreadnought-pace`). The Rig Field and the Black Strait are read before log v95 and v96 (Dual Wield, the trucks, the Black Strait's stealth aircraft) merge; read them again after.
+Over the band in both setups: Needle, Saltgate, the Black Strait, Dreadnought Pass, the Coves and the Citadel (the Archipelago with the skip). Under it in both: the Delta and Dunmar Crossing (and with the skip only, the Behemoth, the Rig Field and the Tide). The bot's Armory here is the player's rebased one (Quick Reload 5, Armor Plating 3, Supply Lines 4), not the chapter's Test Lab Armory most rebuilds were tuned with. Nothing is retuned here; the Dreadnought's pace is open (`r38-dreadnought-pace`). The Rig Field and the Black Strait were read again (bands and loadout rows) after log v95 and v96 merged (v96 changed both maps); the other 13 maps were read on v94 plus this build, and v95 (Dual Wield, trucks that steer) moved the bot by less than the dice in its own reads.
 
 **Card and campaign are the same game.** `tools/v3/rollout/compare.ts --check --seeds=8 --armory=rebased` on the 15 maps (seeds 900-907): the card with the chapter's weapons and the campaign are identical run for run on every map (exit 0), and `tests/v3/rollout.test.ts` replays one seed of ten maps the same way.
 
