@@ -1,5 +1,6 @@
 // The rollout's bot check (log v79, docs/design/v3-rollout.md): the "you" bot
-// plays each chapter-1 map three ways on the same seeds and Armory:
+// plays each rolled-out map (chapter 1 from log v79, chapters 2-4 from v97)
+// three ways on the same seeds and Armory:
 //   card      the Test Lab map card, as the lab plays it (every weapon in the drafts)
 //   chapter   the card with only its chapter's weapons dealt, as the campaign deals them
 //   campaign  the campaign's own run of the map (data/rollout.ts)
@@ -7,10 +8,10 @@
 // identical; "card" differs only by the weapons its drafts deal.
 //
 //   npx vite-node tools/v3/rollout/compare.ts -- [--seeds=96] [--from=900] [--maps=strait,kesh]
-//        [--armory=player|none] [--check]
+//        [--armory=player|rebased|none] [--check]
 //   --check: exit 1 if "chapter" and "campaign" differ anywhere.
 
-import { PLAYER_ARMORY } from '../bot-fit/measure';
+import { PLAYER_ARMORY, REBASED_ARMORY } from '../bot-fit/measure';
 import { MAP_ORDER, chapterOf, type MapId } from '../../../src/v3/data/maps';
 import { ROLLED_OUT_CHAPTERS } from '../../../src/v3/data/rollout';
 import { playReportRun, type ReportPlayOpts } from '../../../src/v3/sim/mapReportPlay';
@@ -20,7 +21,7 @@ const args = process.argv.slice(2).filter((a) => a !== '--');
 const opt = (k: string) => args.find((a) => a.startsWith(`--${k}=`))?.split('=').slice(1).join('=');
 const seeds = Number(opt('seeds') ?? 96);
 const from = Number(opt('from') ?? 900);
-const armory = opt('armory') === 'none' ? {} : PLAYER_ARMORY;
+const armory = opt('armory') === 'none' ? {} : opt('armory') === 'rebased' ? REBASED_ARMORY : PLAYER_ARMORY;
 const maps = (opt('maps') ? opt('maps')!.split(',') : MAP_ORDER.filter((m) => ROLLED_OUT_CHAPTERS.includes(chapterOf(m)))) as MapId[];
 
 const ways: { name: string; o: ReportPlayOpts }[] = [
@@ -31,7 +32,7 @@ const ways: { name: string; o: ReportPlayOpts }[] = [
 
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 let differs = 0;
-console.log(`seeds ${from}-${from + seeds - 1}, ${opt('armory') === 'none' ? 'no Armory' : "the player's Armory"}\n`);
+console.log(`seeds ${from}-${from + seeds - 1}, ${opt('armory') === 'none' ? 'no Armory' : opt('armory') === 'rebased' ? "the player's rebased Armory" : "the player's Armory"}\n`);
 console.log('| Map | Way | Won | Ships lost a run | Mean end wave |');
 console.log('| --- | --- | --- | --- | --- |');
 for (const map of maps) {

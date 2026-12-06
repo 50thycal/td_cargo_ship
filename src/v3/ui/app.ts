@@ -2829,6 +2829,8 @@ export class App {
 
   private showMenu(): void {
     this.leaveRun();
+    // A briefing's "Rebuilt" notice is said once: gone when it is left.
+    this.rebuiltShown = null;
     // Twenty maps in four chapters of five: the menu shows one chapter at a
     // time, five picture cards in one row, with a tab per chapter.
     const p = this.progress;
@@ -4017,14 +4019,17 @@ export class App {
     pic.append(img);
     // The rollout, chapters 2-4 (log v97): the first time the player opens
     // a map they had played before the update, a light notice of what is new
-    // on it ("Rebuilt: ..."), once, in place of the blurb they know.
+    // on it ("Rebuilt: ..."), once, as a caption over the foot of the map's
+    // picture (the briefing has no height to spare on a phone).
     const rebuilt = this.rebuiltNote(id);
     if (rebuilt) {
-      const note = el('p', 'v3-brief-blurb v3-brief-rebuilt');
+      const note = el('span', 'v3-brief-rebuilt');
       note.dataset.rebuilt = id;
       note.append(el('b', '', 'Rebuilt:'), document.createTextNode(` ${rebuilt}`));
-      info.append(pic, note);
-    } else info.append(pic, el('p', 'v3-brief-blurb', m.blurb));
+      pic.classList.add('has-rebuilt');
+      pic.append(note);
+    }
+    info.append(pic, el('p', 'v3-brief-blurb', m.blurb));
     // The map's special event, after its ten waves (its name only). Round
     // 11: its runs are the map's boss rounds. A rolled-out map's run reads
     // its own boss's name (Saltgate's Gatecrashers), as in play.

@@ -1,5 +1,7 @@
 // The rollout, chapter 1 (log v79, docs/design/v3-rollout.md): the campaign's
-// chapter 1 plays the rebuilt waves; "Campaign with Test Lab tools" is a
+// chapter 1 plays the rebuilt waves; chapters 2-4 too from log v97 (a map
+// played before the update says once what is new, "Rebuilt: ..."; the save
+// is kept); "Campaign with Test Lab tools" is a
 // setting, off; with it on the campaign plays the Test Lab Armory, shows
 // LAB TOOLS, and the pause menu has 44 px Skip wave and Skip map keys; Skip
 // wave goes straight to the draft after it; nothing is banked. The switch is in
@@ -64,12 +66,64 @@ try {
   const pausePlain = await page.evaluate(() => ({ script: !!document.querySelector('.v3-enc-script'), skip: !!document.querySelector('[data-tools-skip-wave]'), line: !!document.querySelector('[data-tools-line]') }));
   check(!pausePlain.script && !pausePlain.skip && !pausePlain.line, `the plain campaign's pause menu shows no encounter script and no skip (${JSON.stringify(pausePlain)})`);
   const log0 = await page.evaluate(() => window.__v3.log());
-  check(log0.encounters?.rev === 4 && log0.convoy?.policy === 'tactical' && !log0.tools && log0.v === 94, 'its log carries the encounters and convoy, and no tools');
+  check(log0.encounters?.rev === 4 && log0.convoy?.policy === 'tactical' && !log0.tools && log0.v === 97, 'its log carries the encounters and convoy, and no tools');
   await page.screenshot({ path: `${OUT_DIR}/pause-plain.png` });
   await page.evaluate(() => document.querySelector('.v2-pause-panel .v2-btn:last-child').click());
   await page.waitForSelector('[data-screen="quit"], .v3-quit');
   await page.tap('[data-quit-abandon]');
   await page.waitForSelector('[data-screen="menu"]');
+
+  // ---- Chapters 2-4 (log v97): a player who cleared chapters 1-3 on the old maps ----
+  await page.evaluate(() => {
+    const order = ['strait', 'kesh', 'marrow', 'gauntlet', 'harbor', 'island', 'behemoth', 'needle', 'archipelago', 'saltgate', 'battery', 'sowers', 'rigs', 'lantern', 'dreadnought'];
+    const best = Object.fromEntries(order.map((m) => [m, { score: 20000, wave: 13 }]));
+    localStorage.setItem('straitwatch.v3.progress', JSON.stringify({ unlocked: 16, best, cards: 49, armory: { reload: 5, plating: 3, drops: 4 }, equipped: { gun: 'reload', hull: 'plating', supply: 'drops' }, cleared: order, armoryV: 3, scrap: 2035, scrapEarned: 14000, open: [], mapsV: 2, economyV: 2 }));
+  });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForSelector('[data-screen="menu"]');
+  await page.tap('[data-chapter="2"]');
+  await page.waitForSelector('[data-map="island"]');
+  await page.tap('[data-map="island"]');
+  await page.waitForSelector('[data-screen="loadout"]');
+  const rb = await page.evaluate(() => {
+    const n = document.querySelector('[data-rebuilt="island"]');
+    const r = n?.getBoundingClientRect();
+    const pic = n?.parentElement?.getBoundingClientRect();
+    const sail = document.querySelector('[data-start]')?.getBoundingClientRect();
+    return { text: n?.textContent ?? '', inPic: !!r && !!pic && r.top >= pic.top && r.bottom <= pic.bottom + 1, sailInView: !!sail && sail.bottom <= innerHeight + 1 };
+  });
+  check(/^Rebuilt: Attack helicopters off the island from wave 6/.test(rb.text) && rb.inPic && rb.sailInView, `the first briefing of a map played before the update says what is new, once (${JSON.stringify(rb)})`);
+  await page.screenshot({ path: `${OUT_DIR}/briefing-rebuilt.png` });
+  await page.tap('[data-screen="loadout"] [data-back]');
+  await page.waitForSelector('[data-screen="menu"]');
+  await page.tap('[data-map="island"]');
+  await page.waitForSelector('[data-screen="loadout"]');
+  const rb2 = await page.evaluate(() => ({ note: !!document.querySelector('[data-rebuilt]'), blurb: document.querySelector('.v3-brief-blurb')?.textContent ?? '', sail: document.querySelector('[data-start]').getBoundingClientRect().bottom, h: innerHeight }));
+  check(!rb2.note && rb2.blurb.length > 20, `opened again, the briefing has its blurb and no notice (${JSON.stringify(rb2)})`);
+  await page.tap('[data-screen="loadout"] [data-back]');
+  await page.waitForSelector('[data-screen="menu"]');
+  await page.tap('[data-map="saltgate"]');
+  await page.waitForSelector('[data-screen="loadout"]');
+  const sg = await page.evaluate(() => ({ boss: document.querySelector('[data-brief-event]')?.textContent ?? '', note: document.querySelector('[data-rebuilt]')?.textContent ?? '' }));
+  check(/Gatecrashers/.test(sg.boss) && /^Rebuilt: No torpedo subs/.test(sg.note), `Saltgate's briefing names its rebuilt boss and its own notice (${JSON.stringify(sg)})`);
+  await page.tap('[data-start]');
+  await page.waitForSelector('.playing');
+  const ch2 = await page.evaluate(() => {
+    const g = window.__v3.game();
+    const l = window.__v3.log();
+    return { enc: g.enc?.setup.rev, convoy: !!g.convoy, map: g.map.id, v: l.v, logEnc: l.encounters?.rev, logConvoy: !!l.convoy };
+  });
+  check(ch2.map === 'saltgate' && ch2.enc === 4 && ch2.convoy && ch2.v === 97 && ch2.logEnc === 4 && ch2.logConvoy, `the campaign's Saltgate plays its rebuilt waves, and its v97 log says so (${JSON.stringify(ch2)})`);
+  await page.waitForTimeout(500);
+  await page.locator('.v2-pause').click();
+  await page.waitForSelector('.v2-pause-panel');
+  await page.evaluate(() => document.querySelector('.v2-pause-panel .v2-btn:last-child').click());
+  await page.waitForSelector('[data-screen="quit"], .v3-quit');
+  await page.tap('[data-quit-abandon]');
+  await page.waitForSelector('[data-screen="menu"]');
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('straitwatch.v3.progress')));
+  check(kept.cleared.length === 15 && kept.unlocked === 16 && kept.scrap === 2035 && kept.armory.reload === 5, 'the save is as it was: 15 maps cleared, 16 open, 2,035 Scrap, the same cards');
+  await page.tap('[data-chapter="1"]');
 
   // ---- The setting: off, in Test Lab, Tools ----
   await page.tap('[data-lab]');

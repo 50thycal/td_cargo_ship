@@ -559,7 +559,7 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   coves: {
-    look: 'New to the campaign, as you played it in the Test Lab: boats come out of the caves (speedboats, gunboats that shadow a ship, rocket boats that stand off), and the Fire Fleet boss. With your own Armory, does chapter 4 open at the right step up?',
+    look: 'New to the campaign (you played it in the Test Lab): boats come out of the caves (speedboats, gunboats that shadow a ship, rocket boats that stand off), and the Fire Fleet boss. With your own Armory, does chapter 4 open at the right step up?',
     history: [
       ROLLOUT_234('coves'),
       NO_OVERLAP,
@@ -587,7 +587,7 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   delta: {
-    look: 'New to the campaign, as you played it in the Test Lab: one long river winding back on itself twice, Rocket Trucks on the banks, and the Sharra Bridge boss (cut the spans; a charged Lance cuts one whole). Is the bridge fair without a Lance?',
+    look: 'New to the campaign (you played it in the Test Lab): one long river winding back on itself twice, Rocket Trucks on the banks, and the Sharra Bridge boss (cut the spans; a charged Lance cuts one whole). Is the bridge fair without a Lance?',
     history: [
       ROLLOUT_234('delta'),
       {
@@ -615,7 +615,7 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   crossing: {
-    look: 'New to the campaign, as you played it in the Test Lab: two convoys pass each other, Lure Beacons rise where they cross (4 taps each), and the Beacon Line boss. Do you have time to tap the beacons down?',
+    look: 'New to the campaign (you played it in the Test Lab): two convoys pass each other, Lure Beacons rise where they cross (4 taps each), and the Beacon Line boss. Do you have time to tap the beacons down?',
     history: [
       ROLLOUT_234('crossing'),
       NO_OVERLAP,
@@ -629,7 +629,7 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   tide: {
-    look: 'New to the campaign, as you played it in the Test Lab: the whole sea pulls back, ships caught on the flats are stuck until the tide returns (warned 8 s ahead), and the Low Water boss. Does THE TIDE TURNS warn you in time?',
+    look: 'New to the campaign (you played it in the Test Lab): the whole sea pulls back, ships caught on the flats are stuck until the tide returns (warned 8 s ahead), and the Low Water boss. Does THE TIDE TURNS warn you in time?',
     history: [
       ROLLOUT_234('tide'),
       NO_OVERLAP,
@@ -650,7 +650,7 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   citadel: {
-    look: 'New to the campaign, as you played it in the Test Lab: the Citadel falls once (about 70 shots, its shield rising each wave until then), comes back for the boss, and the Last Stand ends the game. Is it a finale?',
+    look: 'New to the campaign (you played it in the Test Lab): the Citadel falls once (about 70 shots, its shield rising each wave until then), comes back for the boss, and the Last Stand ends the game. Is it a finale?',
     history: [
       ROLLOUT_234('citadel'),
       NO_OVERLAP,

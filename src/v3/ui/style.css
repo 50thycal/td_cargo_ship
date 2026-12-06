@@ -5257,8 +5257,26 @@ a.v3-lab-page {
   }
 }
 
-/* The rollout, chapters 2-4: once, in place of the blurb, what is new on a
-   map the player knew ("Rebuilt: ..."). */
+/* The rollout, chapters 2-4: once, a caption over the foot of the map's
+   picture, what is new on a map the player knew ("Rebuilt: ..."). */
+.v3-map-pic.has-rebuilt {
+  position: relative;
+}
+
+.v3-brief-rebuilt {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 6px 9px 7px;
+  background: rgba(4, 12, 22, 0.86);
+  border-top: 1px solid var(--panel-edge);
+  color: var(--ink);
+  font-size: 11.5px;
+  line-height: 1.35;
+  text-align: left;
+}
+
 .v3-brief-rebuilt b {
   color: var(--gold);
   font-weight: 800;
