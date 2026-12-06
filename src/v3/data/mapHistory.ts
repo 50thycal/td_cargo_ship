@@ -481,8 +481,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   sowers: {
-    look: 'In the campaign now: mines stay hidden until they drift inside the faint ring round a ship, a ship stops by itself for a mine it can see, bombers sow close and fire on stopped ships, and the Carpet Run brings stealth jets and more bombers. Can you tell where to look, and is the boss harder in a fair way?',
+    look: 'In the campaign now: stealth bombers fly further up-current and sow 200-300 px ahead of the convoy, so their mines stay hidden until they drift inside the faint ring round a ship (no more popping up as they land); a ship stops by itself for a mine it can see, and the bombers drop missiles on stopped ships (one more each; the lead bomber of a Carpet Run vee carries one too). Do the bombers\' mines now surprise you at the ring, and does it feel as hard as before?',
     history: [
+      {
+        date: '2026-12-06',
+        log: 99,
+        title: 'Bombers sow further out',
+        what: 'A stealth bomber flies 120 px further up-current (over open water north of the lane) and lays its mines 200-300 px ahead of a ship (was 60-130), so they drift onto the ships\' course unseen and surface only at the ring, as the chutes\' do (0 of about 370 a run\'s worth in sight as laid in waves 4-10, was 337 of 355). A mine seen 150 px out gives more warning than one popping up beside a ship, so to keep the map as hard each wave bomber carries one guided missile more for the ships its mines stop (4), and the lead bomber of each Carpet Run vee one (none before). Bot, rebased Armory, campaign, 96 seeds: won 63% before and after; ships lost in waves 1-10 3.59 / 3.59; boss rounds 0.91 / 1.43 / 1.66 before, 0.96 / 1.46 / 1.58 after.',
+        why: 'Your call on r36-bomber-mines: "Sow further out". The bombers sowed inside the ring, so most of their mines popped up the moment they landed.',
+      },
       ROLLOUT_234('sowers'),
       {
         date: '2026-12-06',
@@ -579,8 +586,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   dreadnought: {
-    look: 'In the campaign now: the battleship counts your shots (40-50, 5 a turret), so no weapon drop melts it; its turrets fire the shells and can be shot out, spotter planes lay its guns from wave 4, it sinks in two, and the boss is the Dreadnought itself. Is it still boring between its passes (waves 3, 6, 9 and 10: your open question r38-dreadnought-pace)?',
+    look: 'In the campaign now: from wave 3 the battleship is on the board every wave, steaming slowly up and down the deep channel and turning at the edges; a wave can end with it afloat, and it comes back next wave with the shots you put in its hull and the turrets you shot out. Sunk, the next one steams in two waves later (a wave without it sends more of its own fire). It counts your shots (80-100 a hull, 8 a turret), spotter planes lay its guns from wave 4, and the boss is the Dreadnought itself. Is it there enough now, and is the 15th map hard enough?',
     history: [
+      {
+        date: '2026-12-06',
+        log: 99,
+        title: 'The battleship patrols every wave from 3',
+        what: 'From wave 3 the Dreadnought steams in from the east and patrols the deep channel at a slow 20 px/s (28 on wave 10), west along one leg and back east along the other, turning round at each edge. It no longer leaves or ends the wave: once the wave\'s own fire is out it holds fire, the wave ends with it afloat, and it comes back next wave as it was (hull shots counted, turrets lost stay lost), as the Citadel does. Sunk, the next one steams in two waves later; a wave without it (wave 2, and the wave after a sinking) sends half as much fire again of its own. A new one takes 80-100 shots (was 40-50) and 8 a turret (was 5); its silo fires every 8-9 s, every 6 s on wave 9 and 5 s on wave 10. Wave 1 keeps its glimpse; the boss is unchanged. Bot, rebased Armory, campaign, 96 seeds: won 76% before, 56% after; ships lost in waves 1-10 2.51 / 3.81 (the battleship on the board 75-100% of waves 3-10).',
+        why: 'Your call on r38-dreadnought-pace: "Every wave from 3, damage carries over, a new one two waves after a sinking", from your notes: "very boring … the Dreadnought should show a lot more often … the round can end before the Dreadnought is destroyed, like the Behemoth\'s tanker … the 15th map shouldn\'t be this easy" and "increase the pace if the ship is not there on some of the early rounds".',
+      },
       ROLLOUT_234('dreadnought'),
       NO_OVERLAP,
       {

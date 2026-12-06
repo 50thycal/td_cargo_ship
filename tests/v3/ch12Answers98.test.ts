@@ -35,7 +35,7 @@ function bossGame(map: 'island' | 'behemoth', round: number, layer: boolean, see
 
 describe('log v98', () => {
   it('is the log version, and every earlier replayed version stays', () => {
-    expect(LOG_VERSION).toBe(98);
+    expect(LOG_VERSION).toBe(99);
     expect(LOG_REPLAYS).toContain(96);
     expect(LOG_REPLAYS).toContain(98);
   });

@@ -963,8 +963,18 @@ import type { EncounterSetup } from '../data/encounters';
  *      (rulesFrom(g, 98)): 81-97 replay by their own rules and stay in
  *      LOG_REPLAYS beside 98. Built beside 97 (the rollout of chapters
  *      2-4), merged after it. Bot numbers: docs/design/v3-playtest-fixes.md,
- *      "Log v98". */
-export const LOG_VERSION = 98;
+ *      "Log v98".
+ *  99: (1) Dreadnought Pass under the layer (hub r38-dreadnought-pace):
+ *      from wave 3 the battleship patrols every wave (DREAD_PATROL), a wave
+ *      can end with it afloat and it comes back next wave with its hull's
+ *      shots and lost turrets carried over; sunk, the next one comes two
+ *      waves on; a wave without it sends more of its own fire. (2) Sowers'
+ *      Reach (hub r36-bomber-mines): sowing bombers lay their mines
+ *      200-300 px ahead of a ship from a line further up-current
+ *      (config.ts SOW_FAR), outside the ring. Gated on the log's version
+ *      (rulesFrom(g, 99)): 81-98 replay by their own rules. Built on 97
+ *      and 98. Bot numbers: docs/design/v3-playtest-fixes.md, "Log v99". */
+export const LOG_VERSION = 99;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -1002,8 +1012,11 @@ export const LOG_VERSION = 98;
  *  every version before it stays (a run in progress on an old map
  *  continues on its old waves: tests/v3/rollout.test.ts).
  *  98 (the truck rule at 150 px, the Behemoth's sub pack, the Gunship
- *  Wall's rows) is gated the same way: 81-97 replay by their own rules. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98];
+ *  Wall's rows) is gated the same way: 81-97 replay by their own rules.
+ *  99 (the Dreadnought's patrol, Sowers' bombers sowing further out) is
+ *  gated the same way: only a Dreadnought Pass or Sowers' Reach log under
+ *  the layer differs, and it replays by its own rules. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

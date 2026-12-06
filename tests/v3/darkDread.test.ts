@@ -40,6 +40,9 @@ describe('always dark (log v67)', () => {
 describe('the Dreadnought counts shots and sinks in a wreck (log v74)', () => {
   const sail = () => {
     const g = tough(createGame('dreadnought', 5, 3));
+    // A pass of its own, as before log v99 (from 99 wave 3's battleship
+    // patrols: tests/v3/dreadSowers99.test.ts).
+    g.logV = 98;
     applyEncounters(g, VER);
     return g;
   };
@@ -92,6 +95,9 @@ describe('the Dreadnought\'s gun turrets (log v67, under the encounter layer)', 
   const pass = DREAD_PASSES[3];
   const sail = () => {
     const g = tough(createGame('dreadnought', 5, 3));
+    // A pass of its own, as before log v99 (from 99 wave 3's battleship
+    // patrols: tests/v3/dreadSowers99.test.ts).
+    g.logV = 98;
     applyEncounters(g, VER);
     return g;
   };
