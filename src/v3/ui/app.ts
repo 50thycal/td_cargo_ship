@@ -4264,7 +4264,14 @@ export class App {
     const skipsRow = this.switchRow('campaign-tools', 'Campaign tools', 'Skip wave and Skip map on the pause menu, to speed up a playthrough. A skip pays nothing and is flagged in the log.', campaignToolsOn(), (on) => setCampaignTools(on));
     // Two columns that fit a phone held sideways: Audio and Playtest on the
     // left, Gameplay on the right.
-    const play = this.setCard('Playtest', [notes]);
+    // Reset progress, as the store and beta builds have it (the player, Dec 7:
+    // starting the rebuilt campaign over from chapter 1 found no way to).
+    // The journal and the play logs are kept.
+    const reset = this.infoRow('Reset progress', 'Locks every map but the first and clears scores and Armory cards. Your notes and logs stay.');
+    const resetBtn = button('Reset', 'v2-btn v3-set-btn v3-danger', () => this.confirmReset());
+    resetBtn.dataset.reset = '1';
+    reset.append(resetBtn);
+    const play = this.setCard('Playtest', [notes, reset]);
     const left = el('div', 'v3-set-col');
     left.append(this.setCard('Audio', this.soundRows()), play);
     const right = el('div', 'v3-set-col');
