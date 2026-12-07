@@ -52,6 +52,7 @@ import {
   BRIDGE,
   CITADEL,
   SOW,
+  SOW_FAR,
   TOW,
   CAMPAIGN_TOWS,
   LIGHTHOUSE,
@@ -95,7 +96,7 @@ import { ENDING, EVENT_WAVE, type EventId, type EventOutcome } from '../data/eve
 import type { HurtSrc, TelImpact, Telemetry } from './telemetry';
 import { floatPace, tideAt, type TideNow } from './tide';
 import { armBoat, boatEta, enterCove, keepWet, leaveCove, settle, updateBoat, type BoatState } from './boats';
-import { BATTERY_PASS, calloutsOn, calmBefore, dreadPasses, encountersFor, firstBeatAt, hiddenMinesOn, setupVersion, shieldRisesOn, shotRigsOn, signatureOf, swapFoe, tideClock, waveFire, waveScale, type BeaconCall, type BeatAim, type DreadPass, type Encounter, type EncounterSetup, type JetEntry } from '../data/encounters';
+import { BATTERY_PASS, calloutsOn, calmBefore, DREAD_PATROL, dreadPasses, encountersFor, firstBeatAt, hiddenMinesOn, setupVersion, shieldRisesOn, shotRigsOn, signatureOf, swapFoe, tideClock, waveFire, waveScale, type BeaconCall, type BeatAim, type DreadPass, type Encounter, type EncounterSetup, type JetEntry } from '../data/encounters';
 import { commandState, convoyWaveEnd, flowLocked, formationLocked, formationNow, groupSailed, holdPace, updateConvoy, type ConvoyState } from './convoy';
 import type { CommandId } from '../data/convoy';
 
@@ -360,6 +361,9 @@ export interface Threat {
    *  heaves to. */
   dread?: DreadPass;
   holdT?: number;
+  /** Log v99 (DREAD_PATROL): a patrolling battleship, or one of its gun
+   *  turrets: it stays afloat when the wave ends. */
+  patrol?: boolean;
   /** Log v80 (the Sharra Delta's boss, BRIDGE): a span of the bridge: the
    *  lane it is across, how far along it, which crossing of the river it is
    *  (0 the first the ships reach), and when (game seconds) it began to
@@ -1098,6 +1102,12 @@ export interface Game {
   bridge?: { x: number; t0: number; end: number };
   /** The wave the Dreadnought last sailed in. */
   bossWave: number;
+  /** Log v99 (DREAD_PATROL): the patrolling battleship and its turrets
+   *  still afloat as the last wave ended, kept off the board between waves
+   *  and brought back as they were; and the wave the last one was sunk in
+   *  (-99: none yet). */
+  dreadCarry: Threat[];
+  dreadSunk: number;
   /** The Black Strait: seconds left of a Star Shell's light. */
   flareT: number;
   // ---- The weapons plan, phase 3: boosts ----
@@ -1302,6 +1312,8 @@ export function createGame(mapId: MapId, seed: number, firstWave = 1, tempo: Tem
     baseDown: [],
     cit: { fellAt: -99, domeDownAt: -99, domeUpAt: -99 },
     bossWave: 0,
+    dreadCarry: [],
+    dreadSunk: -99,
     flareT: 0,
     boost: null,
     weapon2: null,
@@ -1715,13 +1727,68 @@ function startWave(g: Game): void {
   // layer's (DREAD_PASSES), each at its own moment.
   const passes = g.map.boss ? dreadPasses(g.map.id, g.enc?.setup) : undefined;
   const pass = passes?.[g.wave];
-  if (pass && g.bossWave < g.wave) queue.push({ at: pass.at ? lead + RAID.warn + pass.at * spec.duration + (pass.plus ?? 0) : 0, kind: 'dreadnought', base: -1 });
+  // Log v99 (DREAD_PATROL): from wave 3 the battleship patrols every wave,
+  // the one afloat carried over; a wave without it sends more of its own.
+  const patrol = !!passes && rulesFrom(g, 99) && g.wave >= DREAD_PATROL.from;
+  const sails = patrol && (g.dreadCarry.length > 0 || g.wave >= g.dreadSunk + DREAD_PATROL.again);
+  if (pass && g.bossWave < g.wave && !patrol) queue.push({ at: pass.at ? lead + RAID.warn + pass.at * spec.duration + (pass.plus ?? 0) : 0, kind: 'dreadnought', base: -1 });
+  if (passes && rulesFrom(g, 99) && g.wave >= 2 && !sails) addFire(g, queue, DREAD_PATROL.idle, lead, spec.duration, rng);
   queue.sort((a, b) => a.at - b.at);
   labOpener(g, queue);
   g.queue = queue.filter((l) => l.base !== -2);
   g.events.push({ kind: 'wave', wave: g.wave });
   cue(g, 'wave.start', VIEW.width / 2, VIEW.height / 2);
+  if (sails) patrolLaunch(g);
   if (!passes && g.map.boss?.waves.includes(g.wave) && g.bossWave < g.wave) launchBoss(g);
+}
+
+/** Log v99 (DREAD_PATROL): this wave's numbers for the patrolling battleship
+ *  (the last wave's past wave 10, an endless run). */
+function patrolPass(g: Game): DreadPass {
+  const W = DREAD_PATROL.waves;
+  const P = W[Math.min(g.wave, Math.max(...Object.keys(W).map(Number)))] ?? W[DREAD_PATROL.from];
+  return { ...P, speed: P.speed ?? DREAD_PATROL.speed };
+}
+
+/** Log v99: the battleship for this wave: the one carried over from the
+ *  last wave as it was (its hull's shots and its turrets lost), on this
+ *  wave's broadside and cadence; or a new one steaming in from the east. */
+function patrolLaunch(g: Game): void {
+  const P = patrolPass(g);
+  const carried = g.dreadCarry;
+  g.dreadCarry = [];
+  g.bossWave = g.wave;
+  const ship = carried.find((t) => t.kind === 'dreadnought');
+  if (ship) {
+    ship.dread = P;
+    ship.speed = P.speed!;
+    ship.fireT = P.first ?? BOSS.firstShot;
+    const every = turretEvery(P);
+    for (const t of carried) {
+      if (t.kind === 'turret') t.fireT = (P.first ?? BOSS.firstShot) + ((t.slot ?? 0) * every) / TURRET.slots.length;
+      g.threats.push(t);
+    }
+    return;
+  }
+  const th = launchBoss(g, P);
+  th.patrol = true;
+  for (const t of g.threats) if (t.kind === 'turret' && t.from === th.id) t.patrol = true;
+}
+
+/** Log v99: the patrolling battleship and its turrets leave the board as a
+ *  wave ends (or is planned again), kept for the next wave. */
+function stowPatrol(g: Game): void {
+  const out = g.threats.filter((t) => t.patrol && !t.dead);
+  if (!out.length) return;
+  g.dreadCarry = out;
+  g.threats = g.threats.filter((t) => !t.patrol);
+}
+
+/** Log v99: has the wave launched all of its own fire (its queue, trucks
+ *  and encounter sets)? A patrolling battleship then holds fire, so the
+ *  wave can end with it afloat. */
+function waveFireOut(g: Game): boolean {
+  return g.queue.length === 0 && g.raiderQueue.length === 0 && !(g.enc?.sets.length);
 }
 
 /** More of a planned wave's own fire (encounters rev 3, MAP_FIRE): `more`
@@ -2489,6 +2556,8 @@ function replanWave(g: Game): void {
   // Log v51 (Dreadnought Pass): planned again under the layer, the wave's
   // battleship comes on its pass's own moment, not as the wave started.
   if (g.map.boss && g.bossWave === g.wave && dreadPasses(g.map.id, g.enc?.setup)) {
+    // Log v99: a patrolling battleship is kept as it was (stowPatrol).
+    stowPatrol(g);
     g.threats = g.threats.filter((t) => t.kind !== 'dreadnought');
     g.bossWave = g.wave - 1;
   }
@@ -5609,6 +5678,8 @@ function finishWave(g: Game, skipped: boolean): void {
   // earned comes now.
   const bonus = !!g.event?.bonus;
   const bonusId = bonus ? g.event!.id : undefined;
+  // Log v99: a patrolling battleship still afloat waits for the next wave.
+  stowPatrol(g);
   if (!bonus && !skipped) g.score += 200 * g.wave;
   // The lab's Hold ends with the wave, told of while the wave (or the
   // event's run) is still the telemetry's phase.
@@ -6462,7 +6533,7 @@ export function launchPlane(g: Game, l: Launch): void {
   th.hits = [];
   th.bombs = l.kind === 'bomber' ? PLANE.bombs : l.kind === 'stealthBomber' ? FOE.stealthBomber.bombs : 0;
   th.dropT = 99;
-  if (l.sow) sowMines(th, l.sow, SOW.rack);
+  if (l.sow) sowMines(th, l.sow, sowRack(g, SOW.rack));
 }
 
 /** Log v94: a Blackout jet on the pass its warning showed (Launch `pass`). */
@@ -6620,11 +6691,12 @@ function dockRig(g: Game, th: Threat): void {
 
 /** Log v48 (Sowers' Reach): a bomber that sows `n` mines in place of its
  *  missiles. */
-export function sowMines(th: Threat, n: number, rack = 0): void {
+export function sowMines(th: Threat, n: number, rack = 0, armor = true): void {
   th.sow = true;
   th.bombs = n;
   if (rack > 0) {
     th.sowRack = rack;
+    if (!armor) return;
     th.hp += SOW.armor;
     th.maxHp = th.hp;
   }
@@ -6638,13 +6710,41 @@ function sowRoute(g: Game): { y: number; lane?: number; lat?: number } {
   const ch = g.map.channels[0];
   if (laneBends(ch)) return planeRoute(g, 'stealthBomber', g.rng.threats);
   const up = (g.map.current?.y ?? 1) >= 0 ? -1 : 1;
-  return { y: ch.y + up * SOW.line * ch.halfWidth };
+  return { y: ch.y + up * SOW.line * ch.halfWidth + sowOut(g) };
+}
+
+/** Log v99 (SOW_FAR): do this game's bombers sow far ahead (a map with
+ *  hidden mines and the ring, from log 99)? */
+function sowFar(g: Game): boolean {
+  return mineSight(g) && rulesFrom(g, 99);
+}
+
+/** Log v99: the guided missiles a sowing bomber carries for the ships its
+ *  mines have halted (SOW_FAR.rack more, sown far out). */
+export function sowRack(g: Game, n: number): number {
+  return n + (sowFar(g) ? SOW_FAR.rack : 0);
+}
+
+/** Log v99: the guided missiles each bomber of the Carpet Run's vee
+ *  carries for the ships its mines have halted (SOW_FAR.vee; none before). */
+export function sowVee(g: Game): number {
+  return sowFar(g) ? SOW_FAR.vee : 0;
+}
+
+/** Log v99: how far (signed px on y) a sowing bomber's line moves
+ *  up-current from where it flew before (SOW_FAR.out; 0 before 99, or on a
+ *  map without hidden mines). Read by the Carpet Run's vee too. */
+export function sowOut(g: Game): number {
+  if (!sowFar(g)) return 0;
+  return ((g.map.current?.y ?? 1) >= 0 ? -1 : 1) * SOW_FAR.out;
 }
 
 /** The ship a sowing bomber lays its next mine ahead of (log v48): one it
  *  is SOW.near to SOW.far px ahead of along the ship's course, within
  *  SOW.across of its line; the nearest such. */
 function sowAhead(g: Game, th: Threat): Ship | undefined {
+  // Log v99: SOW_FAR's window where the mines stay hidden.
+  const [near, far, wide] = sowFar(g) ? [SOW_FAR.near, SOW_FAR.far, SOW_FAR.across] : [SOW.near, SOW.far, SOW.across];
   let best: Ship | undefined;
   let bd = Infinity;
   for (const s of g.ships) {
@@ -6655,7 +6755,7 @@ function sowAhead(g: Game, th: Threat): Ship | undefined {
     if (L < 1e-6) continue;
     const along = ((th.x - s.x) * hx + (th.y - s.y) * hy) / L;
     const across = Math.abs((th.y - s.y) * hx - (th.x - s.x) * hy) / L;
-    if (along < SOW.near || along > SOW.far || across > SOW.across) continue;
+    if (along < near || along > far || across > wide) continue;
     if (along < bd) {
       bd = along;
       best = s;
@@ -8199,7 +8299,8 @@ export function structure(g: Game, kind: ThreatKind, x: number, y: number, hp: n
 
 /** Structures that stand between waves (a wave can end with them up). */
 function standing(th: Threat): boolean {
-  return th.kind === 'rig' || th.kind === 'generator' || th.kind === 'citadel' || th.kind === 'span';
+  // (Log v99: and a patrolling battleship and its turrets, DREAD_PATROL.)
+  return th.kind === 'rig' || th.kind === 'generator' || th.kind === 'citadel' || th.kind === 'span' || !!th.patrol;
 }
 
 /** Is this structure worth a shot? (Not the Citadel while it is shielded.) */
@@ -8324,6 +8425,8 @@ function structureDown(g: Game, th: Threat): void {
   // satisfying"): the battleship lists, burns, breaks in two and slips under
   // (ui/sinking.ts).
   if (th.kind === 'dreadnought') addFx(g, 'wreck', th.x, th.y, { life: WRECK_LIFE, rot: th.heading, size: 1 });
+  // Log v99 (DREAD_PATROL): the next one comes DREAD_PATROL.again waves on.
+  if (th.kind === 'dreadnought' && th.patrol) g.dreadSunk = g.wave;
   else if (th.kind === 'span') {
     addFx(g, 'spancut', th.x, th.y, { life: 1.6, rot: th.heading });
     addFx(g, 'splash', th.x, th.y, { life: 1.4, r: 90 });
@@ -8390,6 +8493,10 @@ function dreadPath(g: Game, th: Threat): Point[] {
  *  it is gone (no kill). Log v51 (lab only): its pass's own broadside,
  *  cadence and aim, and a pass that heaves to on station for a while. */
 function updateBoss(g: Game, th: Threat, dt: number): void {
+  if (th.patrol) {
+    patrolStep(g, th, dt);
+    return;
+  }
   const path = dreadPath(g, th);
   const P = th.dread;
   const station = P?.hold ? Math.abs(path[0].x - P.hold[0]) : Infinity;
@@ -8410,6 +8517,12 @@ function updateBoss(g: Game, th: Threat, dt: number): void {
     th.dead = true;
     return;
   }
+  bossFire(g, th, dt);
+}
+
+/** The battleship's broadside on its clock (BOSS, or its pass's). */
+function bossFire(g: Game, th: Threat, dt: number): void {
+  const P = th.dread;
   th.fireT = (th.fireT ?? BOSS.every) - dt;
   if (th.fireT > 0 || th.x > VIEW.width - 40 || th.x < 40) return;
   th.fireT = P?.every ?? BOSS.every;
@@ -8438,6 +8551,44 @@ function updateBoss(g: Game, th: Threat, dt: number): void {
   });
   addFx(g, 'launch', sx, sy, { life: 0.6, r: P ? 30 : 40 });
   cue(g, 'boss.broadside', sx, sy);
+}
+
+/** Log v99 (DREAD_PATROL): the patrolling battleship's course. In from the
+ *  east edge along the north leg (DREAD_PATROL.legs north of the map's boss
+ *  path) to the east turn, then round and round: west along the north leg,
+ *  a half turn (radius DREAD_PATROL.turn) DREAD_PATROL.ends px in from the
+ *  west edge, east along the south leg, a half turn in from the east edge. */
+function patrolCourse(g: Game): { entry: Point[]; loop: Point[] } {
+  const P = DREAD_PATROL;
+  const p0 = g.map.boss!.path[0];
+  const yN = p0.y - P.legs;
+  const yS = p0.y + P.legs;
+  const r = (yS - yN) / 2;
+  const xW = P.ends;
+  const xE = VIEW.width - P.ends;
+  const arc = (cx: number, from: number, to: number): Point[] =>
+    Array.from({ length: 13 }, (_, k) => {
+      const a = from + ((to - from) * k) / 12;
+      return { x: cx + Math.cos(a) * r, y: p0.y + Math.sin(a) * r };
+    });
+  return {
+    entry: [{ x: p0.x, y: yN }, { x: xE, y: yN }],
+    loop: [{ x: xE, y: yN }, ...arc(xW, -Math.PI / 2, -1.5 * Math.PI), ...arc(xE, Math.PI / 2, -Math.PI / 2)],
+  };
+}
+
+/** Log v99: a patrolling battleship steams its course (it never leaves),
+ *  and fires its broadsides until the wave's own fire is out. */
+function patrolStep(g: Game, th: Threat, dt: number): void {
+  const { entry, loop } = patrolCourse(g);
+  th.along = (th.along ?? 0) + th.speed * dt;
+  const inn = pathLength(entry);
+  const p = th.along < inn ? alongPath(entry, th.along) : alongPath(loop, (th.along - inn) % pathLength(loop));
+  th.x = p.x;
+  th.y = p.y;
+  th.heading = p.heading;
+  if (waveFireOut(g)) return;
+  bossFire(g, th, dt);
 }
 
 /** Seconds between one turret's shells on a pass (TURRET.slow x its broadside
@@ -8472,6 +8623,8 @@ function updateTurret(g: Game, th: Threat, dt: number): void {
   th.rot = (th.rot ?? ship.heading) + clamp(angleDiff(want, th.rot ?? ship.heading), -TURRET.turn * dt, TURRET.turn * dt);
   th.fireT = Math.max(0, (th.fireT ?? 0) - dt);
   if (th.fireT > 0 || th.x > VIEW.width - 40 || th.x < 40) return;
+  // Log v99: a patrolling battleship's turrets hold fire with it.
+  if (ship.patrol && waveFireOut(g)) return;
   const P = ship.dread;
   th.fireT = turretEvery(P);
   th.shotT = g.t;
