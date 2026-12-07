@@ -45,9 +45,12 @@ Anonymous, kept apart from the playtest data:
   end, with notes/dev/Test Lab parts dropped and the user agent replaced by a
   device class (`ios`, `android`, `mac`, `windows`, `linux`, `other`). Records
   that don't get through are kept (the last 5) and resent at the next launch.
-- **Consent:** on first launch one line says what is shared, with OK and a
-  Privacy link (`showConsentOnce`). Logs are on by default;
-  **Settings → Share play data** turns them off (and drops anything pending).
+- **Consent:** on first launch a small card over the dimmed menu says what
+  is shared, with **Turn off**, **OK** and a Privacy link
+  (`showConsentOnce`). It shows on the menu only, so it never covers a run
+  or the briefing's Sail button. Logs are on by default (OK);
+  **Settings → Share play data** turns them off or on later (off drops
+  anything pending).
 - **Feedback** (`ui/betaFeedback.ts`): "Send feedback" on the pause menu and
   the result screen opens a plain text box (2,000 characters), sent with the
   map, wave and run id. No voice, ratings or Test Lab tags. Feedback is sent
@@ -66,7 +69,7 @@ Anonymous, kept apart from the playtest data:
   login): `GET /api/beta-log` (index, `?kind=runs|feedback`),
   `?path=<path>` (one record), `?all=1&kind=feedback&limit=50`.
 - **Privacy page**: `/privacy.html` (`deploy/web-beta/privacy.html`), linked
-  from the consent line, Settings and the menu's corner.
+  from the first-launch notice, Settings and the top of the menu.
 
 **The Blob store** has to be created by the owner (the tools can't): Vercel →
 straitwatch → Storage → Create → Blob, name `straitwatch-beta-logs`, access
@@ -108,7 +111,7 @@ A renamed method or field only warns at build time; then
   each post with the endpoint's own schema and plays it on a phone held sideways
   (874x402), upright (the "turn your phone" screen) and a desktop: menu,
   chapter 3 coming soon, Settings, Armory, wave 1 of The Strait, reload and
-  Continue, storage refused, the consent line, a run log sent, feedback
+  Continue, storage refused, the first-launch notice (OK and Turn off), a run log sent, feedback
   from the pause menu, Share play data off (then no log), the privacy page.
   It fails on any error, CSP violation, request off the site or a post the
   schema rejects, and reports the cold-cache download.

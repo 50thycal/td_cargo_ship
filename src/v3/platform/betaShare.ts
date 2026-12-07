@@ -145,29 +145,50 @@ export async function flushPending(): Promise<number> {
   return n;
 }
 
-/** First launch: one line on what is shared, with Settings and the privacy
- *  page named. Shown once; dismissed with OK. */
+/** First launch: a small card over the menu saying what is shared, with
+ *  OK and Turn off, and the privacy page linked. Shown once; it only shows
+ *  on the menu (ui/betaFeedback.ts styles), so it never covers a run or the
+ *  briefing's Sail button. */
 export function showConsentOnce(root: HTMLElement): void {
   if (read(SEEN_KEY)) return;
-  const bar = document.createElement('div');
-  bar.className = 'beta-consent';
-  bar.setAttribute('role', 'status');
-  bar.dataset.betaConsent = '1';
-  const text = document.createElement('span');
-  text.append('Beta: Straitwatch sends anonymous play logs (no names or emails) to help tune the game. Turn it off in Settings. ');
+  const wrap = document.createElement('div');
+  wrap.className = 'beta-consent';
+  wrap.dataset.betaConsent = '1';
+  const card = document.createElement('div');
+  card.className = 'beta-consent-card';
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-label', 'Play data');
+  const h = document.createElement('strong');
+  h.textContent = 'Public beta';
+  const text = document.createElement('p');
+  text.append('Straitwatch sends anonymous play logs (no names or emails) to help tune the game. You can change this any time in Settings. ');
   const link = document.createElement('a');
   link.href = './privacy.html';
   link.target = '_blank';
   link.rel = 'noopener';
   link.textContent = 'Privacy';
   text.append(link);
+  const row = document.createElement('div');
+  row.className = 'beta-consent-row';
+  const done = (share: boolean): void => {
+    setShare(share);
+    write(SEEN_KEY, '1');
+    wrap.remove();
+  };
+  const off = document.createElement('button');
+  off.type = 'button';
+  off.textContent = 'Turn off';
+  off.dataset.betaConsentOff = '1';
+  off.addEventListener('click', () => done(false));
   const ok = document.createElement('button');
   ok.type = 'button';
+  ok.className = 'go';
   ok.textContent = 'OK';
-  ok.addEventListener('click', () => {
-    write(SEEN_KEY, '1');
-    bar.remove();
-  });
-  bar.append(text, ok);
-  root.append(bar);
+  ok.dataset.betaConsentOk = '1';
+  ok.addEventListener('click', () => done(true));
+  row.append(off, ok);
+  card.append(h, text, row);
+  wrap.append(card);
+  root.append(wrap);
+  ok.focus();
 }

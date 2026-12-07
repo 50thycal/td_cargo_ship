@@ -81,8 +81,9 @@ export function betaPage(): Plugin {
         .replace(/<title>[^<]*<\/title>/, `<title>Straitwatch · Public beta</title>\n    ${meta}`)
         .replace('<meta name="app-flavor" content="store" />', '<meta name="app-flavor" content="beta" />')
         .replace('<meta charset="UTF-8" />', '<meta charset="UTF-8" />\n    <meta name="referrer" content="no-referrer" />')
-        // The privacy page's link, in the corner of the menu only.
-        .replace('</head>', `    <style>#beta-privacy{display:none;position:fixed;left:12px;bottom:max(6px,env(safe-area-inset-bottom));z-index:50;font:12px system-ui,sans-serif;color:#7f939d}body:has(.open[data-screen="menu"]) #beta-privacy{display:block}</style>\n  </head>`)
+        // The privacy page's link, top centre of the menu only (clear of the
+        // status line, the Armory and Settings, and the map cards).
+        .replace('</head>', `    <style>#beta-privacy{display:none;position:fixed;left:50%;transform:translateX(-50%);top:max(8px,env(safe-area-inset-top));z-index:50;padding:4px 8px;font:12px system-ui,sans-serif;color:#7f939d}body:has(.open[data-screen="menu"]) #beta-privacy{display:block}</style>\n  </head>`)
         .replace('<body>', '<body>\n    <a id="beta-privacy" href="./privacy.html" target="_blank" rel="noopener">Privacy</a>');
     },
     closeBundle() {

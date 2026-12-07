@@ -23,9 +23,15 @@ const STYLE = `
 .beta-fb-row button{min-height:44px;min-width:88px;border-radius:9px;border:1px solid #2a4552;background:transparent;color:#e6f0f4;font:600 15px system-ui,sans-serif;cursor:pointer}
 .beta-fb-row button.go{background:#5fd4e6;border-color:#5fd4e6;color:#04121a}
 .beta-fb-row button:disabled{opacity:.5}
-.beta-consent{position:fixed;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:55;display:flex;gap:10px;align-items:center;width:min(720px,calc(100% - 24px));box-sizing:border-box;padding:8px 10px 8px 14px;background:rgba(9,20,27,.96);border:1px solid #2a4552;border-radius:10px;color:#cfdde3;font:13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif}
-.beta-consent a{color:#5fd4e6}
-.beta-consent button{flex:0 0 auto;min-height:40px;min-width:56px;border-radius:8px;border:1px solid #5fd4e6;background:#5fd4e6;color:#04121a;font:600 14px system-ui,sans-serif;cursor:pointer}
+.beta-consent{position:fixed;inset:0;z-index:55;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(3,8,12,.62)}
+body:has(.open[data-screen="menu"]) .beta-consent{display:flex}
+.beta-consent-card{width:min(440px,100%);box-sizing:border-box;padding:14px 16px;background:#0c1820;border:1px solid #2a4552;border-radius:12px;color:#cfdde3;font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.beta-consent-card strong{display:block;color:#e6f0f4;font-size:15px;letter-spacing:.04em;margin-bottom:4px}
+.beta-consent-card p{margin:0}
+.beta-consent-card a{color:#5fd4e6}
+.beta-consent-row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.beta-consent-row button{min-height:44px;min-width:88px;border-radius:9px;border:1px solid #2a4552;background:transparent;color:#e6f0f4;font:600 15px system-ui,sans-serif;cursor:pointer}
+.beta-consent-row button.go{background:#5fd4e6;border-color:#5fd4e6;color:#04121a}
 `;
 
 /** The beta's own styles (the CSP allows inline styles, not scripts). */

@@ -184,7 +184,7 @@ const browser = await chromium.launch({ executablePath: findChromium(), args: ['
   check(!!(await page.$('[data-beta-consent]')), 'desktop: first launch shows the play-data line');
   check(await page.isVisible('#beta-privacy'), 'desktop: the menu shows the Privacy link');
   await page.screenshot({ path: `${SHOTS}/desktop-consent.png` });
-  await page.click('[data-beta-consent] button');
+  await page.click('[data-beta-consent-ok]');
   check(!(await page.$('[data-beta-consent]')), 'desktop: OK dismisses it');
   check((await page.$('[data-free-play]')) === null, 'desktop: no Free Play button');
   check((await page.$('[data-lab]')) === null, 'desktop: no Test Lab button');
@@ -285,6 +285,13 @@ const browser = await chromium.launch({ executablePath: findChromium(), args: ['
   const page = await ctx.newPage();
   const done = watch(page, 'phone landscape');
   await menu(page);
+  // First launch on a phone: the notice sits over the menu (not the
+  // briefing's Sail); Turn off answers it.
+  check(await page.isVisible('[data-beta-consent-ok]'), 'phone landscape: the play-data notice shows on first launch');
+  await page.screenshot({ path: `${SHOTS}/phone-consent.png` });
+  await page.tap('[data-beta-consent-off]');
+  check(!(await page.$('[data-beta-consent]')), 'phone landscape: Turn off dismisses the notice');
+  check(await page.isVisible('#beta-privacy'), 'phone landscape: the menu shows the Privacy link');
   await page.screenshot({ path: `${SHOTS}/phone-menu.png` });
   const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
   check(fits, 'phone landscape: no sideways scroll on the menu');
@@ -299,13 +306,16 @@ const browser = await chromium.launch({ executablePath: findChromium(), args: ['
   check((await page.textContent('.v3-full-flag').catch(() => null)) === 'COMING SOON', 'phone landscape: chapter 3 is flagged COMING SOON');
   await page.tap('[data-chapter="1"]');
   await page.waitForTimeout(300);
-  // Opt out in Settings, then play: no play log is sent.
-  await page.tap('[data-beta-consent] button').catch(() => undefined);
+  // Opted out from the first-launch notice: Settings shows it off, and its
+  // switch still works both ways. Then play: no play log is sent.
   await page.tap('.v2-settings-btn');
   await page.waitForSelector('[data-setting="beta-share"]');
+  check((await page.getAttribute('[data-setting="beta-share"]', 'aria-checked')) === 'false', 'phone landscape: Settings shows Share play data off');
   await page.tap('[data-setting="beta-share"]');
   await page.waitForTimeout(200);
-  check((await page.getAttribute('[data-setting="beta-share"]', 'aria-checked')) === 'false', 'phone landscape: Share play data turns off');
+  await page.tap('[data-setting="beta-share"]');
+  await page.waitForTimeout(200);
+  check((await page.getAttribute('[data-setting="beta-share"]', 'aria-checked')) === 'false', 'phone landscape: the Share play data switch turns on and off');
   await page.screenshot({ path: `${SHOTS}/phone-settings.png` });
   await page.tap('.v3-back');
   await page.waitForSelector('[data-map]');
@@ -342,6 +352,8 @@ const browser = await chromium.launch({ executablePath: findChromium(), args: ['
   const page = await ctx.newPage();
   const done = watch(page, 'storage refused');
   await menu(page);
+  // Nothing can be remembered, so the notice asks each visit: OK still works.
+  await page.click('[data-beta-consent-ok]');
   await page.click('[data-map]');
   await page.waitForSelector('.v3-sail', { timeout: 10000 });
   await page.click('.v3-sail');
