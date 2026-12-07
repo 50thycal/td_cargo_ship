@@ -1,0 +1,137 @@
+{
+  "cues": [
+    {
+      "at": 8.8,
+      "kick": "The fix",
+      "head": "One card per asset",
+      "sub": "drawn by the game itself"
+    },
+    {
+      "at": 11.4,
+      "kick": "Close-up ↔ In play",
+      "head": "See it in a real frame",
+      "sub": "circled where it shows up in the game"
+    },
+    {
+      "at": 15.87,
+      "kick": "Looks good?",
+      "head": "Swipe right",
+      "sub": "the card stamps GOOD and flies"
+    },
+    {
+      "at": 23.05,
+      "kick": "Needs work?",
+      "head": "Swipe left",
+      "sub": "tap what’s wrong, say what you’d change"
+    },
+    {
+      "at": 30.75,
+      "kick": "Show, don’t tell",
+      "head": "Sketch on it",
+      "sub": "draw right over the asset"
+    },
+    {
+      "at": 39.85,
+      "kick": "The look you want",
+      "head": "Add a reference",
+      "sub": "a photo of the style, right on the mark"
+    },
+    {
+      "at": 44.08,
+      "kick": "Second thoughts?",
+      "head": "Undo",
+      "sub": "back a card: everything you added is still there"
+    },
+    {
+      "at": 49.98,
+      "kick": "02 · Fun",
+      "head": "Swipe, stamp, next",
+      "sub": "a progress bar, not a checklist"
+    },
+    {
+      "at": 64.97,
+      "kick": "01 · Saves time",
+      "head": "10 assets in 54 s",
+      "sub": "typed note included · <b>2.2 s</b> a card at full speed"
+    },
+    {
+      "at": 68.57,
+      "kick": "03 · Confidence",
+      "head": "10 / 10 marked",
+      "sub": "every asset seen, nothing skipped"
+    },
+    {
+      "at": 74.23
+    }
+  ],
+  "pace": {
+    "assets": 10,
+    "roundSeconds": 54.2,
+    "fastCards": 6,
+    "fastSecondsPerCard": 2.24,
+    "decisions": [
+      {
+        "name": "Cargo Ship",
+        "verdict": "good",
+        "shownAt": 8.8,
+        "at": 16.57
+      },
+      {
+        "name": "The Carrier",
+        "verdict": "good",
+        "shownAt": 18.23,
+        "at": 19.13
+      },
+      {
+        "name": "Weapon Pickup",
+        "verdict": "good",
+        "shownAt": 20.68,
+        "at": 21.48
+      },
+      {
+        "name": "Attack Helicopter",
+        "verdict": "fix",
+        "shownAt": 23.05,
+        "at": 49.58
+      },
+      {
+        "name": "Torpedo Sub",
+        "verdict": "good",
+        "shownAt": 49.98,
+        "at": 50.73
+      },
+      {
+        "name": "Armored Drone",
+        "verdict": "good",
+        "shownAt": 52.1,
+        "at": 52.85
+      },
+      {
+        "name": "Rocket Truck",
+        "verdict": "good",
+        "shownAt": 54.22,
+        "at": 54.97
+      },
+      {
+        "name": "Stealth Bomber",
+        "verdict": "fix",
+        "shownAt": 57.07,
+        "at": 59.2
+      },
+      {
+        "name": "Ballistic Missile",
+        "verdict": "good",
+        "shownAt": 60.13,
+        "at": 60.88
+      },
+      {
+        "name": "Interceptor Shot",
+        "verdict": "good",
+        "shownAt": 62.25,
+        "at": 63
+      }
+    ]
+  },
+  "seconds": 84.03,
+  "frames": 5042
+}
