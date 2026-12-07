@@ -22,6 +22,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
+import { createServer } from 'node:http';
+import { extname } from 'node:path';
 
 // The repo's playwright-core (npm ci); falls back to a global Playwright (as in Claude's cloud sessions).
 const PW = await import('playwright-core').catch(() => import(createRequire(import.meta.url).resolve('playwright', { paths: [process.env.NODE_PATH, '/opt/node-tools/node_modules'].filter(Boolean) })));
@@ -79,7 +81,10 @@ const INIT = () => {
     }),
     collection: () => ({ get: async () => ({ docs: [] }) }),
   };
-  window.claude = { use: async (cap) => (cap === 'db' ? db : null) };
+  // The asset store (sketches and reference photos are uploaded there on claude.ai).
+  let up = 0;
+  const assets = { upload: async (blob) => { await wait(300); up++; return { id: 'asset' + up, url: URL.createObjectURL(blob) }; } };
+  window.claude = { use: async (cap) => (cap === 'db' ? db : cap === 'assets' ? assets : null) };
 };
 
 async function main() {
@@ -139,8 +144,19 @@ async function main() {
   };
   const full = (html) => page.evaluate((h) => stage.full(h), html);
 
-  await page.goto(pathToFileURL(join(HERE, 'stage.html')).href);
-  await page.evaluate((src) => stage.load(src), pathToFileURL(join(ROUND, 'index.html')).href);
+  // Served over http (one origin, as on claude.ai): over file:// the sketch pad's canvas would be tainted and not save.
+  const TYPES = { '.html': 'text/html', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json' };
+  const server = createServer((req, res) => {
+    const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    const [base, rest] = u.startsWith('/round/') ? [ROUND, u.slice(7)] : [HERE, u.slice(1)];
+    const file = resolve(base, rest);
+    if (!file.startsWith(base) || !existsSync(file)) { res.writeHead(404).end(); return; }
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const ORIGIN = `http://127.0.0.1:${server.address().port}`;
+  await page.goto(`${ORIGIN}/stage.html`);
+  await page.evaluate((src) => stage.load(src), `${ORIGIN}/round/index.html`);
   await page.waitForFunction(() => document.getElementById('app').contentDocument?.querySelector('.card'), null, { timeout: 30000 }).catch(() => {});
   const fr = page.frames().find((x) => x !== page.mainFrame());
   if (!fr) throw new Error('the review page did not load');
@@ -240,7 +256,7 @@ async function main() {
   await wait(3.4);
 
   // 2. The problem
-  const imgs = MANIFEST.slice(0, 9).map((a, i) => `<img src="${pathToFileURL(join(ROUND, a.context)).href}" style="animation-delay:${(0.5 + i * 0.12).toFixed(2)}s">`).join('');
+  const imgs = MANIFEST.slice(0, 9).map((a, i) => `<img src="${ORIGIN}/round/${a.context}" style="animation-delay:${(0.5 + i * 0.12).toFixed(2)}s">`).join('');
   await full(`<div class="num in">${DRAW_FNS}</div>
     <div class="mid in" style="animation-delay:.2s">things drawn in code</div>
     <div class="lede in" style="animation-delay:.35s">Ships, enemies, shots, pickups, effects.</div>
@@ -283,15 +299,53 @@ async function main() {
   await type('make the rotor easier to see');
   await wait(0.5);
   // (sketch + reference photo go here once the page has them: see FEATURES below)
-  if (FEATURES.sketch) await FEATURES.sketch({ fr, page, tap, wait, cue, box, moveTo, finger });
-  if (FEATURES.photo) await FEATURES.photo({ fr, page, tap, wait, cue, box, moveTo, finger });
+  if (await fr.$('#sketchBtn')) {
+    // Sketch over the asset: a ring round the rotor and an arrow at it.
+    await cue({ kick: 'Show, don’t tell', head: 'Sketch on it', sub: 'draw right over the asset' });
+    await wait(0.5);
+    await tap('#sketchBtn', 0, 0.4);
+    await wait(0.9);
+    const c = await box('#cv');
+    const P = (u, v) => [c.x + u * c.w, c.y + v * c.h];
+    const stroke = async (pts, sec) => {
+      const [x0, y0] = pts[0];
+      await moveTo(x0, y0, 0.3);
+      await page.mouse.move(x0, y0); await page.mouse.down(); await finger(x0, y0, 'down');
+      const n = Math.round(sec * FPS);
+      for (let i = 1; i <= n; i++) {
+        const k = (i / n) * (pts.length - 1), j = Math.min(pts.length - 2, Math.floor(k)), r = k - j;
+        fx = pts[j][0] + (pts[j + 1][0] - pts[j][0]) * r; fy = pts[j][1] + (pts[j + 1][1] - pts[j][1]) * r;
+        await page.mouse.move(fx, fy); await finger(fx, fy, 'down'); await wait(1 / FPS);
+      }
+      await page.mouse.up(); await finger(fx, fy, 'on');
+    };
+    const ring = []; for (let i = 0; i <= 40; i++) { const a = -2.2 + (i / 40) * Math.PI * 2.1; ring.push(P(0.5 + 0.2 * Math.cos(a), 0.5 + 0.2 * Math.sin(a))); }
+    await stroke(ring, 1.1);
+    await tapText('#tools .tool', 'Thick', 0.3);
+    await stroke([P(0.86, 0.12), P(0.7, 0.3)], 0.35);
+    await stroke([P(0.7, 0.21), P(0.7, 0.3), P(0.79, 0.3)], 0.35);
+    await wait(0.6);
+    await tapText('#tools .tool', 'Done', 0.4);
+    await wait(0.8);
+    // A reference photo for the style wanted.
+    await cue({ kick: 'The look you want', head: 'Add a reference', sub: 'a photo of the style, right on the mark' });
+    await wait(0.6);
+    const lbl = await box('label[for=refIn]');
+    await moveTo(lbl.cx, lbl.cy, 0.4);
+    await finger(lbl.cx, lbl.cy, 'down');
+    const chooser = page.waitForEvent('filechooser');
+    await page.mouse.click(lbl.cx, lbl.cy);
+    await finger(lbl.cx, lbl.cy, 'on');
+    await (await chooser).setFiles(join(HERE, 'refs', 'rotor-ref.jpg'));
+    await wait(1.6);
+  }
   decisions.push({ name: fixName, verdict: 'fix', shownAt: +shownAt.toFixed(2), at: +t().toFixed(2) });
   await tap('#saveBtn', 0, 0.4);
   await nextShown();
   await wait(0.6);
 
   // 6. Undo
-  await cue({ kick: 'Second thoughts?', head: 'Undo', sub: 'back a card: your tags and note are still there' });
+  await cue({ kick: 'Second thoughts?', head: 'Undo', sub: 'back a card: everything you added is still there' });
   await wait(0.8);
   await tap('#undo', 0, 0.45);
   await wait(1.0);
@@ -351,13 +405,13 @@ async function main() {
   const term = [
     `<span class="m">$ read art/* · round ${store['art/' + MANIFEST[0].id].round}</span>`,
     `<span class="g">${rows.length - fixes.length} good</span> · <span class="f">${fixes.length} need work</span>`,
-    ...fixes.map(([a, v]) => `<span class="k">${esc(a.id)}</span> <span class="f">fix</span> ${esc(v.tags.join(', '))}${v.note ? ` · “${esc(v.note)}”` : ''}`),
+    ...fixes.map(([a, v]) => `<span class="k">${esc(a.id)}</span> <span class="f">fix</span> ${esc(v.tags.join(', '))}${v.note ? ` · “${esc(v.note)}”` : ''}${v.sketch ? ' · <span class="k">+sketch</span>' : ''}${v.refs?.length ? ` · <span class="k">+${v.refs.length} photo</span>` : ''}`),
   ].join('<br>');
   await cue(null);
   await full(`<div class="brand in">The loop</div>
     <div class="steps">
       <div class="step" style="animation-delay:.2s"><i>1</i><div><b>You swipe</b><span>each mark saves as you go</span></div></div>
-      <div class="step" style="animation-delay:1.1s"><i>2</i><div><b>Claude reads them back</b><span>verdict, tags, note, per asset</span></div></div>
+      <div class="step" style="animation-delay:1.1s"><i>2</i><div><b>Claude reads them back</b><span>verdict, tags, note, sketch, photos</span></div></div>
     </div>
     <div class="term" style="animation-delay:1.8s">${term}</div>
     <div class="steps">
@@ -376,6 +430,7 @@ async function main() {
   pumping = false;
   await pump;
   await browser.close();
+  server.close();
   if (errors.length) console.warn('page errors:', errors.join(' | '));
 
   // ---- encode: the held frames on an exact 60 fps timeline, H.264, a silent audio track (some uploaders want one)
@@ -407,8 +462,6 @@ const DRAW_FNS = (() => {
   return names.size;
 })();
 
-// Page features added after the first cut, run inside the "needs work" sheet when the page has them.
-const FEATURES = {};
 
 main().catch((e) => {
   console.error(e);
