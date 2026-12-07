@@ -41,6 +41,9 @@ import { recommendOn, recommendReady, setRecommend } from '../platform/recommend
 import { nextMapToPlay, recommendTip, recommendedFor } from '../data/armoryHints';
 import {
   applyFreePlay,
+  canStash,
+  stashShipAt,
+  stashTarget,
   commandAdvised,
   createGame,
   freeLevelPick,
@@ -135,7 +138,7 @@ import { SOUNDS } from '../audio/manifest';
 import { activeLoops, battleMusic } from '../audio/state';
 import { chromeSvg, MARK_SVG } from './chrome';
 import { calm, mapThumb, quietGame, thumbNow } from './thumbs';
-import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RAID_LOOK, RIPPLE_LIFE, drawFrame, loadedFill, setStaticLayers, type Ripple } from './render';
+import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RAID_LOOK, RIPPLE_LIFE, drawFrame, drawStorePress, loadedFill, setStaticLayers, type Ripple } from './render';
 import { clearAll, kv } from '../platform/store';
 import { REVEALED_KEY, clearSeen, hasSeen, isRevealed, meet, reveal, seenTypes, type SeenId } from '../platform/seen';
 import { mapDebutsFoe } from '../data/mapRules';
@@ -172,6 +175,11 @@ const DRAFT_ARM_MS = 350;
 /** Round 11: a tough threat shot down freezes the action for a beat (real
  *  seconds; the sim takes the same steps, just a moment later). */
 const HIT_STOP = 0.08;
+/** Supply Tanker (log v100): how long a finger rests on a weapon drop to
+ *  store it (real ms; an ordinary tap is well under 200), and how far (CSS
+ *  px) it may slip before the press is a plain tap instead. */
+const STORE_HOLD_MS = 450;
+const STORE_SLIP_PX = 24;
 const BIG_KILL_LABEL: Partial<Record<ThreatKind, string>> = {
   heavy: 'HEAVY DOWN',
   mothership: 'MOTHERSHIP DOWN',
@@ -460,6 +468,12 @@ export class App {
     formation: (id) => this.rec?.formation(id),
     pace: (v) => this.rec?.pace(v),
     goldBomb: () => !!this.rec?.goldBomb(),
+    store: (x, y, r) => {
+      const ok = !!this.rec?.store(x, y, r);
+      if (ok) this.ripples.push({ x, y, age: 0, bot: true, dry: false });
+      return ok;
+    },
+    fireTanker: (id) => !!this.rec?.fireTanker(id),
     press: (x, y, r) => {
       this.rec?.press(x, y, r);
       this.ripples.push({ x, y, age: 0, bot: true, dry: false });
@@ -516,6 +530,14 @@ export class App {
   private offX = 0;
   private offY = 0;
   private hold: { x: number; y: number; since: number; next: number; id: number } | null = null;
+  /** Supply Tanker (Armory, log v100): a finger down on a weapon drop that
+   *  could be stored. Held STORE_HOLD_MS without slipping, it stores the
+   *  drop; lifted sooner (or slid off), it is the plain tap it would have
+   *  been, at the spot it went down. Only while a drop can be stored: with
+   *  no card, or the tankers full, a tap on a drop takes it at once. */
+  private storePress: { id: number; x: number; y: number; cx: number; cy: number; since: number } | null = null;
+  /** This run has shown the Supply Tanker's how-to. */
+  private stashTipped = false;
   /** A finger pressed with a gesture weapon loaded (Charge Lance, Laser
    *  Cutter, Grapnel): its pointer, and where it last told the sim it was. */
   private gesture: { id: number; x: number; y: number } | null = null;
@@ -903,6 +925,8 @@ export class App {
     const card = save.kind === 'lab' && ui.lab ? labCard(ui.lab.card) : undefined;
     this.radarShown = false;
     this.redShown = false;
+    this.stashTipped = false;
+    this.storePress = null;
     this.lastTel = null;
     this.game = g;
     this.rec = Recorder.resume(g, save.log, save.mark, __BUILD__);
@@ -1557,6 +1581,20 @@ export class App {
         if (this.labWatch) return;
         this.setControl('you');
       }
+      // Supply Tanker (log v100): a tap on a tanker's gold crate fires its
+      // drop (a threat nearer the finger still takes the tap); a finger down
+      // on a weapon drop that can be stored waits to see if it is held.
+      if (this.game.phase === 'wave' && this.rec) {
+        const tk = stashShipAt(this.game, w.x, w.y);
+        if (tk && this.rec.fireTanker(tk.id)) {
+          this.playCues(this.game);
+          return;
+        }
+        if (!this.storePress && stashTarget(this.game, w.x, w.y, TAP_RADIUS_PX / this.scale)) {
+          this.storePress = { id: e.pointerId, x: w.x, y: w.y, cx: e.clientX, cy: e.clientY, since: performance.now() };
+          return;
+        }
+      }
       // Focus slows time only from its own button (Test Lab round 8): a
       // touch on the water is always a shot.
       // A gesture weapon (the weapons plan): the finger is a press, not a
@@ -1588,6 +1626,15 @@ export class App {
         }
         return;
       }
+      // A finger that slides off a drop it was holding: the plain tap it
+      // went down as, and then hold-to-fire as usual.
+      const sp = this.storePress;
+      if (sp && sp.id === e.pointerId) {
+        if (Math.hypot(e.clientX - sp.cx, e.clientY - sp.cy) <= STORE_SLIP_PX) return;
+        this.storePress = null;
+        this.fire(sp.x, sp.y);
+        if (this.game) this.hold = { x: sp.x, y: sp.y, since: performance.now(), next: this.game.t + Math.max(0.35, this.game.stats.holdRepeat), id: e.pointerId };
+      }
       if (!this.hold || this.hold.id !== e.pointerId) return;
       const w = this.toWorld(e.clientX, e.clientY);
       if (w) Object.assign(this.hold, w);
@@ -1601,10 +1648,20 @@ export class App {
         if (res === 'empty') this.ripples.push({ x: w.x, y: w.y, age: 0 });
         if (res === 'dry') this.ripples.push({ x: w.x, y: w.y, age: 0, dry: true, label: 'RELOADING' });
       }
+      // Lifted before it was held long enough: the plain tap (it takes the
+      // drop, as it always did).
+      const sp = this.storePress;
+      if (sp && sp.id === e.pointerId) {
+        this.storePress = null;
+        if (e.type === 'pointerup') this.fire(sp.x, sp.y);
+      }
       if (this.hold?.id === e.pointerId) this.hold = null;
     };
     this.canvas.addEventListener('pointerup', lift);
     this.canvas.addEventListener('pointercancel', lift);
+    // Supply Tanker (log v100): a finger held on the field is a long press
+    // now (storing a drop); no browser menu or callout over it.
+    this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     this.bindFocusButton();
   }
 
@@ -1708,6 +1765,7 @@ export class App {
    *  go of it where the finger last was, so nothing stays held. */
   private dropGesture(): void {
     this.releaseFocus();
+    this.storePress = null;
     if (!this.gesture) return;
     const at = this.gesture;
     this.gesture = null;
@@ -1942,6 +2000,8 @@ export class App {
         if (g.phase !== 'wave') break;
       }
       if (n >= cap) this.acc = Math.min(this.acc, DT);
+      // Supply Tanker (log v100): a drop held long enough is stored.
+      this.storeStep(g);
       // Hold-to-fire repeats on game time, so it scales with the speed slider.
       if (this.hold && g.t >= this.hold.next) {
         this.fire(this.hold.x, this.hold.y, true);
@@ -2085,6 +2145,34 @@ export class App {
       ctx.translate(-x, -y);
     }
     drawFrame(ctx, this.game, this.ripples, this.shake);
+    const sp = this.storePress;
+    if (sp) drawStorePress(ctx, sp.x, sp.y, (performance.now() - sp.since) / STORE_HOLD_MS);
+  }
+
+  /** Supply Tanker (log v100): the long press on a weapon drop, each frame.
+   *  Held STORE_HOLD_MS, the drop is stored (a short buzz where the phone
+   *  has one). If it can no longer be stored (it floated off, the tankers
+   *  filled), the press is the plain tap it went down as. The first time a
+   *  drop could be stored, a tip says how. */
+  private storeStep(g: Game): void {
+    if (!this.stashTipped && g.stats.tankers > 0 && canStash(g) && g.pickups.some((p) => p.kind === 'weapon')) {
+      this.stashTipped = true;
+      // As a weapon's how-to (an 'ack': a short line at Call-outs: Essential
+      // too): the long press is the card's whole point.
+      if (this.explain('tip:supplyTanker', 'ack')) this.showBanner('SUPPLY TANKER', 'Hold a weapon drop to store it for the next cargo ship. Tap that ship any time to fire it.', { kind: 'ack', icon: 'info' });
+    }
+    const sp = this.storePress;
+    if (!sp || !this.rec) return;
+    if (performance.now() - sp.since < STORE_HOLD_MS) return;
+    this.storePress = null;
+    if (this.rec.store(sp.x, sp.y, TAP_RADIUS_PX / this.scale)) {
+      this.playCues(g);
+      try {
+        navigator.vibrate?.(25);
+      } catch {
+        // no vibration: fine
+      }
+    } else this.fire(sp.x, sp.y);
   }
 
   private drainEvents(g: Game): void {
@@ -2222,6 +2310,11 @@ export class App {
           break;
         case 'goldBomb':
           this.shake = Math.max(this.shake, 18);
+          break;
+        case 'stash':
+          // Supply Tanker (log v100): the first drop stored says where it
+          // went and how to fire it (once a save, as any new type).
+          if (ev.what === 'aboard' && this.explain('ship:supplyTanker')) this.showBanner('DROP ABOARD', 'The ship with the gold crate carries it. Tap it before it leaves to fire the drop; if it sinks, the drop is lost.', { ...HINT, icon: 'info' });
           break;
         case 'bigKill': {
           // Watching fast, the freeze shrinks with the speed.
@@ -4599,6 +4692,8 @@ export class App {
     this.free = free ? structuredClone(free) : null;
     this.radarShown = false;
     this.redShown = false;
+    this.stashTipped = false;
+    this.storePress = null;
     const freePlay = free ? freePlaySetup(free) : undefined;
     this.game = createGame(id, seed, skip, tempo, armory ?? (toolsRun ? labArmoryLevels(loadLabArmory(), toolsRun.chapter) : free ? freeArmory(free) : this.runArmory()));
     if (freePlay) applyFreePlay(this.game, freePlay);

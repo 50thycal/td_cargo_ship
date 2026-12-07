@@ -89,6 +89,8 @@ body {
   position: absolute;
   inset: 0;
   touch-action: none;
+  /* A long press stores a weapon drop (Supply Tanker): no iOS callout. */
+  -webkit-touch-callout: none;
   display: block;
 }
 

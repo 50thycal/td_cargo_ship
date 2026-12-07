@@ -21,7 +21,7 @@ import type { FormationId } from '../data/formations';
 import type { MapId } from '../data/maps';
 import { makeRng, type RNG } from '../../sim/rng';
 import { BRIDGE, type ThreatKind } from '../data/config';
-import { applyEncounters, applyFreePlay, applyLab, boostLevel, branchBurning, canFire, canSkipWave, createGame, freeLevelPick, goldBombWorth, lifeCardWorth, quieterBranch, rerollWorth, step, switchLane, timeToImpact, worthShooting, type FreePlaySetup, type Game, type TapResult, type Tempo, type Threat } from './game';
+import { applyEncounters, applyFreePlay, applyLab, boostLevel, branchBurning, canFire, canSkipWave, createGame, freeLevelPick, goldBombWorth, lifeCardWorth, quieterBranch, rerollWorth, stashFireDue, stashWorth, step, switchLane, timeToImpact, worthShooting, type FreePlaySetup, type Game, type TapResult, type Tempo, type Threat } from './game';
 import { isBoost } from '../data/roster';
 import { Recorder, SIM_DT, type GhostResult, type PlayLog } from './playlog';
 import { pickupLocked } from './foes';
@@ -291,6 +291,10 @@ export interface BotIO {
   freeLevel?(id: AbilityId): boolean;
   /** Quartermaster 3+: set off the golden bomb. */
   goldBomb?(): boolean;
+  /** Supply Tanker (log v100): a long press storing the weapon drop under
+   *  the finger, and a tap on a tanker (by its ship's id) firing its drop. */
+  store?(x: number, y: number, radius: number): boolean;
+  fireTanker?(shipId: number): boolean;
   /** A finger down, moved and lifted: the gesture weapons (Charge Lance,
    *  Laser Cutter). A caller without them leaves the bot tapping. */
   press?(x: number, y: number, radius: number): void;
@@ -421,6 +425,16 @@ export class Mimic {
     if (t < this.lapseUntil) return;
     // Quartermaster 3+: the golden bomb, into a crowd near the ships.
     if (io.goldBomb && goldBombWorth(g) && io.goldBomb()) return;
+    // Supply Tanker (log v100): a tanker's drop fired on a threat surge with
+    // nothing loaded, or before the drop is lost (game.ts stashFireDue).
+    if (io.fireTanker) {
+      const tk = stashFireDue(g);
+      if (tk && io.fireTanker(tk.id)) {
+        this.finger = { x: tk.x, y: tk.y };
+        this.nextTap = t + this.scale(this.rng.range(...p.burstGap), false);
+        return;
+      }
+    }
     if (this.nextLapse !== null && t >= this.nextLapse && p.lapse) {
       this.lapseUntil = t + this.scale(this.logNormal(p.lapse), false);
       const played = this.start === null ? 0 : (t - this.start) / 300;
@@ -435,7 +449,11 @@ export class Mimic {
       const grab = this.grabDue(g, t);
       if (grab) {
         this.finger = { x: grab.x, y: grab.y };
-        io.tap(grab.x + this.rng.range(-12, 12), grab.y + this.rng.range(-12, 12), BOT_TAP_RADIUS);
+        const gx = grab.x + this.rng.range(-12, 12);
+        const gy = grab.y + this.rng.range(-12, 12);
+        // Supply Tanker (log v100): a weapon drop with one already loaded is
+        // held down and stored for the next ship (game.ts stashWorth).
+        if (!(io.store && stashWorth(g, grab) && io.store(gx, gy, BOT_TAP_RADIUS))) io.tap(gx, gy, BOT_TAP_RADIUS);
         this.pickupAt.delete(grab.id);
         this.nextTap = t + this.scale(this.rng.range(...p.burstGap), false);
         if (this.tapsLeft <= 0) this.pausedAt = t;
@@ -538,7 +556,9 @@ export class Mimic {
     const pickup = p.grab ? undefined : g.pickups.find((pk) => pk.age > p.react.median * (p.speed ?? 1) && !pickupLocked(g, pk));
     if (pickup && this.rng.chance(p.pickup * SIM_DT * 6)) {
       this.finger = { x: pickup.x, y: pickup.y };
-      io.tap(pickup.x + this.rng.range(-12, 12), pickup.y + this.rng.range(-12, 12), BOT_TAP_RADIUS);
+      const gx = pickup.x + this.rng.range(-12, 12);
+      const gy = pickup.y + this.rng.range(-12, 12);
+      if (!(io.store && stashWorth(g, pickup) && io.store(gx, gy, BOT_TAP_RADIUS))) io.tap(gx, gy, BOT_TAP_RADIUS);
       this.nextTap = t + this.scale(this.logNormal(p.pause) * 0.5);
       return;
     }
@@ -933,6 +953,8 @@ export class BotRun {
       reroll: () => rec.reroll(),
       freeLevel: (id) => rec.freeLevel(id),
       goldBomb: () => rec.goldBomb(),
+      store: (x, y, r) => rec.store(x, y, r),
+      fireTanker: (id) => rec.fireTanker(id),
       press: (x, y, r) => rec.press(x, y, r),
       move: (x, y) => rec.move(x, y),
       release: (x, y, r) => rec.release(x, y, r),

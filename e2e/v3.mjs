@@ -388,7 +388,7 @@ try {
     const log = window.__v3.log();
     return { v: log.v, acts: log.commands.filter((c) => c[1] === 'a').length, game: log.game, armory: log.armory };
   });
-  check(logged.v === 99 && logged.acts === 0 && logged.game === 'v3' && logged.armory.warhead === 2 && logged.armory.pointdef === 1 && logged.armory.magazine === 2, `log v${logged.v}: taps only, the armory recorded`);
+  check(logged.v === 100 && logged.acts === 0 && logged.game === 'v3' && logged.armory.warhead === 2 && logged.armory.pointdef === 1 && logged.armory.magazine === 2, `log v${logged.v}: taps only, the armory recorded`);
 
   // ---- Defend to the draft ----
   await equip(page, []);
@@ -1296,7 +1296,7 @@ try {
       const last = cards[cards.length - 1].getBoundingClientRect();
       return { n: cards.length, sizes: [...sizes], scrolls: row.scrollWidth > row.clientWidth + 1, overflowX: getComputedStyle(row).overflowX, pickedIn, peek, firstIn: first.left >= rr.left - 1, lastIn: last.right <= rr.right + 1, before, pageWide: document.documentElement.scrollWidth <= innerWidth, allAtOnce: reach() };
     });
-    check(hull === 'plating,pointdef,repair,boilers,lifeboats' && supply === 'magazine,longload,drops,stockpile,quartermaster,salvage', `the Hull bay has five cards and Supply six (${hull} | ${supply})`);
+    check(hull === 'plating,pointdef,repair,boilers,lifeboats,tanker' && supply === 'magazine,longload,drops,stockpile,quartermaster,salvage', `the Hull bay has six cards (the Supply Tanker joined, log v100) and Supply six (${hull} | ${supply})`);
     check(rowInfo.sizes.length === 1 && rowInfo.scrolls && rowInfo.overflowX === 'auto' && rowInfo.pickedIn && rowInfo.peek >= 1 && rowInfo.firstIn && rowInfo.lastIn && rowInfo.pageWide, `874×402 Supply: six cards the same size in one row that scrolls sideways; the picked card is in view, a card peeks at the edge and the end is reachable (${JSON.stringify(rowInfo)})`);
     await qp.screenshot({ path: `${SHOT_DIR}/02c-armory-supply-new.png` });
     await qp.click('[data-screen="armory"] [data-back]');
@@ -1361,6 +1361,107 @@ try {
     check(took.lives === 2 && JSON.stringify(took.levels) === '{"flak":2}', `the Lifeboat card is an extra life in place of a weapon (${JSON.stringify(took)})`);
     check(!errs.length, `no page errors (${errs.join(' | ')})`);
     await qp.close();
+  }
+
+  // ---- The Supply Tanker (log v100): a Hull card. A tap on a weapon drop
+  // ---- still takes it; held, it is stored for the next cargo ship, and a tap
+  // ---- on that ship's gold crate fires it (level 2: one weapon level up) ----
+  {
+    const tp = await browser.newPage({ viewport: { width: 874, height: 402 }, deviceScaleFactor: 2, hasTouch: true });
+    const errs = [];
+    tp.on('pageerror', (e) => errs.push(e.message));
+    await tp.goto(`${BASE_URL}/v3.html?seed=5`, { waitUntil: 'networkidle' });
+    await tp.evaluate(() => {
+      localStorage.clear();
+      localStorage.setItem('straitwatch.v3.progress', JSON.stringify({ unlocked: 1, best: {}, cards: 2, armory: { reload: 1, tanker: 2 }, equipped: { gun: 'reload', hull: 'tanker', supply: null }, cleared: [], armoryV: 3, economyV: 2, scrap: 0, scrapEarned: 0, open: [], mapsV: 2 }));
+    });
+    await tp.reload({ waitUntil: 'networkidle' });
+    await tp.locator('.v3-armory-btn').tap();
+    await tp.waitForSelector('[data-screen="armory"]');
+    await tp.locator('[data-bay="hull"]').tap();
+    const card = await tp.evaluate(() => {
+      const c = document.querySelector('.v3-armory-card[data-armory="tanker"]');
+      return { hull: [...document.querySelectorAll('.v3-armory-card')].map((x) => x.dataset.armory).join(), text: c?.textContent ?? '', art: !!c?.querySelector('svg'), picked: !!c?.classList.contains('picked') };
+    });
+    check(card.hull.endsWith(',tanker') && /Supply Tanker/.test(card.text) && /spare drop/.test(card.text) && card.art && card.picked, `the Hull bay has the Supply Tanker card, its art and its words, equipped (${JSON.stringify(card)})`);
+    await tp.screenshot({ path: `${SHOT_DIR}/10t-armory-tanker.png` });
+    await tp.click('[data-screen="armory"] [data-back]');
+    await tp.waitForSelector('[data-screen="menu"]');
+    await tp.click('[data-map="strait"]');
+    await tp.waitForSelector('[data-start]');
+    await tp.click('[data-start]');
+    await tp.waitForSelector('.playing');
+    await tp.waitForFunction(() => window.__v3.game()?.phase === 'wave' && !document.querySelector('.v2-overlay.open'), null, { timeout: 10000 });
+    const st = await tp.evaluate(() => { const s = window.__v3.game().stats; return { n: s.tankers, up: s.tankerUp }; });
+    check(st.n === 1 && st.up === 1, `the run carries the Supply Tanker at level 2: one tanker, its drop one level up (${JSON.stringify(st)})`);
+    // Railgun held (level 1), nothing loaded, the wave's launches pushed back
+    // and the sky clear, so nothing but the drop is under the finger.
+    const calm = () =>
+      tp.evaluate(() => {
+        const g = window.__v3.game();
+        g.levels = { railgun: 1 };
+        g.slots = ['railgun'];
+        g.weapon = null;
+        g.pickups = [];
+        g.threats = [];
+        for (const l of g.queue) l.at += 60;
+        g.ammo = g.stats.rack;
+      });
+    await calm();
+    // A quick tap on a drop takes it, as it always did: nothing is stored.
+    await dropWeapon(tp, 'railgun', 700, 220);
+    // The first drop that could be stored: a tip says how (once a save; it
+    // waits its turn behind the wave's own cards).
+    const tipShown = await tp
+      .waitForFunction(() => [...document.querySelectorAll('.v2-alert')].some((a) => /Hold a weapon drop/.test(a.textContent)), null, { timeout: 9000 })
+      .then(() => true, () => false);
+    const tip = await tp.evaluate(() => [...document.querySelectorAll('.v2-alert')].map((a) => a.textContent).join(' | '));
+    check(tipShown, `a tip says how the Supply Tanker works, the first time a drop could be stored (${tip})`);
+    await calm();
+    await dropWeapon(tp, 'railgun', 700, 220);
+    let at = await w2c(tp, 700, 220);
+    await tp.mouse.click(at.x, at.y);
+    await tp.waitForTimeout(100);
+    const quick = await tp.evaluate(() => { const g = window.__v3.game(); const l = window.__v3.log(); return { w: g.weapon?.id, left: g.pickups.length, q: g.stashQueue?.length ?? 0, o: l.commands.filter((c) => c[1] === 'o').length }; });
+    check(quick.w === 'railgun' && quick.left === 0 && quick.q === 0 && quick.o === 0, `a quick tap on a weapon drop takes it, as before: nothing stored (${JSON.stringify(quick)})`);
+    // The same drop held down: a gold ring fills, and it is stored.
+    await calm();
+    await dropWeapon(tp, 'railgun', 700, 220);
+    at = await w2c(tp, 700, 220);
+    await tp.mouse.move(at.x, at.y);
+    await tp.mouse.down();
+    await tp.waitForTimeout(150);
+    const mid = await tp.evaluate(() => { const g = window.__v3.game(); return { left: g.pickups.length, w: g.weapon?.id ?? null }; });
+    await tp.screenshot({ path: `${SHOT_DIR}/10t-hold-to-store.png` });
+    await tp.waitForTimeout(500);
+    await tp.mouse.up();
+    await tp.waitForTimeout(100);
+    const held = await tp.evaluate(() => {
+      const g = window.__v3.game();
+      const l = window.__v3.log();
+      return { left: g.pickups.length, w: g.weapon?.id ?? null, stored: (g.stashQueue?.length ?? 0) + g.ships.filter((s) => s.stash).length, o: l.commands.filter((c) => c[1] === 'o').length };
+    });
+    check(mid.left === 1 && mid.w === null, `while it is held the drop waits: not taken on the finger going down (${JSON.stringify(mid)})`);
+    check(held.left === 0 && held.w === null && held.stored === 1 && held.o === 1, `held, the drop is stored (logged 'o'), not loaded (${JSON.stringify(held)})`);
+    // The next cargo ship to sail takes it aboard, under a gold crate.
+    await tp.evaluate(() => { window.__v3.game().spawnT = 0; });
+    await tp.waitForFunction(() => window.__v3.game().ships.some((s) => s.stash && s.d > 60), null, { timeout: 20000 });
+    await tp.evaluate(() => { const g = window.__v3.game(); g.threats = []; });
+    await tp.waitForTimeout(100);
+    await tp.screenshot({ path: `${SHOT_DIR}/10t-tanker-crate.png` });
+    const ship = await tp.evaluate(() => { const g = window.__v3.game(); const s = g.ships.find((o) => o.stash); return { id: s.id, x: s.x, y: s.y, w: s.stash.weapon, c: window.__v3.toClient(s.x, s.y) }; });
+    check(ship.w === 'railgun', `the next cargo ship carries the stored Railgun (${JSON.stringify(ship)})`);
+    // A tap on the tanker fires its drop: the Railgun at level 2 (one up).
+    await tp.mouse.click(ship.c.x, ship.c.y);
+    await tp.waitForTimeout(100);
+    const fired = await tp.evaluate((id) => {
+      const g = window.__v3.game();
+      const l = window.__v3.log();
+      return { w: g.weapon?.id, lv: g.weapon?.level, still: !!g.ships.find((s) => s.id === id)?.stash, y: l.commands.filter((c) => c[1] === 'y').map((c) => c[2]) };
+    }, ship.id);
+    check(fired.w === 'railgun' && fired.lv === 2 && !fired.still && fired.y.length === 1 && fired.y[0] === ship.id, `a tap on the tanker fires its drop: the Railgun loaded at level 2, logged ('y') (${JSON.stringify(fired)})`);
+    check(errs.length === 0, `no page errors with the Supply Tanker (${errs.join('; ')})`);
+    await tp.close();
   }
 
   // ---- The enemy build: new enemies by chapter, Free Play's Enemies line ----
@@ -1482,7 +1583,7 @@ try {
       const e = p.results.diveBomber?.at(-1);
       return { verdict: e?.verdict, note: e?.note, round: e?.round, rev: e?.rev, logVerdict: log?.labResult?.verdict, logRound: log?.labResult?.round, v: log?.v, old: !!document.querySelector('[data-card="diveBomber"]') };
     });
-    check(saved.verdict === 'keep' && saved.note === 'reads fine' && saved.round === 13 && saved.rev === 5 && saved.logVerdict === 'keep' && saved.logRound === 13 && saved.v === 99 && !saved.old, `the verdict is kept on the device, with its round and the card's version, and rides in the test's log; back on the hub, which lists no old card (${JSON.stringify(saved)})`);
+    check(saved.verdict === 'keep' && saved.note === 'reads fine' && saved.round === 13 && saved.rev === 5 && saved.logVerdict === 'keep' && saved.logRound === 13 && saved.v === 100 && !saved.old, `the verdict is kept on the device, with its round and the card's version, and rides in the test's log; back on the hub, which lists no old card (${JSON.stringify(saved)})`);
     // An event card starts straight into its event on its own map, its card
     // shown; Run it again (in place of Bring one) starts it over.
     await tp.goto(`${BASE_URL}/v3.html?lab=ev-drone-storm`, { waitUntil: 'networkidle' });

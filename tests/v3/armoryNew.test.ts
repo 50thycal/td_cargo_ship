@@ -76,9 +76,9 @@ function withShips(g: Game, n: number): void {
 }
 
 describe('the four new upgrades: in the Armory like the others', () => {
-  it('two in each of Hull and Supply, five levels, the same Scrap costs, 17 cards in all (Armor Piercing and Heavy Shells joined the Gun bay)', () => {
-    expect(ARMORY_ORDER).toHaveLength(17);
-    expect(bayItems('hull').slice(-2)).toEqual(['boilers', 'lifeboats']);
+  it('two in each of Hull and Supply, five levels, the same Scrap costs, 18 cards in all (Armor Piercing and Heavy Shells joined the Gun bay, the Supply Tanker the Hull bay)', () => {
+    expect(ARMORY_ORDER).toHaveLength(18);
+    expect(bayItems('hull').slice(-3)).toEqual(['boilers', 'lifeboats', 'tanker']);
     expect(bayItems('supply').slice(-2)).toEqual(['quartermaster', 'salvage']);
     for (const id of NEW) {
       expect(ARMORY[id].max).toBe(ARMORY_MAX);

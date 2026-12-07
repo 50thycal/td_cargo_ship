@@ -9,7 +9,7 @@ import { ARMORY, ARMORY_MAX, ARMORY_ORDER, armoryStats } from '../../src/v3/data
 
 describe('the Armory card text', () => {
   it('every blurb is one short, plain statement (no level maths, no digits)', () => {
-    expect(ARMORY_ORDER).toHaveLength(17);
+    expect(ARMORY_ORDER).toHaveLength(18);
     for (const id of ARMORY_ORDER) {
       const b = ARMORY[id].blurb;
       expect(b, id).not.toMatch(/[;:\d%]/);

@@ -162,8 +162,11 @@ function writeTs(tables: MapTable[]): void {
   // swept maps (won % less the baseline's, then waves).
   const chapterBest = (ts: MapTable[], bay: BayId) => {
     const ids = CANDIDATES.filter((id) => ARMORY[id].bay === bay);
+    // A card added since a map was swept (the Supply Tanker, log v100) has
+    // no row there: it is scored on the maps that have one, or left out.
     const score = (id: ArmoryId) => {
-      const rows = ts.map((t) => ({ t, r: t.cards.find((c) => c.card === id)! }));
+      const rows = ts.map((t) => ({ t, r: t.cards.find((c) => c.card === id)! })).filter((x) => !!x.r);
+      if (!rows.length) return null;
       return {
         id,
         won: r2(rows.reduce((s, x) => s + x.r.won, 0) / rows.length),
@@ -173,6 +176,7 @@ function writeTs(tables: MapTable[]): void {
     };
     return ids
       .map(score)
+      .filter((x): x is NonNullable<ReturnType<typeof score>> => !!x)
       .sort((a, b) => b.gain - a.gain || b.wave - a.wave)
       .slice(0, 2)
       .map(({ id, won, gain }) => ({ id, won, gain }));

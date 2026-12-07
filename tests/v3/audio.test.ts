@@ -83,7 +83,7 @@ describe('sound coverage', () => {
   });
 
   it('every game event, threat, pickup and weapon maps to its sound', () => {
-    const kinds: GameEvent['kind'][] = ['wave', 'debut', 'vector', 'shipLost', 'carrierHit', 'bigKill', 'pickup', 'newPickup', 'weapon', 'wild', 'dry', 'tanker', 'post', 'boss', 'fork', 'special', 'specialEnd', 'restore', 'encounter', 'life', 'goldBomb'];
+    const kinds: GameEvent['kind'][] = ['wave', 'debut', 'vector', 'shipLost', 'carrierHit', 'bigKill', 'pickup', 'newPickup', 'weapon', 'wild', 'dry', 'tanker', 'post', 'boss', 'fork', 'special', 'specialEnd', 'restore', 'encounter', 'life', 'goldBomb', 'stash'];
     const EVENT_CUES: Record<GameEvent['kind'], CueId[]> = {
       wave: ['wave.start'], debut: ['debut.sting'], vector: ['debut.sting'], shipLost: ['ship.sunk'], carrierHit: ['carrier.hit'],
       bigKill: ['kill.big', 'sub.destroyed', 'truck.destroyed'], pickup: Object.values(PICKUP_CUE), newPickup: ['powerup.drop', 'weapon.drop'],
@@ -96,6 +96,9 @@ describe('sound coverage', () => {
       // bomb (the Nuke's blast).
       life: ['repair'],
       goldBomb: ['nuke.blast'],
+      // The Supply Tanker (log v100): a drop stored (the drop's own sound);
+      // fired, it loads as a pickup does.
+      stash: ['weapon.drop', 'weapon.load'],
     };
     for (const k of kinds) for (const c of EVENT_CUES[k]) expect(CUE_IDS).toContain(c);
     const threats = Object.keys(THREATS) as ThreatKind[];

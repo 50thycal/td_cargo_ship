@@ -109,7 +109,7 @@ describe('chapters 1-4 play the rebuilt maps in the campaign', () => {
   it('the rollout lists every chapter: chapter 1 from log v79, chapters 2-4 from v97', () => {
     expect(ROLLED_OUT_CHAPTERS).toEqual([1, 2, 3, 4]);
     expect(ROLLOUT_LOG).toEqual({ 1: 79, 2: 97, 3: 97, 4: 97 });
-    expect(LOG_VERSION).toBe(99);
+    expect(LOG_VERSION).toBe(100);
     for (const id of MAP_ORDER) expect(rolledOut(id), id).toBe(true);
   });
 
@@ -205,7 +205,7 @@ describe('a run saved before the rollout still loads and plays on its own waves'
   // but the menu no longer offers to continue a save of a log version this
   // build does not replay.
   it('v78 is no longer a version this build replays (log v81)', () => {
-    expect(LOG_REPLAYS).toEqual([81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99]);
+    expect(LOG_REPLAYS).toEqual([81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100]);
     expect(replaysHere(78)).toBe(false);
     expect(replaysHere(76)).toBe(false);
     expect(replaysHere(75)).toBe(false);
@@ -277,7 +277,7 @@ describe('chapters 2-4: a run in progress on an old map continues on its old wav
       const fresh = campaignRun(save.log.map, save.log.seed);
       expect(fresh.g.enc).not.toBeNull();
       expect(fresh.g.convoy).not.toBeNull();
-      expect(fresh.rec.log.v).toBe(LOG_VERSION);
+      expect(fresh.rec.log.v).toBe(100);
     }, 60_000);
   }
 });
