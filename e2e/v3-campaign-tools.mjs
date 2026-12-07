@@ -72,6 +72,10 @@ try {
   const s1 = await page.evaluate(() => ({ on: document.querySelector('[data-setting="campaign-tools"]').getAttribute('aria-checked'), saved: localStorage.getItem('straitwatch.v3.campaignTools') }));
   check(s1.on === 'true' && s1.saved === '1', `turning it on is kept (${JSON.stringify(s1)})`);
   await page.screenshot({ path: `${OUT_DIR}/settings-switch.png` });
+  // Reset progress is in the playtest build's Settings too (Dec 7), and the
+  // whole screen fits a phone held sideways (nothing hidden below).
+  const rs = await page.evaluate(() => { const pn = document.querySelector('.v2-panel.v2-settings'); return { reset: !!pn.querySelector('[data-reset]'), fits: pn.scrollHeight <= pn.clientHeight + 2 }; });
+  check(rs.reset && rs.fits, `Settings has Reset progress and fits the screen (${JSON.stringify(rs)})`);
   await page.tap('[data-back]');
   await page.waitForSelector('[data-screen="menu"]');
   check((await page.locator('[data-campaign-tools]').count()) === 1, 'the menu shows the SKIPS tag beside V1');
