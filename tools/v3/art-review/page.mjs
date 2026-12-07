@@ -1,8 +1,11 @@
 // The art review page (V1 release checklist, swipe review 1: art).
 // Builds a self-contained HTML page from a round's manifest; the page is
 // published as a claude.ai artifact with the round's images beside it and the
-// `db` capability. Each mark is saved at `art/<asset id>` as
-// { verdict: 'good' | 'fix', note, tags, round, at }.
+// `db` and `assets` capabilities. Each mark is saved at `art/<asset id>` as
+// { verdict: 'good' | 'fix', note, tags, round, at, sketch?: {id, url, view},
+//   refs?: [{id, url, name}] }: a sketch drawn over the asset and reference
+// photos for the style wanted, both uploaded to the artifact's asset store
+// (read one back with the Artifact tool: action read, path = the asset id).
 //
 //   node tools/v3/art-review/page.mjs <round dir> <out.html>
 //   e.g. node tools/v3/art-review/page.mjs tools/v3/art-review/round1 /tmp/art.html
@@ -67,7 +70,7 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
 .info p{margin:0;color:#c3d6de;font-size:14.5px;line-height:1.45}
 .info dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;margin:8px 0 0;font-size:13.5px}
 .info dt{color:var(--mute)}.info dd{margin:0;color:#c3d6de}
-.was{position:absolute;right:14px;top:16px;font:600 12px "Chakra Petch",sans-serif;letter-spacing:.06em;padding:3px 8px;border-radius:6px;z-index:2}
+.was{position:absolute;left:14px;bottom:12px;font:600 12px "Chakra Petch",sans-serif;letter-spacing:.06em;padding:3px 8px;border-radius:6px;z-index:2}
 .was.good{background:rgb(79 227 154/.16);color:var(--good)}.was.fix{background:rgb(255 107 90/.16);color:var(--fix)}
 .acts{display:flex;align-items:center;justify-content:center;gap:16px;width:min(100%,440px)}
 .btn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;font:600 15px Inter,sans-serif;border-radius:999px;transition:transform .12s,background .15s}
@@ -115,6 +118,26 @@ textarea:focus{outline:none;border-color:var(--cyan)}
 .tally{display:flex;gap:22px;margin:6px 0 8px}
 .tally div{font:700 40px/1 "Chakra Petch",sans-serif}
 .tally small{display:block;font:500 13px Inter;color:var(--mute);margin-top:4px}
+.attach{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.addbtn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font:500 14px Inter;padding:8px 12px;border-radius:10px;border:1px dashed var(--line);color:#c3d6de}
+.addbtn:hover{border-color:var(--cyan);color:var(--cyan)}
+.thumb{position:relative;width:64px;height:64px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#071017;flex:none}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb .x{all:unset;cursor:pointer;position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;background:rgb(4 8 11/.85);color:var(--ink);font:600 13px/22px Inter;text-align:center}
+.thumb .lbl{position:absolute;left:0;right:0;bottom:0;font:600 10px Inter;padding:2px 4px;background:rgb(4 8 11/.75);color:var(--cyan);text-align:center}
+.clip{display:inline-flex;gap:4px;align-items:center;margin-left:6px;opacity:.9}
+.pad{position:fixed;inset:0;z-index:40;background:#020507;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));gap:10px}
+.pad[hidden]{display:none}
+.padtop{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.padtop h3{font:700 18px "Chakra Petch",sans-serif;margin:0;flex:1}
+.board{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.board canvas{max-width:100%;max-height:100%;touch-action:none;border-radius:10px;border:1px solid var(--line);cursor:crosshair}
+.tools{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.sw{all:unset;cursor:pointer;width:34px;height:34px;border-radius:50%;border:3px solid transparent;box-shadow:0 0 0 1px var(--line)}
+.sw[aria-pressed=true]{border-color:var(--ink)}
+.tool{all:unset;cursor:pointer;font:600 14px Inter;padding:8px 12px;border-radius:999px;border:1px solid var(--line);color:#c3d6de}
+.tool[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan)}
+.tool.done{background:var(--cyan);color:#04121a;border-color:var(--cyan)}
 .toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-size:14px;z-index:30}
 .listbtn{display:none}
 @media(max-width:899px){.listbtn{display:inline-flex}}
@@ -149,8 +172,15 @@ textarea:focus{outline:none;border-color:var(--cyan)}
     <p id="shSub">Pick any that fit and say what you'd change.</p>
     <div class="chips" id="chips"></div>
     <textarea id="note" placeholder="e.g. make the rotor easier to see"></textarea>
+    <div class="attach" id="attach"><button type="button" class="addbtn" id="sketchBtn">&#9998; Sketch on it</button><label class="addbtn" for="refIn">&#128206; Reference photo</label><input type="file" id="refIn" accept="image/*" multiple hidden></div>
     <div class="row"><button type="button" class="btn" id="cancel">Cancel</button><button type="submit" class="btn primary" id="saveBtn">Save</button></div>
   </form>
+</div>
+
+<div class="pad" id="pad" hidden>
+  <div class="padtop"><h3 id="padTitle">Sketch</h3><div class="views" id="padViews" style="position:static;transform:none"></div></div>
+  <div class="board" id="board"><canvas id="cv"></canvas></div>
+  <div class="tools" id="tools"></div>
 </div>
 
 <script id="data" type="application/json">${data}</script>
@@ -162,13 +192,15 @@ textarea:focus{outline:none;border-color:var(--cyan)}
   const GOOD_TAGS = ['Love it', 'Clear at a glance', 'Fits the style'];
   const KEY = 'artReview.r' + DATA.round;
   const marks = {};
-  let idx = 0, view = 'close', db = null, pendingFix = null;
+  let idx = 0, view = 'close', db = null, assets = null, pendingFix = null;
   const $ = (id) => document.getElementById(id);
   const the = (n) => (/^The /.test(n) ? n : 'the ' + n);
   const deck = $('deck');
 
   try { Object.assign(marks, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
-  const keepLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch {} };
+  // Attachments not yet uploaded (a blob in memory) are not kept across a reload.
+  const kept = (x) => x && (x.id || x.url);
+  const keepLocal = () => { try { const out = {}; for (const [k, m] of Object.entries(marks)) { const c = Object.assign({}, m); if (!kept(c.sketch)) delete c.sketch; if (c.refs) c.refs = c.refs.filter(kept); out[k] = c; } localStorage.setItem(KEY, JSON.stringify(out)); } catch {} };
   const firstOpen = () => { const i = A.findIndex((a) => !marks[a.id]); return i < 0 ? A.length : i; };
   idx = firstOpen();
 
@@ -180,12 +212,43 @@ textarea:focus{outline:none;border-color:var(--cyan)}
     if (!db) { status(m ? 'Kept here' : ''); return; }
     status('Saving…');
     try {
-      if (m) await db.doc('art/' + id).set({ verdict: m.verdict, note: m.note || '', tags: m.tags || [], round: DATA.round, at: m.at });
+      if (m) await uploadAll(m);
+      if (m) await db.doc('art/' + id).set(Object.assign({ verdict: m.verdict, note: m.note || '', tags: m.tags || [], round: DATA.round, at: m.at }, m.sketch && m.sketch.id ? { sketch: { id: m.sketch.id, url: m.sketch.url, view: m.sketch.view } } : {}, m.refs && m.refs.length ? { refs: m.refs.filter((r) => r.id).map((r) => ({ id: r.id, url: r.url, name: r.name || '' })) } : {}));
       else await db.doc('art/' + id).delete();
       if (marks[id]) delete marks[id].pending;
       keepLocal();
       status('Saved', 'ok');
     } catch (e) { status('Not saved', 'err'); }
+  }
+
+  // Attachments: blobs live in memory until uploaded; the store keeps ids.
+  const blobs = new Map();
+  let blobN = 0;
+  const keepBlob = (b) => { const k = 'b' + (++blobN); blobs.set(k, { blob: b, url: URL.createObjectURL(b) }); return k; };
+  const srcOf = (x) => (x.url ? x.url : x.key && blobs.get(x.key) ? blobs.get(x.key).url : '');
+  async function upload(x) {
+    if (x.id || !x.key || !blobs.get(x.key)) return;
+    if (!assets) return;
+    const r = await assets.upload(blobs.get(x.key).blob);
+    x.id = r.id; x.url = r.url;
+  }
+  async function uploadAll(m) {
+    const all = [m.sketch, ...(m.refs || [])].filter(Boolean);
+    if (all.some((x) => !x.id)) status('Uploading…');
+    for (const x of all) await upload(x);
+  }
+  function shrink(file, max = 1600) {
+    return new Promise((res) => {
+      const u = URL.createObjectURL(file); const im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+        const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+        c.toBlob((b) => res(b || file), 'image/jpeg', 0.86);
+      };
+      im.onerror = () => { URL.revokeObjectURL(u); res(file); };
+      im.src = u;
+    });
   }
 
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -216,7 +279,7 @@ textarea:focus{outline:none;border-color:var(--cyan)}
       pic.append(v);
       pic.append(el('div', 'stamp good', 'GOOD'), el('div', 'stamp fix', 'FIX'));
       const m = marks[a.id];
-      if (m) pic.append(el('div', 'was ' + m.verdict, m.verdict === 'good' ? 'MARKED GOOD' : 'MARKED FIX'));
+      if (m) { const w = el('div', 'was ' + m.verdict, m.verdict === 'good' ? 'MARKED GOOD' : 'MARKED FIX'); const n = (m.sketch ? 1 : 0) + (m.refs ? m.refs.length : 0); if (n) w.append(el('span', 'clip', '\u{1F4CE}' + n)); pic.append(w); }
     }
     const info = el('div', 'info');
     info.append(el('span', 'tag', a.group), el('h2', '', a.name), el('p', '', a.what));
@@ -273,6 +336,8 @@ textarea:focus{outline:none;border-color:var(--cyan)}
   function decide(verdict, extra) {
     const a = A[idx]; if (!a) return;
     marks[a.id] = { verdict, note: extra?.note || '', tags: extra?.tags || [], at: new Date().toISOString(), pending: true };
+    if (extra?.sketch) marks[a.id].sketch = extra.sketch;
+    if (extra?.refs && extra.refs.length) marks[a.id].refs = extra.refs;
     keepLocal(); void push(a.id);
     idx = A.findIndex((x, i) => i > idx && !marks[x.id]);
     if (idx < 0) idx = A.findIndex((x) => !marks[x.id]);
@@ -309,6 +374,8 @@ textarea:focus{outline:none;border-color:var(--cyan)}
       chips.append(c);
     }
     $('note').value = prev && prev.verdict === kind ? prev.note : '';
+    draft = { sketch: prev && prev.verdict === kind ? prev.sketch || null : null, refs: prev && prev.verdict === kind ? (prev.refs || []).slice() : [] };
+    drawAttach();
     setTimeout(() => $('note').focus({ preventScroll: true }), 60);
   }
   function closeSheet() { $('sheet').hidden = true; pendingFix = null; const top = deck.querySelector('.card:not(.under):not(.under2)'); if (top) snapBack(top); }
@@ -320,10 +387,95 @@ textarea:focus{outline:none;border-color:var(--cyan)}
     const note = $('note').value.trim();
     const kind = pendingFix.kind;
     $('sheet').hidden = true; pendingFix = null;
-    fly(kind === 'fix' ? -1 : 1, () => { decide(kind, { note, tags }); render(); });
+    const att = draft || { sketch: null, refs: [] }; draft = null;
+    fly(kind === 'fix' ? -1 : 1, () => { decide(kind, { note, tags, sketch: att.sketch, refs: att.refs }); render(); });
   });
   $('cancel').onclick = closeSheet;
   $('sheet').addEventListener('click', (e) => { if (e.target === $('sheet')) closeSheet(); });
+
+  let draft = null;
+  function drawAttach() {
+    const box = $('attach');
+    box.querySelectorAll('.thumb').forEach((t) => t.remove());
+    if (!draft) return;
+    const add = (x, label, onX) => {
+      const t = el('div', 'thumb'); const im = el('img'); im.src = srcOf(x); im.alt = label; t.append(im, el('span', 'lbl', label));
+      const b = el('button', 'x', '×'); b.type = 'button'; b.setAttribute('aria-label', 'Remove ' + label); b.onclick = onX; t.append(b);
+      box.append(t);
+    };
+    if (draft.sketch) add(draft.sketch, 'Sketch', () => { draft.sketch = null; drawAttach(); });
+    draft.refs.forEach((r, i) => add(r, 'Ref ' + (i + 1), () => { draft.refs.splice(i, 1); drawAttach(); }));
+    $('sketchBtn').innerHTML = draft.sketch ? '&#9998; Redo sketch' : '&#9998; Sketch on it';
+  }
+  $('refIn').addEventListener('change', async (e) => {
+    const files = [...e.target.files]; e.target.value = '';
+    if (!draft) return;
+    for (const f of files.slice(0, 6)) { const b = await shrink(f); draft.refs.push({ key: keepBlob(b), name: f.name || 'photo' }); }
+    drawAttach();
+  });
+
+  // The sketch pad: draw over the asset (close-up or in play), saved as one picture.
+  const INKS = ['#ff5a4a', '#ffd23f', '#5fe1ff', '#ffffff', '#4fe39a'];
+  let pad = null;
+  function openPad() {
+    const a = A[idx] || A.find((x) => x.id === pendingFix?.id); if (!a) return;
+    pad = { a, view: view === 'ctx' ? 'ctx' : 'close', strokes: [], ink: INKS[0], size: 6, img: new Image() };
+    $('padTitle').textContent = 'Sketch on ' + the(a.name);
+    $('pad').hidden = false;
+    loadPad();
+    const tools = $('tools'); tools.replaceChildren();
+    for (const c of INKS) { const b = el('button', 'sw'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', 'Colour'); b.setAttribute('aria-pressed', String(c === pad.ink)); b.onclick = () => { pad.ink = c; tools.querySelectorAll('.sw').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }; tools.append(b); }
+    const sizes = [['Fine', 3], ['Thick', 9]];
+    for (const [n, w] of sizes) { const b = el('button', 'tool', n); b.type = 'button'; b.dataset.size = w; b.setAttribute('aria-pressed', String(w === 9 ? false : true)); b.onclick = () => { pad.size = w; tools.querySelectorAll('[data-size]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }; tools.append(b); }
+    pad.size = 3;
+    const und = el('button', 'tool', 'Undo'); und.type = 'button'; und.onclick = () => { pad.strokes.pop(); paint(); };
+    const clr = el('button', 'tool', 'Clear'); clr.type = 'button'; clr.onclick = () => { pad.strokes = []; paint(); };
+    const can = el('button', 'tool', 'Cancel'); can.type = 'button'; can.onclick = closePad;
+    const ok = el('button', 'tool done', 'Done'); ok.type = 'button'; ok.onclick = finishPad;
+    tools.append(und, clr, can, ok);
+  }
+  function loadPad() {
+    const pv = $('padViews'); pv.replaceChildren();
+    for (const [k, label] of [['close', 'Close-up'], ['ctx', 'In play']]) {
+      const b = el('button', '', label); b.type = 'button'; b.setAttribute('aria-pressed', String(pad.view === k));
+      b.onclick = () => { if (pad.view === k) return; pad.view = k; pad.strokes = []; loadPad(); };
+      pv.append(b);
+    }
+    pad.img = new Image();
+    pad.img.onload = () => { const cv = $('cv'); cv.width = pad.img.naturalWidth; cv.height = pad.img.naturalHeight; paint(); };
+    pad.img.src = pad.view === 'ctx' ? pad.a.context : pad.a.close;
+  }
+  function paint(ctx) {
+    const cv = $('cv'); const g = ctx || cv.getContext('2d');
+    g.clearRect(0, 0, cv.width, cv.height);
+    if (pad.img.complete) g.drawImage(pad.img, 0, 0, cv.width, cv.height);
+    const k = cv.width / Math.max(1, cv.clientWidth);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const s of pad.strokes) {
+      g.strokeStyle = s.ink; g.lineWidth = s.size * s.k; g.beginPath();
+      s.pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])));
+      if (s.pts.length === 1) g.lineTo(s.pts[0][0] + 0.1, s.pts[0][1]);
+      g.stroke();
+    }
+    return k;
+  }
+  (() => {
+    const cv = $('cv'); let cur = null;
+    const at = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+    cv.addEventListener('pointerdown', (e) => { if (!pad) return; cv.setPointerCapture(e.pointerId); cur = { ink: pad.ink, size: pad.size, k: cv.width / Math.max(1, cv.getBoundingClientRect().width), pts: [at(e)] }; pad.strokes.push(cur); paint(); });
+    cv.addEventListener('pointermove', (e) => { if (!cur) return; cur.pts.push(at(e)); paint(); });
+    const up = () => { cur = null; };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  })();
+  function closePad() { $('pad').hidden = true; pad = null; }
+  function finishPad() {
+    if (!pad) return;
+    if (!pad.strokes.length) { closePad(); return; }
+    const cv = $('cv'); paint();
+    const v = pad.view;
+    try { cv.toBlob((b) => { if (b && draft) { draft.sketch = { key: keepBlob(b), view: v }; drawAttach(); } else toast('The sketch could not be saved'); closePad(); }, 'image/jpeg', 0.9); } catch { toast('The sketch could not be saved'); closePad(); }
+  }
+  $('sketchBtn').onclick = openPad;
 
   function drag(card) {
     let x0 = 0, y0 = 0, dx = 0, id = null, t0 = 0;
@@ -352,6 +504,7 @@ textarea:focus{outline:none;border-color:var(--cyan)}
   $('undo').onclick = () => { if (idx > 0) { idx = Math.min(idx, A.length) - 1; view = 'close'; render(); } };
   $('listbtn').onclick = () => { $('aside').classList.toggle('open'); };
   document.addEventListener('keydown', (e) => {
+    if (!$('pad').hidden) { if (e.key === 'Escape') closePad(); return; }
     if (!$('sheet').hidden) { if (e.key === 'Escape') closeSheet(); return; }
     if (e.target.closest && e.target.closest('textarea,input')) return;
     if (e.key === 'ArrowRight') good();
@@ -371,6 +524,7 @@ textarea:focus{outline:none;border-color:var(--cyan)}
     const timer = setTimeout(() => status('Kept here', ''), 10000);
     try {
       db = await window.claude?.use?.('db');
+      assets = await window.claude?.use?.('assets');
     } catch { db = null; }
     clearTimeout(timer);
     if (!db) { status('Kept here'); return; }
@@ -378,7 +532,7 @@ textarea:focus{outline:none;border-color:var(--cyan)}
       const snap = await db.collection('art').get();
       for (const d of snap.docs) {
         const v = d.data(); if (!v || v.round !== DATA.round) continue;
-        if (!marks[d.id] || !marks[d.id].pending) marks[d.id] = { verdict: v.verdict, note: v.note, tags: v.tags, at: v.at };
+        if (!marks[d.id] || !marks[d.id].pending) marks[d.id] = Object.assign({ verdict: v.verdict, note: v.note, tags: v.tags, at: v.at }, v.sketch ? { sketch: v.sketch } : {}, v.refs ? { refs: v.refs } : {});
       }
       keepLocal();
       for (const id of Object.keys(marks)) if (marks[id].pending) await push(id);
