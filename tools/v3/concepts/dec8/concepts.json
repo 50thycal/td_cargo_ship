@@ -1,0 +1,200 @@
+{
+  "round": "concepts-dec8",
+  "date": "2026-12-08",
+  "doc": "docs/design/v3-concepts-dec8.md",
+  "render": "tools/v3/concepts/dec8/render.mjs",
+  "topics": [
+    {
+      "id": "hp",
+      "title": "Enemy health bars",
+      "note": "We need a better way to show the enemy health bars as it is just covering up the artwork. Come up with 3 concepts to improve this and show that detail in a more creative and interesting way.",
+      "toggle": "?hp=a|b|c",
+      "scene": "The same frozen frame in each: two heavy cruise missiles (left one hit 3 times, 5 of 8 left; right one untouched), a drone mothership on its last hit (1 of 5), an armoured drone with one plate chipped, an attack helicopter untouched, and a missile bomber hit once (2 of 3). The hits land the frame before the picture.",
+      "baseline": { "close": "close/hp-base.png", "context": "context/hp-base.jpg" },
+      "extra": { "boss": "context/hp-boss-b.jpg", "bossNote": "The Dreadnought with ?hp=b on: its boss bar and its turrets' counts are drawn as before." },
+      "concepts": [
+        {
+          "id": "hp-a",
+          "name": "Battle damage",
+          "pitch": "No bar at all: the enemy itself shows the hits it has taken.",
+          "how": "An untouched enemy is just its artwork. Each hit leaves a glowing scorch mark on it and a smoke trail streams off it, thicker and darker the more it has taken; on its last hit it bursts into flame and throws sparks.",
+          "pros": [
+            "Nothing covers the artwork, ever",
+            "The most dramatic: hits feel like they land",
+            "Last-hit enemies stand out at a glance (they are on fire)",
+            "Armoured drone keeps its shield dome as the plate cue"
+          ],
+          "cons": [
+            "Shows roughly how hurt, not exactly how many hits are left (hard on an 8-hit heavy)",
+            "Smoke adds a little clutter when many enemies are damaged",
+            "Untouched multi-hit enemies give no hint how tough they are"
+          ],
+          "close": "close/hp-a.png",
+          "context": "context/hp-a.jpg"
+        },
+        {
+          "id": "hp-b",
+          "name": "Hit ring",
+          "pitch": "A thin ring of segments round the enemy that flashes up when you hit it, then fades.",
+          "how": "Nothing shows until you hit an enemy. Then a ring pops up round it, one segment per hit (blue plate segments first on the armoured drone), the one you just knocked off flashing white; it stays about 1.3 s and fades out. An enemy on its last hit keeps a dim, pulsing ring.",
+          "pros": [
+            "Exact hit count, right when you need it (after a shot)",
+            "Goes round the art instead of over it",
+            "Last-hit enemies keep a cue, so you know one more shot finishes them",
+            "Same look for every enemy and the armour plate"
+          ],
+          "cons": [
+            "Untouched enemies show nothing, so how tough a new enemy is has to be learned",
+            "Several rings at once in a busy wave can look like targeting reticles",
+            "Count is gone a second after the hit"
+          ],
+          "close": "close/hp-b.png",
+          "context": "context/hp-b.jpg"
+        },
+        {
+          "id": "hp-c",
+          "name": "Under-strip",
+          "pitch": "The pips you know, smaller and quieter, moved under the enemy.",
+          "how": "A slim row of pips sits just below each enemy instead of over it: faint while the enemy is untouched, full strength once it is hurt, with the pip just lost flashing white. One- and two-hit enemies show nothing until they are hit; spent pips are hollow outlines.",
+          "pros": [
+            "Always shows the exact count, even before the first hit",
+            "Closest to today, nothing to learn",
+            "Below the art, so the nose, wings and turrets stay clear",
+            "Cheapest to draw"
+          ],
+          "cons": [
+            "Still a bar, just a smaller one: the least creative",
+            "Small at phone size (about 4 px tall on screen)",
+            "Can sit on the enemy's shadow or the next enemy below in a crowd"
+          ],
+          "close": "close/hp-c.png",
+          "context": "context/hp-c.jpg"
+        }
+      ]
+    },
+    {
+      "id": "heavy",
+      "title": "Heavy cruise missile",
+      "note": "I've always thought this is weird looking; come up with three concepts I could review that will more closely match a large, heavy-hitting, slow object.",
+      "toggle": "?heavy=a|b|c",
+      "scene": "Two heavy cruise missiles over the Strait, today's pip bars on (the health-bar concepts are separate). Same size and hitbox as today; enemy colours (olive-grey body, tan nose, red bands).",
+      "baseline": { "close": "close/heavy-base.png", "context": "context/heavy-base.jpg" },
+      "concepts": [
+        {
+          "id": "heavy-a",
+          "name": "Turbofan cruise missile",
+          "pitch": "A Tomahawk / Kh-55-style cruise missile: long tube, pop-out wings, a long grey smoke trail.",
+          "how": "A long, shaded tube with an ogive tan nose, short wings out from mid-body, a cross of tail fins and an air scoop aft. Instead of a rocket flame it has a small hot jet exhaust and a long, slow grey smoke trail that drifts behind it.",
+          "pros": [
+            "Reads as a real cruise missile at once",
+            "Wings and smoke make it look slow and heavy",
+            "Still clearly a missile, so its role is obvious"
+          ],
+          "cons": [
+            "At gameplay size the wings make it look a little like a small plane",
+            "Long smoke trail adds clutter when several are on screen"
+          ],
+          "close": "close/heavy-a.png",
+          "context": "context/heavy-a.jpg"
+        },
+        {
+          "id": "heavy-b",
+          "name": "Glide bomb",
+          "pitch": "A fat stand-off bomb on long straight wings: no motor, it sails in.",
+          "how": "A thick rounded bomb body with a tan nose and two red warhead bands, long straight wings swung out across its middle, a boxed tail of fins, wingtip vapour trails and a big shadow on the water. No flame at all: it glides.",
+          "pros": [
+            "The chunkiest, heaviest-looking body",
+            "No flame makes it feel slow and different from every other missile",
+            "Big shadow sells its weight"
+          ],
+          "cons": [
+            "Wide wings make it the widest of the three (its art, not its hitbox)",
+            "Less obviously a 'missile': players may read it as a plane or a drone"
+          ],
+          "close": "close/heavy-b.png",
+          "context": "context/heavy-b.jpg"
+        },
+        {
+          "id": "heavy-c",
+          "name": "Boosted heavy rocket",
+          "pitch": "A chunky core with two strap-on boosters, three fires and a thick dark plume.",
+          "how": "A fat banded core with a blunt tan nose and red ring, a strap-on booster on each side with its own flame, stubby tail fins, and a dense dark smoke plume behind all three fires.",
+          "pros": [
+            "Looks powerful and heavy-hitting",
+            "Three exhausts are easy to spot and track",
+            "Stays a compact shape, no wings past its footprint"
+          ],
+          "cons": [
+            "Rocket fire suggests speed more than slowness",
+            "Dark plume can hide what is behind it"
+          ],
+          "close": "close/heavy-c.png",
+          "context": "context/heavy-c.jpg"
+        }
+      ]
+    },
+    {
+      "id": "skin",
+      "title": "Carrier skins",
+      "note": "Are we still going to make skins for the carrier so the player can customize?",
+      "toggle": "?skin=night|desert|dazzle",
+      "scene": "The carrier on the Strait. Purely the paint: the deck, markings, island and parked jets change colour; nothing else changes.",
+      "baseline": { "close": "close/skin-base.png", "context": "context/skin-base.jpg" },
+      "concepts": [
+        {
+          "id": "skin-a",
+          "name": "Night Ops",
+          "pitch": "A dark charcoal deck with blue landing lines and red safety lines.",
+          "how": "The whole ship goes dark charcoal, with cool blue deck markings and red night lighting where the yellow safety lines were.",
+          "pros": ["Looks sharp and stealthy", "Fits the night maps"],
+          "cons": ["Less contrast against the dark sea, especially at night"],
+          "close": "close/skin-a.png",
+          "context": "context/skin-a.jpg"
+        },
+        {
+          "id": "skin-b",
+          "name": "Desert",
+          "pitch": "A sand-tan deck with brown safety lines.",
+          "how": "Tan deck, sand island, brown safety lines and khaki jets: a desert-camouflage carrier.",
+          "pros": ["Very easy to tell apart from the grey enemies", "Warm colour stands out on the blue sea"],
+          "cons": ["Close to the shore colour on some maps"],
+          "close": "close/skin-b.png",
+          "context": "context/skin-b.jpg"
+        },
+        {
+          "id": "skin-c",
+          "name": "Dazzle",
+          "pitch": "WWI-style dazzle camouflage: bold black, white and grey stripes.",
+          "how": "Bold diagonal slabs of black, white and grey painted across the deck, a white island and edge, the deck markings on top.",
+          "pros": ["The most eye-catching, feels like a reward", "Shows the skin system can do patterns, not just colours"],
+          "cons": ["Busy: the deck markings read less clearly", "A pattern skin is more work per skin"],
+          "close": "close/skin-c.png",
+          "context": "context/skin-c.jpg"
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "c8-skin-unlock",
+      "topic": "skin",
+      "text": "Carrier skins: how should a player get them?",
+      "options": [
+        "Unlocked by clearing chapters",
+        "Bought with scrap in the Armory",
+        "Store purchases after the web launch",
+        "All free in Settings"
+      ]
+    },
+    {
+      "id": "c8-hp-bosses",
+      "topic": "hp",
+      "text": "Enemy health: should the new look apply to every enemy, or keep the current pips (or bars) for bosses like the Dreadnought?",
+      "options": [
+        "Every enemy, bosses keep their big bar",
+        "Every enemy and every boss",
+        "Every enemy, bosses keep the current pips"
+      ]
+    }
+  ]
+}
