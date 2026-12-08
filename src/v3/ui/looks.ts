@@ -1,41 +1,33 @@
-// Concept toggles (concept round 2026-12-08, docs/design/v3-concepts-dec8.md):
-// render-only looks the player compares before one is built for real. Each
-// is off by default (the game looks exactly as it did) and is switched on by
-// the page's URL, in the playtest build only (the store and beta builds
-// always draw the default):
-//   ?hp=a|b|c       enemy hit points: a battle damage on the art, b a hit ring
-//                   that shows when it is hit, c a small strip under it
-//   ?heavy=a|b|c    the heavy cruise missile: a turbofan cruise missile, b a
-//                   winged glide bomb, c a boosted heavy rocket
-//   ?skin=night|desert|dazzle   the carrier's paint (CARRIER_SKINS)
+// Dev look toggles. The concept round of 2026-12-08
+// (docs/design/v3-concepts-dec8.md) put three looks each for enemy hit
+// points, the heavy cruise missile and the carrier's paint behind URL
+// toggles; the player picked the hit ring (hp-b), the boosted heavy rocket
+// (heavy-c) and the Night Ops skin (skin-a), and those are now the game's
+// own looks in every build. Two toggles are kept, in the playtest build
+// only (the store and beta builds ignore the URL), for comparison:
+//   ?hp=pips        the old row of red pips over each enemy, not the ring
+//   ?skin=<id>      paint the carrier in any CARRIER_SKINS entry, whatever
+//                   the save has (Desert and Dazzle are kept in code only)
 // Nothing in the sim reads these.
 
 import { STORE } from '../platform/flavor';
 
-export type HpStyle = 'off' | 'a' | 'b' | 'c';
-export type HeavyStyle = 'off' | 'a' | 'b' | 'c';
+export type HpStyle = 'ring' | 'pips';
 
 export interface Looks {
   hp: HpStyle;
-  heavy: HeavyStyle;
-  /** A CARRIER_SKINS id; unknown ids fall back to the default paint. */
-  skin: string;
+  /** A CARRIER_SKINS id to force, or null: the save's choice. */
+  skin: string | null;
 }
 
-export const DEFAULT_LOOKS: Looks = { hp: 'off', heavy: 'off', skin: 'navy' };
-
-function pick<T extends string>(v: string | null, allowed: readonly T[], dflt: T): T {
-  return v !== null && (allowed as readonly string[]).includes(v) ? (v as T) : dflt;
-}
+export const DEFAULT_LOOKS: Looks = { hp: 'ring', skin: null };
 
 function fromUrl(): Looks {
   if (typeof location === 'undefined') return DEFAULT_LOOKS;
   const q = new URLSearchParams(location.search);
-  const abc = ['off', 'a', 'b', 'c'] as const;
   return {
-    hp: pick(q.get('hp'), abc, 'off'),
-    heavy: pick(q.get('heavy'), abc, 'off'),
-    skin: q.get('skin') ?? 'navy',
+    hp: q.get('hp') === 'pips' ? 'pips' : 'ring',
+    skin: q.get('skin'),
   };
 }
 
