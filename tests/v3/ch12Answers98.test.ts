@@ -35,7 +35,7 @@ function bossGame(map: 'island' | 'behemoth', round: number, layer: boolean, see
 
 describe('log v98', () => {
   it('is replayed (100 now, the Supply Tanker on top), and every earlier replayed version stays', () => {
-    expect(LOG_VERSION).toBe(102);
+    expect(LOG_VERSION).toBe(103);
     expect(LOG_REPLAYS).toContain(96);
     expect(LOG_REPLAYS).toContain(98);
   });

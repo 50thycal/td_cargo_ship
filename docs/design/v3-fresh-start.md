@@ -166,3 +166,138 @@ will meet a wall there.
 - LOG_VERSION 102, LOG_REPLAYS 81-102, pins 101 -> 102, the map-lab baseline
   rewritten, tests that read chapter 1's waves as authored now play them by
   log 101's.
+
+## Dec 8b: chapter 2 for a graduate (log v103)
+
+**What the player said.** On the hub, `r42-ch2-fresh`: "Ease chapter 2 for a
+chapter-1 graduate (recommended)" (marks saved in
+`tools/v3/map-rules/review-2026-12-08b.json`).
+
+**The finding.** Log v101 (`docs/design/v3-rollout.md`, "Dec 8 tuning") tuned
+chapter 2 harder against a mid-game Armory (Quick Reload 5, Armor Plating 3,
+Supply Lines 4). The Armory a player actually holds on leaving chapter 1 (the
+economy model, `tools/v3/armory-economy`: a first-try career) is Quick Reload
+4, Armor Plating 1, Supply Drops 1. With it the bot on v102 cleared chapter 2
+a quarter to a half of the time.
+
+**Target.** The "you" bot, that graduate Armory, the campaign's run, no skips
+(`npx vite-node tools/v3/map-report/quick.ts -- --map=X --seeds=96
+--armory=none --levels=reload:4,plating:1,drops:1 --campaign`): cleared
+(wave 10 survived, log v102's clear) about 60% on the Island (the chapter's
+first map), stepping down to about 50% on Saltgate Canal (its last). Boss
+rounds as they were (the bonus), waves 1-3 as they were, each map's
+encounters, kinds, launchers and signature kept.
+
+**How.** Two levers, both gated on the log's version (from 103; logs 81-102
+replay unchanged, `LOG_REPLAYS` 81-103):
+
+1. **Some of v101's beats left out.** A new Beat field `until` (the first
+   log version that no longer plays it; `liveBeats` reads it as it reads
+   `since`). The v101 beats that over-shot for a graduate are marked
+   `until: 103` in `TUNE_V101`; a log of 101-102 still plays them.
+   - The Behemoth Run and the Archipelago: all of them.
+   - The Needle of Bosk: waves 6, 8 and 9's, and wave 10's two shells and
+     guided missile. Waves 4, 5 and 7 keep theirs, wave 10 its swarm into
+     the queue.
+   - Saltgate Canal: waves 7-9's, and wave 10's sub salvo. Wave 6's two
+     shells at the lock and wave 10's two guided missiles, shore shells and
+     swarm stay.
+2. **`FRESH_V103`** (data/encounters.ts), chapter 1's `FreshEase` for
+   chapter 2, read by `freshEase` from log 103:
+
+| Map | Waves | fire | beats | foes | speed |
+| --- | --- | --- | --- | --- | --- |
+| The Island | 6 / 7-10 | 1 / 0.92 | 1 / 0.9 | 0.75 | 1 |
+| The Behemoth Run | 8-10 | 1 | 1 | 0.5 | 1 |
+| The Needle of Bosk | (none: v101's beats only) | | | | |
+| The Archipelago | 8-10 | 1 | 1 | 0.5 | 1 |
+| Saltgate Canal | (none: v101's beats only) | | | | |
+
+`foes` thins the planner's new enemies only; each one still the map's
+signature (the Island's attack helicopters, the Archipelago's motherships
+with their Scavengers: `tests/v3/encounters.test.ts` reads the eased count).
+A wave that draws fewer new enemies sends a few more of its own drones in
+their place (rule w-budget), so it can launch a little more and still be
+easier.
+
+`quick.ts` takes `--ease` for a chapter 2 map into `FRESH_V103` and a new
+`--untune=<encounter>:<i>+<j>|*` (leave those v101 beats out from log 103) to
+try both in place.
+
+### Before and after
+
+The graduate Armory (Quick Reload 4, Armor Plating 1, Supply Drops 1), the
+campaign run, no skips. Cleared = wave 10 survived; won = every boss round
+too (the bonus). Before = the same build with `--log=102`. Seeds 900-995 (the
+read the target was set on), then a second window, 996-1091, and the mean of
+the 192:
+
+| Map | Cleared before | Cleared after | Won before | Won after | 996-1091: cleared before → after | 192 seeds: cleared before → after |
+| --- | --- | --- | --- | --- | --- | --- |
+| The Island | 33% | **64%** | 11% | 29% | 36% → 56% | 34% → **60%** |
+| The Behemoth Run | 51% | **61%** | 34% | 46% | 49% → 57% | 50% → **59%** |
+| The Needle of Bosk | 31% | **58%** | 19% | 33% | 35% → 56% | 33% → **57%** |
+| The Archipelago | 28% | **58%** | 23% | 49% | 31% → 50% | 30% → **54%** |
+| Saltgate Canal | 29% | **51%** | 23% | 41% | 18% → 55% | 24% → **53%** |
+
+With 96 seeds a read moves about ±5 points (the Archipelago read 58% and 50%
+on the two windows); the 192-seed means step down 60, 59, 57, 54, 53.
+
+Ships lost a wave, waves 6-10 (seeds 900-995, before → after):
+
+| Map | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- |
+| The Island | 0.40 → 0.49 | 1.22 → 1.15 | 1.18 → 0.65 | 1.38 → 0.70 | 1.26 → 1.00 |
+| The Behemoth Run | 0.29 → 0.40 | 0.61 → 0.59 | 0.86 → 0.66 | 1.35 → 0.90 | 1.36 → 1.14 |
+| The Needle of Bosk | 0.98 → 0.45 | 0.91 → 0.85 | 1.23 → 0.71 | 1.26 → 0.76 | 1.20 → 1.26 |
+| The Archipelago | 0.84 → 0.57 | 1.15 → 1.10 | 1.47 → 0.73 | 1.13 → 0.89 | 1.05 → 0.87 |
+| Saltgate Canal | 0.93 → 0.93 | 0.62 → 0.32 | 1.42 → 0.84 | 1.55 → 1.11 | 1.17 → 1.09 |
+
+(A wave's ships lost are over the runs that reached it; after the change
+more runs reach the late waves, the weaker ones among them.)
+
+For reference (not tuned here, by the brief), seeds 900-995:
+
+The rebased Armory (Quick Reload 5, Armor Plating 3, Supply Lines 4: the
+mid-game Armory v101 was tuned against):
+
+| Map | Cleared before | Cleared after | Won before | Won after |
+| --- | --- | --- | --- | --- |
+| The Island | 72% | 85% | 54% | 61% |
+| The Behemoth Run | 86% | 85% | 67% | 70% |
+| The Needle of Bosk | 76% | 90% | 66% | 78% |
+| The Archipelago | 80% | 95% | 69% | 81% |
+| Saltgate Canal | 66% | 88% | 61% | 81% |
+
+A returning player with that Armory now clears chapter 2 85-95% of the time
+and wins its bonus 61-81%, above v101's band (rule `m-difficulty`, 50-70%
+won): the trade the player chose, the graduate over the mid-game Armory.
+
+No Armory at all (a player who skipped every card, or a fresh save dropped
+into chapter 2):
+
+| Map | Cleared before | Cleared after | Won before | Won after |
+| --- | --- | --- | --- | --- |
+| The Island | 7% | 20% | 0% | 3% |
+| The Behemoth Run | 4% | 18% | 2% | 10% |
+| The Needle of Bosk | 1% | 6% | 0% | 1% |
+| The Archipelago | 0% | 5% | 0% | 2% |
+| Saltgate Canal | 2% | 10% | 2% | 5% |
+
+Chapter 2 is still a wall with no card at all; chapter 1's finds are what
+get a player through it.
+
+### Checks
+
+- `tests/v3/ch2Graduate103.test.ts`: `FRESH_V103` only chapter 2, only waves
+  4-10 (never a boss round); only v101 beats carry `until`, all `until: 103`,
+  played by a log of 101-102 and not by 103; an older log has no chapter 2
+  easing; waves 1-3 and the boss rounds send the same as under log 102;
+  waves 4-10 send no more (or draw fewer new enemies).
+- `tests/v3/ch2Tune101.test.ts` reads v101's tuning under log 102;
+  `tests/v3/encounters.test.ts` checks the Island's and the Archipelago's
+  signatures against the eased count of new enemies.
+- LOG_VERSION 103, LOG_REPLAYS 81-103, pins 102 -> 103 (`pins.py`; its
+  "its vOLD log" pattern fixed to keep the word "log"), the map-lab baseline
+  rewritten, `mapHistory.ts` a 103 entry and a new `look` on each of the
+  five maps.

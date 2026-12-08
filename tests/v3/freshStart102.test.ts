@@ -39,8 +39,8 @@ function fresh(): Progress {
 }
 
 describe('log v102', () => {
-  it('this build writes v102 logs and replays 81-101 as well', () => {
-    expect(LOG_VERSION).toBe(102);
+  it('this build writes v103 logs (v102 under it) and replays 81-101 as well', () => {
+    expect(LOG_VERSION).toBe(103);
     expect(BONUS_LOG).toBe(102);
     expect(FRESH_LOG).toBe(102);
     for (let v = 81; v <= 102; v++) expect(LOG_REPLAYS).toContain(v);
@@ -167,7 +167,8 @@ describe('chapter 1 eased for a fresh player (log v102)', () => {
   it('an older log plays its waves as they were', () => {
     expect(freshEase('strait', 8, 101)).toBeUndefined();
     expect(freshEase('strait', 8, undefined)).toBeDefined();
-    expect(freshEase('island', 8, undefined)).toBeUndefined();
+    expect(freshEase('island', 8, 102)).toBeUndefined();
+    expect(freshEase('needle', 8, undefined)).toBeUndefined();
     for (const map of ch1)
       for (const w of [2, 8]) {
         const a = createGame(map, 7, w);
