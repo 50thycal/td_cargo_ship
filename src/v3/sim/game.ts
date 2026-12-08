@@ -96,7 +96,7 @@ import { ENDING, EVENT_WAVE, type EventId, type EventOutcome } from '../data/eve
 import type { HurtSrc, TelImpact, Telemetry } from './telemetry';
 import { floatPace, tideAt, type TideNow } from './tide';
 import { armBoat, boatEta, enterCove, keepWet, leaveCove, settle, updateBoat, type BoatState } from './boats';
-import { BATTERY_PASS, calloutsOn, calmBefore, DREAD_PATROL, dreadPasses, encountersFor, firstBeatAt, hiddenMinesOn, setupVersion, shieldRisesOn, shotRigsOn, signatureOf, swapFoe, tideClock, waveFire, waveScale, type BeaconCall, type BeatAim, type DreadPass, type Encounter, type EncounterSetup, type JetEntry } from '../data/encounters';
+import { BATTERY_PASS, calloutsOn, calmBefore, DREAD_PATROL, dreadPasses, encountersFor, firstBeatAt, hiddenMinesOn, liveBeats, setupVersion, shieldRisesOn, shotRigsOn, signatureOf, swapFoe, tideClock, waveFire, waveScale, type BeaconCall, type BeatAim, type DreadPass, type Encounter, type EncounterSetup, type JetEntry } from '../data/encounters';
 import { commandState, convoyWaveEnd, flowLocked, formationLocked, formationNow, groupSailed, holdPace, updateConvoy, type ConvoyState } from './convoy';
 import type { CommandId } from '../data/convoy';
 
@@ -1393,7 +1393,7 @@ function startWave(g: Game): void {
   if (shieldRises(g) && !citadelDown(g)) raiseShield(g, CITADEL.generator, CITADEL.citadel);
   const only = g.enc?.setup.only;
   const version = setupVersion(g.enc?.setup);
-  const authored = g.enc ? encountersFor(g.map.id, g.wave, version, g.enc.setup.rev).filter((e) => !only || only.includes(e.id)) : [];
+  const authored = g.enc ? encountersFor(g.map.id, g.wave, version, g.enc.setup.rev).filter((e) => !only || only.includes(e.id)).map((e) => liveBeats(e, g.logV)) : [];
   // A version's wave budget (round 12, v2's set pieces): its quiet waves
   // give up part of their drones and missiles, its set pieces take more.
   const scale = g.enc ? waveScale(g.map.id, version, g.wave) : 1;
