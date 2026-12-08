@@ -12,6 +12,8 @@ import { drawCitadelUnder, drawGenerator as drawCitadelGenerator, drawKeep } fro
 import { drawDreadnought, drawTurret } from './dread';
 import { drawAttackBoat } from './boats';
 import { flatsBand, seaEdges } from '../sim/tide';
+import { stamp } from './art';
+import { RADAR_ARRAY, RADAR_BOX, paintRadarPost, radarArray } from './art3';
 
 const RED = '#ff5a3d';
 const RIM = '#d94a3a';
@@ -630,22 +632,33 @@ export function drawPosts(ctx: CanvasRenderingContext2D, g: Game): void {
           ctx.fill();
         }
       }
-      // The tower: a mast and a dish.
-      ctx.fillStyle = up ? '#15391f' : '#2a2421';
-      ctx.strokeStyle = up ? MINT : '#6b5a50';
-      ctx.lineWidth = 3;
-      ctx.fillRect(p.x - 8, p.y - 40, 16, 40);
-      ctx.strokeRect(p.x - 8, p.y - 40, 16, 40);
+      // Art round 3 (marked "needs detail"): the station from above in the
+      // shore battery's look, from the sprite cache (art3.ts): sandbags and
+      // a concrete pad, the equipment shelter, a generator, a lattice mast
+      // with its warning light, and the radar's array turning with the sweep.
+      const sx = p.x;
+      const sy = p.y - 28;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.scale(1.15, 1.15);
+      const rb = RADAR_BOX;
+      stamp(ctx, `radar:${up ? 1 : 0}`, rb.w, rb.h, rb.ox, rb.oy, (c) => paintRadarPost(c, up));
       if (up) {
-        ctx.save();
-        ctx.translate(p.x, p.y - 44);
-        ctx.rotate(Math.sin(st.aim) * 0.6);
-        ctx.lineWidth = 5;
+        radarArray(ctx, RADAR_ARRAY.x, RADAR_ARRAY.y, st.aim);
+        const blink = Math.floor(g.t * 1.6) % 2 === 0;
+        ctx.fillStyle = blink ? '#ff4d3d' : '#6b1f19';
         ctx.beginPath();
-        ctx.moveTo(-26, -6);
-        ctx.quadraticCurveTo(0, 14, 26, -6);
-        ctx.stroke();
-        ctx.restore();
+        ctx.arc(-15.5, -15.5, 2, 0, Math.PI * 2);
+        ctx.fill();
+        if (blink) {
+          ctx.fillStyle = 'rgba(255,77,61,0.25)';
+          ctx.beginPath();
+          ctx.arc(-15.5, -15.5, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+      if (up) {
         bar(ctx, p.x, p.y + 12, 60, st.hp / p.hp, MINT);
       } else {
         drawWreck(ctx, p.x, p.y - 18, 0.7, g.t);

@@ -68,6 +68,26 @@ const check = (ok, msg) => {
   else console.log('ok:', msg);
 };
 
+/** (In the page.) The kind pill on each card matching `sel`: its word for
+ *  its category, inside the card's picture, overlapping none of the card's
+ *  other labels. */
+function cardKinds(sel) {
+  const WORD = { active: 'Active', passive: 'Auto', boost: 'Boost', upgrade: 'Upgrade' };
+  const hit = (a, b) => a.width > 0 && b.width > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  return [...document.querySelectorAll(sel)]
+    .filter((c) => c.dataset.upgrade !== 'resupply' && c.dataset.upgrade !== 'lifeboat')
+    .map((c) => {
+      const pill = c.querySelector('.v3-card-kind');
+      if (!pill) return { id: c.dataset.upgrade ?? c.dataset.armory, ok: false };
+      const k = pill.getBoundingClientRect();
+      const art = c.querySelector('.v2-card-art').getBoundingClientRect();
+      const inArt = k.left >= art.left - 0.5 && k.right <= art.right + 0.5 && k.top >= art.top - 0.5 && k.bottom <= art.bottom + 0.5;
+      const over = [...c.querySelectorAll('.v2-card-top > *, .v3-card-debut, .v3-card-testing, .v2-card-name, .v2-card-level')].some((e) => hit(k, e.getBoundingClientRect()));
+      const word = WORD[pill.dataset.cat] === pill.textContent;
+      return { id: c.dataset.upgrade ?? c.dataset.armory, cat: pill.dataset.cat, ok: inArt && !over && word };
+    });
+}
+
 /** Tap every live threat that has no interceptor on it yet, via real clicks. */
 async function defend(page) {
   const targets = await page.evaluate(() => {
@@ -451,6 +471,11 @@ try {
   check((await page.locator('.v2-draft h2').textContent()) === 'Choose your weapon', 'the draft asks for a weapon');
   check(!(await page.locator('.v2-draft').textContent()).includes('15 s in the gun') && !/EVOLVES:/.test(await page.locator('.v2-card-row').textContent()), 'cards carry only their own text (no repeated drop rule, no "EVOLVES:")');
   check((await page.locator('.v2-draft [data-wave-rate]').count()) === 0, 'the draft itself has no rating row');
+  // Art review round 3 (the player: "label somewhere that says if this is a
+  // auto active or boost weapon"): every weapon card says its kind, in its
+  // picture, clear of the top row ("vs ...", the badge) and the name.
+  const kinds = await page.evaluate(cardKinds, '.v2-card-row .v2-card');
+  check(kinds.length >= 3 && kinds.every((k) => k.ok), `every weapon card says Active, Auto or Boost, inside its picture and clear of its labels (${JSON.stringify(kinds)})`);
   await page.locator('.v2-card:not([disabled])').first().click();
   await page.waitForFunction(() => window.__v3.game()?.phase === 'wave', null, { timeout: 5000 });
   const held = await page.evaluate(() => Object.keys(window.__v3.game().levels).length);
@@ -646,6 +671,8 @@ try {
     check(await fits(), `${w}×${h}: the Armory fits`);
     const armText = await mp.locator('.v2-overlay').innerText();
     check(!/NOT FOUND|Not found yet/i.test(armText) && !(await mp.locator('.v3-armory .v2-card-answers').count()), `${w}×${h}: the Armory says "not found" once per card (a lock), and no card repeats its bay`);
+    const armKinds = await mp.evaluate(cardKinds, '.v3-armory .v3-armory-card:not(.v3-skin-card)');
+    check(armKinds.length > 0 && armKinds.every((k) => k.ok && k.cat === 'upgrade'), `${w}×${h}: every Armory card says Upgrade, inside its picture and clear of the badge and lock (${armKinds.length} cards)`);
     // The Paint tab (carrier skins): a fresh player wears Navy Grey; Night
     // Ops is locked and says what unlocks it.
     await mp.locator('[data-bay="paint"]').tap();

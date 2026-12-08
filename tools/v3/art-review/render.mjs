@@ -16,7 +16,7 @@
 //   npx vite build && npx vite preview --port 4174 &
 //   node tools/v3/art-review/render.mjs [id ...]
 //   ROUND=2 node tools/v3/art-review/render.mjs [id ...]
-// Env: ROUND (the asset list: 1, the default, 2 or 3; see ROUNDS at the end
+// Env: ROUND (the asset list: 1, the default, 2, 3 or r3fix; see ROUNDS at the end
 //   of the list), BASE_URL (default http://localhost:4174), OUT_DIR (default
 //   tools/v3/art-review/round<ROUND>), CHROMIUM_PATH (default
 //   /opt/pw-browsers/chromium), DEBUG (also save each full phone frame),
@@ -1869,7 +1869,55 @@ const ASSETS3 = [
   },
 ];
 
-const ROUNDS = { 1: ASSETS, 2: ASSETS2, 3: ASSETS3, truck: TRUCK_STAGES };
+// The redraws of round 3's FIX marks (ROUND=r3fix, into redraw4/): the ten
+// assets as round 3 shot them, the sinking later in its fall (round 3 caught
+// its first quarter second, all blast), and three more frames of the same
+// art: the low-hull carrier in Night Ops paint, a cargo ship after one hit
+// (before its last), the carrier at half hull.
+const R3_FIX = ['bomber-wing', 'cargo-ship-damaged', 'cargo-ship-sinking', 'carrier-low-hull', 'draft-card', 'drone-screen', 'launch-sub', 'missile-truck', 'radar-post', 'torpedo'];
+const byId3 = (id) => ASSETS3.find((a) => a.id === id);
+const R3FIX = [
+  ...R3_FIX.map((id) =>
+    id === 'cargo-ship-sinking'
+      ? {
+          ...byId3(id),
+          // (SINK_AGE: another moment of the fall, in seconds of its 2.2.)
+          setup: `(g, v, until) => {
+            until((g) => g.ships.some((s) => s.x > 550 && s.x < 900), 90);
+            for (const s of g.ships) s.hp = 1;
+            g.queue.unshift({ at: g.waveT, kind: 'ballistic', base: 1 });
+            until((g) => g.fx.some((f) => f.kind === 'sink' && f.age > ${+(process.env.SINK_AGE ?? 1.2)}), 20);
+            const f = g.fx.find((f) => f.kind === 'sink');
+            return f ? { x: f.x, y: f.y, size: 100 } : null;
+          }`,
+        }
+      : byId3(id),
+  ),
+  { ...byId3('carrier-low-hull'), id: 'carrier-low-hull-night', name: 'Carrier, Hull Low (Night Ops)', query: 'skin=night' },
+  {
+    ...byId3('carrier-low-hull'),
+    id: 'carrier-half-hull',
+    name: 'Carrier, Half Hull',
+    setup: (g, v, until) => {
+      until((g) => g.t > 2, 3);
+      g.carrierHp = Math.max(1, Math.round(g.stats.carrierHp * 0.55));
+      return { x: g.map.carrier.x, y: g.map.carrier.y + 4, size: 190 };
+    },
+  },
+  {
+    ...byId3('cargo-ship-damaged'),
+    id: 'cargo-ship-hit',
+    name: 'Cargo Ship, One Hit',
+    setup: (g, v, until) => {
+      until((g) => g.ships.some((s) => s.x > 600 && s.x < 900), 90);
+      const s = g.ships.filter((s) => s.x > 600 && s.x < 900)[0];
+      s.hp = g.stats.shipHp - 1;
+      return { x: s.x - 8, y: s.y - 6, size: 95 };
+    },
+  },
+];
+
+const ROUNDS = { 1: ASSETS, 2: ASSETS2, 3: ASSETS3, truck: TRUCK_STAGES, r3fix: R3FIX };
 
 // --- Browser -----------------------------------------------------------------
 
@@ -2018,7 +2066,7 @@ async function renderIn(ctx, tool, a) {
   if (pos.dom) return renderDom(page, tool, a, pos.dom, errors);
   // Round 3: the floating words (a weapon's name as it loads, '+1') are
   // cleared from the frame: they sat over the art.
-  if (ROUND === '3') await page.evaluate(() => { const g = window.__v3.game(); g.fx = g.fx.filter((f) => f.kind !== 'text'); });
+  if (ROUND === '3' || ROUND === 'r3fix') await page.evaluate(() => { const g = window.__v3.game(); g.fx = g.fx.filter((f) => f.kind !== 'text'); });
   if (!onScreen(pos, 20)) console.warn(`${a.id}: near the edge`, pos);
   // SHIFT_T (seconds): move only the draw clock on, nothing in the sim, to
   // see an animation (a prop turning) at another moment of the same frame.
