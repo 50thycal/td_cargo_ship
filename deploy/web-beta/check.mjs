@@ -76,7 +76,7 @@ for (const p of code) {
   for (const [re, what] of SECRET) if (re.test(s)) fail(`${p}: matches ${re} (${what})`);
   if (p.endsWith('.js')) {
     for (const url of s.match(/https?:\/\/[^"'`\s)\\]+/g) ?? []) if (!ALLOWED_URLS.some((re) => re.test(url))) fail(`${p}: names ${url}, not on the beta's list of addresses`);
-    if (/\bfetch\(/.test(s) && !/fetch\([^)]*v3\/audio|fetch\(\w+\+\w+\)/.test(s)) fail(`${p}: has a fetch() that isn't the audio loader`);
+    if (/\bfetch\(/.test(s) && !/fetch\([^)]*v3\/audio|fetch\([\w$]+\+[\w$]+\)/.test(s)) fail(`${p}: has a fetch() that isn't the audio loader`);
   }
 }
 if (files.some((p) => p.endsWith('.map'))) fail('source maps are in the output');

@@ -6,7 +6,7 @@
 // with each card alone at level 3 (log v91).
 // island, behemoth, needle, archipelago, saltgate, battery, sowers, rigs, lantern, dreadnought, coves, delta, crossing, tide, citadel: 24 or 16 seeds a map, in the player's rebased Armory
 // (Quick Reload 5, Armor Plating 3, Supply Lines 4: the baseline) with each card
-// at level 3 in place of the one in its bay (log v97).
+// at level 3 in place of the one in its bay (log v97, v101).
 // `won`: the share of runs won with that card; `gain`: that less the
 // baseline's (`base`). A map not swept falls back to its chapter's best
 // (mean gain over the chapter's swept maps): recommendedFor() in armoryHints.ts.
@@ -269,162 +269,162 @@ export const RECOMMENDED_BY_MAP: Partial<Record<string, BayRecommendation & { ba
     ]
   },
   "behemoth": {
-    "base": 0.5,
+    "base": 0.67,
     "seeds": 24,
     "gun": [
       {
         "id": "heavy",
-        "won": 0.83,
-        "gain": 0.33
+        "won": 0.63,
+        "gain": -0.04
       },
       {
-        "id": "reload",
-        "won": 0.42,
-        "gain": -0.08
+        "id": "pierce",
+        "won": 0.54,
+        "gain": -0.13
       }
     ],
     "hull": [
       {
-        "id": "lifeboats",
-        "won": 0.54,
-        "gain": 0.04
+        "id": "plating",
+        "won": 0.67,
+        "gain": 0
       },
       {
-        "id": "plating",
-        "won": 0.5,
+        "id": "lifeboats",
+        "won": 0.67,
         "gain": 0
       }
     ],
     "supply": [
       {
-        "id": "stockpile",
-        "won": 0.58,
-        "gain": 0.08
+        "id": "longload",
+        "won": 0.83,
+        "gain": 0.16
       },
       {
-        "id": "magazine",
-        "won": 0.5,
-        "gain": 0
+        "id": "stockpile",
+        "won": 0.79,
+        "gain": 0.12
       }
     ]
   },
   "needle": {
-    "base": 0.83,
+    "base": 0.63,
     "seeds": 24,
     "gun": [
       {
         "id": "heavy",
-        "won": 0.96,
-        "gain": 0.13
-      },
-      {
-        "id": "fuse",
-        "won": 0.92,
-        "gain": 0.09
-      }
-    ],
-    "hull": [
-      {
-        "id": "plating",
-        "won": 0.83,
-        "gain": 0
-      },
-      {
-        "id": "pointdef",
-        "won": 0.71,
-        "gain": -0.12
-      }
-    ],
-    "supply": [
-      {
-        "id": "quartermaster",
-        "won": 0.92,
-        "gain": 0.09
-      },
-      {
-        "id": "longload",
         "won": 0.88,
-        "gain": 0.05
-      }
-    ]
-  },
-  "archipelago": {
-    "base": 0.79,
-    "seeds": 24,
-    "gun": [
-      {
-        "id": "heavy",
-        "won": 0.79,
-        "gain": 0
+        "gain": 0.25
       },
       {
-        "id": "fuse",
-        "won": 0.67,
-        "gain": -0.12
+        "id": "reload",
+        "won": 0.54,
+        "gain": -0.09
       }
     ],
     "hull": [
       {
         "id": "plating",
-        "won": 0.79,
+        "won": 0.63,
         "gain": 0
       },
       {
-        "id": "boilers",
-        "won": 0.67,
-        "gain": -0.12
+        "id": "repair",
+        "won": 0.63,
+        "gain": 0
       }
     ],
     "supply": [
       {
         "id": "drops",
-        "won": 0.79,
+        "won": 0.63,
         "gain": 0
       },
       {
         "id": "longload",
-        "won": 0.79,
+        "won": 0.58,
+        "gain": -0.05
+      }
+    ]
+  },
+  "archipelago": {
+    "base": 0.71,
+    "seeds": 24,
+    "gun": [
+      {
+        "id": "warhead",
+        "won": 0.46,
+        "gain": -0.25
+      },
+      {
+        "id": "heavy",
+        "won": 0.42,
+        "gain": -0.29
+      }
+    ],
+    "hull": [
+      {
+        "id": "plating",
+        "won": 0.71,
+        "gain": 0
+      },
+      {
+        "id": "pointdef",
+        "won": 0.67,
+        "gain": -0.04
+      }
+    ],
+    "supply": [
+      {
+        "id": "longload",
+        "won": 0.75,
+        "gain": 0.04
+      },
+      {
+        "id": "magazine",
+        "won": 0.71,
         "gain": 0
       }
     ]
   },
   "saltgate": {
-    "base": 0.83,
+    "base": 0.67,
     "seeds": 24,
     "gun": [
       {
         "id": "reload",
-        "won": 0.92,
-        "gain": 0.09
+        "won": 0.54,
+        "gain": -0.13
       },
       {
         "id": "fuse",
-        "won": 0.75,
-        "gain": -0.08
+        "won": 0.54,
+        "gain": -0.13
       }
     ],
     "hull": [
       {
         "id": "repair",
-        "won": 0.92,
-        "gain": 0.09
+        "won": 0.67,
+        "gain": 0
       },
       {
         "id": "plating",
-        "won": 0.83,
+        "won": 0.67,
         "gain": 0
       }
     ],
     "supply": [
       {
-        "id": "drops",
-        "won": 0.92,
-        "gain": 0.09
+        "id": "longload",
+        "won": 0.63,
+        "gain": -0.04
       },
       {
-        "id": "stockpile",
-        "won": 0.83,
-        "gain": 0
+        "id": "drops",
+        "won": 0.63,
+        "gain": -0.04
       }
     ]
   },
@@ -873,37 +873,37 @@ export const RECOMMENDED_BY_CHAPTER: Partial<Record<number, BayRecommendation>> 
     "gun": [
       {
         "id": "heavy",
-        "won": 0.77,
-        "gain": 0.07
+        "won": 0.59,
+        "gain": -0.07
       },
       {
         "id": "fuse",
-        "won": 0.69,
-        "gain": -0.01
+        "won": 0.55,
+        "gain": -0.1
       }
     ],
     "hull": [
       {
         "id": "plating",
-        "won": 0.71,
+        "won": 0.65,
         "gain": 0
       },
       {
         "id": "repair",
-        "won": 0.6,
-        "gain": -0.1
+        "won": 0.58,
+        "gain": -0.08
       }
     ],
     "supply": [
       {
-        "id": "drops",
-        "won": 0.69,
-        "gain": -0.01
+        "id": "longload",
+        "won": 0.65,
+        "gain": 0
       },
       {
-        "id": "stockpile",
-        "won": 0.68,
-        "gain": -0.03
+        "id": "drops",
+        "won": 0.65,
+        "gain": 0
       }
     ]
   },

@@ -177,6 +177,10 @@ export interface Beat {
    *  SIGNATURE `dome`): it can't be shot while it is inside the dome and
    *  the shield stands. */
   dome?: boolean;
+  /** The first log version that plays it (absent: every one). Log v101
+   *  (TUNE_V101, the player's r40-ch2-bands): chapter 2's tuning beats on
+   *  top of waves 4-10; an older log replays its waves without them. */
+  since?: number;
 }
 
 /** What one filler launch counts for in a wave's budget (Beat `filler`,
@@ -3220,7 +3224,7 @@ const BEHEMOTH_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     counters: 'Start on the heavy as it leaves (it needs several hits), take the swarms between.',
     succeeds: 'The heavy is shot down in most runs; the wave hurts but does not end the run.',
     notes: {
-      sites: 'The north shore\'s middle silo (760, 88; the heavy), its east and west silos (swarms).',
+      sites: 'The north shore\'s middle silo (760, 88; the heavy), its east and west silos (swarms); from log v101 a submarine by your own shore in the west (300, 735; shells).',
       target: 'The heavy at the supertanker, the swarms at any ship.',
       usesMap: 'The tanker is worth three ships and two heavies sink it, so this heavy stands in for the wave\'s own two (and a cluster) and comes straight at it.',
     },
@@ -3680,7 +3684,7 @@ const ARCHIPELAGO_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     counters: 'The jet as it comes in, the shell as it climbs, the swarms last.',
     succeeds: 'The jet is shot down or passes with a hit or two; a close call at the west end.',
     notes: {
-      sites: 'A strafer from the west edge, the north-west shore silo (a shell), the west, east and middle islets (swarms).',
+      sites: 'A strafer from the west edge, the north-west shore silo (a shell), the west, east and middle islets (swarms); from log v101 a submarine in the east gap (shells) and the east islet\'s silo (guided).',
       target: 'The jet along the lane, the shell at the ship least far along, the west swarm at the ship nearest the islet, the others at any ship.',
       usesMap: 'A fourth direction, the west edge, down the long reach, in place of the wave\'s shells and one jet.',
     },
@@ -3731,7 +3735,7 @@ const ARCHIPELAGO_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     counters: 'The cluster as it climbs, before it splits; then the swarms.',
     succeeds: 'A close call at the west end in most runs; the wave hurts but does not end the run.',
     notes: {
-      sites: 'The west islet\'s silo (a cluster, then a swarm), the middle islet\'s silo (swarms), the east islet\'s silo (a swarm).',
+      sites: 'The west islet\'s silo (a cluster, then a swarm), the middle islet\'s silo (swarms), the east islet\'s silo (a swarm); from log v101 a submarine in the east gap (shells) and the east islet\'s silo (guided).',
       target: 'The cluster at any ship, the last swarm at the ship halfway along, the others at any ship.',
       usesMap: 'The whole chain at once, its west end first, in place of the wave\'s shells, a cluster and a heavy.',
     },
@@ -3756,7 +3760,7 @@ const ARCHIPELAGO_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     counters: 'The cluster before it splits over the west end, the swarms, the missile last.',
     succeeds: 'A close call at the west end or on the lead ship in most runs; the climax is the hardest wave.',
     notes: {
-      sites: 'The west islet\'s silo (cluster, swarms), the middle and east islets\' silos (swarms, guided), the climax after the wave\'s own fire.',
+      sites: 'The west islet\'s silo (cluster, swarms), the middle and east islets\' silos (swarms, guided), the climax after the wave\'s own fire; from log v101 a submarine in the west gap (shells).',
       target: 'The cluster at the ship least far along, the missile at the lead ship, two swarms at the ship halfway along, the others at any ship.',
       usesMap: 'The map\'s problem from every side, in place of the wave\'s shells, most guided missiles, a heavy, a cluster, a supersonic and a jet; the climax may reach the safe stretch.',
     },
@@ -3937,7 +3941,7 @@ const SALTGATE_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     counters: 'The jet as it comes in, the swarms after.',
     succeeds: 'The jet is shot down or passes with a hit or two; a close call at a lock.',
     notes: {
-      sites: 'A strafer from the west edge, the east lock\'s silo (two swarms) and the west shore silo (a swarm).',
+      sites: 'A strafer from the west edge, the east lock\'s silo (two swarms) and the west shore silo (a swarm); from log v101 a submarine in the west sea (shells) and the east shore silo (guided).',
       target: 'The jet along the canal, the swarms at any ship.',
       usesMap: 'The canal is one straight line of held ships: a jet down it finds them all, in place of the wave\'s shells, a cluster and one jet (its cluster was the step to a cliff).',
     },
@@ -4013,7 +4017,7 @@ const SALTGATE_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     counters: 'The clusters before they split, the swarms between.',
     succeeds: 'A close call at both locks in most runs; the climax is the hardest wave.',
     notes: {
-      sites: 'The silo over the west lock and the east lock\'s silo (a cluster each, 4 s apart) after the wave\'s own fire; the west shore and east lock\'s silos (five swarms) all wave.',
+      sites: 'The silo over the west lock and the east lock\'s silo (a cluster each, 4 s apart) after the wave\'s own fire; the west shore and east lock\'s silos (five swarms) all wave; from log v101 a submarine in the west sea and the west shore silo (shells), the east shore silo (guided).',
       target: 'Each cluster at the ship held at the lock nearest its silo, two swarms at the ship halfway along, the others at any ship.',
       usesMap: 'Both locks at the top of the climb, in place of the wave\'s shells, most guided missiles, a heavy, the clusters, a supersonic and a jet; the climax may reach the lake.',
     },
@@ -6887,6 +6891,145 @@ export const BUSY: Record<string, Beat[]> = Object.fromEntries([
 ]);
 const busier = <E extends { id: string; beats: Beat[] }>(e: E): E => (BUSY[e.id] ? { ...e, beats: [...e.beats, ...BUSY[e.id]] } : e);
 
+/** Log v101 (2026-12-08, the player on the hub, r40-ch2-bands: "Tune
+ *  chapter 2 now, you play it after"): before the public web beta, the
+ *  chapter 2 maps the "you" bot found too easy (the player's rebased
+ *  Armory, the campaign's run, with and without the skip of waves 1-5:
+ *  the Needle 81% / 94%, Saltgate 96% / 92%, the Archipelago 77% / 71%)
+ *  send more of their own fire in waves 4-10, so the bot lands in the
+ *  chapter's band (rule m-difficulty: 50-70%, about 65). Only enemies each
+ *  map already sends, out of launchers it already fires them from: more
+ *  swarms, a second shell or salvo, a second launcher of a missile the
+ *  encounter already fires. On top of the wave by design (not taken out of
+ *  it, as the filler is not), never in waves 1-3 (new players), and no boss
+ *  round changes. Each beat is `since: 101`, so a log before 101 replays
+ *  its waves as they were (Game.logV; liveBeats).
+ *  docs/design/v3-rollout.md, "Dec 8 tuning (log v101)". */
+const v101 = (b: Beat): Beat => ({ ...b, since: 101 });
+export const TUNE_V101: Record<string, Beat[]> = {
+  // The Needle of Bosk: more fire into the queue at the mouth from the two
+  // headlands (base 2 north: shells, clusters; base 3 south: drones), and
+  // the west and east silos' missiles at the lead ship.
+  'needle-periscope': [
+    { at: 0.55, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'near' },
+    { at: 0.65, kind: 'ballistic', count: 1, from: base(2), aim: 'near' },
+    { at: 0.3, kind: 'drone', count: 4, gap: 0.35, from: base(0) },
+  ],
+  'needle-both-headlands': [
+    { at: 0.6, kind: 'ballistic', count: 1, from: base(2), aim: 'near' },
+    { at: 0.3, kind: 'drone', count: 4, gap: 0.35, from: base(0) },
+  ],
+  'needle-way-out': [
+    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: base(2), aim: 'near' },
+    { at: 0.55, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'near' },
+    { at: 0.7, kind: 'guided', count: 1, from: base(4), aim: 'lead' },
+  ],
+  'needle-strafe': [
+    { at: 0.75, kind: 'cluster', count: 1, from: base(2), aim: 'near' },
+    { at: 0.35, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'near' },
+  ],
+  'needle-heavy': [
+    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: base(2), aim: 'near' },
+    { at: 0.75, kind: 'guided', count: 1, from: base(4), aim: 'lead' },
+    { at: 0.3, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'near' },
+  ],
+  'needle-crossfire': [
+    { at: 0.7, kind: 'cluster', count: 1, from: base(2), aim: 'near' },
+    { at: 0.8, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'near' },
+  ],
+  'needle-run': [
+    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: base(2), aim: 'near' },
+    { at: 0.4, kind: 'guided', count: 1, from: base(0), aim: 'lead' },
+    { at: 0.5, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'near' },
+  ],
+  // Saltgate Canal: more fire at the ships held in the locks, from the
+  // silos over them (base 1 west: guided, clusters; base 3 east: drones,
+  // clusters) and the shores (base 0 west: drones, shells; base 4 east:
+  // shells, guided), and the subs' salvos at the chambers.
+  'saltgate-periscope': [
+    { at: 0.65, kind: 'ballistic', count: 2, gap: 0.75, from: base(4), aim: 'lock' },
+  ],
+  // (Wave 7 stays the one wave not aimed at the locks: the jet's.)
+  'saltgate-strafe': [
+    { at: 0.5, kind: 'ballistic', count: 3, gap: 0.75, from: sub(0), aim: 'rear' },
+    { at: 0.6, kind: 'guided', count: 1, from: base(4), aim: 'lead' },
+    { at: 0.4, kind: 'drone', count: 5, gap: 0.35, from: base(0) },
+  ],
+  'saltgate-both-chambers': [
+    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: base(4), aim: 'lock' },
+    { at: 0.7, kind: 'guided', count: 1, from: base(1), aim: 'lock' },
+    { at: 0.3, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'lock' },
+  ],
+  'saltgate-gate-by-gate': [
+    { at: 0.45, kind: 'ballistic', count: 3, gap: 0.75, from: sub(1), aim: 'lock' },
+    { at: 0.65, kind: 'guided', count: 1, from: base(4), aim: 'lock' },
+    { at: 0.8, kind: 'drone', count: 5, gap: 0.35, from: base(0), aim: 'lock' },
+  ],
+  'saltgate-climax': [
+    { at: 0.45, kind: 'ballistic', count: 3, gap: 0.75, from: sub(0), aim: 'lock' },
+    { at: 0.6, kind: 'guided', count: 2, gap: 0.8, from: base(4), aim: 'lock' },
+    { at: 0.65, kind: 'ballistic', count: 2, gap: 0.75, from: base(0), aim: 'lock' },
+    { at: 0.85, kind: 'drone', count: 4, gap: 0.35, from: base(3), aim: 'lock' },
+  ],
+  // The Behemoth Run (a small nudge: 72% / 71% on 96 seeds after log v98):
+  // the south-east headland (base 3: shells, guided) at the convoy from
+  // behind, a sub by your own shore, a swarm off the east silo; the tanker's
+  // own strikes and the boss are as they were.
+  'behemoth-periscope': [
+    { at: 0.75, kind: 'drone', count: 4, gap: 0.35, from: base(0) },
+  ],
+  'behemoth-tanker-or-convoy': [
+    { at: 0.75, kind: 'ballistic', count: 1, from: base(3), aim: 'lead' },
+  ],
+  'behemoth-both-sides': [
+    { at: 0.85, kind: 'drone', count: 4, gap: 0.35, from: base(2), aim: 'lead' },
+  ],
+  'behemoth-wolves': [
+    { at: 0.7, kind: 'guided', count: 1, from: base(3), aim: 'lead' },
+  ],
+  'behemoth-heavies': [
+    { at: 0.7, kind: 'ballistic', count: 2, gap: 0.75, from: sub(2), aim: 'mid' },
+  ],
+  // The Archipelago: more through the gaps and off the islets (subs 0 and
+  // 1 in the gaps, the islets' drones and guided missiles), the far shore's
+  // shells (bases 3, 4).
+  'archipelago-islet-chain': [
+    { at: 0.75, kind: 'ballistic', count: 1, from: base(4), aim: 'rear' },
+    { at: 0.45, kind: 'drone', count: 4, gap: 0.35, from: base(1), aim: 'near' },
+  ],
+  'archipelago-both-ends': [
+    { at: 0.5, kind: 'ballistic', count: 2, gap: 0.75, from: sub(1), aim: 'near' },
+  ],
+  'archipelago-behind': [
+    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: sub(0), aim: 'rear' },
+  ],
+  'archipelago-strafe': [
+    { at: 0.55, kind: 'ballistic', count: 2, gap: 0.75, from: sub(1), aim: 'near' },
+    { at: 0.75, kind: 'guided', count: 1, from: base(2), aim: 'lead' },
+  ],
+  'archipelago-both-gaps': [
+    { at: 0.7, kind: 'ballistic', count: 1, from: base(4), aim: 'mid' },
+    { at: 0.35, kind: 'drone', count: 4, gap: 0.35, from: base(1), aim: 'near' },
+  ],
+  'archipelago-cluster': [
+    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: sub(1), aim: 'near' },
+    { at: 0.8, kind: 'guided', count: 1, from: base(2), aim: 'lead' },
+  ],
+  'archipelago-run': [
+    { at: 0.5, kind: 'ballistic', count: 2, gap: 0.75, from: sub(0), aim: 'rear' },
+    { at: 0.7, kind: 'guided', count: 1, from: base(1), aim: 'rear' },
+  ],
+};
+/** An encounter as a log of version `logV` plays it (absent: this
+ *  build's): a beat from a later log version (Beat `since`: log v101's
+ *  chapter 2 tuning, TUNE_V101) left out, so an older log replays its waves
+ *  as they were (sim/game.ts, Game.logV). */
+export function liveBeats(e: Encounter, logV: number | undefined): Encounter {
+  const plays = (b: Beat) => b.since === undefined || (logV ?? Infinity) >= b.since;
+  return e.beats.every(plays) ? e : { ...e, beats: e.beats.filter(plays) };
+}
+const tuned = <E extends { id: string; beats: Beat[] }>(e: E): E => (TUNE_V101[e.id] ? { ...e, beats: [...e.beats, ...TUNE_V101[e.id].map(v101)] } : e);
+
 export const ENCOUNTERS: Encounter[] = [
   ...V1.map((e) => ({ ...e, version: 'v1' as const, callout: V1_CALLOUT[e.id] ?? e.name })),
   ...STRAIT_R4.map((e) => ({ ...e, version: 'v1' as const })),
@@ -6924,7 +7067,7 @@ export const ENCOUNTERS: Encounter[] = [
   ...TIDE_R4.map((e) => ({ ...e, version: 'v1' as const, rev: 4 })),
   // (docs/design/v3-ch4-citadel.md: the game's last map)
   ...CITADEL_R4.map((e) => ({ ...e, version: 'v1' as const, rev: 4 })),
-].map(busier);
+].map(busier).map(tuned);
 
 /** The rev an encounter came in. */
 export function encounterRev(e: Encounter): number {

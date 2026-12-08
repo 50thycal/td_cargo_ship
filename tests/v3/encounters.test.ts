@@ -431,7 +431,9 @@ describe('every beat is legal on its map at its wave', () => {
           for (const e of list) {
             // (Its easy filler, log v47, is on top of the wave by design: it
             // is held to the wave as planned below, at its weight.)
-            const sent = e.beats.filter((b) => !b.filler).reduce((a, b) => a + ('air' in b.from ? Math.min(5, spec.swarm - 1) * b.count : b.count), 0) + (e.pairs ?? []).reduce((a, p) => a + (p.count ?? 1) * pairCost(p.pair, spec.swarm), 0);
+            // (Log v101's chapter 2 tuning, TUNE_V101, is on top of the wave
+            // by design too: r40-ch2-bands; tests/v3/ch2Tune101.test.ts.)
+            const sent = e.beats.filter((b) => !b.filler && !b.since).reduce((a, b) => a + ('air' in b.from ? Math.min(5, spec.swarm - 1) * b.count : b.count), 0) + (e.pairs ?? []).reduce((a, p) => a + (p.count ?? 1) * pairCost(p.pair, spec.swarm), 0);
             const asked = (e.replaces.drones ?? 0) + (e.replaces.ballistic ?? 0) + (e.replaces.guided ?? 0);
             // Phase 4 (The Strait, docs/design/v3-p4-strait.md): an encounter
             // that takes every shell of its wave also takes the shells the
@@ -465,6 +467,9 @@ describe('every beat is legal on its map at its wave', () => {
             // battleship sends DREAD_PATROL.idle more of its own fire, as
             // MAP_FIRE does, on purpose; the budget is read as before.)
             if (map === 'dreadnought') g.logV = 98;
+            // (Log v101, r40-ch2-bands: four chapter 2 maps send more of their
+            // own fire in waves 4-10 on purpose, TUNE_V101; read as before.)
+            if (['needle', 'saltgate', 'archipelago', 'behemoth'].includes(map)) g.logV = 100;
             applyEncounters(g, VER(version));
             return g;
           });
@@ -1947,6 +1952,7 @@ describe('a chapter 2 map\'s signature threat (log v33, round 9: MAP_SIGNATURE)'
     for (let w = 1; w <= 10; w++)
       for (const seed of [1, 2, 3]) {
         const on = createGame('needle', seed, w);
+        on.logV = 100; // (log v101's TUNE_V101 is on top of the wave on purpose)
         applyEncounters(on, VER('v1'));
         const shared = createGame('needle', seed, w);
         applyEncounters(shared, { ...VER('v1'), only: [] });
@@ -2025,6 +2031,7 @@ describe('a chapter 2 map\'s signature threat (log v33, round 9: MAP_SIGNATURE)'
     for (let w = 1; w <= 10; w++)
       for (const seed of [1, 2, 3]) {
         const on = createGame('saltgate', seed, w);
+        on.logV = 100; // (log v101's TUNE_V101 is on top of the wave on purpose)
         applyEncounters(on, VER('v1'));
         const shared = createGame('saltgate', seed, w);
         applyEncounters(shared, { ...VER('v1'), only: [] });

@@ -986,8 +986,18 @@ import type { EncounterSetup } from '../data/encounters';
  *      level up, one more hit, two tankers, a tanker home hands its drop on.
  *      Gated on rulesFrom(g, 100); no earlier log holds the card or the two
  *      commands, so 81-99 replay unchanged. (Built beside 98 and 99, merged
- *      after them.) */
-export const LOG_VERSION = 100;
+ *      after them.)
+ * 101: chapter 2 tuned into the band before the public web beta (the
+ *      player on the hub, r40-ch2-bands: "Tune chapter 2 now, you play it
+ *      after"). The Needle, Saltgate, the Archipelago and the Behemoth Run
+ *      send more of their own fire in waves 4-10 (data/encounters.ts
+ *      TUNE_V101: more swarms, a second shell or salvo, a second launcher
+ *      of a missile the encounter already fires; no new enemy, no boss
+ *      change, waves 1-3 as they were). Each beat is `since: 101`, left out
+ *      for an older log (data/encounters.ts liveBeats): 81-100 replay by their own
+ *      waves. Bot numbers: docs/design/v3-rollout.md, "Dec 8 tuning (log
+ *      v101)". */
+export const LOG_VERSION = 101;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -1030,8 +1040,10 @@ export const LOG_VERSION = 100;
  *  gated the same way: only a Dreadnought Pass or Sowers' Reach log under
  *  the layer differs, and it replays by its own rules.
  *  100 (the Supply Tanker, a Hull card no earlier log holds, and its two
- *  commands) changes nothing for a log without it: 81-99 replay unchanged. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100];
+ *  commands) changes nothing for a log without it: 81-99 replay unchanged.
+ *  101 (chapter 2's tuning beats, TUNE_V101) is gated on the log's version
+ *  (Beat `since`): 81-100 replay their waves without them. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

@@ -1,5 +1,62 @@
 # The rollout
 
+## Dec 8 tuning (log v101)
+
+**What the player said.** On the hub, `r40-ch2-bands` (the rebuilt chapter 2 maps the bot finds too easy, before the public web beta): "Tune chapter 2 now, you play it after". The web beta (`BETA_CHAPTERS`, `src/v3/platform/flavor.ts`) ships chapters 1-2, so this is what the beta plays.
+
+**Target.** The "you" bot (BOT_REV 6), the player's rebased Armory (Quick Reload 5, Armor Plating 3, Supply Lines 4), the campaign's run (`tools/v3/map-report/quick.ts --armory=rebased --campaign`, with `--skip=1-5`, the player's own setup, and without): about 65% won, both setups inside the chapter's band (rule `m-difficulty`, 50-70%). The Island (65% / 50% on the first read) is left as it is.
+
+**How.** `src/v3/data/encounters.ts` `TUNE_V101`: beats added on top of an encounter's own, keyed by encounter id (as `BUSY`, the filler, is), each marked `since: 101` (a new Beat field). `liveBeats` (in the same file, called by `sim/game.ts` and the pause screen's encounter script) leaves a beat out when the log is older than its `since` (`Game.logV`), so a log of 81-100 replays its waves as they were (`LOG_REPLAYS` 81-101; `quick.ts --log=100` reads the old waves on this build). The rules held to:
+
+- only enemies the map already sends, out of launchers that already fire them (its own `kinds`): more swarms, a second shell or salvo, a second launcher of a missile the encounter already fires; no new enemy kind;
+- waves 4-10 only (Saltgate 6-10), never waves 1-3 (new players);
+- no boss round changes (the Shield Wall, the Gatecrashers, the Supply Raid, the Behemoth's jet strike and red sub pack are as they were);
+- each map's own problem: the Needle's fire goes into the queue at the mouth (`aim: 'near'`), Saltgate's at the ship held in a lock (`'lock'`; wave 7, the one wave of ten not aimed at the locks, stays so), the Archipelago's through the gaps and from behind, the Behemoth's at the convoy (never `'vip'`: the tanker's strikes are as they were).
+
+The added fire is on top of the wave by design (rule w-budget's "no bigger than the shared wave" is read before 101 in its tests, as the Dreadnought's patrol is).
+
+**What changed, map by map.**
+
+- **The Needle of Bosk.** Wave 4 a swarm off the south headland at the queue, a shell off the north headland, a swarm off the west silo; 5 a shell off the north headland and a swarm off the west silo; 6 two shells off the north headland, a swarm off the south headland, a guided missile off the east silo at the lead ship; 7 a cluster over the queue and a swarm; 8 two shells, a guided missile off the east silo, a swarm; 9 a cluster over the queue and a swarm; 10 two shells, a guided missile off the west silo, a swarm.
+- **Saltgate Canal.** Wave 6 two shells off the east shore at the lock; 7 (not at the locks) a sub salvo of three from the west sea at the rear, a guided missile off the east shore at the lead ship, a swarm off the west shore; 8 two shells off the east shore, a guided missile off the silo over the west lock, a swarm off the east lock's silo; 9 a sub salvo of three from the east sea, a guided missile off the east shore, a swarm off the west shore, all at the lock; 10 a sub salvo of three from the west sea, two guided missiles off the east shore, two shells off the west shore, a swarm off the east lock's silo. (Waves 4-5 got nothing: a first try there cost the every-wave setup 30 points against the skip's 10.)
+- **The Archipelago.** Wave 4 a shell off the north-east shore at the rear and a swarm off the middle islet; 5 a sub salvo in the east gap; 6 a sub salvo in the west gap at the rear; 7 a sub salvo in the east gap and a guided missile off the east islet at the lead ship; 8 a shell off the north-east shore and a swarm off the middle islet; 9 a sub salvo in the east gap and a guided missile off the east islet; 10 a sub salvo in the west gap and a guided missile off the middle islet at the rear.
+- **The Behemoth Run** (read again on 96 seeds after v98: 72% / 71%, over 70 in both, so a small nudge). Wave 4 a swarm off the west silo; 5 a shell off the south-east headland at the lead ship; 6 a swarm off the east silo; 8 a guided missile off the south-east headland; 9 a sub salvo by your own shore in the west.
+
+**Bot numbers.** 192 seeds (900-1091, two reads of 96), before (`--log=100`, the same build) and after. Won, ships lost in waves 1-10 a run, ships lost in each boss round (over the runs that reached it).
+
+| Map | Setup | Won before → after | Lost 1-10 before → after | Boss rounds before | Boss rounds after |
+| --- | --- | --- | --- | --- | --- |
+| needle | skip 1-5 | 78% → **68%** | 1.80 → 3.04 | 0.54 / 1.26 / 1.55 | 0.63 / 1.16 / 1.54 |
+| needle | every wave | 82% → **64%** | 2.23 → 3.57 | 0.51 / 1.06 / 1.37 | 0.44 / 1.10 / 1.63 |
+| saltgate | skip 1-5 | 92% → **62%** | 1.54 → 3.71 | 0.35 / 0.66 / 0.93 | 0.34 / 0.84 / 1.14 |
+| saltgate | every wave | 86% → **58%** | 2.41 → 4.09 | 0.35 / 0.74 / 0.97 | 0.34 / 0.75 / 0.93 |
+| archipelago | skip 1-5 | 74% → **66%** | 2.30 → 3.14 | 0.74 / 1.15 / 1.19 | 0.71 / 1.23 / 1.20 |
+| archipelago | every wave | 71% → **63%** | 2.72 → 3.48 | 0.64 / 1.18 / 1.28 | 0.78 / 1.14 / 1.08 |
+| behemoth | skip 1-5 | 73% → **66%** | 2.20 → 2.81 | 1.29 / 1.01 / 0.87 | 1.66 / 1.04 / 0.93 |
+| behemoth | every wave | 71% → **66%** | 2.73 → 2.88 | 1.24 / 0.86 / 1.06 | 1.34 / 1.05 / 1.02 |
+
+Ships lost a wave, waves 4-10 (after; before in brackets), so the pressure is in the waves and not the boss:
+
+| Map | Setup | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| needle | every wave | 0.09 (0.02) | 0.17 (0.19) | 0.57 (0.21) | 0.42 (0.32) | 0.70 (0.33) | 0.84 (0.44) | 0.81 (0.58) |
+| saltgate | every wave | 0.12 (0.12) | 0.17 (0.17) | 0.58 (0.47) | 0.48 (0.20) | 1.03 (0.34) | 0.91 (0.58) | 1.01 (0.48) |
+| archipelago | every wave | 0.11 (0.04) | 0.20 (0.17) | 0.48 (0.41) | 0.66 (0.43) | 0.62 (0.52) | 0.71 (0.54) | 0.75 (0.57) |
+| behemoth | every wave | 0.07 (0.08) | 0.19 (0.21) | 0.20 (0.18) | 0.30 (0.21) | 0.69 (0.51) | 0.72 (0.74) | 0.74 (0.78) |
+
+The 48-seed first reads in the ask (Needle 81% / 94%, Saltgate 96% / 92%, Archipelago 77% / 71%) are the same build's seeds 900-947; on 192 seeds the "before" is a little lower. With 96 seeds a read moves about ±5 points and these maps are chaotic (one added missile moved Saltgate's every-wave read 14 points on one window), so read the 192-seed means. Saltgate sits lowest (58% every wave, 62% with the skip): its every-wave run reaches wave 6 with about 0.4 ships already lost and is the more sensitive of the two; both are inside the band.
+
+**Recommended loadouts** re-swept for the four maps (`tools/v3/loadout/sweep.ts --maps=needle,saltgate,archipelago,behemoth --seeds=24 --armory=rebased`, log v101, 6 minutes on 4 processes). Top two a bay:
+
+| Map | Baseline won | Gun | Hull | Supply |
+| --- | --- | --- | --- | --- |
+| needle | 63% | Heavy Shells 88%, Quick Reload 54% | Armor Plating 63%, Damage Control 63% | Supply Lines 63%, Long Loads 58% |
+| saltgate | 67% | Quick Reload 54%, Proximity Fuse 54% | Damage Control 67%, Armor Plating 67% | Long Loads 63%, Supply Lines 63% |
+| archipelago | 71% | Wide Warhead 46%, Heavy Shells 42% | Armor Plating 71%, Point Defense 67% | Long Loads 75%, Deep Magazine 71% |
+| behemoth | 67% | Heavy Shells 63%, Armor Piercing 54% | Armor Plating 67%, Lifeboats 67% | Long Loads 83%, Stockpile 79% |
+
+**Bookkeeping.** `LOG_VERSION` 101, `LOG_REPLAYS` 81-101; pins moved (`tools/v3/playtest-fixes/pins.py 100 101`, and the tests' own `LOG_VERSION` checks); the map-lab baseline rewritten (`npm run v3:map-lab -- baseline --write`: log version only, every stored run replays to the same state); `mapHistory.ts` a 101 entry and a new `look` on each of the four maps; the pause screen's encounter script lists a run's beats as its log plays them. Tests: `tests/v3/ch2Tune101.test.ts`.
+
 ## Chapters 2-4 (log v97, 2026-12-06)
 
 **What the player said.** On the hub (`r36-rollout`), asked which chapters to roll out next: "2, 3 and 4", and "any notes that conflict with what was already built, just marry the 2 ideas and ask me questions where need be". The notes from the old-map runs are sorted against the rebuilt maps in `docs/design/v3-rollout-reconcile.md`; this build is that doc's "Rebuilt-data changes still needed", items 1, 2, 3, 8 and 9. Its six questions (`r38-…`: the Behemoth's boss, the Island's gunships, Saltgate's lock look, the Dreadnought's pace, the supply tanker, replay pay) wait for the player and are not built here.
