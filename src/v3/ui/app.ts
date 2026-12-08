@@ -35,12 +35,15 @@ import {
 } from '../data/abilities';
 import { ARMORY, ARMORY_MAX, ownedFindText, ARMORY_ORDER, BAY_ORDER, BAYS, CARD_DROPS, SCRAP, armoryLevel, bayItems, levelCost, scrapFor, scrapTally, type ArmoryId, type ArmoryLevels, type BayId, type CardFind, type ScrapEarned } from '../data/armory';
 import { REBASE_NOTICE } from '../platform/economy';
-import { equipArmory, isUnlocked, levelUp, loadProgress, recordResult, runLoadout, saveProgress, unlockNext, type Progress } from '../platform/save';
+import { bonusWonOn, equipArmory, isUnlocked, levelUp, loadProgress, recordResult, runLoadout, saveProgress, unlockNext, type Progress, type RunResult } from '../platform/save';
 import { campaignToolsOn, setCampaignTools } from '../platform/campaignTools';
 import { recommendOn, recommendReady, setRecommend } from '../platform/recommend';
 import { nextMapToPlay, recommendTip, recommendedFor } from '../data/armoryHints';
 import {
   applyFreePlay,
+  bonusLostAt,
+  bonusRule,
+  bonusWon,
   canStash,
   stashShipAt,
   stashTarget,
@@ -666,6 +669,9 @@ export class App {
     // A campaign run left without a result screen: the journal still closes it.
     if (end === 'quit' && this.journalRun === this.rec.log.id) {
       const g = this.rec.game;
+      // Log v102: a run left in its bonus (the boss rounds) after the map's
+      // clear keeps the clear: it is banked as a run lost there would be.
+      if (g.cleared && !g.endless && bonusRule(g) && !this.banked.has(g) && this.bankRun(g, 'quit')) return this.endRun(end);
       this.journalRun = null;
       this.journal({ kind: 'run_ended', runId: this.rec.log.id, map: g.map.id, result: 'quit', wave: g.wave, cards: [], firstClear: false, scrapEarned: null, scrapAfter: this.progress.scrap, ...skipsOf(this.rec.log) });
     }
@@ -2195,7 +2201,10 @@ export class App {
           if (!ev.bonus && ev.runs && ev.runs > 1 && ev.run) {
             const left = Math.max(0, Math.ceil(lossLimit(g) - shipsSunk(g)));
             const restored = g.events.some((e) => e.kind === 'restore');
-            this.startBossIntro(g, ev.id, bossIntroCards(ev.id, ev.run, ev.runs, left, restored, eventName(ev.id, g.map.id, g.enc?.setup.rev)));
+            // Log v102: the map is cleared (wave 10) before its first boss
+            // round, and the rounds are a bonus (bonusRule). (A run started
+            // at wave 11, the dev jump, reads as one that cleared wave 10.)
+            this.startBossIntro(g, ev.id, bossIntroCards(ev.id, ev.run, ev.runs, left, restored, eventName(ev.id, g.map.id, g.enc?.setup.rev), bonusRule(g) && (g.cleared || !g.history.length)));
           } else this.showEventCard(ev.id, ev.wave, ev.bonus ? 'bonus' : '', eventName(ev.id, g.map.id, g.enc?.setup.rev));
           break;
         case 'specialEnd':
@@ -2465,6 +2474,7 @@ export class App {
       el('b', 'v3-event-name', c.title),
       ...(c.key === 'name' && rules.childElementCount ? [rules] : []),
       ...(c.sub ? [el('span', 'v3-event-boss', c.sub)] : []),
+      ...(c.note ? [el('span', 'v3-event-note', c.note)] : []),
     );
     // A pop-in for each card: the animation restarts on every new card.
     void card.offsetWidth;
@@ -2798,6 +2808,8 @@ export class App {
       const wave = last?.wave ?? g.wave;
       this.alerts.clear();
       if (kind === 'won') this.setStamp('won', 'MAP CLEARED', wave > RULES.wavesToClear ? 'Every wave and boss round survived' : `All ${wave} waves survived`);
+      // Log v102: wave 10 survived clears the map; the boss rounds a bonus.
+      else if (g.cleared && bonusRule(g) && wave === RULES.wavesToClear) this.setStamp('won', 'MAP CLEARED', `All ${wave} waves survived`);
       else this.setStamp('won', `WAVE ${wave} CLEARED`, `+${(200 * wave).toLocaleString()} bonus`);
       requestAnimationFrame(() => this.stamp.classList.add('show'));
     }
@@ -3046,7 +3058,9 @@ export class App {
       if (forSale && k === 0) pic.append(el('span', 'v3-map-flag v3-full-flag', chapterComingSoon(chapterOf(id)) ? 'COMING SOON' : 'FULL GAME'));
       const status = el('span', 'v2-map-best');
       if (best) {
-        if (cleared) status.innerHTML = `${chromeSvg('check', 12)} ${best.score.toLocaleString()}`;
+        // Log v102: a star once the map's bonus (its boss rounds) is won.
+        if (cleared) status.innerHTML = `${chromeSvg('check', 12)} ${best.score.toLocaleString()}${EVENT_MAPS[id] && bonusWonOn(p, id) ? ' ★' : ''}`;
+        if (cleared && EVENT_MAPS[id]) status.dataset.bonus = bonusWonOn(p, id) ? 'won' : 'not-yet';
         else status.textContent = `Wave ${best.wave} · ${best.score.toLocaleString()}`;
         status.classList.toggle('cleared', cleared);
       }
@@ -3462,7 +3476,7 @@ export class App {
   /** The result screen's Armory drop: the cards found (NEW for a card not
    *  held before; one held already pays Scrap) and the run's Scrap, line by
    *  line; or why there were no cards. */
-  private wonCards(cards: CardFind[], firstClear: boolean, scrap: ScrapEarned): HTMLElement {
+  private wonCards(cards: CardFind[], firstClear: boolean, scrap: ScrapEarned, bonus = false): HTMLElement {
     const box = el('div', 'v3-won');
     const p = this.progress;
     const lines: [string, number][] = [
@@ -3492,6 +3506,11 @@ export class App {
         const lv = armoryLevel(p.armory, c.id);
         const card = this.armoryCard(c.id, c.dup ? lv : 1, c.dup ? 'OWNED' : 'NEW', undefined, true, c.dup);
         card.classList.toggle('dup', c.dup);
+        // Log v102: the last card of a bonus won is the bonus card.
+        if (bonus && i === cards.length - 1) {
+          card.dataset.bonusCard = '1';
+          card.append(el('span', 'v3-bonus-tag', 'BONUS'));
+        }
         card.tabIndex = -1;
         card.style.setProperty('--deal', `${i * 260}ms`);
         if (c.dup) {
@@ -3518,7 +3537,7 @@ export class App {
         return card;
       }),
     );
-    box.append(el('span', 'v2-draft-eyebrow', `Armory card${cards.length > 1 ? 's' : ''} found${firstClear ? ' · first clear bonus' : ''}`), row, ledger);
+    box.append(el('span', 'v2-draft-eyebrow', `Armory card${cards.length > 1 ? 's' : ''} found${firstClear ? ' · first clear bonus' : ''}${bonus ? ' · bonus card' : ''}`), row, ledger);
     return box;
   }
 
@@ -4159,12 +4178,17 @@ export class App {
       const line = el('p', 'v3-brief-event');
       line.dataset.briefEvent = evId;
       const last = lastEventWave();
-      line.append(el('b', '', last > EVENT_WAVE ? 'Boss rounds:' : 'Boss round:'), document.createTextNode(` ${eventName(evId, id, campaignSetup(id).encounters?.rev)}, ${last > EVENT_WAVE ? `waves ${EVENT_WAVE}–${last}` : `wave ${EVENT_WAVE}`}`));
+      // Log v102: the boss rounds are a bonus after the clear (wave 10); the
+      // boss intro says the rest. Short: the briefing fits a phone.
+      line.append(el('b', '', last > EVENT_WAVE ? 'Bonus boss rounds:' : 'Bonus boss round:'), document.createTextNode(` ${eventName(evId, id, campaignSetup(id).encounters?.rev)}, ${last > EVENT_WAVE ? `waves ${EVENT_WAVE}–${last}` : `wave ${EVENT_WAVE}`}`));
       info.append(line);
     }
     if (best) {
       const b = el('span', 'v3-brief-best');
-      b.innerHTML = p.cleared.includes(id) ? `${chromeSvg('check', 13)} Cleared · best ${best.score.toLocaleString()}` : `Best: wave ${best.wave} · ${best.score.toLocaleString()}`;
+      // Log v102: a cleared map with boss rounds says how its bonus stands.
+      const bonusNote = EVENT_MAPS[id] ? ` · Bonus: ${bonusWonOn(p, id) ? 'won ★' : 'not yet'}` : '';
+      b.innerHTML = p.cleared.includes(id) ? `${chromeSvg('check', 13)} Cleared · best ${best.score.toLocaleString()}${bonusNote}` : `Best: wave ${best.wave} · ${best.score.toLocaleString()}`;
+      if (p.cleared.includes(id) && EVENT_MAPS[id]) b.dataset.bonus = bonusWonOn(p, id) ? 'won' : 'not-yet';
       b.classList.toggle('cleared', p.cleared.includes(id));
       info.append(b);
     }
@@ -5393,35 +5417,47 @@ export class App {
     });
   }
 
-  private showResult(g: Game, won: boolean): void {
+  /** Bank a finished campaign run (its records, unlocks, Scrap and Armory
+   *  cards) and journal its end; null for a run that banks nothing (dev,
+   *  Free Play, the Campaign tools). Log v102: a run that cleared its map
+   *  (wave 10) and then lost, or was left, in the bonus keeps the clear; one
+   *  that won the bonus finds one more card. */
+  private bankRun(g: Game, result: 'won' | 'lost' | 'quit'): RunResult | null {
     // Dev and Free Play runs never touch the real records, unlocks or cards.
-    const free = this.free;
+    if (this.dev || this.free || this.tools) return null;
     const wavesCleared = g.history.filter((h) => h.outcome === 'cleared').length;
     // Scrap: the map's waves and boss rounds cleared, won or lost; a cleared
     // map that went on into endless banked them at its win.
     const tally = scrapTally(g.history, RULES.wavesToClear, lastWave(g));
     const paid = this.banked.has(g);
-    const res = this.dev || free || this.tools ? null : recordResult(this.progress, g.map.id, { score: g.score, wave: g.wave, cleared: g.cleared, wavesCleared, ...tally, paid, salvage: armoryLevel(g.armory, 'salvage') });
-    if (res) this.banked.add(g);
-    if (res && this.rec) {
+    const won = bonusWon(g);
+    const res = recordResult(this.progress, g.map.id, { score: g.score, wave: g.wave, cleared: g.cleared, wavesCleared, ...tally, paid, salvage: armoryLevel(g.armory, 'salvage'), bonus: won });
+    this.banked.add(g);
+    const bonus = won ? 'won' : g.cleared && !g.endless && bonusRule(g) && result !== 'won' ? 'lost' : undefined;
+    if (this.rec) {
       this.journalRun = null;
       this.journal({
         kind: 'run_ended',
         runId: this.rec.log.id,
         map: g.map.id,
-        result: won ? 'won' : 'lost',
+        result,
         wave: g.wave,
         cards: res.cards.map((c) => ({ id: c.id, dup: c.dup, scrap: c.dup ? SCRAP.duplicate : 0 })),
         firstClear: res.firstClear,
+        ...(bonusRule(g) ? { cleared: g.cleared } : {}),
+        ...(bonus ? { bonus } : {}),
         scrapEarned: { ...res.scrap },
         scrapAfter: this.progress.scrap,
         ...skipsOf(this.rec.log),
       });
     }
-    if (res) {
-      submitBest(g.map.id, g.score);
-      for (const a of earned(this.progress, g.endless ? g.wave : 0)) unlock(a);
-    }
+    submitBest(g.map.id, g.score);
+    for (const a of earned(this.progress, g.endless ? g.wave : 0)) unlock(a);
+    return res;
+  }
+
+  private showResult(g: Game, won: boolean): void {
+    const res = this.bankRun(g, won ? 'won' : 'lost');
     const rec = this.rec;
     const log = this.endRun(won ? 'won' : 'lost');
     this.review = { g, won, res, best: res?.best ?? false, log, ghosted: false, rec };
@@ -5447,11 +5483,17 @@ export class App {
       (res ? `<span class="v3-scrap-stat" data-scrap="${res.scrap.total}"><b>+${res.scrap.total.toLocaleString()}</b>scrap</span>` : '');
     // The Armory cards this run found, at random, shown as cards, and the
     // Scrap line by line.
-    const won_ = res ? this.wonCards(res.cards, res.firstClear, res.scrap) : null;
+    const won_ = res ? this.wonCards(res.cards, res.firstClear, res.scrap, res.bonus) : null;
+    // Log v102: the map cleared (wave 10), then lost in its bonus (a boss
+    // round): a clear all the same, the bonus card not won.
+    const bonusAt = bonusLostAt(g);
     const buttons: HTMLElement[] = [];
     if (free) {
       buttons.push(button('Play it again', 'v2-btn primary', () => this.play(g.map.id, free)));
       buttons.push(button('Change setup', 'v2-btn', () => this.showFreePlay()));
+    } else if (bonusAt) {
+      if (next) buttons.push(button(`Next: ${MAPS[next].name}`, 'v2-btn primary', () => this.prepare(next)));
+      buttons.push(button('Try the bonus again', `v2-btn${next ? '' : ' primary'}`, () => this.prepare(g.map.id, false)));
     } else if (won) {
       // Short labels: five buttons fit one row on a small phone (playthrough
       // round: they wrapped and Menu fell off the bottom).
@@ -5469,12 +5511,15 @@ export class App {
     if (BETA) buttons.push(button('Send feedback', 'v2-btn v3-beta-feedback', () => openFeedback(this.root, { where: 'result', map: g.map.id, wave: g.wave, runId: log?.id })));
     buttons.push(button('Menu', 'v2-btn', () => this.showMenu()));
     const reason = g.carrierHp <= 0 ? 'The carrier went down.' : `${g.lost} ships sunk. ${culprit(g)}`;
-    const title = won
+    const title = won || bonusAt
       ? `${g.map.name} cleared!`
       : g.endless
         ? `Endless run over: wave ${g.wave}`
         : `Convoy lost on ${waveName(g.wave)}`;
-    const sub = free ? `Free play · ${won ? 'cleared' : reason}` : this.tools ? `Lab tools · ${won ? 'cleared, nothing banked' : reason}` : won ? (next ? `${MAPS[next].name} unlocked.` : 'Every map cleared.') : reason;
+    // Log v102: the boss rounds are a bonus after the clear.
+    const unlocked = next ? `${MAPS[next].name} unlocked.` : 'Every map cleared.';
+    const bonusLine = bonusAt ? `Bonus lost on boss round ${bonusAt}: no bonus card this time.` : won && bonusRule(g) ? 'Bonus won: every boss round survived, one more card.' : '';
+    const sub = free ? `Free play · ${won || bonusAt ? 'cleared' : reason}` : this.tools ? `Lab tools · ${won || bonusAt ? 'cleared, nothing banked' : reason}` : won || bonusAt ? unlocked : reason;
     const row = el('div', 'v2-btn-row');
     row.append(...buttons);
     // The special events and how they went: a bonus event, and each run of
@@ -5506,7 +5551,9 @@ export class App {
     // Armory recommends for this map, a card a bay.
     const tip = res && !won && !g.endless && recommendOn() && recommendReady(this.progress, g.map.id) ? el('p', 'v3-rec-tip', recommendTip(g.map.id, this.progress.armory)) : null;
     if (tip) tip.dataset.recTip = g.map.id;
-    this.showOverlay('v2-result', [el('h2', '', title), el('p', 'v2-sub', sub), stats, ...(evLine ? [evLine] : []), ...(won_ ? [won_] : []), ...(tip ? [tip] : []), ...(ghost ? [ghostLine] : []), row, ...(STORE ? [] : [el('p', 'v2-log-status', 'Saving playtest log…')])]);
+    const bonusEl = bonusLine ? el('p', `v3-result-bonus ${bonusAt ? 'lost' : 'won'}`, bonusLine) : null;
+    if (bonusEl) bonusEl.dataset.resultBonus = bonusAt ? `lost:${bonusAt}` : 'won';
+    this.showOverlay('v2-result', [el('h2', '', title), el('p', 'v2-sub', sub), ...(bonusEl ? [bonusEl] : []), stats, ...(evLine ? [evLine] : []), ...(won_ ? [won_] : []), ...(tip ? [tip] : []), ...(ghost ? [ghostLine] : []), row, ...(STORE ? [] : [el('p', 'v2-log-status', 'Saving playtest log…')])]);
     if (ghost && log) {
       view.ghosted = true;
       this.startGhost(g, log, ghostLine);

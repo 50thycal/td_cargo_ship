@@ -6246,6 +6246,58 @@ a.v3-lab-page {
   color: var(--ink);
 }
 
+/* Log v102: wave 10 survived clears the map; the boss rounds are a bonus.
+   "Map cleared" in green, "Lives restored" under it, "Win for a bonus
+   card" in gold under that. */
+.v3-event-card.boss-intro.cleared {
+  border-color: #5fd38a;
+  box-shadow: 0 0 34px rgb(95 211 138 / 0.25);
+}
+
+.v3-event-card.boss-intro.cleared .v3-event-name {
+  color: #5fd38a;
+}
+
+.v3-event-card.boss-intro.cleared .v3-event-boss {
+  color: var(--ink);
+}
+
+.v3-event-note {
+  font-size: clamp(12px, 2vw, 15px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--gold);
+}
+
+/* Log v102: the result screen's bonus line, and the bonus card's tag. */
+.v3-result-bonus {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.v3-result-bonus.won {
+  color: var(--gold);
+}
+
+.v3-result-bonus.lost {
+  color: var(--muted);
+}
+
+.v3-bonus-tag {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--gold);
+  color: #1a1406;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  z-index: 2;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .v3-event-card.boss-intro.pop {
     animation: none;

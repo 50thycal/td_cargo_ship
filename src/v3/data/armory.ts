@@ -574,6 +574,10 @@ export const CARD_DROPS = {
   run: 1,
   clear: 0,
   firstClear: 1,
+  /** Log v102 (the player: "the boss round is just a bonus there to get
+   *  that extra card at the end"): every boss round survived, after the
+   *  map's clear, finds one more card on top of the run's own. */
+  bonus: 1,
 } as const;
 
 export function cardsFor(run: { wavesCleared: number; cleared: boolean }, firstClear: boolean): number {

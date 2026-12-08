@@ -9,7 +9,7 @@
 // are left out (`--label=V1`; default: every label, each under its own heading).
 
 import { readFileSync } from 'node:fs';
-import type { PlayLog } from '../../../src/v3/sim/playlog';
+import { logCleared, type PlayLog } from '../../../src/v3/sim/playlog';
 import type { JournalEntry } from '../../../src/v3/platform/journal';
 
 const args = process.argv.slice(2).filter((a) => a !== '--');
@@ -49,7 +49,10 @@ function line(e: JournalEntry): string {
       const cards = e.cards.map((c) => `${c.id}${c.dup ? ` (repeat +${c.scrap})` : ' (new)'}`).join(', ') || 'none';
       const s = e.scrapEarned;
       const earned = s ? `+${s.total} (waves ${s.waves}, boss ${s.boss}, clear ${s.clear}, first ${s.firstClear}, repeats ${s.duplicates}, salvage ${s.salvage})` : 'none';
-      return `run ended ${e.runId}: ${e.result} wave ${e.wave}; cards ${cards}; scrap ${earned}; scrap after ${e.scrapAfter}`;
+      // Log v102: a run lost in the boss rounds after wave 10 still cleared
+      // its map (the boss rounds a bonus).
+      const clear = e.cleared === undefined ? '' : e.bonus === 'won' ? ' (cleared, bonus won)' : e.bonus === 'lost' ? ` (cleared, bonus lost in boss round ${e.wave - 10})` : e.cleared ? ' (cleared)' : '';
+      return `run ended ${e.runId}: ${e.result} wave ${e.wave}${clear}${e.firstClear ? '; first clear' : ''}; cards ${cards}; scrap ${earned}; scrap after ${e.scrapAfter}`;
     }
   }
 }
@@ -63,7 +66,7 @@ if (args.includes('--json')) {
     console.log('-- runs');
     for (const l of logs.filter((x) => x.campaign!.label === label && !x.notesOnly)) {
       const c = l.campaign!;
-      console.log(`${l.id} ${l.map} ${l.end ?? 'in progress'}${c.scrapStart !== undefined ? `; scrap ${c.scrapStart} -> ${c.scrapEnd ?? '?'}` : ''}${c.cards ? `; ${c.cards.length} cards` : ''}`);
+      console.log(`${l.id} ${l.map} ${l.end ?? 'in progress'}${l.end === 'lost' && logCleared(l) ? ' (map cleared, bonus lost)' : ''}${c.scrapStart !== undefined ? `; scrap ${c.scrapStart} -> ${c.scrapEnd ?? '?'}` : ''}${c.cards ? `; ${c.cards.length} cards` : ''}`);
     }
   }
 }

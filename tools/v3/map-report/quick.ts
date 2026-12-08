@@ -6,12 +6,15 @@
 //       [--chapter-cards] (the card with only its chapter's weapons in the drafts, as the campaign deals them)
 //       [--skip=1-5] (skip those waves as the player does, campaign only)
 //       [--log=94] (play by an older log's rules, to read a change gated on the log's version before and after on one build)
+//       [--ease='{"6":{"fire":0.8,"beats":0.7}}'] (log v102's fresh-start easing for the map, FRESH_V102, in place of its own: to tune it)
 // The player's own setup today (bot refit, Dec 6): --armory=rebased --campaign --skip=1-5.
-// Prints won %, ships lost per wave (over the runs that reached it) and the
+// Prints cleared % (survived wave 10: log v102's clear) and won % (every
+// boss round too), ships lost per wave (over the runs that reached it) and the
 // boss rounds, and the action a wave (threats on the board at a moment,
 // kills a minute: log v47), in a few lines. For tuning only: the bot report (report.ts)
 // is the record.
 import { MAPS, type MapId } from '../../../src/v3/data/maps';
+import { FRESH_V102 } from '../../../src/v3/data/encounters';
 import type { AbilityId } from '../../../src/v3/data/abilities';
 import { actionOf } from '../../../src/v3/sim/mapReport';
 import { playReportRun } from '../../../src/v3/sim/mapReportPlay';
@@ -22,6 +25,8 @@ const opt = (k: string) => args.find((a) => a.startsWith(`--${k}=`))?.split('=')
 const map = opt('map') as MapId;
 if (!MAPS[map]) throw new Error('--map=<id> is required');
 const n = Number(opt('seeds') ?? 24);
+const easeSpec = opt('ease');
+if (easeSpec) FRESH_V102[map] = JSON.parse(easeSpec);
 const a = opt('armory') ?? 'player';
 const levels = Object.fromEntries((opt('levels') ?? '').split(',').filter(Boolean).map((kv) => [kv.split(':')[0], Number(kv.split(':')[1])]));
 const PRESETS: Record<string, Record<string, number>> = { player: PLAYER_ARMORY, latest: LATEST_ARMORY, plating: PLATING_ARMORY, rebased: REBASED_ARMORY, none: {} };
@@ -45,8 +50,11 @@ const lost = Array.from({ length: W }, (_, w) => {
 });
 const sum = (d: (typeof ds)[number], to: number) => d.lost.slice(0, to).reduce((x, y) => x + y, 0);
 const won = ds.filter((d) => d.won).length / n;
+// Log v102's clear rule: a map is cleared once its last regular wave (10) is
+// survived; the boss rounds after it are the bonus.
+const cleared = ds.filter((d) => d.won || d.reached.includes(11)).length / n;
 console.log(
-  `${map}${persona ? ` persona=${persona}` : ''}${campaign ? ' campaign' : ''}${args.includes('--chapter-cards') ? ' chapter-cards' : ''}${skips ? ` skip=${skipSpec}` : ''} armory=${a}${opt('levels') ? '+' + opt('levels') : ''}${tough ? ' tough' : ''}${args.includes('--no-enc') ? ' no-enc' : ''}${logV !== undefined ? ` log=${logV}` : ''}${taste ? ` taste=${taste.join('+')}` : ''}: won ${Math.round(won * 100)}%, lost 1-10 ${(ds.reduce((s, d) => s + sum(d, 10), 0) / n).toFixed(2)}, 1-5 ${(ds.reduce((s, d) => s + sum(d, 5), 0) / n).toFixed(2)}`,
+  `${map}${persona ? ` persona=${persona}` : ''}${campaign ? ' campaign' : ''}${args.includes('--chapter-cards') ? ' chapter-cards' : ''}${skips ? ` skip=${skipSpec}` : ''} armory=${a}${opt('levels') ? '+' + opt('levels') : ''}${tough ? ' tough' : ''}${args.includes('--no-enc') ? ' no-enc' : ''}${logV !== undefined ? ` log=${logV}` : ''}${easeSpec ? ` ease=${easeSpec}` : ''}${taste ? ` taste=${taste.join('+')}` : ''}: cleared ${Math.round(cleared * 100)}%, won ${Math.round(won * 100)}%, lost 1-10 ${(ds.reduce((s, d) => s + sum(d, 10), 0) / n).toFixed(2)}, 1-5 ${(ds.reduce((s, d) => s + sum(d, 5), 0) / n).toFixed(2)}`,
 );
 console.log('  per wave ' + lost.map((v, k) => `${k < 10 ? k + 1 : 'B' + (k - 9)}:${Number.isFinite(v) ? v.toFixed(2) : '-'}`).join(' '));
 console.log('  reached  ' + Array.from({ length: W }, (_, w) => reached(w).length).join(' '));

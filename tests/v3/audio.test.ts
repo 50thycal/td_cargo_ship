@@ -350,7 +350,8 @@ describe('sound never touches the sim', () => {
   it('a busy game asks for every sim cue family over a few seeds', () => {
     const heard = new Set<CueId>();
     for (const seed of [1, 2, 3]) {
-      const g = createGame('harbor', seed, 9);
+      // (Log 101's waves: log v102 eased Harbor Mouth's wave 9, FRESH_V102.)
+      const g = createGame('harbor', seed, 9, undefined, undefined, 101);
       for (let i = 0; i < 90 / DT && g.phase === 'wave'; i++) {
         for (const c of g.cues) heard.add(c.id);
         step(g, DT);

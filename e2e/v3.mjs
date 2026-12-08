@@ -388,7 +388,7 @@ try {
     const log = window.__v3.log();
     return { v: log.v, acts: log.commands.filter((c) => c[1] === 'a').length, game: log.game, armory: log.armory };
   });
-  check(logged.v === 101 && logged.acts === 0 && logged.game === 'v3' && logged.armory.warhead === 2 && logged.armory.pointdef === 1 && logged.armory.magazine === 2, `log v${logged.v}: taps only, the armory recorded`);
+  check(logged.v === 102 && logged.acts === 0 && logged.game === 'v3' && logged.armory.warhead === 2 && logged.armory.pointdef === 1 && logged.armory.magazine === 2, `log v${logged.v}: taps only, the armory recorded`);
 
   // ---- Defend to the draft ----
   await equip(page, []);
@@ -1583,7 +1583,7 @@ try {
       const e = p.results.diveBomber?.at(-1);
       return { verdict: e?.verdict, note: e?.note, round: e?.round, rev: e?.rev, logVerdict: log?.labResult?.verdict, logRound: log?.labResult?.round, v: log?.v, old: !!document.querySelector('[data-card="diveBomber"]') };
     });
-    check(saved.verdict === 'keep' && saved.note === 'reads fine' && saved.round === 13 && saved.rev === 5 && saved.logVerdict === 'keep' && saved.logRound === 13 && saved.v === 101 && !saved.old, `the verdict is kept on the device, with its round and the card's version, and rides in the test's log; back on the hub, which lists no old card (${JSON.stringify(saved)})`);
+    check(saved.verdict === 'keep' && saved.note === 'reads fine' && saved.round === 13 && saved.rev === 5 && saved.logVerdict === 'keep' && saved.logRound === 13 && saved.v === 102 && !saved.old, `the verdict is kept on the device, with its round and the card's version, and rides in the test's log; back on the hub, which lists no old card (${JSON.stringify(saved)})`);
     // An event card starts straight into its event on its own map, its card
     // shown; Run it again (in place of Bring one) starts it over.
     await tp.goto(`${BASE_URL}/v3.html?lab=ev-drone-storm`, { waitUntil: 'networkidle' });
@@ -1809,7 +1809,7 @@ try {
     await lp.reload();
     await lp.locator('[data-map="strait"]').tap();
     const brief = await lp.locator('[data-brief-event="rush"]').textContent();
-    check(/Boss rounds:\s*Afterburner Rush, waves 11–13/.test(brief ?? ''), `the briefing names the map's boss rounds and their waves (${brief})`);
+    check(/Bonus boss rounds:\s*Afterburner Rush, waves 11–13/.test(brief ?? ''), `the briefing names the map's boss rounds and their waves (${brief})`);
     await lp.locator('[data-start]').tap();
     await lp.waitForSelector('.playing');
     await lp.waitForTimeout(400);
@@ -1835,7 +1835,7 @@ try {
       const c = await lp.evaluate(() => {
         const card = document.querySelector('.v3-event-card.show.boss-intro');
         const g = window.__v3.game();
-        return card ? { key: card.dataset.bossKey, n: card.dataset.bossCard, eyebrow: card.querySelector('.v3-event-eyebrow')?.textContent ?? '', name: card.querySelector('.v3-event-name')?.textContent ?? '', sub: card.querySelector('.v3-event-boss')?.textContent ?? '', pop: card.classList.contains('pop'), launched: g.threats.length, t: Math.round(g.waveT * 10) / 10 } : null;
+        return card ? { key: card.dataset.bossKey, n: card.dataset.bossCard, eyebrow: card.querySelector('.v3-event-eyebrow')?.textContent ?? '', name: card.querySelector('.v3-event-name')?.textContent ?? '', sub: card.querySelector('.v3-event-boss')?.textContent ?? '', note: card.querySelector('.v3-event-note')?.textContent ?? '', pop: card.classList.contains('pop'), launched: g.threats.length, t: Math.round(g.waveT * 10) / 10 } : null;
       });
       if (c && c.key !== cards[cards.length - 1]?.key) {
         cards.push(c);
@@ -1845,8 +1845,12 @@ try {
       await lp.waitForTimeout(100);
     }
     const seq = cards.map((c) => `${c.n} ${c.key}: ${c.eyebrow ? `${c.eyebrow} / ` : ''}${c.name}${c.sub ? ` / ${c.sub}` : ''} @${c.t}s`).join(' | ');
-    check(cards.map((c) => c.key).join() === 'boss,restore,name,round', `round 11 (log v30): four cards pop up in turn, boss round, the convoy, the boss, the round (${seq})`);
-    check(/^Boss round$/i.test(cards[0]?.name ?? '') && /^Convoy restored$/i.test(cards[1]?.name ?? '') && /^All lives restored$/i.test(cards[1]?.sub ?? '') && cards[2]?.name === 'Afterburner Rush' && /^Boss 1\/3$/.test(cards[3]?.name ?? '') && /Survive the next 3 rounds/.test(cards[3]?.sub ?? ''), `the cards read BOSS ROUND, Convoy restored (All lives restored), the boss's name, Boss 1/3 (${seq})`);
+    // Log v102 (the boss rounds a bonus; the player: "a map cleared and then
+    // after that should be the green text and then below that should say
+    // lives restored, and then it could say win for bonus card"): the first
+    // card is Map cleared, over Lives restored, over Win for a bonus card.
+    check(cards.map((c) => c.key).join() === 'cleared,boss,name,round', `round 11 (log v102): four cards pop up in turn, map cleared, boss round, the boss, the round (${seq})`);
+    check(/^Map cleared$/i.test(cards[0]?.name ?? '') && /^Lives restored$/i.test(cards[0]?.sub ?? '') && /^Win for a bonus card$/i.test(cards[0]?.note ?? '') && /^Boss round$/i.test(cards[1]?.name ?? '') && cards[2]?.name === 'Afterburner Rush' && /^Boss 1\/3$/.test(cards[3]?.name ?? '') && /Survive 3 rounds for the bonus card/.test(cards[3]?.sub ?? ''), `the cards read MAP CLEARED (Lives restored, Win for a bonus card), BOSS ROUND, the boss's name, Boss 1/3 (${seq}; ${cards[0]?.note})`);
     check(cards.every((c) => c.pop && c.launched === 0), `each card pops in, and nothing flies while they read (${seq})`);
     // Rounds 2 and 3: one short card each, Boss 2/3 and Boss 3/3 (round 12).
     const later = new Set();
@@ -1868,6 +1872,10 @@ try {
     await lp.waitForSelector('[data-screen="result"]');
     const resEv = await lp.evaluate(() => { const e = document.querySelector('[data-result-event]'); return `${e?.dataset.resultEvent} | ${e?.dataset.resultEnding}`; });
     check(resEv === 'rush:clean rush:clean rush:clean | clean', `the result screen lists the three runs and the ending as a whole (${resEv})`);
+    // Log v102: every boss round survived is the bonus, one more card.
+    const resBonus = await lp.evaluate(() => ({ bonus: document.querySelector('[data-result-bonus]')?.dataset.resultBonus, line: document.querySelector('[data-result-bonus]')?.textContent, card: !!document.querySelector('[data-screen="result"] [data-bonus-card]'), cards: document.querySelectorAll('[data-screen="result"] .v3-won-cards > *').length, title: document.querySelector('[data-screen="result"] h2')?.textContent }));
+    check(resBonus.bonus === 'won' && (resBonus.card || !resBonus.cards) && /cleared!/.test(resBonus.title ?? ''), `the result screen says the map is cleared and the bonus won, its last card the bonus card (${JSON.stringify(resBonus)})`);
+    await lp.screenshot({ path: `${SHOT_DIR}/15-boss-bonus-won.png` });
     await lp.waitForTimeout(1200);
     await lp.locator('[data-screen="result"] .v2-btn:has-text("Next")').tap();
     await lp.locator('[data-start]').tap();

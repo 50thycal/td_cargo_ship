@@ -135,7 +135,7 @@ describe('the event after the ten waves as they were (round 7: three runs)', () 
     g.threats = [];
     step(g, DT);
     expect(g.phase).toBe('draft');
-    expect(g.cleared).toBe(false);
+    expect(g.cleared).toBe(true); // (log v102: wave 10 survived clears the map; tests/v3/freshStart102.test.ts)
     pickUpgrade(g, g.offer.find((id) => id === 'resupply' || canTake(g.levels, id))!);
     expect(g.phase).toBe('wave');
     expect(g.wave).toBe(11);
@@ -510,7 +510,7 @@ describe('the play log', () => {
       step(g, DT);
     }
     const log = rec.finish(g.phase === 'won' ? 'won' : 'quit');
-    expect(log.v).toBe(101);
+    expect(log.v).toBe(102);
     expect(log.events).toHaveLength(1);
     const e = log.events![0];
     expect(e.id).toBe('drone-storm');

@@ -7030,6 +7030,84 @@ export function liveBeats(e: Encounter, logV: number | undefined): Encounter {
 }
 const tuned = <E extends { id: string; beats: Beat[] }>(e: E): E => (TUNE_V101[e.id] ? { ...e, beats: [...e.beats, ...TUNE_V101[e.id].map(v101)] } : e);
 
+/** One wave of a map eased for a fresh player (log v102, FRESH_V102): each
+ *  a share of what the wave sends as authored (absent: 1, as it was). */
+export interface FreshEase {
+  /** The wave's own drones, shells and guided missiles (the shared wave
+   *  table, before the planner) and the map's extra kinds (`extras`, never
+   *  below one where the map sends one: each keeps its debut wave). */
+  fire?: number;
+  /** The launches of each of the wave's authored encounter beats (not its
+   *  easy filler), rounded, never below one: smaller salvos, the same
+   *  beats from the same launchers. */
+  beats?: number;
+  /** The wave's threat speed. */
+  speed?: number;
+  /** The new enemies the planner draws (foeCount), rounded down. */
+  foes?: number;
+}
+
+/** The log version the fresh-start easing came in. */
+export const FRESH_LOG = 102;
+
+/** Log v102 (2026-12-08; the player reset their campaign and played fresh,
+ *  with no Armory card: The Strait lost on wave 9, then in boss round 2;
+ *  the "you" bot with no Armory cleared map 1 2-27% of the time, losses
+ *  from waves 6-7): chapter 1 eased for a new player before the public web
+ *  beta (whose players all start fresh), so the bot with no Armory clears
+ *  (survives wave 10: log v102's clear, the boss rounds a bonus after it)
+ *  The Strait about 75% of the time, stepping down to about 55-60% on the
+ *  Harbor Mouth, the chapter's last map. Waves 6-10 mostly: fewer and
+ *  slower launches, smaller authored salvos, fewer of the planner's new
+ *  enemies; waves 1-5 barely. No boss round changes (the bonus stays
+ *  hard), every map's own kinds and encounters kept (their identity).
+ *  Read under rulesFrom(g, FRESH_LOG) only: a log before 102 plays its
+ *  waves as they were. docs/design/v3-fresh-start.md. */
+export const FRESH_V102: Partial<Record<MapId, Record<number, FreshEase>>> = {
+  // The Strait (map 1): 32% -> 75% cleared (the bot, no Armory, 96 seeds).
+  // Waves 6-10 only.
+  strait: easeWaves(6, 10, { fire: 0.74, beats: 0.75, foes: 0.5, speed: 0.93 }),
+  // The Kesh Hook: 18% -> 71%. From wave 5 (its two banks' first shell
+  // salvo of four was the first wall a fresh player met).
+  kesh: easeWaves(5, 10, { fire: 0.68, beats: 0.7, foes: 0.5, speed: 0.9 }),
+  // Lee of Marrow: 24% -> 69%. Waves 6-10 (wave 10, its climb, a little
+  // less eased).
+  marrow: { ...easeWaves(6, 9, { fire: 0.74, beats: 0.75, foes: 0.5, speed: 0.93 }), 10: { fire: 0.8, beats: 0.75, foes: 0.5, speed: 0.93 } },
+  // The Gauntlet: 0% -> 65% (no fresh bot got past wave 9). From wave 4:
+  // its heavy comes on wave 5 and waves 3-5 already cost 1.4 ships.
+  gauntlet: easeWaves(4, 10, { fire: 0.68, beats: 0.63, foes: 0.5, speed: 0.92 }),
+  // Harbor Mouth (the chapter's last map): 0% -> 58% (1.85 ships lost by
+  // wave 5, none got past wave 9). Waves 3-5 a little, 6-10 the most: the
+  // fewest shells at the neck and none of the planner's new enemies (its
+  // own extra kinds thinned, each still on its debut wave).
+  harbor: {
+    ...easeWaves(3, 5, { fire: 0.6, beats: 0.6, foes: 0.5, speed: 0.92 }),
+    ...easeWaves(6, 10, { fire: 0.47, beats: 0.5, foes: 0, speed: 0.86 }),
+  },
+};
+
+/** The same easing for waves `from` to `to`. */
+function easeWaves(from: number, to: number, e: FreshEase): Record<number, FreshEase> {
+  const out: Record<number, FreshEase> = {};
+  for (let w = from; w <= to; w++) out[w] = { ...e };
+  return out;
+}
+
+/** A wave's fresh-start easing (log v102) for a log of version `logV`
+ *  (absent: this build's), or none. */
+export function freshEase(map: MapId, wave: number, logV: number | undefined): FreshEase | undefined {
+  if ((logV ?? Infinity) < FRESH_LOG) return undefined;
+  return FRESH_V102[map]?.[wave];
+}
+
+/** An encounter's beats as a fresh-start wave plays them (FreshEase
+ *  `beats`): each beat's launches scaled, never below one. */
+export function freshBeats(e: Encounter, ease: FreshEase | undefined): Encounter {
+  const f = ease?.beats;
+  if (f === undefined || f === 1) return e;
+  return { ...e, beats: e.beats.map((b) => (b.filler || b.count <= 1 ? b : { ...b, count: Math.max(1, Math.round(b.count * f)) })) };
+}
+
 export const ENCOUNTERS: Encounter[] = [
   ...V1.map((e) => ({ ...e, version: 'v1' as const, callout: V1_CALLOUT[e.id] ?? e.name })),
   ...STRAIT_R4.map((e) => ({ ...e, version: 'v1' as const })),

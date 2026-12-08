@@ -81,8 +81,14 @@ const lastRev = (e: Encounter) => e.until ?? ENCOUNTER_REV;
 /** A wave of a map, with or without its encounters (v1 unless said, at
  *  encounter rev `rev`), nobody shooting, with telemetry: played to its end
  *  (or `seconds`). */
+/** Chapter 1 (log v102 eased its waves for a fresh player, FRESH_V102). */
+const CH1: string[] = ['strait', 'kesh', 'marrow', 'gauntlet', 'harbor'];
+
 function wave(map: Encounter['map'], n: number, on: boolean, seed = 9, seconds = 90, version: EncounterVersion = 'v1', rev = ENCOUNTER_REV): { g: Game; sc: TelemetrySidecar } {
-  const g = createGame(map, seed, n);
+  // (By log 101's waves: log v102 eases chapter 1's for a fresh player,
+  // smaller salvos among it, FRESH_V102; an encounter is read as authored.
+  // tests/v3/freshStart102.test.ts reads the easing.)
+  const g = createGame(map, seed, n, undefined, undefined, 101);
   if (on) applyEncounters(g, VER(version, rev));
   g.tempo = { ...g.tempo, lossLimit: 999 };
   g.carrierHp = 999;
@@ -455,14 +461,15 @@ describe('every beat is legal on its map at its wave', () => {
           // the game weighs them: a few launches that each fire many times).
           const shared = mean(
             seeds.map((seed) => {
-              const g = createGame(map, seed, w);
+              // (Log v102: chapter 1's budget read by 101's waves, as below.)
+              const g = createGame(map, seed, w, undefined, undefined, CH1.includes(map) ? 101 : undefined);
               applyEncounters(g, { ...VER(version), only: [] });
               expect(g.enc!.played).toEqual([]);
               return planned(g);
             }),
           );
           const games = seeds.map((seed) => {
-            const g = createGame(map, seed, w);
+            const g = createGame(map, seed, w, undefined, undefined, CH1.includes(map) ? 101 : undefined);
             // (Dreadnought Pass from log v99: a wave without its patrolling
             // battleship sends DREAD_PATROL.idle more of its own fire, as
             // MAP_FIRE does, on purpose; the budget is read as before.)
@@ -470,6 +477,9 @@ describe('every beat is legal on its map at its wave', () => {
             // (Log v101, r40-ch2-bands: four chapter 2 maps send more of their
             // own fire in waves 4-10 on purpose, TUNE_V101; read as before.)
             if (['needle', 'saltgate', 'archipelago', 'behemoth'].includes(map)) g.logV = 100;
+            // (Log v102: chapter 1 eased for a fresh player, FRESH_V102, its
+            // beats and its wave alike; the budget is read by 101's waves,
+            // set as the game is made, above.)
             applyEncounters(g, VER(version));
             return g;
           });

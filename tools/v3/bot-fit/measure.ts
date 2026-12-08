@@ -10,7 +10,7 @@
 // over the speed slider); a bot's over the game speed it plays at.
 
 import type { ArmoryLevels } from '../../../src/v3/data/armory';
-import { SIM_DT, applyCommand, byPlayer, handPlayed, replaysHere, setupGame, type LogCommand, type PlayLog } from '../../../src/v3/sim/playlog';
+import { SIM_DT, applyCommand, byPlayer, handPlayed, logWon, replaysHere, setupGame, type LogCommand, type PlayLog } from '../../../src/v3/sim/playlog';
 import { funDigest, funOfLog, funSummary, type FunDigest, type FunWaveSummary, type Save } from '../../../src/v3/sim/funMetrics';
 import { CARRIER_TARGET, released, step, timeToImpact, worthShooting, type Game } from '../../../src/v3/sim/game';
 
@@ -197,7 +197,7 @@ export function measure(log: PlayLog, who: 'you' | 'bot', opts: { react?: boolea
     v: log.v,
     end: log.end ?? 'quit',
     wave: s.wave,
-    won: log.end === 'won' || s.cleared,
+    won: logWon(log),
     lost: byWave(waves, diff(waves.map((w) => w.lost))),
     sec: byWave(waves, diff(waves.map((w) => w.t))),
     shots: s.shots,

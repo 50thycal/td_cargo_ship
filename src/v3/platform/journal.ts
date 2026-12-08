@@ -50,6 +50,13 @@ export type RunEnded = Base & {
   wave: number;
   cards: FoundCard[];
   firstClear: boolean;
+  /** Log v102 (the boss rounds a bonus): the run cleared its map (its last
+   *  regular wave survived), whatever came after; and how its bonus went:
+   *  'won' (every boss round survived: one more card) or 'lost' (it ended
+   *  in a boss round after the clear: the map stays cleared). Absent on
+   *  older entries: there a clear was a win. */
+  cleared?: boolean;
+  bonus?: 'won' | 'lost';
   scrapEarned: ScrapLines | null;
   scrapAfter: number;
   /** The run was played with the Campaign tools on and used a skip: the
@@ -160,6 +167,10 @@ export interface CampaignRecord {
   /** The scrap the run earned, line by line, and whether it was a first clear. */
   scrapEarned?: ScrapLines | null;
   firstClear?: boolean;
+  /** Log v102: the run cleared its map, and how its bonus (the boss rounds)
+   *  went (RunEnded `cleared`, `bonus`). */
+  cleared?: boolean;
+  bonus?: 'won' | 'lost';
   /** The run was played with the Campaign tools on (its pause menu had Skip
    *  wave and Skip map), and what it skipped: so a later reader can tell a
    *  skipped run from a played one. */
@@ -208,6 +219,8 @@ export function campaignFor(runId: string, entries: JournalEntry[] = journalEntr
     rec.cards = ended.cards;
     rec.scrapEarned = ended.scrapEarned;
     rec.firstClear = ended.firstClear;
+    if (ended.cleared !== undefined) rec.cleared = ended.cleared;
+    if (ended.bonus) rec.bonus = ended.bonus;
   }
   rec.journal = journal;
   if (trimmed) rec.journalTrimmed = trimmed;

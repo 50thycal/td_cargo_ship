@@ -16,7 +16,7 @@
 process.env.V3_FIT_IMPORT = '1';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { PERSONAS } from '../../../src/v3/sim/mimic';
-import { replay, replaysHere, type PlayLog } from '../../../src/v3/sim/playlog';
+import { logWon, replay, replaysHere, type PlayLog } from '../../../src/v3/sim/playlog';
 import { measure, pool, type RunMeasure } from './measure';
 const { mirrorLog, playerRun } = await import('./fit');
 type PlayerRunT = Parameters<typeof mirrorLog>[0];
@@ -69,7 +69,7 @@ function read(l: PlayLog, who: 'you' | 'bot', speed = 1): Read {
   return {
     id: l.id,
     map: l.map,
-    won: l.end === 'won' || s.cleared,
+    won: logWon(l),
     wave: s.wave,
     played: s.waves.map((w) => w.wave),
     lost,

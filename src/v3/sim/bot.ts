@@ -307,7 +307,11 @@ function held(g: Game, id: CardId): number {
 export interface BotRun {
   map: MapId;
   seed: number;
+  /** Every wave and boss round survived. */
   won: boolean;
+  /** The map cleared (log v102: wave 10 survived, the boss rounds a bonus;
+   *  before it, the same as `won`). */
+  cleared: boolean;
   wave: number;
   score: number;
   lost: number;
@@ -358,7 +362,10 @@ export function runBot(
   return {
     map,
     seed,
-    won: g.cleared,
+    // (Log v102: `cleared` once wave 10 is survived; a win is every boss
+    // round too. A cleared map played on into endless had won.)
+    won: g.cleared && (g.phase === 'won' || g.endless),
+    cleared: g.cleared,
     wave: g.wave,
     score: g.score,
     lost: g.lost,

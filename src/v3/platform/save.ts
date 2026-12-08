@@ -13,6 +13,7 @@ import {
   BAY_ORDER,
   armoryLevel,
   bayItems,
+  CARD_DROPS,
   cardsFor,
   findCards,
   levelCost,
@@ -43,8 +44,13 @@ export interface Progress {
   armory: ArmoryLevels;
   /** The one upgrade a run takes from each bay (null: none; the base gun). */
   equipped: Record<BayId, ArmoryId | null>;
-  /** Maps cleared at least once (the first clear pays a bonus). */
+  /** Maps cleared at least once (the first clear pays a bonus). Since log
+   *  v102, a map is cleared once its wave 10 is survived. */
   cleared: MapId[];
+  /** Log v102: maps whose bonus (every boss round, after the clear) has
+   *  been won at least once. A save from before it counts every map it had
+   *  cleared (a clear then was every boss round too). */
+  bonus?: MapId[];
   /** Which Armory the levels belong to (ARMORY_VERSION). */
   armoryV: number;
   /** Scrap banked, to spend on levels in the Armory. */
@@ -69,6 +75,11 @@ export interface Progress {
  *  maps already cleared go. */
 export const MAPS_VERSION = 2;
 
+/** Log v102: has this map's bonus (every boss round) been won? */
+export function bonusWonOn(p: Progress, id: MapId): boolean {
+  return (p.bonus ?? []).includes(id);
+}
+
 /** Can this map be played yet? */
 export function isUnlocked(p: Progress, id: MapId): boolean {
   return MAP_ORDER.indexOf(id) < p.unlocked || (p.open ?? []).includes(id);
@@ -88,7 +99,7 @@ const KEY = 'straitwatch.v3.progress';
 export const ARMORY_VERSION = 3;
 
 function fresh(): Progress {
-  return { unlocked: 1, best: {}, cards: 0, armory: {}, equipped: noneEquipped(), cleared: [], armoryV: ARMORY_VERSION, scrap: 0, scrapEarned: 0, open: [], mapsV: MAPS_VERSION, economyV: ECONOMY_VERSION };
+  return { unlocked: 1, best: {}, cards: 0, armory: {}, equipped: noneEquipped(), cleared: [], bonus: [], armoryV: ARMORY_VERSION, scrap: 0, scrapEarned: 0, open: [], mapsV: MAPS_VERSION, economyV: ECONOMY_VERSION };
 }
 
 function noneEquipped(): Record<BayId, ArmoryId | null> {
@@ -130,6 +141,7 @@ export function loadProgress(): Progress {
         armory,
         equipped,
         cleared,
+        bonus: Array.isArray(p.bonus) ? p.bonus.filter((m) => MAP_ORDER.includes(m)) : [...cleared],
         armoryV: ARMORY_VERSION,
         scrap: current ? scrapOf(p.scrap) : 0,
         scrapEarned: current ? scrapOf(p.scrapEarned) : 0,
@@ -210,6 +222,9 @@ export interface RunResult {
    *  card already held pays Scrap. */
   cards: CardFind[];
   firstClear: boolean;
+  /** Log v102: the bonus card this run found for winning every boss round
+   *  (the last of `cards`), and whether it was the map's first bonus won. */
+  bonus: boolean;
   /** The Scrap this run banked, line by line. */
   scrap: ScrapEarned;
 }
@@ -225,7 +240,7 @@ export interface RunResult {
 export function recordResult(
   p: Progress,
   map: MapId,
-  run: { score: number; wave: number; cleared: boolean; wavesCleared: number; waves?: number; boss?: number; paid?: boolean; salvage?: number },
+  run: { score: number; wave: number; cleared: boolean; wavesCleared: number; waves?: number; boss?: number; paid?: boolean; salvage?: number; bonus?: boolean },
   pick: (k: number) => number = (k) => Math.floor(Math.random() * k),
 ): RunResult {
   const prev = p.best[map];
@@ -238,7 +253,11 @@ export function recordResult(
     p.unlocked = Math.max(p.unlocked, Math.min(MAP_ORDER.length, MAP_ORDER.indexOf(map) + 2));
     if (firstClear) p.cleared.push(map);
   }
-  const cards = findCards(p.armory, cardsFor(run, firstClear), pick, chapterOf(map));
+  // Log v102: every boss round survived (the bonus, after the clear) finds
+  // one more card, on top of the run's own (never twice for one run).
+  const bonus = !!run.bonus && !run.paid;
+  if (bonus && !(p.bonus ??= []).includes(map)) p.bonus.push(map);
+  const cards = findCards(p.armory, cardsFor(run, firstClear) + (bonus ? CARD_DROPS.bonus : 0), pick, chapterOf(map));
   p.cards += cards.length;
   // A first card in a bay with nothing equipped goes straight in.
   for (const c of cards) if (!c.dup && !p.equipped[ARMORY[c.id].bay]) p.equipped[ARMORY[c.id].bay] = c.id;
@@ -248,7 +267,7 @@ export function recordResult(
   p.scrap = scrapOf(p.scrap) + scrap.total;
   p.scrapEarned = scrapOf(p.scrapEarned) + scrap.total;
   saveProgress(p);
-  return { best: better, cards, firstClear, scrap };
+  return { best: better, cards, firstClear, bonus, scrap };
 }
 
 /** Buy the next level of a card held, if the Scrap is banked. */

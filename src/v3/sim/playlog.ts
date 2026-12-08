@@ -996,8 +996,21 @@ import type { EncounterSetup } from '../data/encounters';
  *      change, waves 1-3 as they were). Each beat is `since: 101`, left out
  *      for an older log (data/encounters.ts liveBeats): 81-100 replay by their own
  *      waves. Bot numbers: docs/design/v3-rollout.md, "Dec 8 tuning (log
- *      v101)". */
-export const LOG_VERSION = 101;
+ *      v101)".
+ * 102: a fresh start (2026-12-08; the player reset their campaign and
+ *      played with no Armory card: The Strait lost on wave 9, then in boss
+ *      round 2). (1) The boss rounds are a bonus (the player: "if someone
+ *      [doesn't beat] the boss round, it should still count as beating the
+ *      map; the boss round is just a bonus there to get that extra card at
+ *      the end"): wave 10 survived clears the map (Game.cleared, sim/game.ts
+ *      bonusRule), the boss rounds play on after it, a run lost in them
+ *      keeps the clear, and one that wins them finds one more Armory card.
+ *      (2) Chapter 1 eased for a fresh player (data/encounters.ts
+ *      FRESH_V102: waves 6-10 mostly, fewer and slower launches, smaller
+ *      salvos; no boss round change). Both gated on rulesFrom(g, 102):
+ *      81-101 replay unchanged (an old log's clear is still its win).
+ *      docs/design/v3-fresh-start.md. */
+export const LOG_VERSION = 102;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -1042,12 +1055,31 @@ export const LOG_VERSION = 101;
  *  100 (the Supply Tanker, a Hull card no earlier log holds, and its two
  *  commands) changes nothing for a log without it: 81-99 replay unchanged.
  *  101 (chapter 2's tuning beats, TUNE_V101) is gated on the log's version
- *  (Beat `since`): 81-100 replay their waves without them. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101];
+ *  (Beat `since`): 81-100 replay their waves without them.
+ *  102 (the boss rounds a bonus, chapter 1's fresh-start easing) is gated
+ *  on rulesFrom(g, 102): 81-101 replay unchanged. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {
   return LOG_REPLAYS.includes(v);
+}
+
+/** Did a logged run clear its map? Since log v102 (sim/game.ts bonusRule)
+ *  its summary's `cleared` is set once wave 10 is survived, so a run lost
+ *  in a boss round after it (`end` 'lost') cleared it too; before 102 a
+ *  clear was the win. */
+export function logCleared(log: Pick<PlayLog, 'end' | 'summary'>): boolean {
+  return log.end === 'won' || !!log.summary?.cleared;
+}
+
+/** Did a logged run win its map: every wave and (log v102: the bonus)
+ *  every boss round? A cleared map played on into endless ends 'lost' or
+ *  'quit' later and still won. Before 102 `cleared` meant the win. */
+export function logWon(log: Pick<PlayLog, 'end' | 'summary' | 'v'>): boolean {
+  if (log.end === 'won') return true;
+  const s = log.summary;
+  return !!s?.cleared && (!!s.endless || log.v < 102);
 }
 /** V3 logs say so (and their ids start with "v3-"), so V2's tools and the
  *  shared log store keep the two games apart. */
@@ -1290,6 +1322,9 @@ export interface GhostResult {
 export interface PlaySummary {
   score: number;
   wave: number;
+  /** The map cleared (Game.cleared). Log v102: set once wave 10 is
+   *  survived, so a run lost in the boss rounds after it has it too
+   *  (logCleared, logWon). */
   cleared: boolean;
   endless: boolean;
   delivered: number;
@@ -1723,7 +1758,9 @@ export function replay(log: PlayLog, opts: ReplayOpts = {}): Game {
  *  tempo and Armory, then its Free Play setup, lab card, encounters and
  *  convoy policy, in the order the live run applied them. */
 export function setupGame(log: PlayLog): Game {
-  const g = createGame(log.map, log.seed, log.firstWave, log.tempo, log.armory ?? {});
+  // (Log v102: an older log's version is set before its first wave is
+  // planned, so a first wave FRESH_V102 eases starts as it did then.)
+  const g = createGame(log.map, log.seed, log.firstWave, log.tempo, log.armory ?? {}, log.v < LOG_VERSION ? log.v : undefined);
   // Log v91: a fix gated on the version (game.ts rulesFrom) plays an older
   // log by the rules it was played under. A log of this build's own version
   // leaves it unset, as the live run had it (the replay checks compare the
