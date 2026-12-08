@@ -181,6 +181,11 @@ export interface Beat {
    *  (TUNE_V101, the player's r40-ch2-bands): chapter 2's tuning beats on
    *  top of waves 4-10; an older log replays its waves without them. */
   since?: number;
+  /** The first log version that no longer plays it (absent: every one
+   *  since `since`). Log v103 (the player's r42-ch2-fresh): some of log
+   *  v101's chapter 2 tuning beats, added against a mid-game Armory, left
+   *  out for a player coming from chapter 1; logs 101-102 still play them. */
+  until?: number;
 }
 
 /** What one filler launch counts for in a wave's budget (Beat `filler`,
@@ -6904,7 +6909,13 @@ const busier = <E extends { id: string; beats: Beat[] }>(e: E): E => (BUSY[e.id]
  *  it, as the filler is not), never in waves 1-3 (new players), and no boss
  *  round changes. Each beat is `since: 101`, so a log before 101 replays
  *  its waves as they were (Game.logV; liveBeats).
- *  docs/design/v3-rollout.md, "Dec 8 tuning (log v101)". */
+ *  docs/design/v3-rollout.md, "Dec 8 tuning (log v101)".
+ *  Log v103 (r42-ch2-fresh, FRESH_V103): the beats marked `until: 103`
+ *  over-shot for the Armory a player brings from chapter 1 and are left
+ *  out from log 103 (logs 101-102 still play them): all of the Behemoth's
+ *  and the Archipelago's, the Needle's on waves 6, 8 and 9 and wave 10's
+ *  shells and missile, Saltgate's on waves 7-9 and wave 10's sub salvo.
+ *  docs/design/v3-fresh-start.md, "Dec 8b". */
 const v101 = (b: Beat): Beat => ({ ...b, since: 101 });
 export const TUNE_V101: Record<string, Beat[]> = {
   // The Needle of Bosk: more fire into the queue at the mouth from the two
@@ -6920,26 +6931,26 @@ export const TUNE_V101: Record<string, Beat[]> = {
     { at: 0.3, kind: 'drone', count: 4, gap: 0.35, from: base(0) },
   ],
   'needle-way-out': [
-    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: base(2), aim: 'near' },
-    { at: 0.55, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'near' },
-    { at: 0.7, kind: 'guided', count: 1, from: base(4), aim: 'lead' },
+    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: base(2), aim: 'near', until: 103 },
+    { at: 0.55, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'near', until: 103 },
+    { at: 0.7, kind: 'guided', count: 1, from: base(4), aim: 'lead', until: 103 },
   ],
   'needle-strafe': [
     { at: 0.75, kind: 'cluster', count: 1, from: base(2), aim: 'near' },
     { at: 0.35, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'near' },
   ],
   'needle-heavy': [
-    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: base(2), aim: 'near' },
-    { at: 0.75, kind: 'guided', count: 1, from: base(4), aim: 'lead' },
-    { at: 0.3, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'near' },
+    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: base(2), aim: 'near', until: 103 },
+    { at: 0.75, kind: 'guided', count: 1, from: base(4), aim: 'lead', until: 103 },
+    { at: 0.3, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'near', until: 103 },
   ],
   'needle-crossfire': [
-    { at: 0.7, kind: 'cluster', count: 1, from: base(2), aim: 'near' },
-    { at: 0.8, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'near' },
+    { at: 0.7, kind: 'cluster', count: 1, from: base(2), aim: 'near', until: 103 },
+    { at: 0.8, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'near', until: 103 },
   ],
   'needle-run': [
-    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: base(2), aim: 'near' },
-    { at: 0.4, kind: 'guided', count: 1, from: base(0), aim: 'lead' },
+    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: base(2), aim: 'near', until: 103 },
+    { at: 0.4, kind: 'guided', count: 1, from: base(0), aim: 'lead', until: 103 },
     { at: 0.5, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'near' },
   ],
   // Saltgate Canal: more fire at the ships held in the locks, from the
@@ -6951,22 +6962,22 @@ export const TUNE_V101: Record<string, Beat[]> = {
   ],
   // (Wave 7 stays the one wave not aimed at the locks: the jet's.)
   'saltgate-strafe': [
-    { at: 0.5, kind: 'ballistic', count: 3, gap: 0.75, from: sub(0), aim: 'rear' },
-    { at: 0.6, kind: 'guided', count: 1, from: base(4), aim: 'lead' },
-    { at: 0.4, kind: 'drone', count: 5, gap: 0.35, from: base(0) },
+    { at: 0.5, kind: 'ballistic', count: 3, gap: 0.75, from: sub(0), aim: 'rear', until: 103 },
+    { at: 0.6, kind: 'guided', count: 1, from: base(4), aim: 'lead', until: 103 },
+    { at: 0.4, kind: 'drone', count: 5, gap: 0.35, from: base(0), until: 103 },
   ],
   'saltgate-both-chambers': [
-    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: base(4), aim: 'lock' },
-    { at: 0.7, kind: 'guided', count: 1, from: base(1), aim: 'lock' },
-    { at: 0.3, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'lock' },
+    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: base(4), aim: 'lock', until: 103 },
+    { at: 0.7, kind: 'guided', count: 1, from: base(1), aim: 'lock', until: 103 },
+    { at: 0.3, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'lock', until: 103 },
   ],
   'saltgate-gate-by-gate': [
-    { at: 0.45, kind: 'ballistic', count: 3, gap: 0.75, from: sub(1), aim: 'lock' },
-    { at: 0.65, kind: 'guided', count: 1, from: base(4), aim: 'lock' },
-    { at: 0.8, kind: 'drone', count: 5, gap: 0.35, from: base(0), aim: 'lock' },
+    { at: 0.45, kind: 'ballistic', count: 3, gap: 0.75, from: sub(1), aim: 'lock', until: 103 },
+    { at: 0.65, kind: 'guided', count: 1, from: base(4), aim: 'lock', until: 103 },
+    { at: 0.8, kind: 'drone', count: 5, gap: 0.35, from: base(0), aim: 'lock', until: 103 },
   ],
   'saltgate-climax': [
-    { at: 0.45, kind: 'ballistic', count: 3, gap: 0.75, from: sub(0), aim: 'lock' },
+    { at: 0.45, kind: 'ballistic', count: 3, gap: 0.75, from: sub(0), aim: 'lock', until: 103 },
     { at: 0.6, kind: 'guided', count: 2, gap: 0.8, from: base(4), aim: 'lock' },
     { at: 0.65, kind: 'ballistic', count: 2, gap: 0.75, from: base(0), aim: 'lock' },
     { at: 0.85, kind: 'drone', count: 4, gap: 0.35, from: base(3), aim: 'lock' },
@@ -6976,48 +6987,48 @@ export const TUNE_V101: Record<string, Beat[]> = {
   // behind, a sub by your own shore, a swarm off the east silo; the tanker's
   // own strikes and the boss are as they were.
   'behemoth-periscope': [
-    { at: 0.75, kind: 'drone', count: 4, gap: 0.35, from: base(0) },
+    { at: 0.75, kind: 'drone', count: 4, gap: 0.35, from: base(0), until: 103 },
   ],
   'behemoth-tanker-or-convoy': [
-    { at: 0.75, kind: 'ballistic', count: 1, from: base(3), aim: 'lead' },
+    { at: 0.75, kind: 'ballistic', count: 1, from: base(3), aim: 'lead', until: 103 },
   ],
   'behemoth-both-sides': [
-    { at: 0.85, kind: 'drone', count: 4, gap: 0.35, from: base(2), aim: 'lead' },
+    { at: 0.85, kind: 'drone', count: 4, gap: 0.35, from: base(2), aim: 'lead', until: 103 },
   ],
   'behemoth-wolves': [
-    { at: 0.7, kind: 'guided', count: 1, from: base(3), aim: 'lead' },
+    { at: 0.7, kind: 'guided', count: 1, from: base(3), aim: 'lead', until: 103 },
   ],
   'behemoth-heavies': [
-    { at: 0.7, kind: 'ballistic', count: 2, gap: 0.75, from: sub(2), aim: 'mid' },
+    { at: 0.7, kind: 'ballistic', count: 2, gap: 0.75, from: sub(2), aim: 'mid', until: 103 },
   ],
   // The Archipelago: more through the gaps and off the islets (subs 0 and
   // 1 in the gaps, the islets' drones and guided missiles), the far shore's
   // shells (bases 3, 4).
   'archipelago-islet-chain': [
-    { at: 0.75, kind: 'ballistic', count: 1, from: base(4), aim: 'rear' },
-    { at: 0.45, kind: 'drone', count: 4, gap: 0.35, from: base(1), aim: 'near' },
+    { at: 0.75, kind: 'ballistic', count: 1, from: base(4), aim: 'rear', until: 103 },
+    { at: 0.45, kind: 'drone', count: 4, gap: 0.35, from: base(1), aim: 'near', until: 103 },
   ],
   'archipelago-both-ends': [
-    { at: 0.5, kind: 'ballistic', count: 2, gap: 0.75, from: sub(1), aim: 'near' },
+    { at: 0.5, kind: 'ballistic', count: 2, gap: 0.75, from: sub(1), aim: 'near', until: 103 },
   ],
   'archipelago-behind': [
-    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: sub(0), aim: 'rear' },
+    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: sub(0), aim: 'rear', until: 103 },
   ],
   'archipelago-strafe': [
-    { at: 0.55, kind: 'ballistic', count: 2, gap: 0.75, from: sub(1), aim: 'near' },
-    { at: 0.75, kind: 'guided', count: 1, from: base(2), aim: 'lead' },
+    { at: 0.55, kind: 'ballistic', count: 2, gap: 0.75, from: sub(1), aim: 'near', until: 103 },
+    { at: 0.75, kind: 'guided', count: 1, from: base(2), aim: 'lead', until: 103 },
   ],
   'archipelago-both-gaps': [
-    { at: 0.7, kind: 'ballistic', count: 1, from: base(4), aim: 'mid' },
-    { at: 0.35, kind: 'drone', count: 4, gap: 0.35, from: base(1), aim: 'near' },
+    { at: 0.7, kind: 'ballistic', count: 1, from: base(4), aim: 'mid', until: 103 },
+    { at: 0.35, kind: 'drone', count: 4, gap: 0.35, from: base(1), aim: 'near', until: 103 },
   ],
   'archipelago-cluster': [
-    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: sub(1), aim: 'near' },
-    { at: 0.8, kind: 'guided', count: 1, from: base(2), aim: 'lead' },
+    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: sub(1), aim: 'near', until: 103 },
+    { at: 0.8, kind: 'guided', count: 1, from: base(2), aim: 'lead', until: 103 },
   ],
   'archipelago-run': [
-    { at: 0.5, kind: 'ballistic', count: 2, gap: 0.75, from: sub(0), aim: 'rear' },
-    { at: 0.7, kind: 'guided', count: 1, from: base(1), aim: 'rear' },
+    { at: 0.5, kind: 'ballistic', count: 2, gap: 0.75, from: sub(0), aim: 'rear', until: 103 },
+    { at: 0.7, kind: 'guided', count: 1, from: base(1), aim: 'rear', until: 103 },
   ],
 };
 /** An encounter as a log of version `logV` plays it (absent: this
@@ -7025,7 +7036,8 @@ export const TUNE_V101: Record<string, Beat[]> = {
  *  chapter 2 tuning, TUNE_V101) left out, so an older log replays its waves
  *  as they were (sim/game.ts, Game.logV). */
 export function liveBeats(e: Encounter, logV: number | undefined): Encounter {
-  const plays = (b: Beat) => b.since === undefined || (logV ?? Infinity) >= b.since;
+  const v = logV ?? Infinity;
+  const plays = (b: Beat) => (b.since === undefined || v >= b.since) && (b.until === undefined || v < b.until);
   return e.beats.every(plays) ? e : { ...e, beats: e.beats.filter(plays) };
 }
 const tuned = <E extends { id: string; beats: Beat[] }>(e: E): E => (TUNE_V101[e.id] ? { ...e, beats: [...e.beats, ...TUNE_V101[e.id].map(v101)] } : e);
@@ -7093,10 +7105,47 @@ function easeWaves(from: number, to: number, e: FreshEase): Record<number, Fresh
   return out;
 }
 
-/** A wave's fresh-start easing (log v102) for a log of version `logV`
- *  (absent: this build's), or none. */
+/** The log version chapter 2's easing for a chapter-1 graduate came in. */
+export const GRAD_LOG = 103;
+
+/** Log v103 (2026-12-08, the player on the hub, r42-ch2-fresh: "Ease
+ *  chapter 2 for a chapter-1 graduate"): log v101 tuned chapter 2 harder
+ *  against a mid-game Armory (Quick Reload 5, Plating 3, Supply Lines 4),
+ *  but the Armory a player holds on leaving chapter 1 (the economy model,
+ *  tools/v3/armory-economy: a first-try career) is Quick Reload 4, Plating
+ *  1, Supply Drops 1, and with it the "you" bot cleared chapter 2 25-52%
+ *  of the time. Eased so that Armory clears the chapter's first map about
+ *  60% of the time, stepping down to about 50% on its last: some of
+ *  v101's beats left out (Beat `until: 103`, TUNE_V101) and the same
+ *  easing as FRESH_V102, mostly on waves 4-10. No boss round changes (the
+ *  bonus), waves 1-3 as they were, each map's encounters, kinds and
+ *  launchers kept. Read for a log of 103 or later only.
+ *  docs/design/v3-fresh-start.md, "Dec 8b". */
+export const FRESH_V103: Partial<Record<MapId, Record<number, FreshEase>>> = {
+  // The Island (the chapter's first map; v101 left it as it was): 33% ->
+  // 64% cleared (the bot, graduate Armory, 96 seeds). Waves 6-10 only:
+  // fewer of the planner's new enemies, and from wave 7 (its strafer's
+  // wave, where the losses started) a little less fire.
+  island: { 6: { foes: 0.75 }, ...easeWaves(7, 10, { fire: 0.92, beats: 0.9, foes: 0.75 }) },
+  // The Behemoth Run: 51% -> 61%. Every v101 beat left out (TUNE_V101
+  // `until`), and half the planner's new enemies on waves 8-10.
+  behemoth: easeWaves(8, 10, { foes: 0.5 }),
+  // The Needle of Bosk: 31% -> 58%, by v101's beats alone (TUNE_V101
+  // `until`: waves 6, 8 and 9's, and wave 10's shells and missile).
+  // The Archipelago: 28% -> 58%. Every v101 beat left out, half the
+  // planner's new enemies on waves 8-10.
+  archipelago: easeWaves(8, 10, { foes: 0.5 }),
+  // Saltgate Canal (the chapter's last map): 29% -> 51%, by v101's beats
+  // alone (waves 7-9's, and wave 10's sub salvo; wave 6's shells and wave
+  // 10's two missiles, shore shells and swarm still at the locks).
+};
+
+/** A wave's fresh-start easing (log v102, chapter 1; log v103, chapter 2)
+ *  for a log of version `logV` (absent: this build's), or none. */
 export function freshEase(map: MapId, wave: number, logV: number | undefined): FreshEase | undefined {
-  if ((logV ?? Infinity) < FRESH_LOG) return undefined;
+  const v = logV ?? Infinity;
+  if (v >= GRAD_LOG && FRESH_V103[map]?.[wave]) return FRESH_V103[map]?.[wave];
+  if (v < FRESH_LOG) return undefined;
   return FRESH_V102[map]?.[wave];
 }
 

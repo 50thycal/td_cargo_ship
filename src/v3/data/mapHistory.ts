@@ -286,8 +286,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   island: {
-    look: 'In the campaign now: attack helicopters off the island from wave 6, a debut wave for each new enemy (waves 3-5), and a Gunship Wall that grows each round (3, 4, then 5 helicopters, with shells and a guided missile). The Wall now comes in from the left, the right and the top, one helicopter at a time, into two staggered rows: can you tell every helicopter apart, and is it about as hard as before?',
+    look: 'In the campaign now (log v103, eased for a player coming from chapter 1): waves 6-10 draw fewer new enemies (fewer attack helicopters), and from wave 7 a little less fire; waves 1-5 and the Gunship Wall (the bonus after wave 10) are as they were. With the Armory you bring from chapter 1, is the chapter’s first map about a clear in three tries at first, and do the helicopters still make it the Island?',
     history: [
+      {
+        date: '2026-12-08',
+        log: 103,
+        title: 'Eased for a chapter-1 graduate',
+        what: 'Waves 6-10 draw a quarter fewer of the planner’s new enemies (so fewer attack helicopters, still every one of them a helicopter), and waves 7-10 send 8% fewer drones, shells and guided missiles and 10% smaller authored salvos. Waves 1-5 and the Gunship Wall boss rounds (the bonus) are as they were. Logs before v103 replay as they were.',
+        why: 'The player chose to ease chapter 2 for a player coming from chapter 1 (r42-ch2-fresh); graduate Armory cleared 33% → 64% (the “you” bot, the campaign, 96 seeds). Log v101 had tuned chapter 2 harder against a mid-game Armory (Quick Reload 5, Plating 3, Supply Lines 4); a player leaving chapter 1 holds about Quick Reload 4, Plating 1, Supply Drops 1.',
+      },
       {
         date: '2026-12-06',
         log: 98,
@@ -331,8 +338,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   behemoth: {
-    look: 'In the campaign now (log v101, a small nudge harder): waves 4-10 send a little more at the convoy (swarms, shells and a missile from the south-east headland, a sub by your own shore); from wave 4 jets and heavies go for the supertanker, no torpedo sub before wave 6, and each boss round has a jet strike plus a pack of red boss subs (2, 3, 3) beside the big lead sub with its fan of five. Can you keep the tanker alive while the convoy below takes more fire, and is the boss about a ship a round?',
+    look: 'In the campaign now (log v103, eased for a player coming from chapter 1): log v101’s extra fire at the convoy is gone again (the swarms, the headland’s shell and missile, the sub by your own shore), and waves 8-10 draw half the new enemies; the tanker’s strikes and the boss (the bonus after wave 10) are as they were. Can you keep the tanker alive with the Armory you bring from chapter 1, and is it still the tanker map?',
     history: [
+      {
+        date: '2026-12-08',
+        log: 103,
+        title: 'Eased for a chapter-1 graduate',
+        what: 'Log v101’s added fire is left out again (a swarm off the west silo on wave 4 and the east silo on wave 6, the south-east headland’s shell on wave 5 and guided missile on wave 8, the sub salvo by your own shore on wave 9), and waves 8-10 draw half the planner’s new enemies. Waves 1-3, the tanker’s strikes and jets, and the boss rounds (the bonus) are as they were. Logs 101-102 replay with v101’s fire.',
+        why: 'The player chose to ease chapter 2 for a player coming from chapter 1 (r42-ch2-fresh); graduate Armory cleared 51% → 61% (the “you” bot, the campaign, 96 seeds). Log v101 had tuned chapter 2 harder against a mid-game Armory (Quick Reload 5, Plating 3, Supply Lines 4); a player leaving chapter 1 holds about Quick Reload 4, Plating 1, Supply Drops 1.',
+      },
       {
         date: '2026-12-08',
         log: 101,
@@ -383,8 +397,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   needle: {
-    look: 'In the campaign now (log v101, harder in waves 4-10): the convoy queues single file at the mouth, walls of armored drones from wave 4, more shells and swarms from both headlands into the queue, a second cluster on waves 7 and 9, and a Shield Wall that rises each round. Does the queue at the mouth feel like a real threat by wave 6, and is it still fair?',
+    look: 'In the campaign now (log v103, eased for a player coming from chapter 1): some of log v101’s extra fire is gone again (waves 6, 8 and 9’s, and wave 10’s shells and missile); waves 4, 5 and 7 keep theirs and wave 10 its swarm into the queue. Does the queue at the mouth still feel like the danger, and is it clearable with the Armory you bring from chapter 1?',
     history: [
+      {
+        date: '2026-12-08',
+        log: 103,
+        title: 'Eased for a chapter-1 graduate',
+        what: 'Part of log v101’s added fire is left out again: wave 6’s two shells, swarm and missile at the lead ship, wave 8’s shells, missile and swarm, wave 9’s cluster and swarm over the queue, and wave 10’s two shells and missile. Waves 4, 5 and 7 keep theirs, wave 10 its swarm into the queue; the armored walls, the shared waves and the Shield Wall (the bonus) are as they were. Logs 101-102 replay with all of v101’s fire.',
+        why: 'The player chose to ease chapter 2 for a player coming from chapter 1 (r42-ch2-fresh); graduate Armory cleared 31% → 58% (the “you” bot, the campaign, 96 seeds). Log v101 had tuned chapter 2 harder against a mid-game Armory (Quick Reload 5, Plating 3, Supply Lines 4); a player leaving chapter 1 holds about Quick Reload 4, Plating 1, Supply Drops 1.',
+      },
       {
         date: '2026-12-08',
         log: 101,
@@ -406,8 +427,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   archipelago: {
-    look: 'In the campaign now (log v101, harder in waves 4-10): fire from the islets, the gaps and behind you, more sub salvos through the gaps and shells off the far shore, drone motherships with Scavenger escorts from wave 4, and a Supply Raid from every side. Do you read where each launch comes from in time, now that more come at once?',
+    look: 'In the campaign now (log v103, eased for a player coming from chapter 1): log v101’s extra sub salvos, shells and missiles are gone again, and waves 8-10 draw half the new enemies (fewer motherships, each still with its Scavenger); the Supply Raid (the bonus after wave 10) is as it was. Do you still read where each launch comes from, through the gaps and from behind?',
     history: [
+      {
+        date: '2026-12-08',
+        log: 103,
+        title: 'Eased for a chapter-1 graduate',
+        what: 'Every launch log v101 added is left out again (the sub salvos in the gaps, the far shore’s shells, the islets’ swarms and guided missiles), and waves 8-10 draw half the planner’s new enemies (every one still a drone mothership with a Scavenger escort). Waves 1-3, the map’s own fire from the islets, gaps and behind, and the Supply Raid boss rounds (the bonus) are as they were. Logs 101-102 replay with v101’s fire.',
+        why: 'The player chose to ease chapter 2 for a player coming from chapter 1 (r42-ch2-fresh); graduate Armory cleared 28% → 58% (the “you” bot, the campaign, 96 seeds). Log v101 had tuned chapter 2 harder against a mid-game Armory (Quick Reload 5, Plating 3, Supply Lines 4); a player leaving chapter 1 holds about Quick Reload 4, Plating 1, Supply Drops 1.',
+      },
       {
         date: '2026-12-08',
         log: 101,
@@ -428,8 +456,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   saltgate: {
-    look: 'In the campaign now (log v101, harder in waves 6-10): no torpedo subs; Rocket Trucks at the locks from wave 4, nine waves aimed at the ship held in a lock, and from wave 6 more shells, sub salvos and guided missiles at the held ship; the Gatecrashers boss as before (a parade of Missile Trucks you can\'t hit: shoot their missiles). Does guarding the held ship now feel like the map\'s question, and can you still see every missile over the chamber on your phone?',
+    look: 'In the campaign now (log v103, eased for a player coming from chapter 1): log v101’s extra fire on waves 7-9 and wave 10’s sub salvo are gone again; wave 6’s shells and wave 10’s missiles, shells and swarm still go for the ship held in a lock, and the Gatecrashers (the bonus after wave 10) are as they were. As the chapter’s last map, is it the hardest of chapter 2 but clearable with the Armory you bring from chapter 1?',
     history: [
+      {
+        date: '2026-12-08',
+        log: 103,
+        title: 'Eased for a chapter-1 graduate',
+        what: 'Part of log v101’s added fire is left out again: wave 7’s sub salvo, missile and swarm, wave 8’s shells, missile and swarm at the locks, wave 9’s sub salvo, missile and swarm, and wave 10’s sub salvo. Wave 6’s two shells at the lock and wave 10’s two guided missiles, shore shells and swarm stay; the Rocket Trucks, the locks and the Gatecrashers boss (the bonus) are as they were. Logs 101-102 replay with all of v101’s fire.',
+        why: 'The player chose to ease chapter 2 for a player coming from chapter 1 (r42-ch2-fresh); graduate Armory cleared 29% → 51% (the “you” bot, the campaign, 96 seeds). Log v101 had tuned chapter 2 harder against a mid-game Armory (Quick Reload 5, Plating 3, Supply Lines 4); a player leaving chapter 1 holds about Quick Reload 4, Plating 1, Supply Drops 1.',
+      },
       {
         date: '2026-12-08',
         log: 101,

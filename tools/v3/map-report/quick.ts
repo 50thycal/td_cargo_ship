@@ -6,15 +6,16 @@
 //       [--chapter-cards] (the card with only its chapter's weapons in the drafts, as the campaign deals them)
 //       [--skip=1-5] (skip those waves as the player does, campaign only)
 //       [--log=94] (play by an older log's rules, to read a change gated on the log's version before and after on one build)
-//       [--ease='{"6":{"fire":0.8,"beats":0.7}}'] (log v102's fresh-start easing for the map, FRESH_V102, in place of its own: to tune it)
+//       [--ease='{"6":{"fire":0.8,"beats":0.7}}'] (the fresh-start easing for the map, FRESH_V102 for chapter 1 / FRESH_V103 for chapter 2, in place of its own: to tune it)
+//       [--untune=needle-run:0+2,saltgate-climax:*] (leave those log v101 tuning beats out from log 103, Beat `until`: to tune log v103)
 // The player's own setup today (bot refit, Dec 6): --armory=rebased --campaign --skip=1-5.
 // Prints cleared % (survived wave 10: log v102's clear) and won % (every
 // boss round too), ships lost per wave (over the runs that reached it) and the
 // boss rounds, and the action a wave (threats on the board at a moment,
 // kills a minute: log v47), in a few lines. For tuning only: the bot report (report.ts)
 // is the record.
-import { MAPS, type MapId } from '../../../src/v3/data/maps';
-import { FRESH_V102 } from '../../../src/v3/data/encounters';
+import { MAPS, chapterOf, type MapId } from '../../../src/v3/data/maps';
+import { ENCOUNTERS, FRESH_V102, FRESH_V103 } from '../../../src/v3/data/encounters';
 import type { AbilityId } from '../../../src/v3/data/abilities';
 import { actionOf } from '../../../src/v3/sim/mapReport';
 import { playReportRun } from '../../../src/v3/sim/mapReportPlay';
@@ -26,7 +27,17 @@ const map = opt('map') as MapId;
 if (!MAPS[map]) throw new Error('--map=<id> is required');
 const n = Number(opt('seeds') ?? 24);
 const easeSpec = opt('ease');
-if (easeSpec) FRESH_V102[map] = JSON.parse(easeSpec);
+if (easeSpec) (chapterOf(map) === 2 ? FRESH_V103 : FRESH_V102)[map] = JSON.parse(easeSpec);
+// --untune=needle-run:0+2,needle-heavy:* : leave those log v101 tuning beats
+// (TUNE_V101, by index; * all) out from log 103, as Beat `until` does: to tune log v103.
+for (const spec of (opt('untune') ?? '').split(',').filter(Boolean)) {
+  const [id, idx] = spec.split(':');
+  const e = ENCOUNTERS.find((x) => x.id === id);
+  if (!e) throw new Error(`--untune: no encounter ${id}`);
+  const added = e.beats.filter((b) => b.since === 101);
+  const pick = idx === undefined || idx === '*' ? added.map((_, k) => k) : idx.split('+').map(Number);
+  for (const k of pick) added[k].until = 103;
+}
 const a = opt('armory') ?? 'player';
 const levels = Object.fromEntries((opt('levels') ?? '').split(',').filter(Boolean).map((kv) => [kv.split(':')[0], Number(kv.split(':')[1])]));
 const PRESETS: Record<string, Record<string, number>> = { player: PLAYER_ARMORY, latest: LATEST_ARMORY, plating: PLATING_ARMORY, rebased: REBASED_ARMORY, none: {} };
