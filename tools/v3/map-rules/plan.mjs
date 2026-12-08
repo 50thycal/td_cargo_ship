@@ -213,6 +213,7 @@ export const STATUS = {
     { n: 165, title: 'After your playtest: Harbor round 3, the supersonic, the iOS check (play log v27)', state: 'merged' },
   ],
   log: [
+    { date: '2026-12-08', what: 'Your answers: ease chapter 2 for a chapter-1 graduate (r42) — building as log v103, aiming at about 60% cleared on its first map down to 50% with the Armory a graduate holds. All 17 redraws approved (art pass done). Concepts picked: the hit ring for enemy health on every enemy (bosses keep their big bar), the boosted rocket for the heavy missile, the Night Ops carrier skin unlocked by clearing chapter 1 — building.' },
     { date: '2026-12-08', what: 'Merged #336 (log v102): boss rounds are a bonus. Surviving wave 10 clears the map (unlocks the next, counts as the clear); the boss rounds follow with lives restored, and winning all of them finds one extra card; losing in them keeps the clear (“Next map” or “Try the bonus again”); a ★ marks a won bonus. Chapter 1 eased for a fresh player (no Armory, bot, 96 seeds): cleared Strait 32→75%, Kesh 18→71%, Marrow 24→69%, Gauntlet 0→65%, Harbor 0→58%; with your old rebased Armory every chapter 1 map is now cleared 94-100% (the boss rounds stay a fight). Your Dec 8 runs showed it: from a fresh save you lost The Strait twice and Kesh twice, and the bot won The Strait 2% with no Armory.' },
     { date: '2026-12-08', what: 'Merged #329 (log v101): chapter 2 tuned into the band (bot won % skip/every wave: Needle 78/82 → 68/64, Saltgate 92/86 → 62/58, Archipelago 74/71 → 66/63, Behemoth 73/71 → 66/66), more fire in waves 4-10 with each map’s own enemies. Includes the beta check fix you approved.' },
     { date: '2026-12-08', what: 'Art: merged #331 (7 round-1 redraws + new drones; you approved 6, the truck cycle and drone cards re-shown), #335 (11 round-2 redraws: J-20 strike jet and H-6 bomber from your photos, Predator spotter, destroyer frigate, crude-carrier supertanker, repair tender, Super Hornet air strike, C-130 with spinning props), #330 (round 2: 40 assets), #332 (truck cycle, drone cards) and #334 (concepts, off by default). Your round 2: 25 good, 15 to fix (attack drone and mothership in your other session).' },
@@ -323,13 +324,6 @@ export const STATUS = {
 // ---- What needs the player now. Only new things; new ids each round.
 export const NEEDS = [
   {
-    id: 'r42-ch2-fresh',
-    kind: 'question',
-    title: 'Chapter 2 is a wall for a player coming straight from chapter 1: ease it?',
-    text: 'The bot with the Armory a chapter-1 graduate really has (the economy model: Quick Reload 4, Plating 1, Supply Drops 1 after clearing each chapter 1 map first try; Reload 5, Plating 2, Drops 1 if each took two tries), log v102, cleared = survived wave 10. First try / two tries: Island 33 / 52%, Behemoth 52 / 58%, Needle 33 / 44%, Archipelago 25 / 42%, Saltgate 25 / 33%. Chapter 1 now ends at 58% (Harbor), so chapter 2 drops to 25-50%. v101 tuned chapter 2 against your mid-game Armory (Reload 5, Plating 3, Supply 4), which a beta player won’t have. The web beta is chapters 1-2 only. Recommended: ease chapter 2 for a graduate to about 60% stepping to 50% (as v102 did for chapter 1, waves 4-10, boss rounds stay the bonus).',
-    options: ['Ease chapter 2 for a chapter-1 graduate (recommended)', 'Pay more Scrap in chapter 1 so graduates arrive stronger', 'Both, lighter each', 'I’ll play chapter 2 fresh first'],
-  },
-  {
     id: 'r41-play-dec7',
     kind: 'item',
     title: 'Playtest the rebuilt campaign from chapter 1 (after Reset progress)',
@@ -374,6 +368,7 @@ export const NEEDS = [
 // ---- Answered after round 1 (out of NEEDS; the marks are in
 // review-2026-11-17-r2.json). The archive shows each with the player's call.
 export const ANSWERED = [
+  { id: 'r42-ch2-fresh', kind: 'question', choice: 0, verdict: 'Ease chapter 2 for a chapter-1 graduate (recommended)', note: 'Building (log v103)', at: '2026-12-08', title: 'Chapter 2 is a wall for a player coming straight from chapter 1: ease it?', text: '' },
   { id: 'r40-ch2-bands', kind: 'question', choice: 0, verdict: 'Tune chapter 2 now, you play it after (recommended)', note: 'Building (log v101): Needle, Saltgate and the Archipelago to about 65%, the Behemoth re-read', at: '2026-12-08', title: 'Chapter 2 for the public beta: tune the maps that read too easy or too hard?', text: '' },
   { id: 'r40-battery-shot', kind: 'question', choice: 0, verdict: 'Yesterday’s run; I’ll check on the new build', note: 'Check on your next Battery run', at: '2026-12-08', title: 'The Battery screenshot: from yesterday’s runs, or today’s build?', text: '' },
   { id: 'r40-play-rebuilt', kind: 'item', verdict: 'approve', note: 'Merged into r41-play-dec7 (playing now)', at: '2026-12-08', title: 'After the rollout lands: reset and play the rebuilt chapters 1-2 (and the web beta)', text: '' },
