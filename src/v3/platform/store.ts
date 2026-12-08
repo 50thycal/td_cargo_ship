@@ -53,6 +53,8 @@ export const KEYS = [
   'straitwatch.v3.beta.share',
   'straitwatch.v3.beta.consent',
   'straitwatch.v3.beta.pending',
+  // The iPhone full-screen tip shown (platform/betaShare.ts).
+  'straitwatch.v3.beta.homescreen',
 ] as const;
 
 /** Set once the localStorage → Preferences copy has run. */

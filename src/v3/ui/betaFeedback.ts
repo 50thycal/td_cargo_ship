@@ -28,6 +28,7 @@ body:has(.open[data-screen="menu"]) .beta-consent{display:flex}
 .beta-consent-card{width:min(440px,100%);box-sizing:border-box;padding:14px 16px;background:#0c1820;border:1px solid #2a4552;border-radius:12px;color:#cfdde3;font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.5)}
 .beta-consent-card strong{display:block;color:#e6f0f4;font-size:15px;letter-spacing:.04em;margin-bottom:4px}
 .beta-consent-card p{margin:0}
+.beta-consent-card p.beta-tip{margin-top:10px;padding:8px 10px;border-radius:8px;background:#11232d;color:#e6f0f4}
 .beta-consent-card a{color:#5fd4e6}
 .beta-consent-row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 .beta-consent-row button{min-height:44px;min-width:88px;border-radius:9px;border:1px solid #2a4552;background:transparent;color:#e6f0f4;font:600 15px system-ui,sans-serif;cursor:pointer}
