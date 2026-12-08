@@ -1280,13 +1280,13 @@ function drawArmored(ctx: CanvasRenderingContext2D, g: Game, th: Threat, heading
     }
     ctx.restore();
   }
-  // Concept round 2026-12-08 (?hp=a|b|c, ui/hpLooks.ts): the plate goes in
-  // with the hits (b, c), or is left to the dome over the nose (a).
-  if (LOOKS.hp !== 'off') {
-    hpPips(ctx, th.x, th.y - 42, th.hp, th.maxHp ?? THREATS.armored.hp, th, LOOKS.hp === 'a' ? undefined : [plate, FOE.armored.plate]);
+  // The hit ring (ui/hitRing.ts): the plate goes in with the hits, its
+  // segments first, in blue.
+  if (LOOKS.hp === 'ring') {
+    hpPips(ctx, th.x, th.y - 42, th.hp, th.maxHp ?? THREATS.armored.hp, th, [plate, FOE.armored.plate]);
     return;
   }
-  // Plate (blue) above the body's hits (red).
+  // ?hp=pips: the plate (blue) above the body's hits (red).
   if (plate > 0) {
     const w = 66;
     const n = FOE.armored.plate;
@@ -1940,7 +1940,9 @@ function drawSiege(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
     ctx.arc(th.x, th.y, 32, 0, Math.PI * 2);
     ctx.stroke();
   }
-  hpPips(ctx, th.x, th.y - 44, th.hp, th.maxHp ?? THREATS.siege.hp, th);
+  // Its own count, as its gun pit's (no hit ring: a ring would sit on the
+  // timer ring round it).
+  hpPips(ctx, th.x, th.y - 44, th.hp, th.maxHp ?? THREATS.siege.hp);
 }
 
 function ease(u: number): number {

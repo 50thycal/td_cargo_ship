@@ -9028,3 +9028,73 @@ html:root[data-theme='dark'] {
   line-height: 14px;
   color: var(--gold);
 }
+
+/* -- The Armory's Paint tab (carrier skins, data/skins.ts) -- */
+
+.v3-skin-art {
+  align-items: center;
+  justify-content: center;
+  /* Open water under the deck, as in a run. */
+  background: radial-gradient(ellipse at 50% 50%, #1d4a66 0%, #0f2c40 75%);
+}
+
+.v3-skin-art canvas {
+  display: block;
+  max-width: 92%;
+  max-height: 86%;
+  width: auto !important;
+  height: auto !important;
+  object-fit: contain;
+}
+
+/* A locked skin still shows its colours (what it unlocks), only dimmer. */
+.v3-armory .v3-skin-card.locked .v2-card-art {
+  opacity: 0.7;
+  filter: saturate(0.8);
+}
+
+/* (Locked skin cards can be picked, to read what unlocks them.) */
+.v3-armory .v3-skin-card.locked {
+  cursor: pointer;
+}
+
+.v3-result-skin {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #c4a1ff;
+}
+
+/* The Armory's tabs: the three bays and Paint, one row (Paint a little
+ * narrower: its line is only a skin's name). */
+.v3-armory .v3-bay-tabs {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 0.78fr);
+}
+
+/* A skin card is mostly its picture: the deck, big. */
+.v3-armory .v3-armory-cards .v3-skin-card .v2-card-art {
+  height: clamp(50px, 18vh, 110px);
+}
+
+/* Settings on the shortest phones held sideways (667×375, 844×390): the
+ * rows tighter and Reset progress's line left to its confirm sheet, so both
+ * columns fit with no scroll (they ran ~25-75 px over). */
+@media (max-height: 400px) {
+  .v2-settings .v3-set-card .v2-setting {
+    padding: 5px 0;
+  }
+  .v2-settings .v2-setting-text {
+    gap: 2px;
+  }
+  .v2-settings .v2-setting-text span,
+  .v2-settings .v3-choice-row > span {
+    font-size: 11px;
+    line-height: 1.28;
+  }
+  .v2-settings .v3-set-card .v2-setting:has([data-reset]) .v2-setting-text span {
+    display: none;
+  }
+  .v2-settings .v3-set-card .v3-slider-row {
+    padding: 3px 0;
+  }
+}

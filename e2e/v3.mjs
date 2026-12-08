@@ -138,7 +138,12 @@ try {
     check(JSON.parse(r.b).armory.reload === 5 && r.t === 'Armory re-balanced to the new economy. Your old save is kept as a backup.', `the backup holds the old save and the menu says so (${r.t})`);
     await page.reload({ waitUntil: 'networkidle' });
     const r2 = await page.evaluate(() => ({ p: JSON.parse(localStorage.getItem('straitwatch.v3.progress')), t: document.querySelector('.v3-menu-toast')?.textContent }));
-    check(r2.t === '' && JSON.stringify(r2.p.armory) === JSON.stringify(r.p.armory) && !r2.p.economyNotice, 'the second load does not rebase again or say it again');
+    // (Its chapter 1 is cleared: the toast now says, once, that the Night
+    // Ops carrier skin is unlocked; data/skins.ts.)
+    check(!/re-balanced/.test(r2.t ?? '') && JSON.stringify(r2.p.armory) === JSON.stringify(r.p.armory) && !r2.p.economyNotice, 'the second load does not rebase again or say it again');
+    check(r2.t === 'New carrier skin: Night Ops. Paint it on in the Armory.', `a save with chapter 1 cleared is told of its new carrier skin once (${r2.t})`);
+    await page.reload({ waitUntil: 'networkidle' });
+    check((await page.evaluate(() => document.querySelector('.v3-menu-toast')?.textContent)) === '', 'the third load says nothing');
     await page.evaluate((keep) => localStorage.setItem('straitwatch.v3.progress', keep), legacy);
     await page.reload({ waitUntil: 'networkidle' });
   }
@@ -641,6 +646,12 @@ try {
     check(await fits(), `${w}×${h}: the Armory fits`);
     const armText = await mp.locator('.v2-overlay').innerText();
     check(!/NOT FOUND|Not found yet/i.test(armText) && !(await mp.locator('.v3-armory .v2-card-answers').count()), `${w}×${h}: the Armory says "not found" once per card (a lock), and no card repeats its bay`);
+    // The Paint tab (carrier skins): a fresh player wears Navy Grey; Night
+    // Ops is locked and says what unlocks it.
+    await mp.locator('[data-bay="paint"]').tap();
+    await mp.locator('.v3-skin-card[data-skin="night"]').tap();
+    check(await fits(), `${w}×${h}: the Armory's Paint tab fits`);
+    check((await mp.locator('.v3-skin-card[data-skin="navy"].chosen').count()) === 1 && /Clear Chapter 1 \(0\/5\)/.test(await mp.locator('.v3-skin-card[data-skin="night"]').innerText()) && (await mp.locator('[data-paint-skin="night"]').isDisabled()), `${w}×${h}: Night Ops is locked until chapter 1 is cleared`);
     await mp.locator('[data-back]').tap();
     await mp.locator('.v2-settings-btn').tap();
     await mp.waitForSelector('[data-screen="settings"]');

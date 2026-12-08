@@ -13,8 +13,8 @@ import { drawAground, drawMapUnder, drawNewThreat, drawNight, drawPosts, drawTid
 import { drawEventOver, drawEventUnder } from './events';
 import { drawSinking } from './sinking';
 import { LOOKS } from './looks';
-import { drawHeavyLook } from './heavyLooks';
-import { drawHpLook, hpClock, type HpOwner, type Plate } from './hpLooks';
+import { drawHeavyMissile } from './heavyMissile';
+import { drawHitRing, hpClock, type HpOwner, type Plate } from './hitRing';
 import { drawAttackDrone, drawMiniDrone, drawMotherDrone } from './drones';
 import { poly, stamp } from './art';
 import { C130_BOX, C130_ENGINES, c130PropX, paintC130, propDisc } from './planes';
@@ -71,7 +71,7 @@ export const DRY_LIFE = 0.7;
  *  point, so a raid warning moves above it. */
 export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Ripple[], shake: number): void {
   ctx.save();
-  if (LOOKS.hp !== 'off') hpClock(g.t);
+  hpClock(g.t);
   if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
   drawWater(ctx, g);
   if (g.map.tide) drawTideSea(ctx, g);
@@ -592,9 +592,10 @@ export const CARRIER_SKINS = {
     jets: '#8e979f',
   },
   // Concept round 2026-12-08 (the player: "are we still going to make
-  // skins for the carrier so the player can customize?"): three examples,
-  // shown with ?skin=<id> (ui/looks.ts). How a player gets one is still the
-  // player's call (docs/design/v3-concepts-dec8.md).
+  // skins for the carrier so the player can customize?"): three examples.
+  // The player picked Night Ops, unlocked by clearing chapter 1
+  // (data/skins.ts, picked in the Armory's Paint tab). Desert and Dazzle are
+  // kept here but not offered; the playtest build's ?skin=<id> shows any.
   night: {
     id: 'night',
     deck: '#2f3640',
@@ -638,7 +639,44 @@ export const CARRIER_SKINS = {
     ],
   },
 } satisfies Record<string, CarrierSkin>;
-const CARRIER_SKIN: CarrierSkin = (CARRIER_SKINS as Record<string, CarrierSkin>)[LOOKS.skin] ?? CARRIER_SKINS.navy;
+function skinById(id: string | null | undefined): CarrierSkin | undefined {
+  return id ? (CARRIER_SKINS as Record<string, CarrierSkin>)[id] : undefined;
+}
+let CARRIER_SKIN: CarrierSkin = skinById(LOOKS.skin) ?? CARRIER_SKINS.navy;
+
+/** Paint the carrier in this skin from now on (the save's pick, set as a
+ *  run starts). The playtest build's ?skin= wins over it. */
+export function setCarrierSkin(id: string): void {
+  CARRIER_SKIN = skinById(LOOKS.skin) ?? skinById(id) ?? CARRIER_SKINS.navy;
+}
+
+/** The skin the carrier is painted in now. */
+export function carrierSkinId(): string {
+  return CARRIER_SKIN.id;
+}
+
+/** A skin's flight deck, bow right, filling a canvas (the Armory's Paint
+ *  cards): `css` wide in CSS pixels at the screen's pixel ratio. */
+export function carrierSkinPreview(id: string, css: number): HTMLCanvasElement {
+  const S = skinById(id) ?? CARRIER_SKINS.navy;
+  const L = CARRIER.halfLength;
+  const B = CARRIER.halfBeam;
+  const w = 2 * L + 20;
+  const h = 2 * B + 10;
+  const k = css / w;
+  const dpr = Math.min(3, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1);
+  const c = document.createElement('canvas');
+  c.width = Math.round(css * dpr);
+  c.height = Math.round(h * k * dpr);
+  c.style.width = `${css}px`;
+  c.style.height = `${Math.round(h * k)}px`;
+  const x = c.getContext('2d');
+  if (!x) return c;
+  x.scale(k * dpr, k * dpr);
+  x.translate(w / 2, h / 2);
+  paintCarrierDeck(x, S);
+  return c;
+}
 
 /** The flight deck's outline, bow to the right (+x), port up (-y): the
  *  angled deck's sponson out to port, three deck-edge lifts to starboard
@@ -2388,9 +2426,8 @@ function drawThreat(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
     case 'supersonic':
       return drawSupersonic(ctx, g, th, heading);
     case 'heavy':
-      // Concept round 2026-12-08: ?heavy=a|b|c (ui/heavyLooks.ts).
-      if (LOOKS.heavy !== 'off') drawHeavyLook(ctx, LOOKS.heavy, th.x, th.y, heading, g.t, th.id);
-      else missile(ctx, th.x, th.y, heading, 64, 17, '#5d5a52', '#c9a26b');
+      // The boosted heavy rocket (concept heavy-c, picked 2026-12-08).
+      drawHeavyMissile(ctx, th.x, th.y, heading, g.t, th.id);
       return hpPips(ctx, th.x, th.y - 32, th.hp, th.maxHp ?? THREATS.heavy.hp, th);
     case 'cluster': {
       const pulse = 0.5 + 0.5 * Math.sin(g.t * 9);
@@ -2472,12 +2509,13 @@ function drawThreat(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
   drawAttackDrone(ctx, th.x, th.y, heading, 1, C.drone, g.t + th.id);
 }
 
-/** Remaining hits over an armoured threat: one pip per hit, in a bar of
- *  fixed width so an 8-hit heavy stays as compact as a 5-hit mothership. */
+/** A multi-hit enemy's hits left. With its threat (`who`), the hit ring
+ *  (ui/hitRing.ts, the player's pick of 2026-12-08): nothing until it is
+ *  hit. Without one (the siege battery's gun pit, a boss part), or with the
+ *  playtest build's ?hp=pips, the row of pips over it, in a bar of fixed
+ *  width so an 8-hit heavy stays as compact as a 5-hit mothership. */
 export function hpPips(ctx: CanvasRenderingContext2D, x: number, y: number, hp: number, max: number, who?: HpOwner, plate?: Plate): void {
-  // Concept round 2026-12-08 (ui/hpLooks.ts): ?hp=a|b|c draws the hits
-  // another way; off (the default), the bar below.
-  if (LOOKS.hp !== 'off' && who) return drawHpLook(ctx, LOOKS.hp, who, y, hp, max, plate);
+  if (LOOKS.hp === 'ring' && who) return drawHitRing(ctx, who, y, hp, max, plate);
   const width = 66;
   const gap = 2;
   const w = (width - (max - 1) * gap) / max;

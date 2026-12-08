@@ -35,7 +35,8 @@ import {
 } from '../data/abilities';
 import { ARMORY, ARMORY_MAX, ownedFindText, ARMORY_ORDER, BAY_ORDER, BAYS, CARD_DROPS, SCRAP, armoryLevel, bayItems, levelCost, scrapFor, scrapTally, type ArmoryId, type ArmoryLevels, type BayId, type CardFind, type ScrapEarned } from '../data/armory';
 import { REBASE_NOTICE } from '../platform/economy';
-import { bonusWonOn, equipArmory, isUnlocked, levelUp, loadProgress, recordResult, runLoadout, saveProgress, unlockNext, type Progress, type RunResult } from '../platform/save';
+import { bonusWonOn, carrierSkinOf, chooseSkin, equipArmory, isUnlocked, levelUp, loadProgress, markSkinsSeen, recordResult, runLoadout, saveProgress, skinNews, unlockNext, type Progress, type RunResult } from '../platform/save';
+import { SKINS, SKIN_ORDER, skinProgress, skinUnlockText, skinUnlocked, type SkinId } from '../data/skins';
 import { campaignToolsOn, setCampaignTools } from '../platform/campaignTools';
 import { recommendOn, recommendReady, setRecommend } from '../platform/recommend';
 import { nextMapToPlay, recommendTip, recommendedFor } from '../data/armoryHints';
@@ -141,7 +142,7 @@ import { SOUNDS } from '../audio/manifest';
 import { activeLoops, battleMusic } from '../audio/state';
 import { chromeSvg, MARK_SVG } from './chrome';
 import { calm, mapThumb, quietGame, thumbNow } from './thumbs';
-import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RAID_LOOK, RIPPLE_LIFE, drawFrame, drawStorePress, loadedFill, setStaticLayers, type Ripple } from './render';
+import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RAID_LOOK, RIPPLE_LIFE, carrierSkinPreview, drawFrame, drawStorePress, loadedFill, setCarrierSkin, setStaticLayers, type Ripple } from './render';
 import { clearAll, kv } from '../platform/store';
 import { REVEALED_KEY, clearSeen, hasSeen, isRevealed, meet, reveal, seenTypes, type SeenId } from '../platform/seen';
 import { mapDebutsFoe } from '../data/mapRules';
@@ -153,6 +154,8 @@ import { earned, gameCenterAvailable, showGameCenter, submitBest, unlock } from 
 import { FREE_CHAPTERS, buyFullGame, chapterComingSoon, chapterOwned, onEntitlementChange, ownsFullGame, purchasesAvailable, restoreFullGame, unlockPrice } from '../platform/unlock';
 
 const DT = 1 / 60;
+/** The Armory's Paint tab (carrier skins), beside the bays' blue, green and amber. */
+const PAINT_COLOR = '#c4a1ff';
 /** Continuing a saved run: the replay's share of each frame (ms), and the
  *  least time "Restoring…" stays up (so it reads as a step, not a flash). */
 const RESTORE_SLICE_MS = 12;
@@ -419,8 +422,10 @@ export class App {
   private control: Controller = 'you';
   /** The wave whose draft is on screen (a dev stride deals several in a row). */
   private draftWave = -1;
-  /** The Armory bay on show. */
-  private armoryBay: BayId = 'gun';
+  /** The Armory tab on show: a bay, or the carrier's paint (skins). */
+  private armoryBay: BayId | 'paint' = 'gun';
+  /** The skin picked on the Paint tab to show (null: the one worn). */
+  private paintPick: SkinId | null = null;
   /** The Armory card picked to show its level-up (null: the bay's equipped
    *  card, or its first one held). */
   private armoryPick: ArmoryId | null = null;
@@ -553,6 +558,7 @@ export class App {
   private focusKey = '';
 
   constructor(private root: HTMLElement) {
+    setCarrierSkin(carrierSkinOf(this.progress));
     root.classList.add('v2-root');
     root.classList.toggle('dev', this.dev);
     root.classList.toggle('notes', this.notesOn);
@@ -2996,6 +3002,16 @@ export class App {
       toast.classList.add('show', 'long');
       toast.dataset.economyRebased = '1';
       uploadJournalSoon(() => ({ build: __BUILD__, device: this.deviceInfo() }), () => !!this.rec && this.journalRun !== null);
+    } else {
+      // A carrier skin unlocked and not yet said (a save that had cleared
+      // its chapter before skins came in, or a result screen not seen).
+      const news = skinNews(p);
+      if (news.length) {
+        markSkinsSeen(p, news);
+        toast.textContent = `New carrier skin: ${news.map((id) => SKINS[id].name).join(', ')}. Paint it on in the Armory.`;
+        toast.classList.add('show', 'long');
+        toast.dataset.skinUnlocked = news.join(' ');
+      }
     }
     const shown = MAP_ORDER.map((id, i) => ({ id, i })).filter(({ id }) => chapterOf(id) === this.menuChapter);
     const cards = shown.map(({ id, i }, k) => {
@@ -3201,46 +3217,32 @@ export class App {
       tab.append(top, el('span', '', eq ? `${ARMORY[eq].name} ${armoryLevel(p.armory, eq)}` : held ? 'Nothing equipped' : 'No cards yet'));
       tabs.append(tab);
     }
-    // The card whose bar is open: the one tapped, else the bay's equipped
-    // card, else its first one held.
-    const heldHere = bayItems(bay).filter((id) => armoryLevel(p.armory, id) > 0);
-    const pick = this.armoryPick && heldHere.includes(this.armoryPick) ? this.armoryPick : (p.equipped[bay] ?? heldHere[0] ?? null);
-    // The cards are all one size and the row scrolls sideways (the player:
-    // "the sizes of all the armory upgrades should be the same size cards
-    // and you should just scroll to the side to see more").
+    // The carrier's paint (the player's pick of 2026-12-08: skins unlocked
+    // by clearing chapters): a tab after the bays.
+    const paintTab = button('', `v3-bay-tab v3-paint-tab${bay === 'paint' ? ' on' : ''}`, () => {
+      if (this.armoryBay === 'paint') return;
+      this.audio.ui('armory.tab');
+      this.armoryBay = 'paint';
+      this.paintPick = null;
+      again();
+    });
+    paintTab.dataset.bay = 'paint';
+    paintTab.dataset.sfx = 'tab';
+    paintTab.setAttribute('role', 'tab');
+    paintTab.setAttribute('aria-selected', String(bay === 'paint'));
+    paintTab.style.setProperty('--card-color', PAINT_COLOR);
+    const paintTop = el('span', 'v3-bay-tab-top');
+    paintTop.append(el('strong', '', 'Paint'), el('i', '', `${SKIN_ORDER.filter((id) => skinUnlocked(p.cleared, id)).length}/${SKIN_ORDER.length}`));
+    paintTab.append(paintTop, el('span', '', SKINS[carrierSkinOf(p)].name));
+    tabs.append(paintTab);
     const prevRow = this.overlay.dataset.screen === 'armory' ? this.overlay.querySelector<HTMLElement>('.v3-armory-cards') : null;
     const keepScroll = prevRow && prevRow.dataset.bay === bay ? prevRow.scrollLeft : 0;
-    const row = el('div', 'v3-armory-cards');
-    row.dataset.bay = bay;
-    row.append(
-      ...bayItems(bay).map((id) => {
-        const lv = armoryLevel(p.armory, id);
-        const on = p.equipped[bay] === id;
-        const card = this.armoryCard(id, lv, on ? 'EQUIPPED' : '', () => {
-          if (!lv || id === pick) return;
-          this.audio.ui('ui.tap');
-          this.armoryPick = id;
-          again();
-        }, false);
-        card.classList.toggle('chosen', on);
-        card.classList.toggle('picked', id === pick);
-        const rank = rec ? rec.bays[bay].findIndex((c) => c.id === id) : -1;
-        if (rank >= 0) {
-          card.dataset.rec = String(rank + 1);
-          card.append(el('span', 'v3-rec-chip', `★ Top ${rank + 1}`));
-        }
-        card.classList.toggle('locked', !lv);
-        card.disabled = !lv;
-        card.setAttribute('aria-pressed', String(id === pick));
-        return card;
-      }),
-    );
+    const { row, bar } = bay === 'paint' ? this.paintRow(again) : this.bayRow(bay, rec, again);
     // The bank only (the player, Dec 6: the card count up here is not
     // needed; the menu's Armory key still counts the cards found).
     const count = el('span', 'v3-head-count v3-scrap-count');
     count.dataset.scrap = String(p.scrap);
     count.innerHTML = `<b>${p.scrap.toLocaleString()}</b> scrap`;
-    const bar = pick ? this.armoryBar(pick, again) : el('p', 'v3-hint', `Clear ${CARD_DROPS.minWaves} waves in a run to find a card (a first clear finds two). A card found again pays ${SCRAP.duplicate} scrap; spend scrap here to level the cards you hold.`);
     const headEnd = el('div', 'v3-armory-head-end');
     if (recReady) headEnd.append(this.recSwitch(recMap, `Recommended for ${MAPS[recMap].name}`, again));
     headEnd.append(count);
@@ -3278,6 +3280,116 @@ export class App {
       const left = picked.offsetLeft;
       if (left - pad < row.scrollLeft || left + picked.offsetWidth + pad > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, left - pad);
     }
+  }
+
+  /** An Armory bay's cards (one size, the row scrolls sideways) and the
+   *  bar for the card picked. */
+  private bayRow(bay: BayId, rec: ReturnType<typeof recommendedFor> | null, again: () => void): { row: HTMLElement; bar: HTMLElement } {
+    const p = this.progress;
+    // The card whose bar is open: the one tapped, else the bay's equipped
+    // card, else its first one held.
+    const heldHere = bayItems(bay).filter((id) => armoryLevel(p.armory, id) > 0);
+    const pick = this.armoryPick && heldHere.includes(this.armoryPick) ? this.armoryPick : (p.equipped[bay] ?? heldHere[0] ?? null);
+    // The cards are all one size and the row scrolls sideways (the player:
+    // "the sizes of all the armory upgrades should be the same size cards
+    // and you should just scroll to the side to see more").
+    const row = el('div', 'v3-armory-cards');
+    row.dataset.bay = bay;
+    row.append(
+      ...bayItems(bay).map((id) => {
+        const lv = armoryLevel(p.armory, id);
+        const on = p.equipped[bay] === id;
+        const card = this.armoryCard(id, lv, on ? 'EQUIPPED' : '', () => {
+          if (!lv || id === pick) return;
+          this.audio.ui('ui.tap');
+          this.armoryPick = id;
+          again();
+        }, false);
+        card.classList.toggle('chosen', on);
+        card.classList.toggle('picked', id === pick);
+        const rank = rec ? rec.bays[bay].findIndex((c) => c.id === id) : -1;
+        if (rank >= 0) {
+          card.dataset.rec = String(rank + 1);
+          card.append(el('span', 'v3-rec-chip', `★ Top ${rank + 1}`));
+        }
+        card.classList.toggle('locked', !lv);
+        card.disabled = !lv;
+        card.setAttribute('aria-pressed', String(id === pick));
+        return card;
+      }),
+    );
+    const bar = pick ? this.armoryBar(pick, again) : el('p', 'v3-hint', `Clear ${CARD_DROPS.minWaves} waves in a run to find a card (a first clear finds two). A card found again pays ${SCRAP.duplicate} scrap; spend scrap here to level the cards you hold.`);
+    return { row, bar };
+  }
+
+  /** The Armory's Paint tab: a card for each carrier skin offered
+   *  (data/skins.ts), its deck painted on it, and the bar for the one
+   *  picked: Paint it on, or what unlocks it. */
+  private paintRow(again: () => void): { row: HTMLElement; bar: HTMLElement } {
+    const p = this.progress;
+    const worn = carrierSkinOf(p);
+    const pick = this.paintPick ?? worn;
+    const row = el('div', 'v3-armory-cards v3-paint-cards');
+    row.dataset.bay = 'paint';
+    for (const id of SKIN_ORDER) {
+      const def = SKINS[id];
+      const open = skinUnlocked(p.cleared, id);
+      const on = id === worn;
+      const card = button('', 'v2-card v3-armory-card v3-skin-card', () => {
+        if (id === pick) return;
+        this.audio.ui('ui.tap');
+        this.paintPick = id;
+        again();
+      });
+      card.dataset.skin = id;
+      card.dataset.sfx = 'armory';
+      card.style.setProperty('--card-color', PAINT_COLOR);
+      const top = el('span', 'v2-card-top', '');
+      if (on) top.append(el('span', 'v2-badge max', 'PAINTED'));
+      else if (!open) top.insertAdjacentHTML('beforeend', `<span class="v3-card-lock">${chromeSvg('lock', 14)}</span>`);
+      const art = el('span', 'v2-card-art v3-skin-art', '');
+      art.append(carrierSkinPreview(id, 150));
+      const stat = el('span', 'v3-card-stat');
+      const now = el('span', 'v3-card-now');
+      if (open) now.append(el('i', '', def.chapter ? 'Unlocked' : 'Standard issue'));
+      else {
+        const { done, of } = skinProgress(p.cleared, id);
+        now.append(el('i', '', 'Unlock: '), document.createTextNode(`${skinUnlockText(id)} (${done}/${of})`));
+      }
+      stat.append(now);
+      card.append(top, art, el('strong', 'v2-card-name', def.name), el('span', 'v2-card-text', def.blurb), stat);
+      card.classList.toggle('chosen', on);
+      card.classList.toggle('picked', id === pick);
+      card.classList.toggle('locked', !open);
+      card.setAttribute('aria-pressed', String(id === pick));
+      row.append(card);
+    }
+    const def = SKINS[pick];
+    const open = skinUnlocked(p.cleared, pick);
+    const bar = el('div', 'v3-armory-bar');
+    bar.dataset.paintBar = pick;
+    bar.style.setProperty('--card-color', PAINT_COLOR);
+    const what = el('div', 'v3-armory-bar-what');
+    what.append(el('strong', '', def.name));
+    if (!open) {
+      const { done, of } = skinProgress(p.cleared, pick);
+      what.append(el('span', '', `Locked · ${skinUnlockText(pick, true)}: ${done} of ${of} cleared`));
+    } else what.append(el('span', '', pick === worn ? 'On your carrier' : 'Unlocked'));
+    const btns = el('div', 'v3-armory-bar-btns');
+    const paint = button(pick === worn ? 'Painted' : open ? 'Paint it on' : 'Locked', `v2-btn${open && pick !== worn ? ' primary' : ''}`, () => {
+      if (!open || pick === worn) return;
+      if (chooseSkin(p, pick)) {
+        setCarrierSkin(pick);
+        this.audio.ui('armory.equip');
+        this.paintPick = null;
+        again();
+      }
+    });
+    paint.disabled = !open || pick === worn;
+    paint.dataset.paintSkin = pick;
+    btns.append(paint);
+    bar.append(what, btns);
+    return { row, bar };
   }
 
   /** The Recommended switch (platform/recommend.ts), in the Armory's head
@@ -4726,6 +4838,8 @@ export class App {
     this.stashTipped = false;
     this.storePress = null;
     const freePlay = free ? freePlaySetup(free) : undefined;
+    // The carrier's paint: the skin picked in the Armory (data/skins.ts).
+    setCarrierSkin(carrierSkinOf(this.progress));
     this.game = createGame(id, seed, skip, tempo, armory ?? (toolsRun ? labArmoryLevels(loadLabArmory(), toolsRun.chapter) : free ? freeArmory(free) : this.runArmory()));
     if (freePlay) applyFreePlay(this.game, freePlay);
     if (lab) applyLab(this.game, lab);
@@ -5553,7 +5667,14 @@ export class App {
     if (tip) tip.dataset.recTip = g.map.id;
     const bonusEl = bonusLine ? el('p', `v3-result-bonus ${bonusAt ? 'lost' : 'won'}`, bonusLine) : null;
     if (bonusEl) bonusEl.dataset.resultBonus = bonusAt ? `lost:${bonusAt}` : 'won';
-    this.showOverlay('v2-result', [el('h2', '', title), el('p', 'v2-sub', sub), ...(bonusEl ? [bonusEl] : []), stats, ...(evLine ? [evLine] : []), ...(won_ ? [won_] : []), ...(tip ? [tip] : []), ...(ghost ? [ghostLine] : []), row, ...(STORE ? [] : [el('p', 'v2-log-status', 'Saving playtest log…')])]);
+    // A carrier skin this run unlocked (clearing its chapter's last map).
+    const skins = res?.skins ?? [];
+    const skinEl = skins.length ? el('p', 'v3-result-skin', `New carrier skin: ${skins.map((id) => SKINS[id].name).join(', ')}. Paint it on in the Armory.`) : null;
+    if (skinEl) {
+      skinEl.dataset.resultSkin = skins.join(' ');
+      markSkinsSeen(this.progress, skins);
+    }
+    this.showOverlay('v2-result', [el('h2', '', title), el('p', 'v2-sub', sub), ...(bonusEl ? [bonusEl] : []), ...(skinEl ? [skinEl] : []), stats, ...(evLine ? [evLine] : []), ...(won_ ? [won_] : []), ...(tip ? [tip] : []), ...(ghost ? [ghostLine] : []), row, ...(STORE ? [] : [el('p', 'v2-log-status', 'Saving playtest log…')])]);
     if (ghost && log) {
       view.ghosted = true;
       this.startGhost(g, log, ghostLine);

@@ -1,5 +1,9 @@
 # Concept round, 2026-12-08: enemy health bars, heavy missile, carrier skins
 
+> **Picked and built:** hit ring, boosted heavy rocket, Night Ops unlocked by
+> clearing chapter 1. See [Picked (Dec 8)](#picked-dec-8) at the end; the
+> toggles below are gone (but `?hp=pips` and `?skin=`).
+
 Three concept sets for the player to choose from. Each is a working,
 render-only prototype behind a URL toggle (playtest builds only; the store
 and web beta always draw the default). With no toggle the game looks exactly
@@ -97,3 +101,66 @@ Build the chosen ones for real: make the chosen hp look the default (and drop
 the others), replace the heavy missile's draw, and wire skins into whatever
 unlock the player picks. Remove `ui/looks.ts` toggles that are no longer
 needed.
+
+## Picked (Dec 8)
+
+The player's marks (concept review page, saved in
+`tools/v3/concepts/dec8/marks.json`): **hp-b** Hit ring, **heavy-c** Boosted
+heavy rocket and **skin-a** Night Ops; `c8-hp-bosses` → *Every enemy, bosses
+keep their big bar*; `c8-skin-unlock` → *Unlocked by clearing chapters*.
+Built for real, render and UI only (no sim or log change), in every build
+(playtest, store, web beta):
+
+- **Hit ring is the enemy health look.** `src/v3/ui/hitRing.ts` (was
+  `hpLooks.ts`; Battle damage and Under-strip are gone). Every enemy that drew
+  pips (`hpPips` with its threat), the boats' bar and the armoured drone's
+  plate draw the ring: nothing until a hit, then the ring pops up (the lost
+  segment flashing white, plate segments first in blue) and fades by about
+  2 s. Readability: an enemy on its last hit keeps the ring on at 75-100 %
+  with a full red circle and its one segment lit, so a 1-of-8 heavy reads as
+  nearly down at phone scale (`after-hp-last.jpg`). Bosses keep their own
+  counts: the Dreadnought's bar and turret counts, the Citadel, the oil
+  rigs, and the siege battery (its gun and its pit keep the pips: a ring
+  would sit on its timer ring). The old pips stay only behind the playtest
+  build's `?hp=pips`, for comparison.
+- **The heavy cruise missile is the boosted heavy rocket.**
+  `src/v3/ui/heavyMissile.ts` (was `heavyLooks.ts`; the turbofan and glide
+  bomb are gone), drawn by the `heavy` case in `render.ts` `drawThreat`. The
+  `?heavy=` toggle is gone.
+- **Carrier skins, unlocked by clearing chapters.** `src/v3/data/skins.ts`:
+  Navy Grey (always) and Night Ops, unlocked once every chapter 1 map is
+  cleared (the log v102 clear: wave 10 survived; read from
+  `progress.cleared`). The pick is saved in progress (`skin`, with
+  `skinsSeen` for the notice) by `chooseSkin` in `platform/save.ts`, and
+  `carrierSkinOf` gives the skin a run wears (a locked or unknown one wears
+  the default). The picker is a **Paint** tab in the Armory, after Gun, Hull
+  and Supply: a card per skin with its deck painted on it, *PAINTED* on the
+  one worn, a lock and "Unlock: Clear Chapter 1 (3/5)" on a locked one, and
+  the bar's *Paint it on*. When a run's clear unlocks a skin, the result
+  screen says "New carrier skin: Night Ops. Paint it on in the Armory."; a
+  save that had already cleared chapter 1 gets the same line once as the
+  menu's toast. Desert and Dazzle stay in `CARRIER_SKINS` (`render.ts`) in
+  code only, not offered; the playtest build's `?skin=<id>` still paints any
+  skin over the save's pick.
+- Settings at 667×375 and 844×390 (the e2e "Settings fits", failing on the
+  base branch): the rows are tighter below 400 px high and Reset progress
+  drops its line there, so both columns fit.
+
+`tools/v3/concepts/dec8/render.mjs` drew the concept pictures with the
+toggles of PR #334, which are gone; re-render them from that commit.
+
+Screens (874×402 phone, before = the base branch, after = this build;
+`node tools/v3/concepts/dec8/picked.mjs`, see its header), in
+`docs/design/img/concepts-picked/`:
+
+| | Before | After |
+|---|---|---|
+| Several enemies, one heavy just hit | ![](img/concepts-picked/before-hp.jpg) | ![](img/concepts-picked/after-hp.jpg) |
+| 2.5 s on, a heavy on its last hit | ![](img/concepts-picked/before-hp-last.jpg) | ![](img/concepts-picked/after-hp-last.jpg) |
+| The armoured drone's plate chipped | ![](img/concepts-picked/before-hp-plate-close.png) | ![](img/concepts-picked/after-hp-plate-close.png) |
+| Heavy cruise missile | ![](img/concepts-picked/before-heavy-close.png) | ![](img/concepts-picked/after-heavy-close.png) |
+| The carrier in a run | ![](img/concepts-picked/before-carrier-close.png) | ![](img/concepts-picked/after-carrier-close.png) |
+
+The Paint tab: `after-paint-874.png`, `after-paint-667.png` (Night Ops
+painted on) and `after-paint-locked.png` (3 of 5 chapter 1 maps cleared);
+the menu's notice: `after-skin-toast.png`.

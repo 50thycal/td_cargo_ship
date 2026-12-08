@@ -5,6 +5,8 @@
 // phone, same frozen-frame shots and crops); see there for the details.
 //   close/<id>.png    640 x 640 close-up
 //   context/<id>.jpg  1280 x 720 in-play crop of the phone screen
+// (The ?hp=a|b|c, ?heavy=a|b|c toggles were removed when the picks were
+// built; re-render these from PR #334. See picked.mjs for the built looks.)
 // Usage:
 //   npx vite build && npx vite preview --port 4191 &
 //   BASE_URL=http://localhost:4191 node tools/v3/concepts/dec8/render.mjs [id ...]

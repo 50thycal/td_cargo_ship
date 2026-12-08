@@ -14,7 +14,7 @@ import { FOE } from '../data/foes';
 import { BOATS, THREATS } from '../data/config';
 import type { Game, Threat } from '../sim/game';
 import { LOOKS } from './looks';
-import { drawHpLook } from './hpLooks';
+import { drawHitRing } from './hitRing';
 
 interface Trail {
   pts: { x: number; y: number }[];
@@ -148,8 +148,8 @@ function hullPath(ctx: CanvasRenderingContext2D, len: number, beam: number, bowK
 
 function hpBar(ctx: CanvasRenderingContext2D, th: Threat, y: number, w: number, col: string, always = false): void {
   const full = th.maxHp ?? THREATS.fastboat.hp;
-  // Concept round 2026-12-08: ?hp=a|b|c (ui/hpLooks.ts).
-  if (LOOKS.hp !== 'off') return drawHpLook(ctx, LOOKS.hp, th, th.y + y, th.hp, full);
+  // The hit ring (ui/hitRing.ts); ?hp=pips, the old bar below.
+  if (LOOKS.hp === 'ring') return drawHitRing(ctx, th, th.y + y, th.hp, full);
   if (!always && th.hp >= full) return;
   ctx.fillStyle = 'rgba(0,0,0,0.7)';
   ctx.fillRect(th.x - w / 2 - 2, th.y + y - 2, w + 4, 10);
