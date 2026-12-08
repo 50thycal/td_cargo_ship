@@ -15,12 +15,15 @@ import { LANES } from '../../src/v3/sim/trucks';
 import { boxesHit, stackStand, type Box } from '../../src/v3/ui/alerts';
 
 /** One whole bot run of a map's production card, watched step by step. */
-function watched(map: MapId, seed: number): OverlapWatch {
+function watched(map: MapId, seed: number, logV?: number): OverlapWatch {
   const watch = new OverlapWatch(SIM_DT);
   let phase = '';
   playReportRun(map, seed, {
     armory: PLAYER_ARMORY,
     onStep: (g) => {
+      // (`logV`: by an older log's rules from the first step on; wave 1 is
+      // planned before it, and no rule since 101 touches a wave 1.)
+      if (logV !== undefined) g.logV = logV;
       watch.observe(g);
       phase = g.phase;
     },
@@ -114,7 +117,9 @@ describe('trucks on the roads of every map', () => {
       // is the first of 900-905 that does.
       const maps: [MapId, number][] = [['kesh', 900], ['harbor', 900], ['marrow', 900], ['battery', 900], ['strait', 905]];
       for (const [map, seed] of maps) {
-        const n = watched(map, seed).sustained.length;
+        // (By log 101's waves: log v102 eased chapter 1 for a fresh player,
+        // FRESH_V102, and these runs are the old lanes' record.)
+        const n = watched(map, seed, 101).sustained.length;
         expect(n, `${map} piled up with the lanes off`).toBeGreaterThan(0);
         piled += n;
       }

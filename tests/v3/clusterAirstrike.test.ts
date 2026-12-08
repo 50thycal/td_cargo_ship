@@ -119,8 +119,8 @@ describe('log v91: the Air Strike jet is slower and shoots', () => {
     expect(Math.abs(gap)).toBeLessThanOrEqual(40 + AB.airstrike.speed * DT);
   });
 
-  it('this build writes v101 logs (log v92-v101 on top of it) and still replays the older ones, v91 among them', () => {
-    expect(LOG_VERSION).toBe(101);
+  it('this build writes v102 logs (log v92-v102 on top of it) and still replays the older ones, v91 among them', () => {
+    expect(LOG_VERSION).toBe(102);
     expect(LOG_REPLAYS).toContain(91);
     expect(LOG_REPLAYS).toContain(88);
   });

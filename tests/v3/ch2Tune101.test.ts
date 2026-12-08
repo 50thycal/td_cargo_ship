@@ -22,8 +22,8 @@ const planned = (map: Encounter['map'], w: number, logV?: number) => {
 };
 
 describe('chapter 2 tuned into the band (log v101)', () => {
-  it('this build writes v101 logs and replays 81-100 as well', () => {
-    expect(LOG_VERSION).toBe(101);
+  it('this build writes v102 logs (v101 under it) and replays 81-100 as well', () => {
+    expect(LOG_VERSION).toBe(102);
     for (let v = 81; v <= 101; v++) expect(LOG_REPLAYS).toContain(v);
   });
 

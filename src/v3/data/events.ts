@@ -569,10 +569,12 @@ export function waveName(wave: number): string {
 /** One card of the boss intro: shown from `at` s into the wave until the
  *  next card (the last until `until`). */
 export interface IntroCard {
-  key: 'boss' | 'restore' | 'name' | 'round';
+  key: 'boss' | 'restore' | 'name' | 'round' | 'cleared';
   eyebrow?: string;
   title: string;
   sub?: string;
+  /** A third line under `sub` (log v102's "Win for a bonus card"). */
+  note?: string;
   at: number;
   until: number;
 }
@@ -589,17 +591,30 @@ export interface IntroCard {
  *  carry over), then
  *  the boss's name, then "Boss 1/3". Rounds 2 and 3: "Boss 2/3" (round 12:
  *  was "Round 1 of 3"). */
-export function bossIntroCards(id: EventId, run: number, runs: number, left: number, restored: boolean, name: string = EVENTS[id].name): IntroCard[] {
+export function bossIntroCards(id: EventId, run: number, runs: number, left: number, restored: boolean, name: string = EVENTS[id].name, bonus = false): IntroCard[] {
   const d = EVENT.introCard;
   const ships = `${left} ship${left === 1 ? '' : 's'}`;
   const round = { key: 'round' as const, eyebrow: name, title: bossShort(run, runs) };
   if (run !== 1) return [{ ...round, at: 0, until: d * 1.5 }];
-  const cards: Omit<IntroCard, 'at' | 'until'>[] = [
-    { key: 'boss', title: 'Boss round' },
-    restored ? { key: 'restore', title: 'Convoy restored', sub: 'All lives restored' } : { key: 'restore', title: `${ships} left`, sub: 'lives carry over' },
-    { key: 'name', eyebrow: 'The boss', title: name },
-    { ...round, sub: `Survive the next ${runs} rounds` },
-  ];
+  // Log v102 (`bonus`: the map is cleared at wave 10 and the boss rounds
+  // are a bonus; the player: "that should be explained to the player too,
+  // that a map cleared and then after that should be the green text and
+  // then below that should say lives restored, and then it could say win
+  // for bonus card"): the first card is "Map cleared" in green over "Lives
+  // restored" over "Win for a bonus card", then the boss round as before.
+  const cards: Omit<IntroCard, 'at' | 'until'>[] = bonus
+    ? [
+        { key: 'cleared', title: 'Map cleared', sub: restored ? 'Lives restored' : `${ships} left, lives carry over`, note: 'Win for a bonus card' },
+        { key: 'boss', title: 'Boss round', sub: 'Bonus' },
+        { key: 'name', eyebrow: 'The boss', title: name },
+        { ...round, sub: `Survive ${runs} rounds for the bonus card` },
+      ]
+    : [
+        { key: 'boss', title: 'Boss round' },
+        restored ? { key: 'restore', title: 'Convoy restored', sub: 'All lives restored' } : { key: 'restore', title: `${ships} left`, sub: 'lives carry over' },
+        { key: 'name', eyebrow: 'The boss', title: name },
+        { ...round, sub: `Survive the next ${runs} rounds` },
+      ];
   // The last card holds to the first launch (the breather and the calm).
   const end = EVENT.breather + EVENT.bossCalm;
   return cards.map((c, k) => ({ ...c, at: k * d, until: k === cards.length - 1 ? end : (k + 1) * d }));

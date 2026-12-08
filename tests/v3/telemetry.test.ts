@@ -371,7 +371,8 @@ describe('the gate: the same game with telemetry on and off', () => {
         // Round 13: the frigate kit's seed moved (seed 40 stopped dropping a
         // frigate in its 60 s when munitions on their launchers stopped
         // being targets: the bot's kills, so the drops, shifted).
-        const g = createGame(MAP_ORDER[k % 5], kit.includes('frigate') ? 44 : 40 + k, 6);
+        // (Log 101's waves: log v102 eased chapter 1's wave 6, FRESH_V102.)
+        const g = createGame(MAP_ORDER[k % 5], kit.includes('frigate') ? 44 : 40 + k, 6, undefined, undefined, 101);
         applyFreePlay(g, { weapons: kit.map((id) => ({ id, level: 3 })), frequentDrops: true });
         return g;
       };

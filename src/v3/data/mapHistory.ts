@@ -113,8 +113,15 @@ const ROUND12 = (what: string): MapIteration => ({
 
 export const MAP_HISTORY: Record<MapId, MapNotes> = {
   strait: {
-    look: 'Do waves 7 to 10 climb steadily now (wave 7 ends with a salvo from the far-east sub, wave 8 is a little lighter, with no one wave a spike), and is a first-timer still through waves 9 and 10 (the missiles come one at a time there)? Does the quiet first third read as a warm-up? Is each Afterburner Rush round bigger than the last? Do the shells now go to the ship a supersonic is landing on, and does a tap with an empty rack take a power-up?',
+    look: 'In the campaign now (log v102): you clear The Strait by surviving wave 10, and waves 6-10 are gentler (fewer launches, a little slower). Is a first run with no Armory card now about three times in four through wave 10, and does the Afterburner Rush still feel like a hard bonus worth the extra card?',
     history: [
+      {
+        date: '2026-12-08',
+        log: 102,
+        title: 'Eased for a fresh player',
+        what: 'Waves 6-10 send about a quarter less (fewer drones, shells and guided missiles, smaller authored salvos, half the new enemies) and fly 7% slower. Waves 1-5 and the Afterburner Rush boss rounds are as they were. Since log v102 wave 10 survived clears the map: the boss rounds after it are a bonus (lives restored first), and winning them all finds one more Armory card.',
+        why: 'A fresh player (no Armory) cleared map 1 2-27% of the time (your reset campaign lost The Strait on wave 9, then in boss round 2); the player chose to ease chapter 1 for new players before the public beta. Bot (“you”, no Armory, the campaign, 96 seeds), cleared (wave 10 survived): 32% → 75%.',
+      },
       {
         date: '2026-12-02',
         log: 83,
@@ -148,8 +155,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   kesh: {
-    look: 'Trucks fire what they carry again unless a ship is within 150 px: any truck still firing a cluster or a Hydra point-blank? Does it climb, with wave 10 as the top and a fair boss round 3? Played in the campaign now too (chapter 1): does it play as the card did?',
+    look: 'In the campaign now (log v102): waves 5-10 are gentler for a player with no Armory card, the Hook’s shells still land at the apex; wave 10 survived clears the map, the Drone Storm after it is the bonus. Is it a step up from The Strait but clearable on a first try or two?',
     history: [
+      {
+        date: '2026-12-08',
+        log: 102,
+        title: 'Eased for a fresh player',
+        what: 'Waves 5-10 send about a third less (fewer drones, shells and guided missiles, smaller salvos off the Hook’s silos, half the new enemies) and fly 10% slower; waves 1-4 and the boss rounds are as they were. Since log v102 wave 10 survived clears the map: the boss rounds after it are a bonus (lives restored first), and winning them all finds one more Armory card.',
+        why: 'A fresh player (no Armory) cleared map 1 2-27% of the time (your reset campaign lost The Strait on wave 9, then in boss round 2); the player chose to ease chapter 1 for new players before the public beta. Bot (“you”, no Armory, the campaign, 96 seeds), cleared (wave 10 survived): 18% → 71%.',
+      },
       TRUCK_RANGE,
       ROLLOUT_CH1,
       NO_OVERLAP,
@@ -178,8 +192,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   marrow: {
-    look: 'Does the Carpet Strike’s napalm now leave missiles and drones alone and burn only the ground? Does the radar tower last into the late waves now? Are losses spread over waves 4–8, with no cliff at the end? Trucks keep off each other now: do any still pile up? Played in the campaign now too (chapter 1): does it play as the card did?',
+    look: 'In the campaign now (log v102): waves 6-10 are gentler for a player with no Armory card; wave 10 survived clears the map, the boss rounds after it are the bonus. Does the radar tower still matter in the late waves, and are the losses still spread rather than a cliff at wave 9?',
     history: [
+      {
+        date: '2026-12-08',
+        log: 102,
+        title: 'Eased for a fresh player',
+        what: 'Waves 6-9 send about a quarter less and wave 10 a fifth less (fewer launches, smaller salvos, half the new enemies), all 7% slower; the radar tower, waves 1-5 and the boss rounds are as they were. Since log v102 wave 10 survived clears the map: the boss rounds after it are a bonus (lives restored first), and winning them all finds one more Armory card.',
+        why: 'A fresh player (no Armory) cleared map 1 2-27% of the time (your reset campaign lost The Strait on wave 9, then in boss round 2); the player chose to ease chapter 1 for new players before the public beta. Bot (“you”, no Armory, the campaign, 96 seeds), cleared (wave 10 survived): 24% → 69%.',
+      },
       NAPALM_GROUND,
       ROLLOUT_CH1,
       NO_OVERLAP,
@@ -215,8 +236,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   gauntlet: {
-    look: 'Whichever shore you turn to, the other fires at the ships coming in: does it still feel that way? Does the Rocket Convoy build up round by round? Trucks keep off each other now: do any still pile up? Do the call-out cards stay off the silos? Played in the campaign now too (chapter 1): does it play as the card did?',
+    look: 'In the campaign now (log v102): waves 4-10 are gentler for a player with no Armory card; the shore you turn from still fires at the ships coming in. Wave 10 survived clears the map, the Rocket Convoy is the bonus. Is it clearable now on a first few tries, and still the crossfire map?',
     history: [
+      {
+        date: '2026-12-08',
+        log: 102,
+        title: 'Eased for a fresh player',
+        what: 'Waves 4-10 send about a third less (fewer launches, smaller salvos from both shores, half the new enemies) and fly 8% slower; waves 1-3 and the Rocket Convoy boss rounds are as they were. Since log v102 wave 10 survived clears the map: the boss rounds after it are a bonus (lives restored first), and winning them all finds one more Armory card.',
+        why: 'A fresh player (no Armory) cleared map 1 2-27% of the time (your reset campaign lost The Strait on wave 9, then in boss round 2); the player chose to ease chapter 1 for new players before the public beta. Bot (“you”, no Armory, the campaign, 96 seeds), cleared (wave 10 survived): 0% → 65% (no fresh run got past wave 9).',
+      },
       ROLLOUT_CH1,
       NO_OVERLAP,
       {
@@ -229,8 +257,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   harbor: {
-    look: 'Trucks fire what they carry again unless a ship is within 150 px (it was 260): does Harbor feel as tense as before Dec 5, and is any point-blank truck still firing a Hydra or a cluster at a ship? Is the Breakout’s round 2 the tense one? Played in the campaign now too (chapter 1): does it play as the card did?',
+    look: 'In the campaign now (log v102): the chapter’s last map is much gentler for a player with no Armory card (fewer shells at the neck in waves 6-10); wave 10 survived clears the map, the Breakout is the bonus. Is it the hardest of chapter 1 but clearable, and does the neck still feel like the danger?',
     history: [
+      {
+        date: '2026-12-08',
+        log: 102,
+        title: 'Eased for a fresh player',
+        what: 'Waves 3-5 send 40% less, waves 6-10 about half (the fewest shells at the neck, smaller salvos, none of the planner’s new enemies; its supersonics, heavies, clusters and mothership thinned, each still on its own debut wave), all a little slower (8-14%). Waves 1-2 and the Breakout boss rounds are as they were. Since log v102 wave 10 survived clears the map: the boss rounds after it are a bonus (lives restored first), and winning them all finds one more Armory card.',
+        why: 'A fresh player (no Armory) cleared map 1 2-27% of the time (your reset campaign lost The Strait on wave 9, then in boss round 2); the player chose to ease chapter 1 for new players before the public beta. Bot (“you”, no Armory, the campaign, 96 seeds), cleared (wave 10 survived): 0% → 58% (no fresh run got past wave 9).',
+      },
       TRUCK_RANGE,
       ROLLOUT_CH1,
       NO_OVERLAP,

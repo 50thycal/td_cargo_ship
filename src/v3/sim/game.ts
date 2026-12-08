@@ -96,7 +96,7 @@ import { ENDING, EVENT_WAVE, type EventId, type EventOutcome } from '../data/eve
 import type { HurtSrc, TelImpact, Telemetry } from './telemetry';
 import { floatPace, tideAt, type TideNow } from './tide';
 import { armBoat, boatEta, enterCove, keepWet, leaveCove, settle, updateBoat, type BoatState } from './boats';
-import { BATTERY_PASS, calloutsOn, calmBefore, DREAD_PATROL, dreadPasses, encountersFor, firstBeatAt, hiddenMinesOn, liveBeats, setupVersion, shieldRisesOn, shotRigsOn, signatureOf, swapFoe, tideClock, waveFire, waveScale, type BeaconCall, type BeatAim, type DreadPass, type Encounter, type EncounterSetup, type JetEntry } from '../data/encounters';
+import { BATTERY_PASS, calloutsOn, calmBefore, DREAD_PATROL, dreadPasses, encountersFor, firstBeatAt, freshBeats, freshEase, hiddenMinesOn, liveBeats, setupVersion, shieldRisesOn, shotRigsOn, signatureOf, swapFoe, tideClock, waveFire, waveScale, type BeaconCall, type BeatAim, type DreadPass, type Encounter, type EncounterSetup, type JetEntry } from '../data/encounters';
 import { commandState, convoyWaveEnd, flowLocked, formationLocked, formationNow, groupSailed, holdPace, updateConvoy, type ConvoyState } from './convoy';
 import type { CommandId } from '../data/convoy';
 
@@ -1072,7 +1072,10 @@ export interface Game {
   carrierDamageBy: Record<ThreatKind, number>;
   shots: number;
   seen: Set<ThreatKind>;
-  /** True once wave RULES.wavesToClear is beaten (map unlocked). */
+  /** The map is cleared (it unlocks the next and counts as its clear).
+   *  Since log v102 (bonusRule): once its last regular wave
+   *  (RULES.wavesToClear) is survived, the boss rounds after it a bonus;
+   *  before 102, once the last wave of all (boss rounds included) is. */
   cleared: boolean;
   endless: boolean;
   nextId: number;
@@ -1214,7 +1217,11 @@ export interface PostState {
 
 /** `firstWave` > 1 skips ahead (playtesting a late wave via `?wave=N`).
  *  `armory` (one upgrade from each bay) sets the run's gun, hulls and drops. */
-export function createGame(mapId: MapId, seed: number, firstWave = 1, tempo: Tempo = FULL_TEMPO, armory: ArmoryLevels = {}): Game {
+/** `logV`: the play log's version when it is older than this build's (a
+ *  replay, setupGame): set before the first wave is planned, so a wave a
+ *  later version plans differently (log v102's FRESH_V102) starts as the
+ *  older log's did. */
+export function createGame(mapId: MapId, seed: number, firstWave = 1, tempo: Tempo = FULL_TEMPO, armory: ArmoryLevels = {}, logV?: number): Game {
   const root = makeRng(seed);
   const s = armoryStats(armory);
   const g: Game = {
@@ -1352,6 +1359,7 @@ export function createGame(mapId: MapId, seed: number, firstWave = 1, tempo: Tem
   }
   g.ammo = g.stats.rack;
   g.wave = Math.max(0, Math.floor(firstWave) - 1);
+  if (logV !== undefined) g.logV = logV;
   startWave(g);
   return g;
 }
@@ -1376,6 +1384,15 @@ function startWave(g: Game): void {
     cue(g, 'wave.start', VIEW.width / 2, VIEW.height / 2);
     return;
   }
+  // Log v102 (FRESH_V102): a chapter 1 wave eased for a fresh player.
+  const ease = freshEase(g.map.id, g.wave, g.logV);
+  if (ease) {
+    const f = ease.fire ?? 1;
+    spec.drones = Math.round(spec.drones * f);
+    spec.ballistic = Math.round(spec.ballistic * f);
+    spec.guided = Math.round(spec.guided * f);
+    spec.speed *= ease.speed ?? 1;
+  }
   const len = g.tempo.waveLen;
   if (len !== 1) {
     spec.duration *= len;
@@ -1393,7 +1410,7 @@ function startWave(g: Game): void {
   if (shieldRises(g) && !citadelDown(g)) raiseShield(g, CITADEL.generator, CITADEL.citadel);
   const only = g.enc?.setup.only;
   const version = setupVersion(g.enc?.setup);
-  const authored = g.enc ? encountersFor(g.map.id, g.wave, version, g.enc.setup.rev).filter((e) => !only || only.includes(e.id)).map((e) => liveBeats(e, g.logV)) : [];
+  const authored = g.enc ? encountersFor(g.map.id, g.wave, version, g.enc.setup.rev).filter((e) => !only || only.includes(e.id)).map((e) => freshBeats(liveBeats(e, g.logV), ease)) : [];
   // A version's wave budget (round 12, v2's set pieces): its quiet waves
   // give up part of their drones and missiles, its set pieces take more.
   const scale = g.enc ? waveScale(g.map.id, version, g.wave) : 1;
@@ -1431,7 +1448,10 @@ function startWave(g: Game): void {
   for (let k = 0; k < spec.guided; k++) units.push({ kind: 'guided', size: 1 });
   for (const x of g.map.extras) {
     if (g.wave < x.from) continue;
-    const n = cut(Math.round(x.count + x.growth * (g.wave - x.from)), len);
+    // (Log v102's easing thins a map's extra kinds, never below one: each
+    // still comes on its own debut wave, the map's signature.)
+    const raw = Math.round(x.count + x.growth * (g.wave - x.from));
+    const n = cut(ease?.fire !== undefined && raw > 0 ? Math.max(1, Math.round(raw * ease.fire)) : raw, len);
     for (let k = 0; k < n; k++) units.push({ kind: x.kind, size: 1 });
   }
   // Aircraft join from the map's chosen wave. They stand in for part of the
@@ -1465,7 +1485,8 @@ function startWave(g: Game): void {
   // wave what the one it stands in for would have (so the wave's launches
   // are the shared wave's, rule w-budget).
   const sig = g.enc ? signatureOf(g.map.id, g.wave, g.enc.setup) : undefined;
-  const drawn = labFoes(g, cut(foeCount(g.wave), len)) ?? planFoes(g, cut(foeCount(g.wave), len));
+  const foeN = ease?.foes !== undefined ? Math.floor(foeCount(g.wave) * ease.foes) : foeCount(g.wave);
+  const drawn = labFoes(g, cut(foeN, len)) ?? planFoes(g, cut(foeN, len));
   const signed = sig?.foe || sig?.kind ? Math.ceil(drawn.length * (sig.foeShare ?? 1)) : 0;
   // One drone out of the wave's own (the biggest swarm in a raid, else the
   // biggest that trickles in), for a signature's extra launch.
@@ -5699,6 +5720,11 @@ function finishWave(g: Game, skipped: boolean): void {
   }
   // (A skipped wave's bonus event is skipped with it: the skip goes to the draft.)
   const due = bonus || skipped ? null : bonusDue(g);
+  // Log v102 (the player: "if someone [doesn't beat] the boss round, it
+  // should still count as beating the map; the boss round is just a bonus
+  // there to get that extra card at the end"): the last regular wave
+  // survived clears the map; the boss rounds play on after it as a bonus.
+  if (!bonus && !skipped && !g.endless && g.wave === RULES.wavesToClear && bonusRule(g)) g.cleared = true;
   if (!bonus && !g.endless && g.wave >= lastWave(g)) {
     g.cleared = true;
     g.phase = 'won';
@@ -5708,6 +5734,29 @@ function finishWave(g: Game, skipped: boolean): void {
     g.draftsLeft = g.endless ? 1 : nextPlayedWave(g.wave, g.tempo.stride, lastWave(g)) - g.wave;
     openDraft(g);
   }
+}
+
+/** The log version the boss rounds became a bonus in. */
+export const BONUS_LOG = 102;
+
+/** Log v102: are this run's boss rounds a bonus after the map's clear (its
+ *  last regular wave survived clears it), not part of the clear? Only a
+ *  run with boss rounds after wave RULES.wavesToClear, under a log of 102
+ *  or later. */
+export function bonusRule(g: Game): boolean {
+  return rulesFrom(g, BONUS_LOG) && lastWave(g) > RULES.wavesToClear;
+}
+
+/** Log v102: did this run win the bonus (every boss round survived, after
+ *  the map's clear)? It finds one more Armory card. */
+export function bonusWon(g: Game): boolean {
+  return g.phase === 'won' && bonusRule(g);
+}
+
+/** Log v102: a run that cleared its map and then lost in the bonus (a boss
+ *  round): the map stays cleared. The boss round it ended in (1-3), or 0. */
+export function bonusLostAt(g: Game): number {
+  return g.phase === 'lost' && g.cleared && !g.endless && bonusRule(g) ? g.wave - RULES.wavesToClear : 0;
 }
 
 /** Bonus waves that restore the convoy when survived (log v95). */
