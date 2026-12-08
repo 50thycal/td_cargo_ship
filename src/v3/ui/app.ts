@@ -68,7 +68,7 @@ import { BotRun, Mimic, PERSONAS, PERSONA_ORDER, YOU, lostByWave, type BotIO } f
 import { LOG_GAME, LOG_VERSION, Playback, Recorder, logTelemetry, playControl, playKind, replay, replayTo, type Controller, type PlayLog } from '../sim/playlog';
 import { Restorer, printDiff, runPrint, samePrint } from '../sim/resume';
 import { canContinue, canSaveRuns, clearRun, loadRun, makeRunSave, saveRun, timeAgo, type RunSave } from '../platform/runSave';
-import { CAT_LABEL, GESTURE_HINT, ROSTER, gestureOf, isBoost, isPrototype, newInChapter } from '../data/roster';
+import { CAT_LABEL, GESTURE_HINT, ROSTER, gestureOf, isBoost, isPrototype, newInChapter, type WeaponCategory } from '../data/roster';
 import { FOES, FOES_BUILT, RED_FOES, foeDebutTag, newOnTag, foesInChapter, type FoeSetting } from '../data/foes';
 import { foeSetting, launchFoe, mapDebut, redShots, tappedRedShot } from '../sim/foes';
 import { applyEncounters, applyLab, canSkipWave, focusBank } from '../sim/game';
@@ -316,6 +316,45 @@ function button(text: string, cls: string, onClick: () => void): HTMLButtonEleme
   b.type = 'button';
   b.addEventListener('click', onClick);
   return b;
+}
+
+/** Art review round 3 (the player, on the draft card: "for the cards in
+ *  general we should have label somewhere that says if this is a auto active
+ *  or boost weapon"): the card's kind, a pill in the art window's lower-left
+ *  corner (clear of the card's top row: "vs ..." and the badge). A weapon
+ *  says its category (data/roster.ts CAT_LABEL: Active, Auto, Boost); an
+ *  Armory card says Upgrade. `data-cat` names it for the tests. */
+type CardKind = WeaponCategory | 'upgrade';
+const CARD_KIND: Record<CardKind, { word: string; tip: string; glyph: string }> = {
+  active: {
+    word: CAT_LABEL.active,
+    tip: 'Active weapon: loads into your gun, every tap fires it',
+    glyph: '<circle cx="6" cy="6" r="3.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 0.5v3M6 8.5v3M0.5 6h3M8.5 6h3" stroke="currentColor" stroke-width="1.4"/>',
+  },
+  passive: {
+    word: CAT_LABEL.passive,
+    tip: 'Auto weapon: works on its own while loaded, your gun stays plain',
+    glyph: '<path d="M9.8 4.2A4.2 4.2 0 1 0 10 7.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.4 3.6h3.2V0.4z" fill="currentColor"/>',
+  },
+  boost: {
+    word: CAT_LABEL.boost,
+    tip: 'Boost: powers up everything you fire, never replaces the loaded weapon',
+    glyph: '<path d="M1.5 6.5L6 2l4.5 4.5M1.5 10.5L6 6l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  },
+  upgrade: {
+    word: 'Upgrade',
+    tip: 'Armory upgrade: kept for every run once equipped',
+    glyph: '<path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.8"/>',
+  },
+};
+function cardKindChip(kind: CardKind): HTMLElement {
+  const k = CARD_KIND[kind];
+  const chip = el('span', 'v3-card-kind');
+  chip.dataset.cat = kind;
+  chip.title = k.tip;
+  chip.innerHTML = `<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">${k.glyph}</svg>`;
+  chip.append(el('b', '', k.word));
+  return chip;
 }
 
 export class App {
@@ -3566,6 +3605,7 @@ export class App {
     else if (!lv) top.insertAdjacentHTML('beforeend', `<span class="v3-card-lock">${chromeSvg('lock', 14)}</span>`);
     const art = el('span', 'v2-card-art', '');
     art.innerHTML = armoryArtSvg(id);
+    art.append(cardKindChip('upgrade'));
     const stat = el('span', 'v3-card-stat');
     const now = el('span', 'v3-card-now');
     // A card found again (result screen): no level shown as "Now", it only says
@@ -5397,6 +5437,7 @@ export class App {
       );
       const art = el('span', 'v2-card-art', '');
       art.innerHTML = cardArtSvg(id);
+      if (!special) art.append(cardKindChip(ROSTER[id].cat));
       // A weapon this chapter adds to the draft says so on its card: a band
       // across the card's top edge (the 2026-11-20 playtest: "on top of the
       // card and not overlapped on the middle of card").

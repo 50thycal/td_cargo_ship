@@ -1,0 +1,262 @@
+[
+  {
+    "id": "ammo-crate",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "bomber-wing",
+    "verdict": "fix",
+    "tags": [
+      "Needs detail"
+    ],
+    "note": "Def needs some more work and details"
+  },
+  {
+    "id": "cadence-gun",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "cargo-ship-damaged",
+    "verdict": "fix",
+    "tags": [
+      "Needs detail"
+    ],
+    "note": "Show more physical damage to the cargo ship"
+  },
+  {
+    "id": "cargo-ship-sinking",
+    "verdict": "fix",
+    "tags": [
+      "Needs detail"
+    ],
+    "note": ""
+  },
+  {
+    "id": "carrier-loaded-ring",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "carrier-low-hull",
+    "verdict": "fix",
+    "tags": [
+      "Needs detail"
+    ],
+    "note": "Looks good but add more detail for the carrier to actually look damaged too"
+  },
+  {
+    "id": "cluster-bomblets",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "draft-card",
+    "verdict": "fix",
+    "tags": [
+      "Unclear what it is"
+    ],
+    "note": "So for the cards in general we should have label somewhere that says if this is a auto active or boost weapon"
+  },
+  {
+    "id": "drone-screen",
+    "verdict": "fix",
+    "tags": [
+      "Needs detail"
+    ],
+    "note": "Give this little drone more details"
+  },
+  {
+    "id": "enemy-kill-blast",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "full-steam",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "grapnel",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "gravity-well",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "gunboat",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "heli-missiles",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "hit-ring-last",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "hit-ring-mid",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "hydra-darts",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "island-hill",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "launch-sub",
+    "verdict": "fix",
+    "tags": [
+      "Needs detail"
+    ],
+    "note": ""
+  },
+  {
+    "id": "mini-drones",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "missile-truck",
+    "verdict": "fix",
+    "tags": [
+      "Needs detail"
+    ],
+    "note": ""
+  },
+  {
+    "id": "night-lighthouse",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "night-ops-carrier",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "orbital-strike",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "overdrive",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "point-defense",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "radar-post",
+    "verdict": "fix",
+    "tags": [
+      "Needs detail"
+    ],
+    "note": ""
+  },
+  {
+    "id": "railgun",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "rocket-boat",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "scattergun",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "seeker-pod",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "shore-battery",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "shrapnel-shell",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "sunk-pips",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "tesla-coil",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "thermobaric-shell",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "torpedo",
+    "verdict": "fix",
+    "tags": [
+      "Needs detail"
+    ],
+    "note": ""
+  },
+  {
+    "id": "weapon-rail-chip",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  }
+]

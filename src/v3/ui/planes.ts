@@ -20,7 +20,7 @@ import { poly } from './art';
 const SHADOW = '#000';
 
 /** A five-point star of outer radius r. */
-function star5(c: CanvasRenderingContext2D, x: number, y: number, r: number, rot = 0): void {
+export function star5(c: CanvasRenderingContext2D, x: number, y: number, r: number, rot = 0): void {
   c.beginPath();
   for (let k = 0; k < 10; k++) {
     const a = rot - Math.PI / 2 + (k * Math.PI) / 5;
@@ -32,7 +32,7 @@ function star5(c: CanvasRenderingContext2D, x: number, y: number, r: number, rot
 }
 
 /** Thin panel lines from flat [x0, y0, x1, y1, ...] segments. */
-function lines(c: CanvasRenderingContext2D, segs: readonly number[], style: string, w: number): void {
+export function lines(c: CanvasRenderingContext2D, segs: readonly number[], style: string, w: number): void {
   c.strokeStyle = style;
   c.lineWidth = w;
   c.beginPath();
@@ -44,14 +44,14 @@ function lines(c: CanvasRenderingContext2D, segs: readonly number[], style: stri
 }
 
 /** The same segments mirrored across the centreline as well. */
-function linesM(c: CanvasRenderingContext2D, segs: readonly number[], style: string, w: number): void {
+export function linesM(c: CanvasRenderingContext2D, segs: readonly number[], style: string, w: number): void {
   const m: number[] = [];
   for (let i = 0; i < segs.length; i += 4) m.push(segs[i], segs[i + 1], segs[i + 2], segs[i + 3], segs[i], -segs[i + 1], segs[i + 2], -segs[i + 3]);
   lines(c, m, style, w);
 }
 
 /** Shade the far (+y) half of whatever path is current (clip, fill, restore). */
-function farHalf(c: CanvasRenderingContext2D, a: number, x0: number, x1: number, y1: number): void {
+export function farHalf(c: CanvasRenderingContext2D, a: number, x0: number, x1: number, y1: number): void {
   c.save();
   c.clip();
   c.fillStyle = `rgba(0,0,0,${a})`;

@@ -9098,3 +9098,68 @@ html:root[data-theme='dark'] {
     padding: 3px 0;
   }
 }
+
+/* Art review round 3 (the player: "label somewhere that says if this is a
+   auto active or boost weapon"): the card's kind, a pill in the art window's
+   lower-left corner, clear of the top row ("vs ...", the badge) and of the
+   TESTING chip (top-left). Its colour is the kind's, not the weapon's. */
+.v3-card-kind {
+  --kind: #ff9a6b;
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 5px;
+  border: 1px solid color-mix(in srgb, var(--kind) 75%, transparent);
+  border-radius: 999px;
+  background: rgb(4 12 18 / 0.86);
+  color: var(--kind);
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.v3-card-kind svg {
+  flex: none;
+}
+.v3-card-kind b {
+  font-weight: 800;
+}
+.v3-card-kind[data-cat='passive'] {
+  --kind: #5eea9a;
+}
+.v3-card-kind[data-cat='boost'] {
+  --kind: #fcd34d;
+}
+.v3-card-kind[data-cat='upgrade'] {
+  --kind: var(--card-color, #9fb3c8);
+}
+@media (min-height: 600px) and (min-width: 1000px) {
+  .v3-card-kind {
+    font-size: 11px;
+    line-height: 14px;
+    padding: 3px 9px 3px 7px;
+  }
+}
+/* The Armory on a phone held sideways: its art window is 40 px tall, so the
+   pill is a size smaller and tucked into the corner. */
+@media (max-height: 430px) {
+  .v3-armory .v3-card-kind {
+    left: 4px;
+    bottom: 3px;
+    gap: 3px;
+    padding: 1px 5px 1px 4px;
+    font-size: 8px;
+    line-height: 10px;
+  }
+  .v3-armory .v3-card-kind svg {
+    width: 8px;
+    height: 8px;
+  }
+}

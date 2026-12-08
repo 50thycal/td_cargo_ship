@@ -15,15 +15,11 @@ import { paradeShip } from '../sim/foes';
 import { drawMarkLine, drawRaiseRing } from './foes';
 import { passPath, planeEntry, routePose, type Ally, type Game, type Launch, type Raider, type Threat } from '../sim/game';
 import { laneAt, laneLength } from '../sim/lanes';
-import { stamp } from './art';
+import { poly, stamp } from './art';
+import { LAUNCH_SUB_BOX, LAUNCH_SUB_HATCHES, MTRUCK_BOX, paintLaunchSub, paintMissileTruck } from './art3';
 import { H6_BOX, H6_NOZZLES, HORNET_BOX, J20_BOX, J20_NOZZLES, paintH6, paintHornet, paintJ20 } from './planes';
 
-const SUB_HULL = '#26302f';
-const SUB_EDGE = '#0c1212';
-const TRUCK_CAB = '#7c7150';
 const TRUCK_SCALE = 1.3;
-const TRUCK_BED = '#5a5236';
-const TUBE = '#a39874';
 const ROAD = '#6e5845';
 /** Aircraft are drawn this much larger than their 1:1 airframe (round 4
  *  frame review: at phone size they read no bigger than a cargo ship). */
@@ -657,28 +653,48 @@ function drawSub(ctx: CanvasRenderingContext2D, g: Game, r: Raider): void {
   ctx.translate(x, y);
   ctx.globalAlpha = Math.max(0, up);
   ctx.scale(0.85 + 0.15 * up, 0.85 + 0.15 * up);
-  // Hull.
-  ctx.fillStyle = SUB_HULL;
-  ctx.strokeStyle = SUB_EDGE;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 50, 11, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#3a4746';
-  ctx.fillRect(-36, -2, 72, 4);
-  // Sail (conning tower) toward the bow.
-  ctx.fillStyle = '#1e2727';
-  ctx.beginPath();
-  ctx.roundRect(8, -6, 20, 12, 4);
-  ctx.fill();
-  ctx.stroke();
-  // Missile hatches aft of the sail: open and glowing while it fires.
-  for (let k = 0; k < 4; k++) {
-    const hx = -30 + k * 9;
-    ctx.fillStyle = r.state === 'fire' ? (k === (Math.floor(g.t * 6) % 4) ? '#ffb347' : '#5b2a1c') : '#151c1c';
-    ctx.fillRect(hx - 3, -3.5, 6, 7);
-  }
+  // Art round 3 (marked "needs detail"): a missile boat from the sprite
+  // cache (art3.ts): the hull with its stern planes, the sail and its
+  // planes, the raised missile deck, tiles, a red star, the sea washing
+  // over the ends.
+  const sb = LAUNCH_SUB_BOX;
+  stamp(ctx, 'launchsub', sb.w, sb.h, sb.ox, sb.oy, paintLaunchSub);
+  // The missile hatches, two rows aft of the sail: shut (a lid with its
+  // hinge) until it fires, then open, the lids swung outboard and the tubes
+  // glowing, the one firing now flaring.
+  const firing = r.state === 'fire';
+  const now = Math.floor(g.t * 8) % LAUNCH_SUB_HATCHES.length;
+  LAUNCH_SUB_HATCHES.forEach((h, k) => {
+    if (firing) {
+      const out = h.y < 0 ? -1 : 1;
+      ctx.fillStyle = '#4a5658';
+      ctx.beginPath();
+      ctx.ellipse(h.x, h.y + out * 4.6, 2.5, 1.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const hot = k === now;
+      ctx.fillStyle = hot ? '#ffd27a' : '#6b2c1c';
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      if (hot) {
+        ctx.fillStyle = 'rgba(255,170,80,0.45)';
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      ctx.fillStyle = '#1c2525';
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(160,190,195,0.45)';
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      ctx.moveTo(h.x - 1.6, h.y);
+      ctx.lineTo(h.x + 1.6, h.y);
+      ctx.stroke();
+    }
+  });
   ctx.restore();
   // Water sheeting off as it rises: white streaks along the hull.
   if (r.state === 'surface') {
@@ -748,41 +764,69 @@ function drawTruck(ctx: CanvasRenderingContext2D, g: Game, r: Raider): void {
   ctx.beginPath();
   ctx.roundRect(-25, -13, 51, 26, 5);
   ctx.stroke();
-  ctx.fillStyle = '#151311';
-  const roll = r.state === 'drive' || r.state === 'reverse' ? Math.floor(g.t * 14) % 2 : 0;
-  for (const wx of [-15, -4, 13]) {
-    ctx.fillRect(wx - 3 + roll, -11, 7, 3);
-    ctx.fillRect(wx - 3 + roll, 8, 7, 3);
+  // Art round 3 (marked "needs detail"): an 8x8 missile launcher from the
+  // sprite cache (art3.ts): four axles, twin cabs either side of the
+  // missile's nose, the engine deck, the erector rails, stowage, camouflage.
+  const tb = MTRUCK_BOX;
+  stamp(ctx, 'mtruck', tb.w, tb.h, tb.ox, tb.oy, paintMissileTruck);
+  if (r.state === 'drive' || r.state === 'reverse') {
+    // The tyres turning: their tread runs.
+    const roll = (g.t * 14) % 1;
+    ctx.fillStyle = 'rgba(170,165,140,0.5)';
+    for (const wx of [-17.5, -9.5, 7.5, 15.5]) for (const s of [-1, 1]) ctx.fillRect(wx - 2.8 + roll * 1.7, s > 0 ? 8.2 : -11, 0.7, 2.8);
   }
-  ctx.fillStyle = TRUCK_BED;
-  ctx.strokeStyle = '#1b1a14';
-  ctx.lineWidth = 1.5;
-  ctx.fillRect(-22, -8, 32, 16);
-  ctx.strokeRect(-22, -8, 32, 16);
-  ctx.fillStyle = TRUCK_CAB;
-  ctx.beginPath();
-  ctx.roundRect(10, -8, 13, 16, 3);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#2b3a44';
-  ctx.fillRect(18, -6, 4, 12);
   // Headlights forward; reversing lights aft while it backs out.
   ctx.fillStyle = 'rgba(255,240,190,0.9)';
-  ctx.fillRect(22, -7, 2, 3);
-  ctx.fillRect(22, 4, 2, 3);
+  ctx.fillRect(24, -10, 1.6, 2.6);
+  ctx.fillRect(24, 7.4, 1.6, 2.6);
   if (r.state === 'reverse') {
     ctx.fillStyle = 'rgba(255,255,255,0.95)';
-    ctx.fillRect(-24, -7, 2, 3);
-    ctx.fillRect(-24, 4, 2, 3);
+    ctx.fillRect(-24.6, -7, 1.6, 2.6);
+    ctx.fillRect(-24.6, 4.4, 1.6, 2.6);
   }
-  // Launcher lying on the bed while it drives.
+  if (elev >= 0.05) {
+    // Stopped to fire: the stabiliser jacks down, a pad each side.
+    ctx.fillStyle = '#3a3828';
+    ctx.strokeStyle = '#1b1a14';
+    ctx.lineWidth = 0.6;
+    for (const jx of [-19, 3.5]) for (const s of [-1, 1]) {
+      ctx.fillRect(jx, s * 9.5 - 0.6, 2, 1.2 * s);
+      ctx.beginPath();
+      ctx.rect(jx - 1, s > 0 ? 10.6 : -12.6, 4, 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  // The missile lying on the bed while it drives: its nose between the
+  // cabs, the enemy's red cone, its fins at the back, the clamps.
   if (elev < 0.05) {
-    ctx.fillStyle = TUBE;
+    ctx.fillStyle = '#d6cfb2';
     ctx.strokeStyle = '#2a271c';
+    ctx.lineWidth = 0.9;
     ctx.beginPath();
-    ctx.roundRect(-20, -3.5, 30, 7, 2);
+    ctx.moveTo(-20, -2.6);
+    ctx.lineTo(9, -2.6);
+    ctx.quadraticCurveTo(15, -2.4, 17, 0);
+    ctx.quadraticCurveTo(15, 2.4, 9, 2.6);
+    ctx.lineTo(-20, 2.6);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillRect(-19.5, 0.6, 28, 1.8);
+    ctx.fillStyle = '#c0392b';
+    ctx.beginPath();
+    ctx.moveTo(11, -2.3);
+    ctx.quadraticCurveTo(15, -2.2, 17, 0);
+    ctx.quadraticCurveTo(15, 2.2, 11, 2.3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#7d7457';
+    ctx.beginPath();
+    poly(ctx, [-15, -2.6, -19, -5, -21, -5, -20, -2.6], true);
+    ctx.fill();
+    ctx.fillStyle = '#3a3828';
+    for (const cx of [-8, 3]) ctx.fillRect(cx, -3.4, 1.4, 6.8);
   }
   if (elev > 0.6) {
     // Raised: a red beacon blinks — this truck is about to fire.
@@ -806,15 +850,48 @@ function drawTruck(ctx: CanvasRenderingContext2D, g: Game, r: Raider): void {
     ctx.rotate(0.6);
     ctx.fillRect(0, -3, h * 1.3, 6);
     ctx.restore();
-    ctx.fillStyle = TUBE;
-    ctx.strokeStyle = '#2a271c';
-    ctx.lineWidth = 1.5;
+    // Art round 3: the erector's frame behind it, then the missile, a
+    // shaded round body with its band, the red nose cone, the fins.
+    const px = pivot.x;
+    const py = pivot.y;
+    ctx.fillStyle = '#4f4931';
+    ctx.strokeStyle = '#1b1a14';
+    ctx.lineWidth = 1;
+    ctx.fillRect(px - 6, py - h * 0.86, 2, h * 0.86 + 2);
+    ctx.fillRect(px + 4, py - h * 0.86, 2, h * 0.86 + 2);
+    for (const k of [0.25, 0.6]) ctx.fillRect(px - 6, py - h * k - 1, 12, 2);
+    const body = ctx.createLinearGradient(px - 4, 0, px + 4, 0);
+    body.addColorStop(0, '#f1ead0');
+    body.addColorStop(0.45, '#d6cfb2');
+    body.addColorStop(1, '#8f876a');
+    ctx.fillStyle = body;
     ctx.beginPath();
-    ctx.roundRect(pivot.x - 4, pivot.y - h, 8, h + 2, 2);
+    ctx.moveTo(px - 4, py + 2);
+    ctx.lineTo(px - 4, py - h + 7 * elev);
+    ctx.quadraticCurveTo(px - 3.6, py - h - 1, px, py - h - 3 * elev);
+    ctx.quadraticCurveTo(px + 3.6, py - h - 1, px + 4, py - h + 7 * elev);
+    ctx.lineTo(px + 4, py + 2);
+    ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = '#2a271c';
+    ctx.lineWidth = 1.2;
     ctx.stroke();
-    ctx.fillStyle = '#d9cfa8';
-    ctx.fillRect(pivot.x - 4, pivot.y - h, 8, 3);
+    // The nose cone, red.
+    ctx.fillStyle = '#c0392b';
+    ctx.beginPath();
+    ctx.moveTo(px - 3.8, py - h + 7 * elev);
+    ctx.quadraticCurveTo(px - 3.4, py - h - 1, px, py - h - 3 * elev);
+    ctx.quadraticCurveTo(px + 3.4, py - h - 1, px + 3.8, py - h + 7 * elev);
+    ctx.closePath();
+    ctx.fill();
+    // The stage band, the fins at the base.
+    ctx.fillStyle = '#5c5640';
+    ctx.fillRect(px - 4, py - h * 0.45, 8, 1.6);
+    ctx.fillStyle = '#7d7457';
+    ctx.beginPath();
+    poly(ctx, [px - 4, py - 6, px - 7.5, py - 1, px - 7.5, py + 2, px - 4, py + 2]);
+    poly(ctx, [px + 4, py - 6, px + 7.5, py - 1, px + 7.5, py + 2, px + 4, py + 2]);
+    ctx.fill();
   }
   if (elev > 0.6) {
     // A ring around a raised launcher, like the bases' warning ring.

@@ -13,6 +13,7 @@ import { drawArmoredBody, drawGuardDrone } from './drones';
 import { poly, stamp } from './art';
 import { STEALTH_BOX, UAV_BOX, UAV_PROP, paintPredator, paintStealthJet, propDisc } from './planes';
 import { TENDER_BOX, paintTender, tenderLive } from './hulls';
+import { TORPEDO_BOX, TORPEDO_PROP, paintTorpedo } from './art3';
 
 /** Draw a new enemy; false if `th` isn't one of them. */
 export function drawFoe(ctx: CanvasRenderingContext2D, g: Game, th: Threat): boolean {
@@ -1111,16 +1112,32 @@ function drawTorpedoLine(ctx: CanvasRenderingContext2D, g: Game, th: Threat): vo
 function drawTorpedo(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
   const fast = !!th.foe?.fast;
   const back = fast ? 110 : 60;
-  for (let k = 0; k < 6; k++) {
-    const u = k / 6;
-    ctx.fillStyle = fast ? `rgba(255,196,96,${0.55 * (1 - u)})` : `rgba(235,245,255,${0.45 * (1 - u)})`;
-    ctx.beginPath();
-    ctx.arc(th.x - Math.cos(th.heading) * (10 + u * back) + Math.sin(g.t * 20 + k) * 2, th.y - Math.sin(th.heading) * (10 + u * back), 4 + u * 3, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  const foam = fast ? '255,206,120' : '235,245,255';
   ctx.save();
   ctx.translate(th.x, th.y);
   ctx.rotate(th.heading);
+  // Art round 3 (marked "needs detail"): the wake is churned water off the
+  // props, a ribbon widening and fading astern with bubbles tumbling in it.
+  const tail = -17;
+  const wake = ctx.createLinearGradient(tail, 0, tail - back, 0);
+  wake.addColorStop(0, `rgba(${foam},${fast ? 0.55 : 0.42})`);
+  wake.addColorStop(1, `rgba(${foam},0)`);
+  ctx.fillStyle = wake;
+  ctx.beginPath();
+  ctx.moveTo(tail, -2.5);
+  ctx.quadraticCurveTo(tail - back * 0.5, -7, tail - back, -9);
+  ctx.lineTo(tail - back, 9);
+  ctx.quadraticCurveTo(tail - back * 0.5, 7, tail, 2.5);
+  ctx.closePath();
+  ctx.fill();
+  for (let k = 0; k < 10; k++) {
+    const u = (k / 10 + g.t * 1.6 + th.id * 0.13) % 1;
+    const side = Math.sin(k * 2.3 + th.id) * (2 + u * 6);
+    ctx.fillStyle = `rgba(${foam},${(0.7 * (1 - u)).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(tail - 2 - u * back, side, 1.2 + u * 2.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
   // The 2026-11-20 follow-up: the torpedo is the only thing to shoot now
   // (the sub is out of reach), so it reads at a glance: a white bow wave
   // spreading off its nose and a pulsing ring round it.
@@ -1128,8 +1145,16 @@ function drawTorpedo(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(-30, -11);
-  ctx.lineTo(14, 0);
-  ctx.lineTo(-30, 11);
+  ctx.quadraticCurveTo(-4, -5, 15, 0);
+  ctx.quadraticCurveTo(-4, 5, -30, 11);
+  ctx.stroke();
+  ctx.strokeStyle = fast ? 'rgba(255,214,140,0.35)' : 'rgba(240,250,255,0.35)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-22, -14);
+  ctx.quadraticCurveTo(0, -7, 17, -1.5);
+  ctx.moveTo(-22, 14);
+  ctx.quadraticCurveTo(0, 7, 17, 1.5);
   ctx.stroke();
   const pulse = 0.5 + 0.5 * Math.sin(g.t * 6);
   ctx.strokeStyle = `rgba(255,96,80,${(0.45 + 0.4 * pulse).toFixed(3)})`;
@@ -1137,12 +1162,22 @@ function drawTorpedo(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
   ctx.beginPath();
   ctx.arc(0, 0, 20 + 3 * pulse, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.fillStyle = '#0f172a';
-  ctx.strokeStyle = 'rgba(255,255,255,0.7)';
-  ctx.lineWidth = 1.5;
+  // The torpedo itself, from the sprite cache (art3.ts), its props a blur.
+  const b = TORPEDO_BOX;
+  stamp(ctx, `torpedo:${fast ? 1 : 0}`, b.w, b.h, b.ox, b.oy, (c) => paintTorpedo(c, fast));
+  const spin = g.t * 50 + th.id;
+  ctx.fillStyle = 'rgba(220,235,245,0.3)';
   ctx.beginPath();
-  ctx.ellipse(0, 0, 14, 4, 0, 0, Math.PI * 2);
+  ctx.ellipse(TORPEDO_PROP.x - 0.6, 0, 0.9, TORPEDO_PROP.r, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(230,242,250,0.8)';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  for (const ph of [0, Math.PI / 2]) {
+    const s = Math.cos(spin + ph) * TORPEDO_PROP.r;
+    ctx.moveTo(TORPEDO_PROP.x - 0.6, -s);
+    ctx.lineTo(TORPEDO_PROP.x - 0.6, s);
+  }
   ctx.stroke();
   ctx.restore();
 }
