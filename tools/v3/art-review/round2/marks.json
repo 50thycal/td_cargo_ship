@@ -1,0 +1,269 @@
+[
+  {
+    "id": "airstrike-jet",
+    "verdict": "fix",
+    "tags": [],
+    "note": "Could use more detail like the other planes but make sure it follows the style if the players planes and not the enemesys"
+  },
+  {
+    "id": "attack-drone",
+    "verdict": "fix",
+    "tags": [],
+    "note": "I am working on this in a different artifact"
+  },
+  {
+    "id": "bodyguard-ring",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "boomerang",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "cargo-plane-drop",
+    "verdict": "fix",
+    "tags": [],
+    "note": "Can the props on the plane have animations to make it look spinning"
+  },
+  {
+    "id": "charge-lance",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "citadel",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "cluster-missile",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "dive-bomber",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "dreadnought-sinking",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "dreadnought",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "drifting-mine",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "enemy-silo",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "fast-attack-boat",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "flak-cloud",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "frigate-escort",
+    "verdict": "fix",
+    "tags": [],
+    "note": "Needs a lot more detail and look like a modern destroyer"
+  },
+  {
+    "id": "guided-missile",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "gunship-pair",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "heavy-missile",
+    "verdict": "fix",
+    "tags": [
+      "Off style",
+      "Needs detail"
+    ],
+    "note": "I've always thought this is weird looking come up with three concepts i could review that will more closely match a large heavy hittIng slow object"
+  },
+  {
+    "id": "hydra-missile",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "incendiary-missile",
+    "verdict": "fix",
+    "tags": [],
+    "note": "So this is a note that applies to everything \n\nWe need a better way to show the enemy health bars as it is just covering up the artwork come up with 3 concepts to improve this and show that detail in a more creative and interestIng way"
+  },
+  {
+    "id": "laser-cutter",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "lure-beacon",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "missile-bomber",
+    "verdict": "fix",
+    "tags": [],
+    "note": "Needs update just like enemy jet",
+    "refs": [
+      {
+        "id": "d5372cdb1f32763e98fc450eaeb2f597",
+        "name": "IMG_8534.png",
+        "url": "/_blob/d5372cdb1f32763e98fc450eaeb2f597",
+        "file": "refs/missile-bomber.jpg"
+      }
+    ]
+  },
+  {
+    "id": "mothership",
+    "verdict": "fix",
+    "tags": [],
+    "note": "See comments on other session this is being worked on in another artifact session"
+  },
+  {
+    "id": "nuke-blast",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "oil-rig",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "repair-crate",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "repair-ship",
+    "verdict": "fix",
+    "tags": [
+      "Needs detail"
+    ],
+    "note": "Needs a lot more detail to look like a higher quality ship that repairs the enemy"
+  },
+  {
+    "id": "scavenger-drone",
+    "verdict": "fix",
+    "tags": [
+      "Needs detail"
+    ],
+    "note": "Just needs a littleImore detail on the body and rotars"
+  },
+  {
+    "id": "shield-boost",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "shield-generator",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "siege-battery",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "spotter-plane",
+    "verdict": "fix",
+    "tags": [
+      "Needs detail"
+    ],
+    "note": "Make it look like a traditional uv with the prop"
+  },
+  {
+    "id": "sprint-drones",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "stealth-strafer",
+    "verdict": "fix",
+    "tags": [],
+    "note": "Just in needs in a in window in on the front and a little more details"
+  },
+  {
+    "id": "strike-jet",
+    "verdict": "fix",
+    "tags": [],
+    "note": "Can def make this more detailed i say go for a modern looking fighter jet",
+    "refs": [
+      {
+        "id": "eeee9c5a495c5b4f18b8d23bf9af6790",
+        "name": "IMG_8533.png",
+        "url": "/_blob/eeee9c5a495c5b4f18b8d23bf9af6790",
+        "file": "refs/strike-jet.jpg"
+      }
+    ]
+  },
+  {
+    "id": "supersonic-missile",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "supertanker",
+    "verdict": "fix",
+    "tags": [
+      "Needs detail"
+    ],
+    "note": "Make it look more like a modern  oil tanker"
+  },
+  {
+    "id": "supply-tanker",
+    "verdict": "fix",
+    "tags": [],
+    "note": "Just upgrade the look of this cargo ship with  the new t update"
+  }
+]

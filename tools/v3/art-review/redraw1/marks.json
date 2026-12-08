@@ -1,0 +1,10 @@
+[
+ {"id": "redraw-carrier", "verdict": "good", "note": ""},
+ {"id": "redraw-cargo-ship", "verdict": "good", "note": ""},
+ {"id": "redraw-attack-heli", "verdict": "good", "note": ""},
+ {"id": "redraw-torpedo-sub", "verdict": "good", "note": ""},
+ {"id": "redraw-armored-drone", "verdict": "good", "note": ""},
+ {"id": "redraw-stealth-bomber", "verdict": "good", "note": ""},
+ {"id": "redraw-rocket-truck", "verdict": "fix", "note": "Does it have an animation where the rocket silo raises and then fires?", "answer": "Yes: raise 2.4 s, then salvos; shown as a 4-frame cycle in redraw2"},
+ {"id": "redraw-drones", "verdict": "fix", "note": "Image is messed up i can't read it", "answer": "The page cropped a wide side-by-side; redraw2 has one card per drone"}
+]

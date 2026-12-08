@@ -15,6 +15,8 @@ import { paradeShip } from '../sim/foes';
 import { drawMarkLine, drawRaiseRing } from './foes';
 import { passPath, planeEntry, routePose, type Ally, type Game, type Launch, type Raider, type Threat } from '../sim/game';
 import { laneAt, laneLength } from '../sim/lanes';
+import { stamp } from './art';
+import { H6_BOX, H6_NOZZLES, HORNET_BOX, J20_BOX, J20_NOZZLES, paintH6, paintHornet, paintJ20 } from './planes';
 
 const SUB_HULL = '#26302f';
 const SUB_EDGE = '#0c1212';
@@ -23,9 +25,6 @@ const TRUCK_SCALE = 1.3;
 const TRUCK_BED = '#5a5236';
 const TUBE = '#a39874';
 const ROAD = '#6e5845';
-const JET = '#8f99a3';
-const BOMBER = '#a3a88f';
-const ALLY = '#cfe3f7';
 /** Aircraft are drawn this much larger than their 1:1 airframe (round 4
  *  frame review: at phone size they read no bigger than a cargo ship). */
 const PLANE_SCALE = 1.35;
@@ -410,7 +409,7 @@ export function drawPlane(ctx: CanvasRenderingContext2D, g: Game, th: Threat): v
   ctx.rotate(heading);
   ctx.scale(PLANE_SCALE * 0.9, PLANE_SCALE * 0.9 * roll);
   ctx.globalAlpha = 0.3;
-  airframe(ctx, big, '#000', '#000');
+  enemyAirframe(ctx, big, true);
   ctx.restore();
   // Contrails from the wingtips, following the way it came.
   ctx.save();
@@ -469,21 +468,35 @@ export function drawPlane(ctx: CanvasRenderingContext2D, g: Game, th: Threat): v
   ctx.translate(th.x, th.y);
   ctx.rotate(heading);
   ctx.scale(PLANE_SCALE, PLANE_SCALE * roll);
+  // Art round 2: the glow at each of its two engines' exhausts.
   const glow = 0.6 + 0.4 * Math.sin(g.t * 40 + th.id);
   ctx.fillStyle = `rgba(255,170,80,${glow})`;
   ctx.beginPath();
-  ctx.arc(big ? -34 : -27, 0, big ? 5 : 4.5, 0, Math.PI * 2);
+  for (const [nx, ny] of big ? H6_NOZZLES : J20_NOZZLES) {
+    ctx.moveTo(nx + (big ? 2.6 : 2.1), ny);
+    ctx.arc(nx, ny, big ? 2.6 : 2.1, 0, Math.PI * 2);
+  }
   ctx.fill();
-  airframe(ctx, big, big ? BOMBER : JET, '#f2f4f6');
+  enemyAirframe(ctx, big, false);
   if (Math.abs(bank) > 0.08) {
     // The lowered wing in shade: the airframe again, darkened, on that side.
     ctx.beginPath();
     ctx.rect(-60, bank > 0 ? 0 : -60, 120, 60);
     ctx.clip();
     ctx.globalAlpha = Math.min(0.4, Math.abs(bank) * 0.45);
-    airframe(ctx, big, '#000', '#000');
+    enemyAirframe(ctx, big, true);
   }
   ctx.restore();
+}
+
+/** Art round 2 (the player: the strike jet "go for a modern looking fighter
+ *  jet", a J-20; the bomber "needs update just like enemy jet", an H-6):
+ *  the enemy airframes from the sprite cache, in the old shapes' footprint;
+ *  `shadow` stamps the bare silhouette. */
+function enemyAirframe(ctx: CanvasRenderingContext2D, big: boolean, shadow: boolean): void {
+  const b = big ? H6_BOX : J20_BOX;
+  const key = (big ? 'h6' : 'j20') + (shadow ? ':s' : '');
+  stamp(ctx, key, b.w, b.h, b.ox, b.oy, (c) => (big ? paintH6 : paintJ20)(c, shadow));
 }
 
 /** A friendly Air Strike jet: pale blue with blue roundels, low over the
@@ -527,12 +540,23 @@ export function drawAlly(ctx: CanvasRenderingContext2D, g: Game, a: Ally): void 
     ctx.translate(a.x + (shadow ? 14 : 0), a.y + (shadow ? 22 : 0));
     ctx.rotate(Math.atan2(a.dy, a.dx));
     ctx.scale(PLANE_SCALE * 1.1, PLANE_SCALE * 1.1);
-    if (shadow) {
-      ctx.globalAlpha = 0.3;
-      airframe(ctx, false, '#000', '#000');
-    } else {
-      airframe(ctx, false, ALLY, '#ffffff', '#2563eb');
+    // Art round 2 (the player: "more detail like the other planes but ...
+    // the style of the player's planes"): a Super Hornet in our pale blue
+    // with blue roundels, from the sprite cache.
+    if (shadow) ctx.globalAlpha = 0.3;
+    else {
+      // Its two afterburners, flickering.
+      const glow = 0.55 + 0.45 * Math.sin(g.t * 42 + a.id);
+      ctx.fillStyle = `rgba(255,190,110,${glow})`;
+      ctx.beginPath();
+      for (const s of [-1, 1]) {
+        ctx.moveTo(-31 + 2.4, s * 2.1);
+        ctx.arc(-31, s * 2.1, 2.4, 0, Math.PI * 2);
+      }
+      ctx.fill();
     }
+    const hb = HORNET_BOX;
+    stamp(ctx, shadow ? 'hornet:s' : 'hornet', hb.w, hb.h, hb.ox, hb.oy, (c) => paintHornet(c, shadow));
     ctx.restore();
   }
   // Log v91: while it is firing, two streams of tracer out of the nose, the
@@ -804,89 +828,6 @@ function drawTruck(ctx: CanvasRenderingContext2D, g: Game, r: Raider): void {
 
 // ---------------------------------------------------------------------------
 // Shapes
-
-/** A jet (swept wings) or a bomber (straight wings, two engines), nose +x. */
-function airframe(ctx: CanvasRenderingContext2D, big: boolean, fill: string, edge: string, roundel = '#d94a3a'): void {
-  ctx.fillStyle = fill;
-  ctx.strokeStyle = edge;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  if (big) {
-    // Fuselage
-    ctx.moveTo(34, 0);
-    ctx.quadraticCurveTo(30, -6, 18, -6);
-    ctx.lineTo(-30, -5);
-    ctx.lineTo(-34, 0);
-    ctx.lineTo(-30, 5);
-    ctx.lineTo(18, 6);
-    ctx.quadraticCurveTo(30, 6, 34, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    // Straight wings and tailplane
-    ctx.beginPath();
-    ctx.moveTo(8, -5);
-    ctx.lineTo(-2, -36);
-    ctx.lineTo(-12, -36);
-    ctx.lineTo(-8, -5);
-    ctx.moveTo(8, 5);
-    ctx.lineTo(-2, 36);
-    ctx.lineTo(-12, 36);
-    ctx.lineTo(-8, 5);
-    ctx.moveTo(-24, -4);
-    ctx.lineTo(-32, -15);
-    ctx.lineTo(-36, -15);
-    ctx.lineTo(-32, -4);
-    ctx.moveTo(-24, 4);
-    ctx.lineTo(-32, 15);
-    ctx.lineTo(-36, 15);
-    ctx.lineTo(-32, 4);
-    ctx.fill();
-    ctx.stroke();
-    // Engine pods
-    ctx.fillStyle = edge === '#000' ? '#000' : '#5a5e4e';
-    for (const ey of [-20, 20]) {
-      ctx.beginPath();
-      ctx.roundRect(-4, ey - 3.5, 14, 7, 3);
-      ctx.fill();
-    }
-  } else {
-    ctx.moveTo(28, 0);
-    ctx.lineTo(10, -4);
-    ctx.lineTo(-2, -4);
-    ctx.lineTo(-16, -22);
-    ctx.lineTo(-22, -22);
-    ctx.lineTo(-14, -4);
-    ctx.lineTo(-22, -4);
-    ctx.lineTo(-28, -11);
-    ctx.lineTo(-31, -11);
-    ctx.lineTo(-28, 0);
-    ctx.lineTo(-31, 11);
-    ctx.lineTo(-28, 11);
-    ctx.lineTo(-22, 4);
-    ctx.lineTo(-14, 4);
-    ctx.lineTo(-22, 22);
-    ctx.lineTo(-16, 22);
-    ctx.lineTo(-2, 4);
-    ctx.lineTo(10, 4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  }
-  if (edge !== '#000') {
-    // Canopy and roundels (red: enemy, blue: friendly).
-    ctx.fillStyle = '#9fd3ef';
-    ctx.beginPath();
-    ctx.ellipse(big ? 24 : 14, 0, 5, 2.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = roundel;
-    for (const wy of big ? [-28, 28] : [-14, 14]) {
-      ctx.beginPath();
-      ctx.arc(big ? -6 : -12, wy, 3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-}
 
 function star(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
   ctx.beginPath();

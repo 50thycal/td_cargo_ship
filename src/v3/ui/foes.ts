@@ -11,6 +11,8 @@ import { C, hpPips, missile } from './render';
 import { LOOKS } from './looks';
 import { drawArmoredBody, drawGuardDrone } from './drones';
 import { poly, stamp } from './art';
+import { STEALTH_BOX, UAV_BOX, UAV_PROP, paintPredator, paintStealthJet, propDisc } from './planes';
+import { TENDER_BOX, paintTender, tenderLive } from './hulls';
 
 /** Draw a new enemy; false if `th` isn't one of them. */
 export function drawFoe(ctx: CanvasRenderingContext2D, g: Game, th: Threat): boolean {
@@ -81,7 +83,7 @@ export function drawFoeAir(ctx: CanvasRenderingContext2D, g: Game, th: Threat): 
   else if (th.kind === 'stealthJet') drawStealthJet(ctx, g, th);
   else if (th.kind === 'stealthBomber') drawStealthBomber(ctx, th);
   else if (th.kind === 'diveBomber') drawDiveBomber(ctx, th);
-  else if (th.kind === 'spotter') drawSpotter(ctx, th);
+  else if (th.kind === 'spotter') drawSpotter(ctx, g, th);
 }
 
 /** Under everything that flies: the trucks' targets, the periscopes, the
@@ -1337,43 +1339,11 @@ function drawScavenger(ctx: CanvasRenderingContext2D, g: Game, th: Threat, headi
   ctx.translate(th.x, th.y);
   ctx.rotate(heading);
   ctx.scale(1.25, 1.25);
-  // The X frame and four rotors, blurring as they spin.
-  ctx.strokeStyle = '#1b1b1b';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(-14, -14);
-  ctx.lineTo(14, 14);
-  ctx.moveTo(-14, 14);
-  ctx.lineTo(14, -14);
-  ctx.stroke();
-  for (const [rx, ry] of [[14, 14], [14, -14], [-14, 14], [-14, -14]]) {
-    ctx.fillStyle = 'rgba(253,230,138,0.38)';
-    ctx.strokeStyle = 'rgba(245,158,11,0.9)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(rx, ry, 10, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    const a = g.t * 22 + rx * 0.3 + ry;
-    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(rx - Math.cos(a) * 9, ry - Math.sin(a) * 9);
-    ctx.lineTo(rx + Math.cos(a) * 9, ry + Math.sin(a) * 9);
-    ctx.stroke();
-  }
-  // The body: an amber hull with a dark sensor eye.
-  ctx.fillStyle = '#f59e0b';
-  ctx.strokeStyle = '#1b1b1b';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(-9, -8, 18, 16, 4);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#7f1d1d';
-  ctx.beginPath();
-  ctx.arc(5, 0, 3, 0, Math.PI * 2);
-  ctx.fill();
+  // Art round 2 (the player: "just needs a little more detail on the body
+  // and rotors"): the frame and body from the sprite cache, the rotors and
+  // the claw live.
+  stamp(ctx, 'scav', 54, 54, 27, 27, paintScavenger);
+  for (const [rx, ry] of [[14, 14], [14, -14], [-14, 14], [-14, -14]] as const) scavRotor(ctx, rx, ry, g.t * 22 + rx * 0.3 + ry);
   // The claw: three prongs off the nose, opening as it nears its prize.
   ctx.strokeStyle = '#1b1b1b';
   ctx.lineWidth = 3;
@@ -1386,11 +1356,179 @@ function drawScavenger(ctx: CanvasRenderingContext2D, g: Game, th: Threat, headi
     ctx.lineTo(9 + Math.cos(a) * 11 + Math.cos(a - s * 0.9) * 7, Math.sin(a) * 11 + Math.sin(a - s * 0.9) * 7);
     ctx.stroke();
   }
+  // The claw's steel tips.
+  ctx.strokeStyle = '#9ca3af';
+  ctx.lineWidth = 1.4;
+  for (const s of [-1, 0, 1]) {
+    const a = s * (0.25 + 0.55 * open);
+    const kx = 9 + Math.cos(a) * 11;
+    const ky = Math.sin(a) * 11;
+    ctx.beginPath();
+    ctx.moveTo(kx + Math.cos(a - s * 0.9) * 3, ky + Math.sin(a - s * 0.9) * 3);
+    ctx.lineTo(kx + Math.cos(a - s * 0.9) * 7, ky + Math.sin(a - s * 0.9) * 7);
+    ctx.stroke();
+  }
   ctx.lineCap = 'butt';
   ctx.restore();
   // Its hits left (the 2026-11-20 playtest gave it more than one).
   const max = th.maxHp ?? THREATS.scavenger.hp;
   if (max > 1) hpPips(ctx, th.x, th.y - 34, th.hp, max, th);
+}
+
+/** The Scavenger's fixed parts (art round 2), nose +x, about its centre:
+ *  carbon arms with their motor pods and amber prop guards, the amber
+ *  shell with its lid, vents, battery and GPS puck, nav lights, and the
+ *  gimbal with its red eye. */
+function paintScavenger(c: CanvasRenderingContext2D): void {
+  c.lineJoin = 'round';
+  // The arms: dark carbon tubes, a lit edge along each.
+  c.lineCap = 'round';
+  c.strokeStyle = '#1b1b1b';
+  c.lineWidth = 4.4;
+  c.beginPath();
+  c.moveTo(-14, -14);
+  c.lineTo(14, 14);
+  c.moveTo(-14, 14);
+  c.lineTo(14, -14);
+  c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,0.18)';
+  c.lineWidth = 1;
+  c.beginPath();
+  c.moveTo(-13.4, -14.6);
+  c.lineTo(13.4, 12.2);
+  c.moveTo(-13.4, 14.6);
+  c.lineTo(12.2, -11.0);
+  c.stroke();
+  c.lineCap = 'butt';
+  // The prop guards: an amber ring round each rotor, a strut to the arm.
+  for (const [rx, ry] of [[14, 14], [14, -14], [-14, 14], [-14, -14]]) {
+    c.strokeStyle = 'rgba(245,158,11,0.95)';
+    c.lineWidth = 1.7;
+    c.beginPath();
+    c.arc(rx, ry, 10.4, 0, Math.PI * 2);
+    c.stroke();
+    c.strokeStyle = 'rgba(120,60,0,0.55)';
+    c.lineWidth = 0.6;
+    c.beginPath();
+    c.arc(rx, ry, 11.2, 0, Math.PI * 2);
+    c.stroke();
+    // The motor pod at the arm's end, a heat-sink ring.
+    c.fillStyle = '#2a2a2a';
+    c.beginPath();
+    c.arc(rx, ry, 3.6, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = '#6b7280';
+    c.lineWidth = 0.7;
+    c.stroke();
+    // Nav lights: red to port forward, green to starboard, white aft.
+    const nav = rx > 0 ? (ry < 0 ? '#ef4444' : '#22c55e') : '#f8fafc';
+    c.fillStyle = nav;
+    c.beginPath();
+    c.arc(rx * 0.62, ry * 0.62, 0.9, 0, Math.PI * 2);
+    c.fill();
+  }
+  // The body: an amber shell, chamfered; its far side in shade.
+  c.fillStyle = '#f59e0b';
+  c.strokeStyle = '#1b1b1b';
+  c.lineWidth = 2;
+  c.beginPath();
+  poly(c, [10, -4, 7, -8, -7, -8, -10, -5, -10, 5, -7, 8, 7, 8, 10, 4]);
+  c.fill();
+  c.save();
+  c.clip();
+  c.fillStyle = 'rgba(120,53,15,0.28)';
+  c.fillRect(-11, 1.5, 22, 8);
+  c.fillStyle = 'rgba(255,255,255,0.22)';
+  c.fillRect(-11, -8, 22, 2.2);
+  c.restore();
+  c.stroke();
+  // The lid: a darker top plate with its screws, cooling slots aft.
+  c.fillStyle = '#d97706';
+  c.beginPath();
+  c.roundRect(-6.5, -5, 11, 10, 2);
+  c.fill();
+  c.strokeStyle = 'rgba(60,30,0,0.55)';
+  c.lineWidth = 0.6;
+  c.stroke();
+  c.fillStyle = '#5b3a0a';
+  for (const [sx, sy] of [[-5.3, -3.8], [3.3, -3.8], [-5.3, 3.8], [3.3, 3.8]]) c.fillRect(sx, sy, 0.9, 0.9);
+  c.strokeStyle = 'rgba(40,20,0,0.6)';
+  c.lineWidth = 0.7;
+  c.beginPath();
+  for (const vy of [-2.4, -0.8, 0.8, 2.4]) {
+    c.moveTo(-9, vy);
+    c.lineTo(-7.2, vy);
+  }
+  c.stroke();
+  // The battery pack across the middle, its warning stripe.
+  c.fillStyle = '#292524';
+  c.fillRect(-4.2, -2.6, 6, 5.2);
+  c.fillStyle = '#facc15';
+  c.fillRect(-4.2, -2.6, 1.1, 5.2);
+  // The GPS puck on a short mast, an antenna whip.
+  c.fillStyle = '#e7e5e4';
+  c.beginPath();
+  c.arc(-2.2, 0, 1.4, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = '#1b1b1b';
+  c.lineWidth = 0.6;
+  c.beginPath();
+  c.moveTo(-6, 4.6);
+  c.lineTo(-11.5, 7.5);
+  c.stroke();
+  // The gimbal at the nose with its red eye and a glint.
+  c.fillStyle = '#1f2937';
+  c.beginPath();
+  c.arc(5.6, 0, 3.4, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#7f1d1d';
+  c.beginPath();
+  c.arc(6.2, 0, 2.3, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#ef4444';
+  c.beginPath();
+  c.arc(6.6, 0, 1.2, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = 'rgba(255,255,255,0.8)';
+  c.fillRect(6.8, -1.2, 0.7, 0.7);
+}
+
+/** A Scavenger rotor turning: a blur disc, two tapered blades (a ghost of
+ *  each trailing), the hub cap. */
+function scavRotor(ctx: CanvasRenderingContext2D, x: number, y: number, a: number): void {
+  ctx.fillStyle = 'rgba(253,230,138,0.3)';
+  ctx.beginPath();
+  ctx.arc(x, y, 9.6, 0, Math.PI * 2);
+  ctx.fill();
+  for (const [lag, alpha] of [
+    [0.5, 0.18],
+    [0.25, 0.32],
+    [0, 0.85],
+  ] as const) {
+    const b = a - lag;
+    const cx = Math.cos(b);
+    const sy = Math.sin(b);
+    ctx.fillStyle = `rgba(250,250,245,${alpha})`;
+    ctx.beginPath();
+    // A blade either side of the hub: wide at the root, a rounded tip.
+    for (const s of [-1, 1]) {
+      const tx = x + s * cx * 9.2;
+      const ty = y + s * sy * 9.2;
+      ctx.moveTo(x - sy * 1.6, y + cx * 1.6);
+      ctx.lineTo(tx - sy * 0.9, ty + cx * 0.9);
+      ctx.lineTo(tx + sy * 0.9, ty - cx * 0.9);
+      ctx.lineTo(x + sy * 1.6, y - cx * 1.6);
+    }
+    ctx.fill();
+  }
+  ctx.fillStyle = '#f59e0b';
+  ctx.beginPath();
+  ctx.arc(x, y, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#1b1b1b';
+  ctx.beginPath();
+  ctx.arc(x, y, 0.8, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 /** A pickup a Scavenger's ring locks (round 8): dimmed under a dark veil,
@@ -1456,48 +1594,25 @@ function drawTargetCircle(ctx: CanvasRenderingContext2D, g: Game, x: number, y: 
 }
 
 /** The Stealth Strafer: a dark, faceted arrowhead; a muzzle flash while its
- *  guns run. */
+ *  guns run. Art round 2 (the player: "just needs a window on the front and
+ *  a little more detail"): a faceted canopy forward, the spine's two facets,
+ *  louvred intakes, the exhaust slots at the tail, saw-tooth bay edges and a
+ *  dull red star on each wing, from the sprite cache (planes.ts). */
 function drawStealthJet(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
   const k = 1.25;
-  for (const [dx, dy, fill] of [[26, 40, 'rgba(0,0,0,0.28)'], [0, 0, '#2b2f36']] as const) {
+  const b = STEALTH_BOX;
+  for (const [dx, dy] of [[26, 40], [0, 0]] as const) {
     ctx.save();
     ctx.translate(th.x + dx, th.y + dy);
     ctx.rotate(th.heading);
     ctx.scale(k, k * Math.cos(th.bank ?? 0));
-    ctx.fillStyle = fill;
-    ctx.strokeStyle = dx ? 'transparent' : '#9aa4b2';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(30, 0);
-    ctx.lineTo(-14, -28);
-    ctx.lineTo(-20, -24);
-    ctx.lineTo(-12, -8);
-    ctx.lineTo(-24, -10);
-    ctx.lineTo(-20, 0);
-    ctx.lineTo(-24, 10);
-    ctx.lineTo(-12, 8);
-    ctx.lineTo(-20, 24);
-    ctx.lineTo(-14, 28);
-    ctx.closePath();
-    ctx.fill();
-    if (!dx) {
-      ctx.stroke();
-      // Facet lines.
-      ctx.strokeStyle = 'rgba(154,164,178,0.45)';
+    if (dx) ctx.globalAlpha = 0.28;
+    stamp(ctx, dx ? 'stealthjet:s' : 'stealthjet', b.w, b.h, b.ox, b.oy, (c) => paintStealthJet(c, !!dx));
+    if (!dx && th.firing && g.steps % 2 === 0) {
+      ctx.fillStyle = '#fde68a';
       ctx.beginPath();
-      ctx.moveTo(30, 0);
-      ctx.lineTo(-12, 0);
-      ctx.moveTo(10, -9);
-      ctx.lineTo(-12, -8);
-      ctx.moveTo(10, 9);
-      ctx.lineTo(-12, 8);
-      ctx.stroke();
-      if (th.firing && g.steps % 2 === 0) {
-        ctx.fillStyle = '#fde68a';
-        ctx.beginPath();
-        ctx.arc(34, 0, 5, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.arc(34, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -1954,38 +2069,24 @@ function drawHatch(ctx: CanvasRenderingContext2D, g: Game, m: FoeMark): void {
   }
 }
 
-/** The Spotter: a pale recon plane with long straight wings. */
-function drawSpotter(ctx: CanvasRenderingContext2D, th: Threat): void {
+/** The Spotter: a pale recon plane with long straight wings. Art round 2
+ *  (the player: "make it look like a traditional UAV with the prop"): an
+ *  MQ-1-style drone, the satcom bulge over the nose, the long thin wing, an
+ *  inverted-V tail and the pusher prop turning at the tail (drawn live), its
+ *  red-eyed sensor ball under the chin. */
+function drawSpotter(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
+  const b = UAV_BOX;
   ctx.save();
   ctx.translate(th.x + 22, th.y + 34);
   ctx.rotate(th.heading);
-  ctx.fillStyle = 'rgba(0,0,0,0.28)';
-  ctx.fillRect(-20, -4, 40, 8);
-  ctx.fillRect(-2, -38, 10, 76);
+  ctx.globalAlpha = 0.28;
+  stamp(ctx, 'uav:s', b.w, b.h, b.ox, b.oy, (c) => paintPredator(c, true));
   ctx.restore();
   ctx.save();
   ctx.translate(th.x, th.y);
   ctx.rotate(th.heading);
-  ctx.fillStyle = '#cbd5e1';
-  ctx.strokeStyle = '#1b1b1b';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(-24, -4, 48, 8, 4);
-  ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.roundRect(-2, -40, 10, 80, 3);
-  ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.roundRect(-24, -12, 6, 24, 2);
-  ctx.fill();
-  ctx.stroke();
-  // The camera pod.
-  ctx.fillStyle = '#ef4444';
-  ctx.beginPath();
-  ctx.arc(16, 0, 4, 0, Math.PI * 2);
-  ctx.fill();
+  stamp(ctx, 'uav', b.w, b.h, b.ox, b.oy, (c) => paintPredator(c, false));
+  propDisc(ctx, UAV_PROP.x, 0, UAV_PROP.r, g.t * 15 + th.id, 3, 0.36);
   ctx.restore();
   hpPips(ctx, th.x, th.y - 50, th.hp, th.maxHp ?? THREATS.spotter.hp, th);
 }
@@ -2049,24 +2150,13 @@ function drawTender(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
     ctx.ellipse(-30, 0, 18, 7, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.fillStyle = '#6b7280';
-  ctx.strokeStyle = '#111827';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(32, 0);
-  ctx.lineTo(18, -11);
-  ctx.lineTo(-28, -11);
-  ctx.lineTo(-28, 11);
-  ctx.lineTo(18, 11);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#4ade80';
-  ctx.fillRect(-12, -3, 18, 6);
-  ctx.fillRect(-6, -9, 6, 18);
+  // Art round 2 (the player: "a lot more detail to look like a higher
+  // quality ship that repairs the enemy"): a repair tender from the sprite
+  // cache (hulls.ts); its work lights and the welding at the gantry live.
+  stamp(ctx, 'tender', TENDER_BOX.w, TENDER_BOX.h, TENDER_BOX.ox, TENDER_BOX.oy, paintTender);
+  tenderLive(ctx, g.t + th.id * 0.7, sp <= 5);
   ctx.restore();
   hpPips(ctx, th.x, th.y - 32, th.hp, th.maxHp ?? THREATS.tender.hp, th);
-  void g;
 }
 
 /** The Lure Beacon: a red buoy that rises out of the water (ripples and
