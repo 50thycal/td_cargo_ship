@@ -1,0 +1,79 @@
+[
+ {
+  "id": "redraw2-rocket-truck",
+  "name": "Rocket Truck: its cycle",
+  "group": "Redraw: Enemies",
+  "where": "The Gauntlet onward",
+  "when": "Drives in, stops, raises the launcher for 2.4 s (the red ring fills), then fires its salvos.",
+  "what": "You asked: \u201cDoes it have an animation where the rocket silo raises and then fires?\u201d Yes: the tube pack tips up over 2.4 s until its muzzle face shows, then the muzzles glow with each salvo. The four frames are from the real game.",
+  "source": "src/v3/ui/foes.ts:drawRocketTruck",
+  "close": "close/rocket-truck-cycle.png",
+  "context": "context/rocket-truck.jpg",
+  "before": "before/rocket-truck.png",
+  "mark": {
+   "x": 0.5,
+   "y": 0.144,
+   "r": 0.028
+  }
+ },
+ {
+  "id": "redraw2-drone-drone",
+  "name": "Attack Drone",
+  "group": "Redraw: Drones",
+  "where": "Every map",
+  "when": "Your note on drones: \u201cthey kinda look like tiny paper airplanes\u201d.",
+  "what": "Shahed-style: delta wing, body and pusher prop. Swipe each one on its own (the last page showed them all in one picture that got cropped).",
+  "source": "src/v3/ui/drones.ts",
+  "close": "close/drone-drone.png",
+  "context": "context/drone-drone.png",
+  "before": "before/drone-drone.png"
+ },
+ {
+  "id": "redraw2-drone-minidrone",
+  "name": "Mini Drone",
+  "group": "Redraw: Drones",
+  "where": "Every map",
+  "when": "Your note on drones: \u201cthey kinda look like tiny paper airplanes\u201d.",
+  "what": "Switchblade-style, two pairs of wings. Swipe each one on its own (the last page showed them all in one picture that got cropped).",
+  "source": "src/v3/ui/drones.ts",
+  "close": "close/drone-minidrone.png",
+  "context": "context/drone-minidrone.png",
+  "before": "before/drone-minidrone.png"
+ },
+ {
+  "id": "redraw2-drone-mothership",
+  "name": "Drone Mothership",
+  "group": "Redraw: Drones",
+  "where": "Every map",
+  "when": "Your note on drones: \u201cthey kinda look like tiny paper airplanes\u201d.",
+  "what": "Twin-boom drone carrying minis under the wing. Swipe each one on its own (the last page showed them all in one picture that got cropped).",
+  "source": "src/v3/ui/drones.ts",
+  "close": "close/drone-mothership.png",
+  "context": "context/drone-mothership.png",
+  "before": "before/drone-mothership.png"
+ },
+ {
+  "id": "redraw2-drone-guard",
+  "name": "Guard Drone",
+  "group": "Redraw: Drones",
+  "where": "Every map",
+  "when": "Your note on drones: \u201cthey kinda look like tiny paper airplanes\u201d.",
+  "what": "A ducted fan, circling its charge. Swipe each one on its own (the last page showed them all in one picture that got cropped).",
+  "source": "src/v3/ui/drones.ts",
+  "close": "close/drone-guard.png",
+  "context": "context/drone-guard.png",
+  "before": "before/drone-guard.png"
+ },
+ {
+  "id": "redraw2-drone-sprinter",
+  "name": "Sprint Drones",
+  "group": "Redraw: Drones",
+  "where": "Every map",
+  "when": "Your note on drones: \u201cthey kinda look like tiny paper airplanes\u201d.",
+  "what": "A jet body for the pack that sprints at a ship. Swipe each one on its own (the last page showed them all in one picture that got cropped).",
+  "source": "src/v3/ui/drones.ts",
+  "close": "close/drone-sprinter.png",
+  "context": "context/drone-sprinter.png",
+  "before": "before/drone-sprinter.png"
+ }
+]

@@ -964,7 +964,52 @@ const ASSETS2 = [
   },
 ];
 
-const ROUNDS = { 1: ASSETS, 2: ASSETS2 };
+// The Rocket Truck's cycle (the player asked, Dec 8, whether the launcher
+// raises and then fires): driving, half raised, raised, firing. Each setup
+// runs in the page, so its test is written out in full.
+const TRUCK_STAGES = [
+  {
+    id: 'truck-1-driving', name: 'Rocket Truck: driving', group: 'Enemies', foe: 'rocketTruck', source: 'src/v3/ui/foes.ts:drawRocketTruck', zoom: 3.5,
+    setup: (g, v, until) => {
+      g.queue.unshift({ at: g.waveT, kind: 'rocketTruck', base: 1, road: 1 });
+      const find = (g) => g.threats.find((t) => t.kind === 'rocketTruck');
+      until((g) => { const t = find(g); const f = (t && t.foe) || {}; return !!t && (f.state ?? 0) === 0 && (f.t ?? 0) > 2.5; }, 30);
+      const t = find(g);
+      return { x: t.x, y: t.y, size: 60 };
+    },
+  },
+  {
+    id: 'truck-2-raising', name: 'Rocket Truck: raising', group: 'Enemies', foe: 'rocketTruck', source: 'src/v3/ui/foes.ts:drawRocketTruck', zoom: 3.5,
+    setup: (g, v, until) => {
+      g.queue.unshift({ at: g.waveT, kind: 'rocketTruck', base: 1, road: 1 });
+      const find = (g) => g.threats.find((t) => t.kind === 'rocketTruck');
+      until((g) => { const t = find(g); const f = (t && t.foe) || {}; return !!t && f.state === 1 && f.t >= 1.2; }, 30);
+      const t = find(g);
+      return { x: t.x, y: t.y, size: 60 };
+    },
+  },
+  {
+    id: 'truck-3-raised', name: 'Rocket Truck: raised', group: 'Enemies', foe: 'rocketTruck', source: 'src/v3/ui/foes.ts:drawRocketTruck', zoom: 3.5,
+    setup: (g, v, until) => {
+      g.queue.unshift({ at: g.waveT, kind: 'rocketTruck', base: 1, road: 1 });
+      const find = (g) => g.threats.find((t) => t.kind === 'rocketTruck');
+      until((g) => { const t = find(g); const f = (t && t.foe) || {}; return !!t && f.state === 1 && f.t >= 2.3; }, 30);
+      const t = find(g);
+      return { x: t.x, y: t.y, size: 60 };
+    },
+  },
+  {
+    id: 'truck-4-firing', name: 'Rocket Truck: firing', group: 'Enemies', foe: 'rocketTruck', source: 'src/v3/ui/foes.ts:drawRocketTruck', zoom: 3.5,
+    setup: (g, v, until) => {
+      g.queue.unshift({ at: g.waveT, kind: 'rocketTruck', base: 1, road: 1 });
+      const find = (g) => g.threats.find((t) => t.kind === 'rocketTruck');
+      until((g) => { const t = find(g); const f = (t && t.foe) || {}; return !!t && f.state === 2 && f.t > 0.12; }, 30);
+      const t = find(g);
+      return { x: t.x, y: t.y, size: 60 };
+    },
+  },
+];
+const ROUNDS = { 1: ASSETS, 2: ASSETS2, truck: TRUCK_STAGES };
 
 // --- Browser -----------------------------------------------------------------
 
