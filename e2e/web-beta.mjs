@@ -182,6 +182,7 @@ const browser = await chromium.launch({ executablePath: findChromium(), args: ['
   check((await page.getAttribute('meta[name="app-flavor"]', 'content')) === 'beta', 'desktop: the page is the beta flavour');
   // First launch: the consent line, once.
   check(!!(await page.$('[data-beta-consent]')), 'desktop: first launch shows the play-data line');
+  check(!(await page.$('[data-beta-home-tip]')), 'desktop: no iPhone full-screen tip');
   check(await page.isVisible('#beta-privacy'), 'desktop: the menu shows the Privacy link');
   await page.screenshot({ path: `${SHOTS}/desktop-consent.png` });
   await page.click('[data-beta-consent-ok]');
@@ -288,6 +289,7 @@ const browser = await chromium.launch({ executablePath: findChromium(), args: ['
   // First launch on a phone: the notice sits over the menu (not the
   // briefing's Sail); Turn off answers it.
   check(await page.isVisible('[data-beta-consent-ok]'), 'phone landscape: the play-data notice shows on first launch');
+  check(await page.isVisible('[data-beta-home-tip="safari"]'), 'phone landscape: the notice tells an iPhone how to play full screen');
   await page.screenshot({ path: `${SHOTS}/phone-consent.png` });
   await page.tap('[data-beta-consent-off]');
   check(!(await page.$('[data-beta-consent]')), 'phone landscape: Turn off dismisses the notice');
@@ -360,6 +362,29 @@ const browser = await chromium.launch({ executablePath: findChromium(), args: ['
   await page.waitForFunction(() => document.querySelector('.v2-pause') && !document.querySelector('[data-screen].open'), null, { timeout: 15000 });
   await page.waitForTimeout(3000);
   await page.screenshot({ path: `${SHOTS}/storage-refused.png` });
+  done();
+  await ctx.close();
+}
+
+// 6. An iPhone player who answered the first-launch card before the tip
+// existed: the full-screen tip once, on the menu, then never again.
+{
+  const ctx = await browser.newContext({ ...devices['iPhone 15 Pro landscape'], viewport: { width: 874, height: 402 } });
+  await ctx.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) {
+      localStorage.setItem('straitwatch.v3.beta.consent', '1');
+      sessionStorage.setItem('seeded', '1');
+    }
+  });
+  const page = await ctx.newPage();
+  const done = watch(page, 'iPhone tip');
+  await menu(page);
+  check(await page.isVisible('[data-beta-homescreen-ok]'), 'iPhone tip: shown once to a returning player');
+  await page.screenshot({ path: `${SHOTS}/phone-home-tip.png` });
+  await page.tap('[data-beta-homescreen-ok]');
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForSelector('[data-map]');
+  check(!(await page.$('[data-beta-homescreen]')), 'iPhone tip: not shown again');
   done();
   await ctx.close();
 }

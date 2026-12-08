@@ -7,7 +7,11 @@ import { FOE } from '../data/foes';
 import { CARRIER_TARGET, type Game, type Threat } from '../sim/game';
 import type { Point } from '../data/maps';
 import { shellAt, siegeUp, truckMark, type FoeMark } from '../sim/foes';
-import { C, deltaWing, hpPips, missile } from './render';
+import { C, hpPips, missile } from './render';
+import { drawArmoredBody, drawGuardDrone } from './drones';
+import { poly, stamp } from './art';
+import { STEALTH_BOX, UAV_BOX, UAV_PROP, paintPredator, paintStealthJet, propDisc } from './planes';
+import { TENDER_BOX, paintTender, tenderLive } from './hulls';
 
 /** Draw a new enemy; false if `th` isn't one of them. */
 export function drawFoe(ctx: CanvasRenderingContext2D, g: Game, th: Threat): boolean {
@@ -54,7 +58,7 @@ export function drawFoe(ctx: CanvasRenderingContext2D, g: Game, th: Threat): boo
       drawTender(ctx, g, th);
       return true;
     case 'guard':
-      deltaWing(ctx, th.x, th.y, th.heading, 0.62, '#fde68a');
+      drawGuardDrone(ctx, th.x, th.y, th.heading, 0.62, '#fde68a', g.t + th.id);
       return true;
     case 'lure':
       drawLure(ctx, g, th);
@@ -78,7 +82,7 @@ export function drawFoeAir(ctx: CanvasRenderingContext2D, g: Game, th: Threat): 
   else if (th.kind === 'stealthJet') drawStealthJet(ctx, g, th);
   else if (th.kind === 'stealthBomber') drawStealthBomber(ctx, th);
   else if (th.kind === 'diveBomber') drawDiveBomber(ctx, th);
-  else if (th.kind === 'spotter') drawSpotter(ctx, th);
+  else if (th.kind === 'spotter') drawSpotter(ctx, g, th);
 }
 
 /** Under everything that flies: the trucks' targets, the periscopes, the
@@ -360,8 +364,21 @@ function drawSprinter(ctx: CanvasRenderingContext2D, g: Game, th: Threat, headin
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+  // Art round 1 (drones "like tiny paper airplanes"): a jet body down the
+  // dart, its seeker nose and the booster's nozzle at the tail.
+  ctx.fillStyle = '#e39a5c';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(-11, -2.2, 25, 4.4, 2.2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.fillRect(-8, -1.6, 17, 0.9);
   ctx.fillStyle = '#1b1b1b';
-  ctx.fillRect(-9, -2, 12, 4);
+  ctx.fillRect(-12, -2, 3, 4);
+  ctx.beginPath();
+  ctx.arc(11.5, 0, 1.6, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 
@@ -407,9 +424,108 @@ function drawHydra(ctx: CanvasRenderingContext2D, g: Game, th: Threat, heading: 
   missile(ctx, th.x, th.y, heading, 30, 7, th.hp > 1 ? '#e9d8ff' : '#f6eaff', '#b07cff');
 }
 
-/** The Rocket Truck: a red-roofed launcher truck, unlike the grey missile
- *  trucks (it can be shot). While it raises, a ring fills round it: when the
- *  ring closes, the rockets start. */
+/** The Rocket Truck (art round 1, the player: "I want it to look like an old
+ *  soviet rocket truck"): a BM-21 Grad from above: a 6x6 Ural chassis in
+ *  olive drab, the long bonnet and cab in red (the red roof that says it can
+ *  be shot, unlike the grey missile trucks), and on the bed a pack of forty
+ *  tubes on a turntable that tips up as it raises (its muzzles come into
+ *  view, then glow as it fires). While it raises, a ring fills round it:
+ *  when the ring closes, the rockets start. */
+function paintGrad(c: CanvasRenderingContext2D): void {
+  const ink = '#1b1a14';
+  c.lineJoin = 'round';
+  // Six wheels: one axle under the bonnet, two at the back.
+  c.fillStyle = '#141210';
+  for (const wx of [-16, -8.5, 15]) for (const s of [-1, 1]) {
+    c.beginPath();
+    c.roundRect(wx - 3.3, s > 0 ? 7.2 : -11.2, 6.6, 4, 1.2);
+    c.fill();
+  }
+  c.fillStyle = 'rgba(120,120,110,0.5)';
+  for (const wx of [-16, -8.5, 15]) for (const s of [-1, 1]) c.fillRect(wx - 2.4, s > 0 ? 9.6 : -10.4, 4.8, 0.8);
+  // The frame and the bed.
+  c.fillStyle = '#3f4630';
+  c.fillRect(-23, -7, 40, 14);
+  c.fillStyle = '#56603f';
+  c.strokeStyle = ink;
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.rect(-23.5, -8, 31, 16);
+  c.fill();
+  c.stroke();
+  c.strokeStyle = 'rgba(27,26,20,0.45)';
+  c.lineWidth = 0.6;
+  c.beginPath();
+  for (const by of [-4, 0, 4]) {
+    c.moveTo(-23, by);
+    c.lineTo(7, by);
+  }
+  c.stroke();
+  // Stowage boxes and the spare wheel behind the cab.
+  c.fillStyle = '#4a5236';
+  c.strokeStyle = ink;
+  c.lineWidth = 0.8;
+  for (const s of [-1, 1]) {
+    c.beginPath();
+    c.rect(-23, s > 0 ? 6 : -8, 6, 2);
+    c.fill();
+    c.stroke();
+  }
+  c.fillStyle = '#141210';
+  c.beginPath();
+  c.arc(5.2, 0, 3.4, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#3a3a34';
+  c.beginPath();
+  c.arc(5.2, 0, 1.4, 0, Math.PI * 2);
+  c.fill();
+  // Olive fenders over the front wheels.
+  c.fillStyle = '#56603f';
+  for (const s of [-1, 1]) {
+    c.beginPath();
+    c.roundRect(11.5, s > 0 ? 5.5 : -9.5, 8, 4, 1.5);
+    c.fill();
+    c.stroke();
+  }
+  // The red cab and the long bonnet ahead of it.
+  c.fillStyle = '#9c3526';
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.roundRect(16, -5.5, 9, 11, 2.5);
+  c.fill();
+  c.stroke();
+  c.strokeStyle = 'rgba(27,26,20,0.55)';
+  c.lineWidth = 0.6;
+  c.beginPath();
+  for (const gx of [19, 21, 23]) {
+    c.moveTo(gx, -4);
+    c.lineTo(gx, 4);
+  }
+  c.stroke();
+  c.fillStyle = '#b8402f';
+  c.strokeStyle = ink;
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.roundRect(8.5, -8, 8.5, 16, 2);
+  c.fill();
+  c.stroke();
+  // Its windscreen, the sun on the roof, a roof hatch.
+  c.fillStyle = '#1e2a33';
+  c.fillRect(15, -6.5, 1.6, 13);
+  c.fillStyle = 'rgba(255,255,255,0.22)';
+  c.fillRect(9.5, -7, 5, 3);
+  c.strokeStyle = 'rgba(27,26,20,0.6)';
+  c.lineWidth = 0.7;
+  c.beginPath();
+  c.arc(12, 2.5, 1.8, 0, Math.PI * 2);
+  c.stroke();
+  // The turntable under the pack.
+  c.fillStyle = '#2c3024';
+  c.beginPath();
+  c.arc(-10, 0, 7, 0, Math.PI * 2);
+  c.fill();
+}
+
 function drawRocketTruck(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
   const f = th.foe;
   const st = f?.state ?? 0;
@@ -434,29 +550,51 @@ function drawRocketTruck(ctx: CanvasRenderingContext2D, g: Game, th: Threat): vo
   ctx.beginPath();
   ctx.roundRect(-25, -13, 51, 26, 5);
   ctx.stroke();
-  ctx.fillStyle = '#141210';
-  for (const wx of [-15, -4, 13]) {
-    ctx.fillRect(wx - 3, -11, 7, 3);
-    ctx.fillRect(wx - 3, 8, 7, 3);
-  }
-  ctx.fillStyle = '#5a4a3c';
+  stamp(ctx, 'grad', 54, 28, 26, 14, paintGrad);
+  // The pack of tubes, pointing forward over the cab. As it tips up its
+  // top shortens (we look down on it) and the muzzles come into view.
+  const x0 = -21;
+  const len = 27 - 7 * elev;
+  const face = 6 * elev;
+  ctx.fillStyle = '#3d4330';
   ctx.strokeStyle = '#1b1a14';
-  ctx.lineWidth = 1.5;
-  ctx.fillRect(-22, -8, 32, 16);
-  ctx.strokeRect(-22, -8, 32, 16);
-  ctx.fillStyle = '#b8402f';
+  ctx.lineWidth = 1.2;
+  ctx.fillRect(x0, -7, len, 14);
+  ctx.strokeRect(x0, -7, len, 14);
+  // The tubes along the top, a strap across them.
+  ctx.strokeStyle = 'rgba(15,15,10,0.55)';
+  ctx.lineWidth = 0.7;
   ctx.beginPath();
-  ctx.roundRect(10, -8, 13, 16, 3);
-  ctx.fill();
+  for (let i = 1; i < 10; i++) {
+    const ty = -7 + i * 1.4;
+    ctx.moveTo(x0 + 0.5, ty);
+    ctx.lineTo(x0 + len - 0.5, ty);
+  }
+  ctx.moveTo(x0 + len * 0.45, -7);
+  ctx.lineTo(x0 + len * 0.45, 7);
   ctx.stroke();
-  // The launcher box: a grid of tubes that tips up as it raises (drawn
-  // longer as it lifts, since we look down on it).
-  const len = 26 + elev * 10;
-  ctx.fillStyle = '#3a3530';
-  ctx.fillRect(-20, -7, len * (1 - elev * 0.35), 14);
-  ctx.strokeRect(-20, -7, len * (1 - elev * 0.35), 14);
-  ctx.fillStyle = elev >= 1 ? '#ff6b4a' : '#1b1a14';
-  for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) ctx.fillRect(-18 + c * 6 + len * (1 - elev * 0.35) - 22, -5 + r * 6, 4, 4);
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.fillRect(x0, -7, len, 3);
+  if (face > 0.3) {
+    // The muzzle face: the pack's front end, ten tubes across and more rows
+    // showing as it tips up; they glow once it fires.
+    const fx = x0 + len;
+    ctx.fillStyle = '#2a2e21';
+    ctx.fillRect(fx, -7, face, 14);
+    ctx.strokeStyle = '#1b1a14';
+    ctx.strokeRect(fx, -7, face, 14);
+    if (elev >= 1) {
+      // Firing: the muzzles' heat glows past the pack.
+      ctx.fillStyle = 'rgba(255,107,74,0.28)';
+      ctx.beginPath();
+      ctx.roundRect(fx - 2, -9.5, face + 5, 19, 4);
+      ctx.fill();
+    }
+    ctx.fillStyle = elev >= 1 ? '#ff6b4a' : '#12130e';
+    const rows = Math.max(1, Math.min(4, Math.round(face / 1.5)));
+    const rw = face / rows;
+    for (let r = 0; r < rows; r++) for (let i = 0; i < 10; i++) ctx.fillRect(fx + r * rw + 0.3, -6.6 + i * 1.4, Math.max(0.6, rw - 0.6), 1);
+  }
   ctx.restore();
   hpPips(ctx, th.x, th.y - 40, th.hp, th.maxHp ?? THREATS.rocketTruck.hp);
 }
@@ -500,52 +638,205 @@ export function drawRaiseRing(ctx: CanvasRenderingContext2D, g: Game, th: Point,
   ctx.stroke();
 }
 
-/** A hostile helicopter from above: a dark red body, a tail boom, and a
- *  spinning rotor disc. */
+/** The Attack Helicopter (art round 1, the player: "make it look like an old
+ *  soviet style attack helicopter"): a Mi-24 Hind from above, in the enemy's
+ *  dark red with a darker camouflage: a long slim body, two stepped bubble
+ *  canopies (the gunner's ahead of and below the pilot's), twin engines on
+ *  top, stub wings with a rocket pod on each pylon and launch rails at the
+ *  tips, a tail boom with its tailplane, a five-blade rotor turning over it
+ *  and the tail rotor beside the fin. */
+const HIND = {
+  red: '#7f1d1d',
+  camo: '#561313',
+  light: '#9b3328',
+  glass: '#93c5fd',
+  pod: '#4a4c44',
+};
+/** The Hind is drawn a touch over its design size, so its body keeps the
+ *  old helicopter's bulk under the rotor. */
+const HIND_K = 1.15;
+const HIND_BODY = [23, -1.4, 19, -4.2, 10, -5.6, 2, -7, -8, -6.6, -14, -3.6];
+
+function paintHind(c: CanvasRenderingContext2D, shadow: boolean): void {
+  const H = HIND;
+  c.lineJoin = 'round';
+  const ink = '#1b1b1b';
+  c.fillStyle = shadow ? 'rgba(0,0,0,0.3)' : H.red;
+  c.strokeStyle = ink;
+  // Tail boom and tailplane.
+  c.beginPath();
+  poly(c, [-12, -3.4, -40, -1.8, -42, -1.8], true);
+  c.fill();
+  if (!shadow) {
+    c.lineWidth = 1.2;
+    c.stroke();
+  }
+  c.beginPath();
+  poly(c, [-31, -2, -33, -8.5, -36.5, -8.5, -36, -2], true);
+  c.fill();
+  if (!shadow) c.stroke();
+  // Stub wings, out past the pods.
+  c.beginPath();
+  poly(c, [3, -6, 1, -17.5, -4, -17.5, -5, -6], true);
+  c.fill();
+  if (!shadow) {
+    c.stroke();
+    // The far wing in shade.
+    c.fillStyle = 'rgba(0,0,0,0.18)';
+    c.beginPath();
+    poly(c, [3, 6, 1, 17.5, -4, 17.5, -5, 6]);
+    c.fill();
+  }
+  // Rocket pods on the pylons, launch rails at the tips.
+  for (const s of [-1, 1]) {
+    for (const py of [9.6, 14.2]) {
+      c.fillStyle = shadow ? 'rgba(0,0,0,0.3)' : H.pod;
+      c.beginPath();
+      c.roundRect(-5.5, s * py - 2.1, 9.5, 4.2, 2.1);
+      c.fill();
+      if (shadow) continue;
+      c.lineWidth = 0.9;
+      c.stroke();
+      c.fillStyle = '#262626';
+      c.beginPath();
+      c.arc(3.6, s * py, 1.7, 0, Math.PI * 2);
+      c.fill();
+    }
+    if (shadow) continue;
+    c.fillStyle = '#7d7a70';
+    c.fillRect(-4.5, s * 17.8 - 0.8, 8, 1.6);
+  }
+  // The body.
+  c.fillStyle = shadow ? 'rgba(0,0,0,0.3)' : H.red;
+  c.beginPath();
+  poly(c, HIND_BODY, true);
+  c.fill();
+  if (shadow) return;
+  // Camouflage, kept inside the body.
+  c.save();
+  c.clip();
+  c.fillStyle = H.camo;
+  for (const [x, y, rx, ry, a] of [[-9, -3, 5, 3, 0.4], [4, 3.5, 6, 2.8, -0.3], [15, -2.5, 4, 2, 0.6], [-3, -5, 3, 2, 0]] as const) {
+    c.beginPath();
+    c.ellipse(x, y, rx, ry, a, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.fillStyle = 'rgba(0,0,0,0.16)';
+  c.fillRect(-15, 0, 40, 8);
+  c.restore();
+  c.lineWidth = 1.5;
+  c.beginPath();
+  poly(c, HIND_BODY, true);
+  c.stroke();
+  // The gun under the nose.
+  c.strokeStyle = '#262626';
+  c.lineWidth = 1.4;
+  c.beginPath();
+  c.moveTo(22, 0);
+  c.lineTo(26.5, 0);
+  c.stroke();
+  // The engines on top: two nacelles, round intakes forward, exhausts
+  // turned out aft.
+  for (const s of [-1, 1]) {
+    c.fillStyle = H.light;
+    c.beginPath();
+    c.roundRect(-8, s * 3.4 - 2.2, 13, 4.4, 2);
+    c.fill();
+    c.strokeStyle = ink;
+    c.lineWidth = 0.9;
+    c.stroke();
+    c.fillStyle = '#262626';
+    c.beginPath();
+    c.ellipse(5, s * 3.4, 1.1, 1.9, 0, 0, Math.PI * 2);
+    c.fill();
+    c.beginPath();
+    poly(c, [-8, s * 2, -11.5, s * 5.5, -10, s * 6.5, -7, s * 4.4]);
+    c.fill();
+  }
+  // The stepped canopies: the gunner's bubble in the nose, the pilot's
+  // raised behind it, a frame between.
+  for (const [x, rx, ry] of [[16.5, 3.4, 3], [9.5, 4, 3.8]] as const) {
+    c.fillStyle = H.glass;
+    c.beginPath();
+    c.ellipse(x, 0, rx, ry, 0, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = ink;
+    c.lineWidth = 1;
+    c.stroke();
+    c.strokeStyle = 'rgba(30,41,59,0.6)';
+    c.lineWidth = 0.6;
+    c.beginPath();
+    c.moveTo(x - rx * 0.2, -ry);
+    c.lineTo(x - rx * 0.2, ry);
+    c.stroke();
+    c.fillStyle = 'rgba(255,255,255,0.75)';
+    c.beginPath();
+    c.ellipse(x + rx * 0.25, -ry * 0.4, rx * 0.35, ry * 0.22, -0.3, 0, Math.PI * 2);
+    c.fill();
+  }
+  // A red star with a white edge on the boom.
+  c.save();
+  c.translate(-24, 0);
+  c.fillStyle = '#f4f1e8';
+  star(c, 3.1);
+  c.fillStyle = '#e0362c';
+  star(c, 2.1);
+  c.restore();
+}
+
+function star(c: CanvasRenderingContext2D, r: number): void {
+  c.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 ? r * 0.42 : r;
+    c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  c.closePath();
+  c.fill();
+}
+
 function drawAttackHeli(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
+  // Its shadow on the water, offset as if from altitude.
+  ctx.save();
+  ctx.translate(th.x + 14, th.y + 22);
+  ctx.rotate(th.heading);
+  ctx.scale(HIND_K, HIND_K);
+  stamp(ctx, 'hind:s', 76, 48, 46, 24, (c) => paintHind(c, true));
+  ctx.restore();
   ctx.save();
   ctx.translate(th.x, th.y);
-  // Shadow on the water, offset as if from altitude.
-  ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  ctx.beginPath();
-  ctx.ellipse(14, 22, 26, 12, th.heading, 0, Math.PI * 2);
-  ctx.fill();
   ctx.rotate(th.heading);
-  ctx.fillStyle = '#7f1d1d';
-  ctx.strokeStyle = '#1b1b1b';
-  ctx.lineWidth = 2;
-  // Tail boom and tail rotor.
-  ctx.fillRect(-40, -3, 28, 6);
-  ctx.strokeRect(-40, -3, 28, 6);
-  ctx.fillRect(-44, -9, 6, 18);
-  // Body and stub wings with pods.
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 20, 11, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#4a1010';
-  ctx.fillRect(-6, -19, 8, 38);
-  ctx.fillStyle = '#d9d2c5';
-  ctx.fillRect(-5, -21, 6, 5);
-  ctx.fillRect(-5, 16, 6, 5);
-  ctx.fillStyle = '#93c5fd';
-  ctx.beginPath();
-  ctx.ellipse(11, 0, 6, 5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // The rotor: a faint disc and two blades turning.
+  ctx.save();
+  ctx.scale(HIND_K, HIND_K);
+  stamp(ctx, 'hind', 76, 48, 46, 24, (c) => paintHind(c, false));
+  // The tail rotor beside the fin: edge-on from above, a blurred bar.
+  const tr = Math.sin(g.t * 70) * 5;
+  ctx.fillStyle = 'rgba(220,220,220,0.25)';
+  ctx.fillRect(-46, 2.4, 10, 1.6);
+  ctx.fillStyle = 'rgba(30,30,30,0.85)';
+  ctx.fillRect(-41 + Math.min(0, tr), 2.2, Math.abs(tr) + 0.6, 2);
+  ctx.restore();
+  // The five-blade rotor: a faint disc and the blades turning.
   ctx.fillStyle = 'rgba(220,220,220,0.12)';
   ctx.beginPath();
-  ctx.arc(0, 0, 36, 0, Math.PI * 2);
+  ctx.arc(-1, 0, 36, 0, Math.PI * 2);
   ctx.fill();
   const a = g.t * 30;
-  ctx.strokeStyle = 'rgba(30,30,30,0.85)';
-  ctx.lineWidth = 3;
-  for (const k of [0, Math.PI / 2]) {
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(a + k) * 36, Math.sin(a + k) * 36);
-    ctx.lineTo(-Math.cos(a + k) * 36, -Math.sin(a + k) * 36);
-    ctx.stroke();
+  ctx.strokeStyle = 'rgba(30,30,30,0.72)';
+  ctx.lineWidth = 2.2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (let i = 0; i < 5; i++) {
+    const b = a + (i * Math.PI * 2) / 5;
+    ctx.moveTo(-1 + Math.cos(b) * 3, Math.sin(b) * 3);
+    ctx.lineTo(-1 + Math.cos(b) * 36, Math.sin(b) * 36);
   }
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+  ctx.fillStyle = '#262626';
+  ctx.beginPath();
+  ctx.arc(-1, 0, 3.2, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
   hpPips(ctx, th.x, th.y - 52, th.hp, th.maxHp ?? THREATS.attackHeli.hp);
 }
@@ -594,6 +885,96 @@ function drawPeriscope(ctx: CanvasRenderingContext2D, g: Game, x: number, y: num
   ctx.fill();
 }
 
+/** The torpedo sub's hull outline (nose along +x), grown by `g` all round:
+ *  a round bow, a long parallel body, a taper to the pump-jet. */
+function subHull(c: CanvasPath, g = 0): void {
+  const B = 7 + g;
+  c.moveTo(46 + g, 0);
+  c.quadraticCurveTo(46 + g, -B, 32, -B);
+  c.lineTo(-30, -B);
+  c.quadraticCurveTo(-50, -B, -58 - g, -2 - g * 0.5);
+  c.lineTo(-58 - g, 2 + g * 0.5);
+  c.quadraticCurveTo(-50, B, -30, B);
+  c.lineTo(32, B);
+  c.quadraticCurveTo(46 + g, B, 46 + g, 0);
+  c.closePath();
+}
+
+function subSail(c: CanvasPath): void {
+  c.moveTo(16, 0);
+  c.quadraticCurveTo(16, -2.7, 11, -2.7);
+  c.lineTo(1, -2.4);
+  c.quadraticCurveTo(-1.5, -2.2, -1.5, 0);
+  c.quadraticCurveTo(-1.5, 2.2, 1, 2.4);
+  c.lineTo(11, 2.7);
+  c.quadraticCurveTo(16, 2.7, 16, 0);
+  c.closePath();
+}
+
+/** The torpedo sub from above, just under the water (a boss sub: a dark red
+ *  hull). */
+function paintSub(c: CanvasRenderingContext2D, boss: boolean): void {
+  const tint = (a: number) => (boss ? `rgba(40,4,6,${a})` : `rgba(2,10,18,${a})`);
+  // The water blurs its edge.
+  for (const [grow, alpha] of [[8, 0.14], [4, 0.22]] as const) {
+    c.fillStyle = tint(alpha);
+    c.beginPath();
+    subHull(c, grow);
+    c.fill();
+  }
+  // The stern planes and the rudder, the pump-jet's shroud.
+  c.fillStyle = boss ? '#2a0b0d' : '#0b1924';
+  c.beginPath();
+  poly(c, [-43, -5, -48, -12, -52.5, -12, -51, -4], true);
+  c.fill();
+  c.fillRect(-62, -1, 10, 2);
+  c.fillRect(-60.5, -3, 3.5, 6);
+  // The hull.
+  c.fillStyle = boss ? 'rgba(52,12,14,0.92)' : 'rgba(14,30,43,0.92)';
+  c.beginPath();
+  subHull(c);
+  c.fill();
+  c.save();
+  c.clip();
+  c.fillStyle = 'rgba(0,0,0,0.28)';
+  c.fillRect(-62, 1, 110, 8);
+  c.restore();
+  c.strokeStyle = 'rgba(160,200,230,0.22)';
+  c.lineWidth = 1;
+  c.beginPath();
+  subHull(c);
+  c.stroke();
+  // Light along the spine, the hatches and the missile tubes forward.
+  c.strokeStyle = 'rgba(170,205,230,0.25)';
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.moveTo(-48, -2.4);
+  c.lineTo(38, -2.4);
+  c.stroke();
+  c.strokeStyle = 'rgba(170,205,230,0.18)';
+  c.lineWidth = 0.7;
+  c.beginPath();
+  for (const hx of [-36, -22]) c.rect(hx, -1.5, 4, 3);
+  c.stroke();
+  c.fillStyle = 'rgba(170,205,230,0.2)';
+  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) {
+    c.beginPath();
+    c.arc(24 + i * 2.6, s * 1.6, 0.9, 0, Math.PI * 2);
+    c.fill();
+  }
+  // The sail and its dive planes.
+  c.fillStyle = boss ? '#4a1316' : '#1b3345';
+  c.beginPath();
+  c.roundRect(6, -10.5, 3.2, 21, 1.2);
+  c.fill();
+  c.beginPath();
+  subSail(c);
+  c.fill();
+  c.strokeStyle = 'rgba(170,205,230,0.55)';
+  c.lineWidth = 0.8;
+  c.stroke();
+}
+
 /** The torpedo sub (the 2026-11-20 playtest: "should just stay under water
  *  with the periscope showing and a rough shadow of the sub"): a dark shape
  *  under the water, its periscope up and a wake off it. Nothing to shoot:
@@ -613,18 +994,30 @@ function drawTorpedoSub(ctx: CanvasRenderingContext2D, g: Game, th: Threat): voi
   ctx.translate(th.x, th.y);
   ctx.globalAlpha = k;
   if (boss === 2) ctx.scale(1.5, 1.5);
-  // The shadow: a long hull and its sail, blurred at the edge.
+  // Art round 1 (the player: "make it more clear it is a slim modern attack
+  // submarine"): a long slim hull just under the surface, its sail with the
+  // dive planes, the stern planes and rudder over a pump-jet, a faint wake
+  // off the stern. Dark and soft-edged: it reads as under the water.
   ctx.rotate(a);
-  for (const [grow, alpha] of [[10, 0.16], [5, 0.26], [0, 0.42]] as const) {
-    ctx.fillStyle = boss ? `rgba(40,4,6,${alpha + 0.06})` : `rgba(2,10,18,${alpha})`;
+  // The wake astern: two faint lines spreading back and a churn off the
+  // pump-jet, under the hull.
+  const churn = (g.t * 0.7) % 1;
+  ctx.strokeStyle = 'rgba(220,240,255,0.16)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (const s of [-1, 1]) {
+    ctx.moveTo(-58, s * 3);
+    ctx.lineTo(-104, s * 13);
+  }
+  ctx.stroke();
+  for (let r = 0; r < 3; r++) {
+    const u = (churn + r / 3) % 1;
+    ctx.fillStyle = `rgba(220,240,255,${(0.16 * (1 - u)).toFixed(3)})`;
     ctx.beginPath();
-    ctx.ellipse(-8, 0, 56 + grow, 12 + grow * 0.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(-64 - u * 34, Math.sin((r + g.t) * 3) * 1.5, 4 + u * 6, 2 + u * 4, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.fillStyle = boss ? 'rgba(40,4,6,0.55)' : 'rgba(2,10,18,0.45)';
-  ctx.beginPath();
-  ctx.ellipse(6, 0, 13, 7, 0, 0, Math.PI * 2);
-  ctx.fill();
+  stamp(ctx, `sub:${boss ? 1 : 0}`, 124, 34, 70, 17, (c) => paintSub(c, !!boss));
   if (boss) {
     // Red bands across the hull, pulsing a little, so a boss sub reads at
     // a glance under the water.
@@ -632,15 +1025,15 @@ function drawTorpedoSub(ctx: CanvasRenderingContext2D, g: Game, th: Threat): voi
     ctx.strokeStyle = `rgba(255,77,61,${(0.55 + 0.3 * pulse).toFixed(3)})`;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    for (const bx of [-44, -30, 26]) {
-      ctx.moveTo(bx, -9);
-      ctx.lineTo(bx, 9);
+    for (const bx of [-44, -30, 30]) {
+      ctx.moveTo(bx, -7.5);
+      ctx.lineTo(bx, 7.5);
     }
     ctx.stroke();
     ctx.strokeStyle = 'rgba(255,120,100,0.5)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.ellipse(-8, 0, 58, 13, 0, 0, Math.PI * 2);
+    subHull(ctx, 2);
     ctx.stroke();
   }
   ctx.rotate(-a);
@@ -753,8 +1146,9 @@ function drawTorpedo(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
   ctx.restore();
 }
 
-/** The Armored Drone: a big drone with a curved shield on its nose (steel
- *  segments, one per hit it has left, in a cyan field) that flares and
+/** The Armored Drone: a big plated drone (ui/drones.ts) with a shield bubble
+ *  over its nose (its rim in segments, one per hit it has left, in a cyan
+ *  field) that flares and
  *  throws sparks when it turns a shot away. The shield covers exactly the arc
  *  the sim checks, so as it banks you see the shield swing off the carrier;
  *  while it banks, its open flank glows yellow and a ring on its tail says:
@@ -791,7 +1185,7 @@ function drawArmored(ctx: CanvasRenderingContext2D, g: Game, th: Threat, heading
     ctx.arc(tx, ty, 16, 0, Math.PI * 2);
     ctx.stroke();
   }
-  deltaWing(ctx, th.x, th.y, th.heading, 1.5, '#8a8f6a');
+  drawArmoredBody(ctx, th.x, th.y, th.heading, 1.5, '#8a8f6a', g.t + th.id);
   if (plate > 0) {
     ctx.save();
     ctx.translate(th.x, th.y);
@@ -809,34 +1203,53 @@ function drawArmored(ctx: CanvasRenderingContext2D, g: Game, th: Threat, heading
     ctx.arc(0, 0, R - 2, span, -span, true);
     ctx.closePath();
     ctx.fill();
-    // The plate: a dark backing, then one steel segment per hit left; a
-    // spent one is a dim gap. The middle holds longest.
+    // Art round 1 (the player: "the front could be more like a shield
+    // bubble, only protecting the front"): a glassy dome over the nose, out
+    // to the arc the sim checks and no further back. Its rim is the plate:
+    // one bright segment per hit left, a spent one a dim gap. The middle
+    // holds longest.
     const n = FOE.armored.plate;
+    const left = plate / n;
+    const ex = Math.cos(span) * R;
+    const ey = Math.sin(span) * R;
+    const glass = ctx.createRadialGradient(0, 0, R * 0.3, 0, 0, R);
+    glass.addColorStop(0, 'rgba(125,211,252,0.03)');
+    glass.addColorStop(0.75, `rgba(125,211,252,${(0.14 + 0.14 * left + 0.3 * flare).toFixed(3)})`);
+    glass.addColorStop(1, `rgba(186,230,253,${(0.3 + 0.2 * left + 0.4 * flare).toFixed(3)})`);
+    ctx.fillStyle = glass;
+    ctx.beginPath();
+    ctx.arc(0, 0, R, -span, span);
+    ctx.quadraticCurveTo(ex * 0.1, 0, ex, -ey);
+    ctx.closePath();
+    ctx.fill();
+    // The dome's inner edge, faint, so the bubble reads as a closed shape.
+    ctx.strokeStyle = `rgba(186,230,253,${(0.2 + 0.25 * left).toFixed(3)})`;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(ex, ey);
+    ctx.quadraticCurveTo(ex * 0.1, 0, ex, -ey);
+    ctx.stroke();
     const gap = 0.07;
     const seg = (span * 2 - gap * (n - 1)) / n;
     const lose = Array.from({ length: n }, (_, i) => i).sort((a, b) => Math.abs(b - (n - 1) / 2) - Math.abs(a - (n - 1) / 2) || a - b);
     const spent = new Set(lose.slice(0, n - plate));
-    ctx.strokeStyle = 'rgba(15,20,26,0.9)';
-    ctx.lineWidth = 11;
-    ctx.beginPath();
-    ctx.arc(0, 0, R, -span, span);
-    ctx.stroke();
+    ctx.lineCap = 'round';
     for (let i = 0; i < n; i++) {
       const a0 = -span + i * (seg + gap);
       const live = !spent.has(i);
-      ctx.strokeStyle = !live ? 'rgba(120,135,150,0.3)' : flare > 0 ? `rgb(${Math.round(190 + 65 * flare)},${Math.round(212 + 43 * flare)},255)` : '#b8c7d6';
-      ctx.lineWidth = live ? 7 : 3;
+      ctx.strokeStyle = !live ? 'rgba(150,200,230,0.28)' : flare > 0 ? `rgb(${Math.round(200 + 55 * flare)},${Math.round(225 + 30 * flare)},255)` : '#cfe6f5';
+      ctx.lineWidth = live ? 4.5 : 1.5;
       ctx.beginPath();
-      ctx.arc(0, 0, R, a0, a0 + seg);
-      ctx.stroke();
-      if (!live) continue;
-      // A bright outer edge: metal catching the light.
-      ctx.strokeStyle = 'rgba(240,248,255,0.9)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(0, 0, R + 3, a0 + 0.04, a0 + seg - 0.04);
+      ctx.arc(0, 0, R, a0 + 0.03, a0 + seg - 0.03);
       ctx.stroke();
     }
+    ctx.lineCap = 'butt';
+    // A highlight on the glass, upper left: light on a curved surface.
+    ctx.strokeStyle = `rgba(255,255,255,${(0.3 + 0.35 * left).toFixed(3)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, R - 6, -span * 0.78, -span * 0.3);
+    ctx.stroke();
     // The energy rim ahead of it, humming; fainter as the plate wears.
     ctx.strokeStyle = `rgba(125,211,252,${0.3 + 0.4 * (plate / n) * hum + 0.3 * flare})`;
     ctx.lineWidth = 2 + 3 * flare;
@@ -919,43 +1332,11 @@ function drawScavenger(ctx: CanvasRenderingContext2D, g: Game, th: Threat, headi
   ctx.translate(th.x, th.y);
   ctx.rotate(heading);
   ctx.scale(1.25, 1.25);
-  // The X frame and four rotors, blurring as they spin.
-  ctx.strokeStyle = '#1b1b1b';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(-14, -14);
-  ctx.lineTo(14, 14);
-  ctx.moveTo(-14, 14);
-  ctx.lineTo(14, -14);
-  ctx.stroke();
-  for (const [rx, ry] of [[14, 14], [14, -14], [-14, 14], [-14, -14]]) {
-    ctx.fillStyle = 'rgba(253,230,138,0.38)';
-    ctx.strokeStyle = 'rgba(245,158,11,0.9)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(rx, ry, 10, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    const a = g.t * 22 + rx * 0.3 + ry;
-    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(rx - Math.cos(a) * 9, ry - Math.sin(a) * 9);
-    ctx.lineTo(rx + Math.cos(a) * 9, ry + Math.sin(a) * 9);
-    ctx.stroke();
-  }
-  // The body: an amber hull with a dark sensor eye.
-  ctx.fillStyle = '#f59e0b';
-  ctx.strokeStyle = '#1b1b1b';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(-9, -8, 18, 16, 4);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#7f1d1d';
-  ctx.beginPath();
-  ctx.arc(5, 0, 3, 0, Math.PI * 2);
-  ctx.fill();
+  // Art round 2 (the player: "just needs a little more detail on the body
+  // and rotors"): the frame and body from the sprite cache, the rotors and
+  // the claw live.
+  stamp(ctx, 'scav', 54, 54, 27, 27, paintScavenger);
+  for (const [rx, ry] of [[14, 14], [14, -14], [-14, 14], [-14, -14]] as const) scavRotor(ctx, rx, ry, g.t * 22 + rx * 0.3 + ry);
   // The claw: three prongs off the nose, opening as it nears its prize.
   ctx.strokeStyle = '#1b1b1b';
   ctx.lineWidth = 3;
@@ -968,11 +1349,179 @@ function drawScavenger(ctx: CanvasRenderingContext2D, g: Game, th: Threat, headi
     ctx.lineTo(9 + Math.cos(a) * 11 + Math.cos(a - s * 0.9) * 7, Math.sin(a) * 11 + Math.sin(a - s * 0.9) * 7);
     ctx.stroke();
   }
+  // The claw's steel tips.
+  ctx.strokeStyle = '#9ca3af';
+  ctx.lineWidth = 1.4;
+  for (const s of [-1, 0, 1]) {
+    const a = s * (0.25 + 0.55 * open);
+    const kx = 9 + Math.cos(a) * 11;
+    const ky = Math.sin(a) * 11;
+    ctx.beginPath();
+    ctx.moveTo(kx + Math.cos(a - s * 0.9) * 3, ky + Math.sin(a - s * 0.9) * 3);
+    ctx.lineTo(kx + Math.cos(a - s * 0.9) * 7, ky + Math.sin(a - s * 0.9) * 7);
+    ctx.stroke();
+  }
   ctx.lineCap = 'butt';
   ctx.restore();
   // Its hits left (the 2026-11-20 playtest gave it more than one).
   const max = th.maxHp ?? THREATS.scavenger.hp;
   if (max > 1) hpPips(ctx, th.x, th.y - 34, th.hp, max);
+}
+
+/** The Scavenger's fixed parts (art round 2), nose +x, about its centre:
+ *  carbon arms with their motor pods and amber prop guards, the amber
+ *  shell with its lid, vents, battery and GPS puck, nav lights, and the
+ *  gimbal with its red eye. */
+function paintScavenger(c: CanvasRenderingContext2D): void {
+  c.lineJoin = 'round';
+  // The arms: dark carbon tubes, a lit edge along each.
+  c.lineCap = 'round';
+  c.strokeStyle = '#1b1b1b';
+  c.lineWidth = 4.4;
+  c.beginPath();
+  c.moveTo(-14, -14);
+  c.lineTo(14, 14);
+  c.moveTo(-14, 14);
+  c.lineTo(14, -14);
+  c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,0.18)';
+  c.lineWidth = 1;
+  c.beginPath();
+  c.moveTo(-13.4, -14.6);
+  c.lineTo(13.4, 12.2);
+  c.moveTo(-13.4, 14.6);
+  c.lineTo(12.2, -11.0);
+  c.stroke();
+  c.lineCap = 'butt';
+  // The prop guards: an amber ring round each rotor, a strut to the arm.
+  for (const [rx, ry] of [[14, 14], [14, -14], [-14, 14], [-14, -14]]) {
+    c.strokeStyle = 'rgba(245,158,11,0.95)';
+    c.lineWidth = 1.7;
+    c.beginPath();
+    c.arc(rx, ry, 10.4, 0, Math.PI * 2);
+    c.stroke();
+    c.strokeStyle = 'rgba(120,60,0,0.55)';
+    c.lineWidth = 0.6;
+    c.beginPath();
+    c.arc(rx, ry, 11.2, 0, Math.PI * 2);
+    c.stroke();
+    // The motor pod at the arm's end, a heat-sink ring.
+    c.fillStyle = '#2a2a2a';
+    c.beginPath();
+    c.arc(rx, ry, 3.6, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = '#6b7280';
+    c.lineWidth = 0.7;
+    c.stroke();
+    // Nav lights: red to port forward, green to starboard, white aft.
+    const nav = rx > 0 ? (ry < 0 ? '#ef4444' : '#22c55e') : '#f8fafc';
+    c.fillStyle = nav;
+    c.beginPath();
+    c.arc(rx * 0.62, ry * 0.62, 0.9, 0, Math.PI * 2);
+    c.fill();
+  }
+  // The body: an amber shell, chamfered; its far side in shade.
+  c.fillStyle = '#f59e0b';
+  c.strokeStyle = '#1b1b1b';
+  c.lineWidth = 2;
+  c.beginPath();
+  poly(c, [10, -4, 7, -8, -7, -8, -10, -5, -10, 5, -7, 8, 7, 8, 10, 4]);
+  c.fill();
+  c.save();
+  c.clip();
+  c.fillStyle = 'rgba(120,53,15,0.28)';
+  c.fillRect(-11, 1.5, 22, 8);
+  c.fillStyle = 'rgba(255,255,255,0.22)';
+  c.fillRect(-11, -8, 22, 2.2);
+  c.restore();
+  c.stroke();
+  // The lid: a darker top plate with its screws, cooling slots aft.
+  c.fillStyle = '#d97706';
+  c.beginPath();
+  c.roundRect(-6.5, -5, 11, 10, 2);
+  c.fill();
+  c.strokeStyle = 'rgba(60,30,0,0.55)';
+  c.lineWidth = 0.6;
+  c.stroke();
+  c.fillStyle = '#5b3a0a';
+  for (const [sx, sy] of [[-5.3, -3.8], [3.3, -3.8], [-5.3, 3.8], [3.3, 3.8]]) c.fillRect(sx, sy, 0.9, 0.9);
+  c.strokeStyle = 'rgba(40,20,0,0.6)';
+  c.lineWidth = 0.7;
+  c.beginPath();
+  for (const vy of [-2.4, -0.8, 0.8, 2.4]) {
+    c.moveTo(-9, vy);
+    c.lineTo(-7.2, vy);
+  }
+  c.stroke();
+  // The battery pack across the middle, its warning stripe.
+  c.fillStyle = '#292524';
+  c.fillRect(-4.2, -2.6, 6, 5.2);
+  c.fillStyle = '#facc15';
+  c.fillRect(-4.2, -2.6, 1.1, 5.2);
+  // The GPS puck on a short mast, an antenna whip.
+  c.fillStyle = '#e7e5e4';
+  c.beginPath();
+  c.arc(-2.2, 0, 1.4, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = '#1b1b1b';
+  c.lineWidth = 0.6;
+  c.beginPath();
+  c.moveTo(-6, 4.6);
+  c.lineTo(-11.5, 7.5);
+  c.stroke();
+  // The gimbal at the nose with its red eye and a glint.
+  c.fillStyle = '#1f2937';
+  c.beginPath();
+  c.arc(5.6, 0, 3.4, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#7f1d1d';
+  c.beginPath();
+  c.arc(6.2, 0, 2.3, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#ef4444';
+  c.beginPath();
+  c.arc(6.6, 0, 1.2, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = 'rgba(255,255,255,0.8)';
+  c.fillRect(6.8, -1.2, 0.7, 0.7);
+}
+
+/** A Scavenger rotor turning: a blur disc, two tapered blades (a ghost of
+ *  each trailing), the hub cap. */
+function scavRotor(ctx: CanvasRenderingContext2D, x: number, y: number, a: number): void {
+  ctx.fillStyle = 'rgba(253,230,138,0.3)';
+  ctx.beginPath();
+  ctx.arc(x, y, 9.6, 0, Math.PI * 2);
+  ctx.fill();
+  for (const [lag, alpha] of [
+    [0.5, 0.18],
+    [0.25, 0.32],
+    [0, 0.85],
+  ] as const) {
+    const b = a - lag;
+    const cx = Math.cos(b);
+    const sy = Math.sin(b);
+    ctx.fillStyle = `rgba(250,250,245,${alpha})`;
+    ctx.beginPath();
+    // A blade either side of the hub: wide at the root, a rounded tip.
+    for (const s of [-1, 1]) {
+      const tx = x + s * cx * 9.2;
+      const ty = y + s * sy * 9.2;
+      ctx.moveTo(x - sy * 1.6, y + cx * 1.6);
+      ctx.lineTo(tx - sy * 0.9, ty + cx * 0.9);
+      ctx.lineTo(tx + sy * 0.9, ty - cx * 0.9);
+      ctx.lineTo(x + sy * 1.6, y - cx * 1.6);
+    }
+    ctx.fill();
+  }
+  ctx.fillStyle = '#f59e0b';
+  ctx.beginPath();
+  ctx.arc(x, y, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#1b1b1b';
+  ctx.beginPath();
+  ctx.arc(x, y, 0.8, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 /** A pickup a Scavenger's ring locks (round 8): dimmed under a dark veil,
@@ -1038,48 +1587,25 @@ function drawTargetCircle(ctx: CanvasRenderingContext2D, g: Game, x: number, y: 
 }
 
 /** The Stealth Strafer: a dark, faceted arrowhead; a muzzle flash while its
- *  guns run. */
+ *  guns run. Art round 2 (the player: "just needs a window on the front and
+ *  a little more detail"): a faceted canopy forward, the spine's two facets,
+ *  louvred intakes, the exhaust slots at the tail, saw-tooth bay edges and a
+ *  dull red star on each wing, from the sprite cache (planes.ts). */
 function drawStealthJet(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
   const k = 1.25;
-  for (const [dx, dy, fill] of [[26, 40, 'rgba(0,0,0,0.28)'], [0, 0, '#2b2f36']] as const) {
+  const b = STEALTH_BOX;
+  for (const [dx, dy] of [[26, 40], [0, 0]] as const) {
     ctx.save();
     ctx.translate(th.x + dx, th.y + dy);
     ctx.rotate(th.heading);
     ctx.scale(k, k * Math.cos(th.bank ?? 0));
-    ctx.fillStyle = fill;
-    ctx.strokeStyle = dx ? 'transparent' : '#9aa4b2';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(30, 0);
-    ctx.lineTo(-14, -28);
-    ctx.lineTo(-20, -24);
-    ctx.lineTo(-12, -8);
-    ctx.lineTo(-24, -10);
-    ctx.lineTo(-20, 0);
-    ctx.lineTo(-24, 10);
-    ctx.lineTo(-12, 8);
-    ctx.lineTo(-20, 24);
-    ctx.lineTo(-14, 28);
-    ctx.closePath();
-    ctx.fill();
-    if (!dx) {
-      ctx.stroke();
-      // Facet lines.
-      ctx.strokeStyle = 'rgba(154,164,178,0.45)';
+    if (dx) ctx.globalAlpha = 0.28;
+    stamp(ctx, dx ? 'stealthjet:s' : 'stealthjet', b.w, b.h, b.ox, b.oy, (c) => paintStealthJet(c, !!dx));
+    if (!dx && th.firing && g.steps % 2 === 0) {
+      ctx.fillStyle = '#fde68a';
       ctx.beginPath();
-      ctx.moveTo(30, 0);
-      ctx.lineTo(-12, 0);
-      ctx.moveTo(10, -9);
-      ctx.lineTo(-12, -8);
-      ctx.moveTo(10, 9);
-      ctx.lineTo(-12, 8);
-      ctx.stroke();
-      if (th.firing && g.steps % 2 === 0) {
-        ctx.fillStyle = '#fde68a';
-        ctx.beginPath();
-        ctx.arc(34, 0, 5, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.arc(34, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -1087,39 +1613,112 @@ function drawStealthJet(ctx: CanvasRenderingContext2D, g: Game, th: Threat): voi
 }
 
 /** The Stealth Bomber: a flying wing (the B-2's shape, the player asked),
- *  its trailing edge a sawtooth. */
+ *  its trailing edge a sawtooth. Art round 1 ("just needs a bit more detail
+ *  too, plan on top"): seen from above, the raised centre body with its
+ *  cockpit windows, the engine humps either side with their saw-tooth
+ *  intakes, the exhaust trenches set into the top of the wing behind them,
+ *  the control-surface hinge lines along the trailing edge and a panel line
+ *  inside the leading edge; the far half of the wing a shade darker. */
+const B2 = [22, 0, -18, -56, -26, -50, -18, -36, -28, -24, -18, -12, -26, 0];
+
+function paintB2(c: CanvasRenderingContext2D, shadow: boolean): void {
+  c.lineJoin = 'round';
+  c.fillStyle = shadow ? 'rgba(0,0,0,0.28)' : '#30343b';
+  c.beginPath();
+  poly(c, B2, true);
+  c.fill();
+  if (shadow) return;
+  c.save();
+  c.clip();
+  // The far half in shade.
+  c.fillStyle = 'rgba(0,0,0,0.16)';
+  c.fillRect(-30, 0, 56, 60);
+  // A panel line inside each leading edge.
+  c.strokeStyle = 'rgba(163,173,186,0.42)';
+  c.lineWidth = 0.7;
+  c.beginPath();
+  for (const s of [-1, 1]) {
+    c.moveTo(14, s * 2.5);
+    c.lineTo(-17, s * 50);
+  }
+  // Hinge lines along the trailing edge: the elevons on the outer wing,
+  // the split rudders at the tips, the beaver tail at the centre.
+  for (const s of [-1, 1]) {
+    c.moveTo(-15, s * 36);
+    c.lineTo(-21.5, s * 47);
+    c.moveTo(-15, s * 33);
+    c.lineTo(-23.5, s * 24);
+    c.lineTo(-15, s * 14);
+    c.moveTo(-19.5, s * 41);
+    c.lineTo(-17.5, s * 39);
+  }
+  c.moveTo(-15, -10);
+  c.lineTo(-22, 0);
+  c.lineTo(-15, 10);
+  c.stroke();
+  c.restore();
+  // The raised centre body.
+  c.fillStyle = '#434952';
+  c.beginPath();
+  poly(c, [21, 0, 12, -5, -2, -8, -16, -7, -21, -3, -22, 0], true);
+  c.fill();
+  c.fillStyle = 'rgba(255,255,255,0.05)';
+  c.fillRect(-22, -8, 44, 8);
+  // The engine humps, their saw-tooth intakes and the exhaust trenches.
+  for (const s of [-1, 1]) {
+    c.fillStyle = '#4a505a';
+    c.beginPath();
+    c.ellipse(-3, s * 13, 10, 4.4, s * -0.12, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = 'rgba(163,173,186,0.3)';
+    c.lineWidth = 0.6;
+    c.stroke();
+    c.strokeStyle = '#15181d';
+    c.lineWidth = 1.3;
+    c.beginPath();
+    c.moveTo(5.5, s * 9.5);
+    c.lineTo(4, s * 11.5);
+    c.lineTo(5.8, s * 13.5);
+    c.lineTo(4.2, s * 15.5);
+    c.lineTo(5.5, s * 17);
+    c.stroke();
+    c.fillStyle = '#1b1e23';
+    c.beginPath();
+    poly(c, [-12, s * 9, -14, s * 9, -19.5, s * 13.5, -14, s * 17.5, -12, s * 17.5]);
+    c.fill();
+    c.fillStyle = 'rgba(255,170,90,0.18)';
+    c.beginPath();
+    poly(c, [-14, s * 10.5, -17.5, s * 13.5, -14, s * 16]);
+    c.fill();
+  }
+  // The cockpit windows, two pairs, catching the light.
+  c.fillStyle = '#11151a';
+  for (const s of [-1, 1]) {
+    c.beginPath();
+    poly(c, [17.5, s * 0.6, 14.5, s * 3.6, 12, s * 3.4, 13.2, s * 0.6]);
+    c.fill();
+    c.beginPath();
+    poly(c, [12.6, s * 0.6, 11.6, s * 3.2, 10, s * 3, 10.4, s * 0.6]);
+    c.fill();
+  }
+  c.fillStyle = 'rgba(180,210,240,0.45)';
+  c.fillRect(13.5, -3, 2, 0.8);
+  // The outline last, crisp over the detail.
+  c.strokeStyle = '#a3adba';
+  c.lineWidth = 1.5;
+  c.beginPath();
+  poly(c, B2, true);
+  c.stroke();
+}
+
 function drawStealthBomber(ctx: CanvasRenderingContext2D, th: Threat): void {
   const k = 1.15;
-  for (const [dx, dy, fill] of [[30, 48, 'rgba(0,0,0,0.28)'], [0, 0, '#30343b']] as const) {
+  for (const [dx, dy] of [[30, 48], [0, 0]] as const) {
     ctx.save();
     ctx.translate(th.x + dx, th.y + dy);
     ctx.rotate(th.heading);
     ctx.scale(k, k * Math.cos(th.bank ?? 0));
-    ctx.fillStyle = fill;
-    ctx.strokeStyle = dx ? 'transparent' : '#a3adba';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(22, 0);
-    ctx.lineTo(-18, -56);
-    ctx.lineTo(-26, -50);
-    ctx.lineTo(-18, -36);
-    ctx.lineTo(-28, -24);
-    ctx.lineTo(-18, -12);
-    ctx.lineTo(-26, 0);
-    ctx.lineTo(-18, 12);
-    ctx.lineTo(-28, 24);
-    ctx.lineTo(-18, 36);
-    ctx.lineTo(-26, 50);
-    ctx.lineTo(-18, 56);
-    ctx.closePath();
-    ctx.fill();
-    if (!dx) {
-      ctx.stroke();
-      ctx.fillStyle = '#4b5563';
-      ctx.beginPath();
-      ctx.ellipse(4, 0, 14, 6, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    stamp(ctx, dx ? 'b2:s' : 'b2', 56, 118, 30, 59, (c) => paintB2(c, !!dx));
     ctx.restore();
   }
   hpPips(ctx, th.x, th.y - 60, th.hp, th.maxHp ?? THREATS.stealthBomber.hp);
@@ -1463,38 +2062,24 @@ function drawHatch(ctx: CanvasRenderingContext2D, g: Game, m: FoeMark): void {
   }
 }
 
-/** The Spotter: a pale recon plane with long straight wings. */
-function drawSpotter(ctx: CanvasRenderingContext2D, th: Threat): void {
+/** The Spotter: a pale recon plane with long straight wings. Art round 2
+ *  (the player: "make it look like a traditional UAV with the prop"): an
+ *  MQ-1-style drone, the satcom bulge over the nose, the long thin wing, an
+ *  inverted-V tail and the pusher prop turning at the tail (drawn live), its
+ *  red-eyed sensor ball under the chin. */
+function drawSpotter(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
+  const b = UAV_BOX;
   ctx.save();
   ctx.translate(th.x + 22, th.y + 34);
   ctx.rotate(th.heading);
-  ctx.fillStyle = 'rgba(0,0,0,0.28)';
-  ctx.fillRect(-20, -4, 40, 8);
-  ctx.fillRect(-2, -38, 10, 76);
+  ctx.globalAlpha = 0.28;
+  stamp(ctx, 'uav:s', b.w, b.h, b.ox, b.oy, (c) => paintPredator(c, true));
   ctx.restore();
   ctx.save();
   ctx.translate(th.x, th.y);
   ctx.rotate(th.heading);
-  ctx.fillStyle = '#cbd5e1';
-  ctx.strokeStyle = '#1b1b1b';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(-24, -4, 48, 8, 4);
-  ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.roundRect(-2, -40, 10, 80, 3);
-  ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.roundRect(-24, -12, 6, 24, 2);
-  ctx.fill();
-  ctx.stroke();
-  // The camera pod.
-  ctx.fillStyle = '#ef4444';
-  ctx.beginPath();
-  ctx.arc(16, 0, 4, 0, Math.PI * 2);
-  ctx.fill();
+  stamp(ctx, 'uav', b.w, b.h, b.ox, b.oy, (c) => paintPredator(c, false));
+  propDisc(ctx, UAV_PROP.x, 0, UAV_PROP.r, g.t * 15 + th.id, 3, 0.36);
   ctx.restore();
   hpPips(ctx, th.x, th.y - 50, th.hp, th.maxHp ?? THREATS.spotter.hp);
 }
@@ -1558,24 +2143,13 @@ function drawTender(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
     ctx.ellipse(-30, 0, 18, 7, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.fillStyle = '#6b7280';
-  ctx.strokeStyle = '#111827';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(32, 0);
-  ctx.lineTo(18, -11);
-  ctx.lineTo(-28, -11);
-  ctx.lineTo(-28, 11);
-  ctx.lineTo(18, 11);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#4ade80';
-  ctx.fillRect(-12, -3, 18, 6);
-  ctx.fillRect(-6, -9, 6, 18);
+  // Art round 2 (the player: "a lot more detail to look like a higher
+  // quality ship that repairs the enemy"): a repair tender from the sprite
+  // cache (hulls.ts); its work lights and the welding at the gantry live.
+  stamp(ctx, 'tender', TENDER_BOX.w, TENDER_BOX.h, TENDER_BOX.ox, TENDER_BOX.oy, paintTender);
+  tenderLive(ctx, g.t + th.id * 0.7, sp <= 5);
   ctx.restore();
   hpPips(ctx, th.x, th.y - 32, th.hp, th.maxHp ?? THREATS.tender.hp);
-  void g;
 }
 
 /** The Lure Beacon: a red buoy that rises out of the water (ripples and

@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { App } from './ui/app';
-import { showConsentOnce } from './platform/betaShare';
+import { showConsentOnce, showHomeScreenHintOnce } from './platform/betaShare';
 import { betaStyles } from './ui/betaFeedback';
 
 // iOS Safari ignores user-scalable=no; the non-standard gesture events are the
@@ -28,6 +28,7 @@ async function boot(el: HTMLElement): Promise<void> {
   if (__BETA__) {
     betaStyles();
     showConsentOnce(el);
+    showHomeScreenHintOnce(el);
   }
   requestAnimationFrame(() => ready());
 }

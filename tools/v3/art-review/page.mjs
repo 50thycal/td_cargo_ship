@@ -16,10 +16,12 @@ import { join } from 'node:path';
 const [dir, out] = process.argv.slice(2);
 if (!dir || !out) throw new Error('usage: page.mjs <round dir> <out.html>');
 const assets = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
-const round = Number((dir.match(/round(\d+)/) ?? [])[1] ?? 1);
+// Optional: a round label (e.g. 'Round 1 redraws') and the marks' round number.
+const label = process.argv[4];
+const round = Number(process.argv[5] ?? (dir.match(/round(\d+)/) ?? [])[1] ?? 1);
 const data = JSON.stringify({ round, assets }).replace(/</g, '\\u003c');
 
-const html = `<title>Straitwatch Art Review</title>
+const html = `<title>${label ? 'Straitwatch Art ' + label.replace(/^Round \d+ /, '').replace(/^./, (c) => c.toUpperCase()) : 'Straitwatch Art Review'}</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -59,7 +61,7 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
 .corner{position:absolute;width:18px;height:18px;border:2px solid var(--cyan);opacity:.8}
 .c1{top:10px;left:10px;border-right:0;border-bottom:0}.c2{top:10px;right:10px;border-left:0;border-bottom:0}.c3{bottom:10px;left:10px;border-right:0;border-top:0}.c4{bottom:10px;right:10px;border-left:0;border-top:0}
 .views{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;background:rgb(4 8 11/.78);border:1px solid var(--line);border-radius:999px;padding:3px;z-index:2}
-.views button{all:unset;cursor:pointer;font:600 13px Inter,sans-serif;padding:6px 14px;border-radius:999px;color:var(--mute)}
+.views button{all:unset;cursor:pointer;white-space:nowrap;font:600 13px Inter,sans-serif;padding:6px 14px;border-radius:999px;color:var(--mute)}
 .views button[aria-pressed=true]{background:var(--cyan);color:#04121a}
 .stamp{position:absolute;top:58px;font:700 30px/1 "Chakra Petch",sans-serif;letter-spacing:.08em;padding:6px 14px;border:3px solid;border-radius:8px;opacity:0;z-index:3;pointer-events:none}
 .stamp.good{left:20px;color:var(--good);transform:rotate(-12deg)}
@@ -148,7 +150,7 @@ textarea:focus{outline:none;border-color:var(--cyan)}
 
 <div class="wrap">
   <header>
-    <div><h1>Art Review</h1><div class="sub" id="sub">Round 1 · swipe right if it looks good, left if it needs work</div></div>
+    <div><h1>Art Review</h1><div class="sub" id="sub">${label || 'Round ' + round} · ${assets.length} assets · swipe right if it looks good, left if it needs work</div></div>
     <div class="prog"><span id="count">0 / 0</span><span class="bar"><i id="fill" style="width:0"></i></span><span class="save" id="save"></span></div>
   </header>
   <main>
@@ -256,7 +258,7 @@ textarea:focus{outline:none;border-color:var(--cyan)}
   function cardFor(a, layer) {
     const c = el('article', 'card' + (layer ? ' ' + layer : ''));
     const pic = el('div', 'pic');
-    const img = el('img'); img.alt = a.name; img.src = view === 'ctx' && !layer ? a.context : a.close; if (view === 'ctx' && !layer) img.className = 'ctx'; img.draggable = false;
+    const img = el('img'); img.alt = a.name; img.src = view === 'ctx' && !layer ? a.context : view === 'before' && !layer && a.before ? a.before : a.close; if (view === 'ctx' && !layer) img.className = 'ctx'; img.draggable = false;
     pic.append(img);
     if (view === 'ctx' && !layer && a.mark) {
       const ns = 'http://www.w3.org/2000/svg';
@@ -270,7 +272,7 @@ textarea:focus{outline:none;border-color:var(--cyan)}
     for (const k of ['c1', 'c2', 'c3', 'c4']) pic.append(el('span', 'corner ' + k));
     if (!layer) {
       const v = el('div', 'views');
-      for (const [k, label] of [['close', 'Close-up'], ['ctx', 'In play']]) {
+      for (const [k, label] of [['close', a.before ? 'New' : 'Close-up'], ...(a.before ? [['before', 'Before']] : []), ['ctx', 'In play']]) {
         const b = el('button', '', label); b.type = 'button'; b.setAttribute('aria-pressed', String(view === k));
         b.addEventListener('pointerdown', (e) => e.stopPropagation());
         b.onclick = () => { view = k; render(); };

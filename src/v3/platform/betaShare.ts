@@ -16,6 +16,7 @@ const INSTALL_KEY = 'straitwatch.v3.beta.install';
 const SHARE_KEY = 'straitwatch.v3.beta.share';
 const SEEN_KEY = 'straitwatch.v3.beta.consent';
 const PENDING_KEY = 'straitwatch.v3.beta.pending';
+const HOME_KEY = 'straitwatch.v3.beta.homescreen';
 /** Play-log parts the beta never sends: playtest notes and ratings, dev,
  *  Test Lab and tools records (the beta has none; dropped to be sure). */
 const DROP = ['notes', 'rating', 'notesOnly', 'dev', 'lab', 'tools', 'skips', 'control', 'campaign'] as const;
@@ -187,7 +188,67 @@ export function showConsentOnce(root: HTMLElement): void {
   ok.dataset.betaConsentOk = '1';
   ok.addEventListener('click', () => done(true));
   row.append(off, ok);
-  card.append(h, text, row);
+  // On an iPhone in the browser: how to play full screen, in the same card
+  // (so a new player gets one card, not two).
+  const ios = iosBrowser();
+  if (ios) write(HOME_KEY, '1');
+  card.append(h, text, ...(ios ? [homeScreenTip(ios)] : []), row);
+  wrap.append(card);
+  root.append(wrap);
+  ok.focus();
+}
+
+/** An iPhone or iPad page outside the home screen: 'safari' (Share → Add to
+ *  Home Screen works), 'inapp' (an app's own browser, such as X's, which has
+ *  no Add to Home Screen), or null (not iOS, or already on the home screen). */
+export function iosBrowser(nav: Navigator = navigator, standalone = matchMedia('(display-mode: standalone)').matches): 'safari' | 'inapp' | null {
+  const ua = nav.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && nav.maxTouchPoints > 1);
+  if (!ios || standalone || (nav as Navigator & { standalone?: boolean }).standalone === true) return null;
+  // Safari, and Chrome/Firefox/Edge for iOS (which also offer Add to Home
+  // Screen), carry a "Safari/" token; apps' own browsers don't.
+  return /Safari\//.test(ua) && !/Twitter|FBAN|FBAV|Instagram|Line\//.test(ua) ? 'safari' : 'inapp';
+}
+
+function homeScreenTip(kind: 'safari' | 'inapp'): HTMLElement {
+  const tip = document.createElement('p');
+  tip.className = 'beta-tip';
+  tip.dataset.betaHomeTip = kind;
+  tip.textContent =
+    kind === 'safari'
+      ? 'For full screen on iPhone: tap Share (the square with the arrow), then Add to Home Screen, and play from the new icon.'
+      : 'For full screen on iPhone: open this page in Safari (the ⋯ or compass button), then tap Share, Add to Home Screen, and play from the new icon.';
+  return tip;
+}
+
+/** Players who answered the first-launch card before the full-screen tip
+ *  existed (or on a later visit): the tip once, on the menu, on an iPhone
+ *  that isn't playing from the home screen. */
+export function showHomeScreenHintOnce(root: HTMLElement): void {
+  const ios = iosBrowser();
+  if (!ios || read(HOME_KEY) || !read(SEEN_KEY)) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'beta-consent';
+  wrap.dataset.betaHomescreen = '1';
+  const card = document.createElement('div');
+  card.className = 'beta-consent-card';
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-label', 'Play full screen');
+  const h = document.createElement('strong');
+  h.textContent = 'Play full screen';
+  const row = document.createElement('div');
+  row.className = 'beta-consent-row';
+  const ok = document.createElement('button');
+  ok.type = 'button';
+  ok.className = 'go';
+  ok.textContent = 'Got it';
+  ok.dataset.betaHomescreenOk = '1';
+  ok.addEventListener('click', () => {
+    write(HOME_KEY, '1');
+    wrap.remove();
+  });
+  row.append(ok);
+  card.append(h, homeScreenTip(ios), row);
   wrap.append(card);
   root.append(wrap);
   ok.focus();
