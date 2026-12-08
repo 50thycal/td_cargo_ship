@@ -40,6 +40,7 @@ import {
   TIDE_LOW,
   tideClock,
   signatureOf,
+  freshEase,
   hiddenMinesOn,
   swapFoe,
   type BossRound,
@@ -1897,6 +1898,9 @@ describe('the Delta\'s boss rounds (log v80, MAP_BOSS): the Sharra Bridge rises;
 
 describe('a chapter 2 map\'s signature threat (log v33, round 9: MAP_SIGNATURE)', () => {
   const kinds = (g: Game, kind: string) => g.queue.filter((l) => l.at < 1e8 && l.kind === kind);
+  // The new enemies a wave draws (foeCount), as log v103 eases them for a
+  // chapter-1 graduate (FRESH_V103 `foes`): every one still the signature.
+  const drawn = (map: Encounter['map'], w: number) => Math.floor(foeCount(w) * (freshEase(map, w, undefined)?.foes ?? 1));
   it('the Island: from wave 6 the wave\'s new enemies are attack helicopters; its debut waves 2-5 are as they were', () => {
     expect(MAP_SIGNATURE.island).toMatchObject({ from: 6, foe: 'attackHeli' });
     for (let w = 2; w <= 10; w++)
@@ -1908,7 +1912,7 @@ describe('a chapter 2 map\'s signature threat (log v33, round 9: MAP_SIGNATURE)'
         const camp = createGame('island', seed, w);
         if (w >= 6) {
           expect(signatureOf('island', w, on.enc!.setup), `wave ${w}`).toBeDefined();
-          expect(kinds(on, 'attackHeli').length, `wave ${w} seed ${seed}`).toBe(foeCount(w));
+          expect(kinds(on, 'attackHeli').length, `wave ${w} seed ${seed}`).toBe(drawn('island', w));
         } else {
           // Waves 2-5: each its one new enemy, as before (rule m-enemy).
           expect(signatureOf('island', w, on.enc!.setup), `wave ${w}`).toBeUndefined();
@@ -2005,9 +2009,9 @@ describe('a chapter 2 map\'s signature threat (log v33, round 9: MAP_SIGNATURE)'
           // map's own (its extras from wave 6; wave 6's encounter stands in
           // for its one), each with a Scavenger Drone: no other new enemy.
           const own = kinds(shared, 'mothership').length - (w === 6 ? 1 : 0);
-          expect(kinds(on, 'mothership').length, `wave ${w} seed ${seed}`).toBe(own + foeCount(w));
-          expect(kinds(on, 'scavenger').length, `wave ${w} seed ${seed}`).toBe(foeCount(w));
-          expect(foes(on), `wave ${w} seed ${seed}`).toBe(foeCount(w));
+          expect(kinds(on, 'mothership').length, `wave ${w} seed ${seed}`).toBe(own + drawn('archipelago', w));
+          expect(kinds(on, 'scavenger').length, `wave ${w} seed ${seed}`).toBe(drawn('archipelago', w));
+          expect(foes(on), `wave ${w} seed ${seed}`).toBe(drawn('archipelago', w));
           for (const l of kinds(on, 'mothership')) expect(launchers).toContain(l.base);
           // Launch for launch, within the wave budget (rule w-budget).
           expect(Math.abs(planned(on) / planned(shared) - 1), `wave ${w} seed ${seed}`).toBeLessThanOrEqual(0.2);

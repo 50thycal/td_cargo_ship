@@ -1009,8 +1009,18 @@ import type { EncounterSetup } from '../data/encounters';
  *      FRESH_V102: waves 6-10 mostly, fewer and slower launches, smaller
  *      salvos; no boss round change). Both gated on rulesFrom(g, 102):
  *      81-101 replay unchanged (an old log's clear is still its win).
- *      docs/design/v3-fresh-start.md. */
-export const LOG_VERSION = 102;
+ *      docs/design/v3-fresh-start.md.
+ * 103: chapter 2 eased for a player coming from chapter 1 (2026-12-08, the
+ *      player on the hub, r42-ch2-fresh: "Ease chapter 2 for a chapter-1
+ *      graduate"). Log v101 had tuned it harder against a mid-game Armory;
+ *      with the Armory a chapter-1 graduate holds (Quick Reload 4, Plating
+ *      1, Supply Drops 1) the "you" bot cleared it 28-51% of the time. Some
+ *      of v101's beats left out (Beat `until: 103`) and data/encounters.ts
+ *      FRESH_V103 (the Island, the Behemoth, the Archipelago: fewer of the
+ *      planner's new enemies, a little less fire), waves 6-10 mostly; no
+ *      boss round change. Gated on the log's version (liveBeats, freshEase):
+ *      81-102 replay unchanged. docs/design/v3-fresh-start.md, "Dec 8b". */
+export const LOG_VERSION = 103;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -1057,8 +1067,10 @@ export const LOG_VERSION = 102;
  *  101 (chapter 2's tuning beats, TUNE_V101) is gated on the log's version
  *  (Beat `since`): 81-100 replay their waves without them.
  *  102 (the boss rounds a bonus, chapter 1's fresh-start easing) is gated
- *  on rulesFrom(g, 102): 81-101 replay unchanged. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102];
+ *  on rulesFrom(g, 102): 81-101 replay unchanged.
+ *  103 (chapter 2 eased for a chapter-1 graduate: Beat `until`, FRESH_V103)
+ *  is gated on the log's version: 81-102 replay unchanged. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

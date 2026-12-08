@@ -22,8 +22,8 @@ const planned = (map: Encounter['map'], w: number, logV?: number) => {
 };
 
 describe('chapter 2 tuned into the band (log v101)', () => {
-  it('this build writes v102 logs (v101 under it) and replays 81-100 as well', () => {
-    expect(LOG_VERSION).toBe(102);
+  it('this build writes v103 logs (v101 under it) and replays 81-100 as well', () => {
+    expect(LOG_VERSION).toBe(103);
     for (let v = 81; v <= 101; v++) expect(LOG_REPLAYS).toContain(v);
   });
 
@@ -49,12 +49,14 @@ describe('chapter 2 tuned into the band (log v101)', () => {
     expect(Object.keys(MAP_BOSS)).toContain('saltgate');
   });
 
+  // (Under log 102: log v103 left some of these beats out again for a
+  // chapter-1 graduate, Beat `until`; tests/v3/ch2Graduate103.test.ts.)
   it('a v101 wave sends more; a log of 100 plays the wave as it was; waves 1-3 are the same', () => {
     for (const map of TUNED as Encounter['map'][]) {
-      for (let w = 1; w <= 3; w++) expect(planned(map, w), `${map} wave ${w}`).toBe(planned(map, w, 100));
+      for (let w = 1; w <= 3; w++) expect(planned(map, w, 102), `${map} wave ${w}`).toBe(planned(map, w, 100));
       let more = 0;
       for (let w = 4; w <= 10; w++) {
-        const now = planned(map, w);
+        const now = planned(map, w, 102);
         const old = planned(map, w, 100);
         expect(now, `${map} wave ${w}`).toBeGreaterThanOrEqual(old);
         more += now - old;
@@ -65,7 +67,7 @@ describe('chapter 2 tuned into the band (log v101)', () => {
 
   it('liveBeats leaves the tuning out for an older log', () => {
     const e = byId('saltgate-climax');
-    expect(liveBeats(e, undefined)).toBe(e);
+    expect(liveBeats(e, 102)).toBe(e);
     expect(liveBeats(e, 101)).toBe(e);
     expect(liveBeats(e, 100).beats.some((b) => b.since)).toBe(false);
     expect(liveBeats(e, 100).beats.length).toBe(e.beats.length - TUNE_V101['saltgate-climax'].length);
