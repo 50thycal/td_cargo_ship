@@ -12,6 +12,8 @@ import { drawAlly, drawRoads, drawTunnels, drawPlane, drawPlaneWarnings, drawRai
 import { drawAground, drawMapUnder, drawNewThreat, drawNight, drawPosts, drawTideSea, drawTracked, lockLift } from './features';
 import { drawEventOver, drawEventUnder } from './events';
 import { drawSinking } from './sinking';
+import { drawAttackDrone, drawMiniDrone, drawMotherDrone } from './drones';
+import { poly, stamp } from './art';
 import { drawBridge, drawSpanCut } from './bridge';
 import { drawFoe, drawFoeAir, drawFoeGround, drawFoeShots, drawLockedPickup, drawWarningMarks, isFoeAircraft } from './foes';
 import { pickupLocked } from '../sim/foes';
@@ -550,6 +552,235 @@ function hatchOpen(g: Game, i: number): number {
   return Math.min(1, open);
 }
 
+/** The carrier's paint. Art round 1 (the player: "skins that allow the
+ *  player to change the look of their carrier", for later): every colour of
+ *  the flight deck comes from one of these, so a skin is a new entry here
+ *  (and the sprite cache keys on its id). */
+export interface CarrierSkin {
+  id: string;
+  deck: string;
+  /** The landing area's wear, laid over the deck. */
+  landing: string;
+  edge: string;
+  island: string;
+  islandTop: string;
+  /** White deck markings. */
+  marks: string;
+  /** Yellow safety lines. */
+  lines: string;
+  jets: string;
+}
+export const CARRIER_SKINS = {
+  navy: {
+    id: 'navy',
+    deck: C.carrierDeck,
+    landing: 'rgba(0,0,0,0.12)',
+    edge: C.hullEdge,
+    island: '#6c7681',
+    islandTop: '#808a95',
+    marks: 'rgba(255,255,255,0.62)',
+    lines: 'rgba(240,200,70,0.75)',
+    jets: '#8e979f',
+  },
+} satisfies Record<string, CarrierSkin>;
+const CARRIER_SKIN: CarrierSkin = CARRIER_SKINS.navy;
+
+/** The flight deck's outline, bow to the right (+x), port up (-y): the
+ *  angled deck's sponson out to port, three deck-edge lifts to starboard
+ *  and one to port. In CARRIER's half length and beam (86 by 22). */
+const CARRIER_DECK = [
+  -86, -13, -80, -16, -70, -17, -70, -21, -58, -21, -58, -18, -20, -22, 22, -22, 40, -17, 62, -13, 82, -9, 92, -3,
+  92, 3, 84, 8, 62, 13, 40, 16, 38, 16, 38, 21, 26, 21, 26, 16, 14, 16, 14, 21, 2, 21, 2, 16,
+  -44, 17, -44, 21, -56, 21, -56, 17, -80, 16, -86, 13,
+];
+function carrierOutline(c: CanvasPath): void {
+  const sx = CARRIER.halfLength / 86;
+  const sy = CARRIER.halfBeam / 22;
+  const p = CARRIER_DECK.map((v, i) => v * (i % 2 ? sy : sx));
+  poly(c, p);
+}
+
+/** A parked strike fighter from above (folded wings, twin tails). */
+function parkedJet(c: CanvasRenderingContext2D, x: number, y: number, a: number, fill: string): void {
+  c.save();
+  c.translate(x, y);
+  c.rotate(a);
+  c.scale(1.2, 1.2);
+  c.fillStyle = fill;
+  c.beginPath();
+  poly(c, [5, 0, 3, -0.9, 0.5, -1.1, -0.6, -3.2, -2, -3.2, -2, -1.1, -3, -1.1, -4.3, -2.4, -5, -2.4, -4.7, -0.5], true);
+  c.fill();
+  c.strokeStyle = 'rgba(20,24,28,0.7)';
+  c.lineWidth = 0.4;
+  c.stroke();
+  c.fillStyle = '#26323c';
+  c.fillRect(1.6, -0.45, 1.8, 0.9);
+  c.restore();
+}
+
+function paintCarrierDeck(c: CanvasRenderingContext2D, S: CarrierSkin): void {
+  const sx = CARRIER.halfLength / 86;
+  const sy = CARRIER.halfBeam / 22;
+  c.save();
+  c.scale(sx, sy);
+  c.lineJoin = 'round';
+  c.fillStyle = S.deck;
+  c.beginPath();
+  poly(c, CARRIER_DECK);
+  c.fill();
+  c.save();
+  c.clip();
+  // Deck panels: faint plates across the deck.
+  c.strokeStyle = 'rgba(0,0,0,0.08)';
+  c.lineWidth = 0.6;
+  c.beginPath();
+  for (let px = -78; px < 92; px += 8) {
+    c.moveTo(px, -22);
+    c.lineTo(px, 22);
+  }
+  c.stroke();
+  // The angled landing area: worn darker, its edge lines, a dashed
+  // centreline and the arresting wires near the stern.
+  const ax = -84, ay = 7, bx = 10, by = -16;
+  const len = Math.hypot(bx - ax, by - ay);
+  const ux = (bx - ax) / len, uy = (by - ay) / len;
+  const nx = -uy, ny = ux;
+  const half = 8;
+  c.fillStyle = S.landing;
+  c.beginPath();
+  poly(c, [ax + nx * half, ay + ny * half, bx + nx * half, by + ny * half, bx - nx * half, by - ny * half, ax - nx * half, ay - ny * half]);
+  c.fill();
+  c.strokeStyle = S.marks;
+  c.lineWidth = 0.8;
+  c.beginPath();
+  for (const s of [-1, 1]) {
+    c.moveTo(ax + nx * half * s, ay + ny * half * s);
+    c.lineTo(bx + nx * half * s, by + ny * half * s);
+  }
+  c.stroke();
+  c.setLineDash([5, 4]);
+  c.lineWidth = 1;
+  c.beginPath();
+  c.moveTo(ax, ay);
+  c.lineTo(bx, by);
+  c.stroke();
+  c.setLineDash([]);
+  c.strokeStyle = 'rgba(20,24,28,0.55)';
+  c.lineWidth = 0.6;
+  c.beginPath();
+  for (const t of [0.16, 0.2, 0.24, 0.28]) {
+    const cx = ax + (bx - ax) * t;
+    const cy = ay + (by - ay) * t;
+    c.moveTo(cx - nx * 7, cy - ny * 7);
+    c.lineTo(cx + nx * 7, cy + ny * 7);
+  }
+  c.stroke();
+  // Tyre marks where the jets come down.
+  c.fillStyle = 'rgba(0,0,0,0.1)';
+  c.beginPath();
+  c.ellipse(ax + (bx - ax) * 0.36, ay + (by - ay) * 0.36, 9, 2.2, Math.atan2(uy, ux), 0, Math.PI * 2);
+  c.fill();
+  // The catapults: two on the bow, two in the waist along the angled deck,
+  // each with its blast deflector behind it.
+  const cats: [number, number, number, number][] = [
+    [30, -5, 89, -2.5],
+    [32, 4, 88, 2.5],
+    [-26, -9.5, 16, -19],
+    [-32, -14, 2, -21.5],
+  ];
+  c.lineCap = 'round';
+  for (const [x0, y0, x1, y1] of cats) {
+    c.strokeStyle = 'rgba(20,24,28,0.6)';
+    c.lineWidth = 1.1;
+    c.beginPath();
+    c.moveTo(x0, y0);
+    c.lineTo(x1, y1);
+    c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.3)';
+    c.lineWidth = 0.4;
+    c.stroke();
+    const a = Math.atan2(y1 - y0, x1 - x0);
+    c.save();
+    c.translate(x0 - Math.cos(a) * 3, y0 - Math.sin(a) * 3);
+    c.rotate(a);
+    c.fillStyle = '#3d454e';
+    c.fillRect(-1, -3, 2, 6);
+    c.restore();
+  }
+  c.lineCap = 'butt';
+  // The yellow safety line along the landing area's starboard side, and
+  // round the bow's parking.
+  c.strokeStyle = S.lines;
+  c.lineWidth = 0.7;
+  c.setLineDash([3, 2]);
+  c.beginPath();
+  c.moveTo(ax + nx * (half + 3), ay + ny * (half + 3));
+  c.lineTo(bx + nx * (half + 3) + ux * 6, by + ny * (half + 3) + uy * 6);
+  c.stroke();
+  c.setLineDash([]);
+  c.restore();
+  // The lifts' outlines.
+  c.strokeStyle = 'rgba(20,24,28,0.45)';
+  c.lineWidth = 0.6;
+  for (const [x0, y0, w, h] of [[26, 16, 12, 5], [2, 16, 12, 5], [-56, 17, 12, 4], [-70, -21, 12, 4]]) c.strokeRect(x0, y0, w, h);
+  // Parked aircraft: a row off the bow to starboard, more aft of the island,
+  // a helicopter on its spot forward to port.
+  for (const [jx, jy] of [[50, 10.5], [58, 9.5], [66, 8.5], [74, 7]] as const) parkedJet(c, jx, jy, -2.3, S.jets);
+  for (const [jx, jy] of [[-62, 12.5], [-70, 12], [-78, 11]] as const) parkedJet(c, jx, jy, -2.5, S.jets);
+  parkedJet(c, 8, 12.5, -2.4, S.jets);
+  c.fillStyle = S.jets;
+  c.beginPath();
+  c.ellipse(46, -12, 3, 1.4, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillRect(39, -12.4, 6, 0.8);
+  c.strokeStyle = 'rgba(20,24,28,0.6)';
+  c.lineWidth = 0.6;
+  c.beginPath();
+  c.moveTo(42, -16);
+  c.lineTo(50, -8);
+  c.moveTo(42, -8);
+  c.lineTo(50, -16);
+  c.stroke();
+  // The island to starboard: its shadow on the deck, the block, the bridge
+  // windows facing the deck, the radar mast and domes.
+  c.fillStyle = 'rgba(0,0,0,0.25)';
+  c.beginPath();
+  c.roundRect(-33, 10.5, 23, 7.5, 1.5);
+  c.fill();
+  c.fillStyle = S.island;
+  c.beginPath();
+  c.roundRect(-35, 9, 22, 7.5, 1.5);
+  c.fill();
+  c.strokeStyle = 'rgba(20,24,28,0.7)';
+  c.lineWidth = 0.6;
+  c.stroke();
+  c.fillStyle = S.islandTop;
+  c.fillRect(-33.5, 10, 12, 4.5);
+  c.fillStyle = '#1b2530';
+  c.fillRect(-34.5, 9.2, 21, 0.9);
+  c.strokeStyle = '#1b2530';
+  c.lineWidth = 0.8;
+  c.beginPath();
+  c.moveTo(-22, 8.5);
+  c.lineTo(-22, 17);
+  c.moveTo(-26, 12.7);
+  c.lineTo(-17, 12.7);
+  c.stroke();
+  c.fillStyle = '#d8dde2';
+  for (const [rx, ry, r] of [[-17.5, 12.7, 1.6], [-29, 12.5, 1.2]] as const) {
+    c.beginPath();
+    c.arc(rx, ry, r, 0, Math.PI * 2);
+    c.fill();
+  }
+  // The deck edge.
+  c.strokeStyle = S.edge;
+  c.lineWidth = 2;
+  c.beginPath();
+  poly(c, CARRIER_DECK);
+  c.stroke();
+  c.restore();
+}
+
 function drawCarrier(ctx: CanvasRenderingContext2D, g: Game): void {
   const { x, y } = g.map.carrier;
   const L = CARRIER.halfLength;
@@ -580,37 +811,19 @@ function drawCarrier(ctx: CanvasRenderingContext2D, g: Game): void {
   ctx.beginPath();
   ctx.ellipse(0, 0, L + 16, B + 10, 0, 0, Math.PI * 2);
   ctx.fill();
-  // Hull: blunt stern on the left, bow to the right.
-  ctx.beginPath();
-  ctx.moveTo(-L, -B);
-  ctx.lineTo(L - 24, -B);
-  ctx.lineTo(L + 6, 0);
-  ctx.lineTo(L - 24, B);
-  ctx.lineTo(-L, B);
-  ctx.closePath();
-  ctx.fillStyle = C.carrierDeck;
-  ctx.fill();
-  ctx.strokeStyle = od > 0 ? '#7dd3fc' : C.hullEdge;
-  ctx.lineWidth = od > 0 ? 3 : 2;
-  ctx.stroke();
+  // Art round 1 (the player: "I would like this to resemble a US modern
+  // aircraft carrier"): the flight deck from the sprite cache (carrierDeck),
+  // in the skin's colours.
+  stamp(ctx, `carrier:${CARRIER_SKIN.id}`, 2 * L + 20, 2 * B + 6, L + 6, B + 3, (c) => paintCarrierDeck(c, CARRIER_SKIN));
   if (od > 0) {
+    ctx.beginPath();
+    carrierOutline(ctx);
     ctx.fillStyle = `rgba(56,189,248,${0.18 + 0.12 * Math.sin(g.t * 10)})`;
     ctx.fill();
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 3;
+    ctx.stroke();
   }
-  // Angled flight deck line + centerline
-  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-  ctx.lineWidth = 1.5;
-  ctx.setLineDash([8, 7]);
-  ctx.beginPath();
-  ctx.moveTo(-L + 10, 2);
-  ctx.lineTo(L - 10, 2);
-  ctx.moveTo(-L + 20, B - 6);
-  ctx.lineTo(L - 50, -B + 6);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  // Island superstructure on the starboard side.
-  ctx.fillStyle = '#3c454f';
-  ctx.fillRect(10, B - 12, 26, 9);
   ctx.restore();
 
   // HP bar and ammo rack, right where the player looks when firing.
@@ -653,6 +866,169 @@ export function shipHull(vip = false): { L: number; B: number } {
   return vip ? { L: 70, B: 16 } : { L: 34, B: 10 };
 }
 
+/** Art round 1 (the player: "needs just a little more detail and variety
+ *  between ships"): each freighter takes one of SHIP_LOOKS looks from its id:
+ *  its hull paint, its line's funnel colours, five or six bays of containers
+ *  stacked two across (now and then a slot empty), deck cranes on some, and
+ *  on all a forecastle with its windlass and a white house aft with the
+ *  bridge wings, its windows and the funnel. */
+const SHIP_LOOKS = 24;
+const HULL_PAINT = ['#2d3640', '#3a2c2a', '#233638', '#2c2f44', '#36383a'];
+const FUNNELS: [string, string][] = [
+  ['#c2523d', '#f4f1e8'],
+  ['#3f7cac', '#f4f1e8'],
+  ['#d39b3a', '#1f2a33'],
+  ['#5b9a5b', '#f4f1e8'],
+  ['#f4f1e8', '#3f7cac'],
+];
+const lookRand = (v: number, k: number) => {
+  const r = Math.sin(v * 91.7 + k * 47.3 + 3.1) * 43758.5453;
+  return r - Math.floor(r);
+};
+
+function paintFreighter(c: CanvasRenderingContext2D, v: number, armored: boolean): void {
+  const { L, B } = shipHull(false);
+  c.lineJoin = 'round';
+  // The hull: a square stern, a raked bow.
+  const hull = (p: CanvasPath) => {
+    p.moveTo(-L, -B + 1.5);
+    p.quadraticCurveTo(-L, -B, -L + 1.5, -B);
+    p.lineTo(L - 12, -B);
+    p.quadraticCurveTo(L - 3, -B + 1, L, 0);
+    p.quadraticCurveTo(L - 3, B - 1, L - 12, B);
+    p.lineTo(-L + 1.5, B);
+    p.quadraticCurveTo(-L, B, -L, B - 1.5);
+    p.closePath();
+  };
+  c.fillStyle = HULL_PAINT[v % HULL_PAINT.length];
+  c.beginPath();
+  hull(c);
+  c.fill();
+  c.save();
+  c.clip();
+  // The far side in shade; a deck walk inside the rail.
+  c.fillStyle = 'rgba(0,0,0,0.18)';
+  c.fillRect(-L, 0, 2 * L, B);
+  c.restore();
+  c.strokeStyle = 'rgba(255,255,255,0.12)';
+  c.lineWidth = 1;
+  c.beginPath();
+  c.moveTo(-L + 2, -B + 1.6);
+  c.lineTo(L - 13, -B + 1.6);
+  c.quadraticCurveTo(L - 5, -B + 2.4, L - 2.5, 0);
+  c.stroke();
+  // Armored Hulls: a heavy steel-blue edge.
+  c.strokeStyle = armored ? '#a3b8cc' : C.hullEdge;
+  c.lineWidth = armored ? 3 : 1.5;
+  c.beginPath();
+  hull(c);
+  c.stroke();
+  // The forecastle: a raised deck, the windlass, the foremast.
+  c.fillStyle = 'rgba(255,255,255,0.08)';
+  c.beginPath();
+  c.moveTo(L - 12, -B + 2);
+  c.quadraticCurveTo(L - 4.5, -B + 2.5, L - 2.5, 0);
+  c.quadraticCurveTo(L - 4.5, B - 2.5, L - 12, B - 2);
+  c.closePath();
+  c.fill();
+  c.fillStyle = '#9aa3ab';
+  for (const s of [-1, 1]) {
+    c.beginPath();
+    c.arc(L - 7, s * 3.2, 1.1, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.fillStyle = '#e8e4da';
+  c.fillRect(L - 11.5, -0.7, 1.4, 1.4);
+  // A breakwater across the deck behind the forecastle.
+  c.strokeStyle = 'rgba(232,228,218,0.55)';
+  c.lineWidth = 0.9;
+  c.beginPath();
+  c.moveTo(L - 13.5, -B + 1.8);
+  c.quadraticCurveTo(L - 10.5, 0, L - 13.5, B - 1.8);
+  c.stroke();
+  // The containers: five or six bays, four rows of boxes across each, laid
+  // fore and aft. A line's ships carry mostly its own colour (how much
+  // varies), the rest mixed; now and then a row is empty, its hatch cover
+  // showing; some ships sail half loaded, the forward bays bare.
+  const bays = lookRand(v, 1) < 0.5 ? 5 : 6;
+  const x0 = -L + 11;
+  const x1 = L - 14;
+  const bw = (x1 - x0) / bays;
+  const cranes = lookRand(v, 2) < 0.4;
+  const own = Math.floor(lookRand(v, 4) * CONTAINER_TINTS.length);
+  const loyal = 0.25 + 0.6 * lookRand(v, 5);
+  const light = lookRand(v, 6) < 0.25 ? 2 : 0;
+  const rows = 4;
+  const rh = (2 * B - 4.4) / rows;
+  for (let i = 0; i < bays; i++) {
+    const bx = x0 + i * bw + 0.5;
+    const w = bw - 1;
+    const bare = i >= bays - light;
+    for (let j = 0; j < rows; j++) {
+      const by = -B + 2.2 + j * rh;
+      const r = lookRand(v, 10 + i * rows + j);
+      if (bare || r < 0.07) {
+        c.fillStyle = '#48515a';
+        c.fillRect(bx, by + 0.15, w, rh - 0.3);
+        c.strokeStyle = 'rgba(0,0,0,0.3)';
+        c.lineWidth = 0.4;
+        c.beginPath();
+        c.moveTo(bx + w / 2, by + 0.3);
+        c.lineTo(bx + w / 2, by + rh - 0.3);
+        c.stroke();
+        continue;
+      }
+      const tint = r < loyal ? own : Math.floor(lookRand(v, 50 + i * rows + j) * CONTAINER_TINTS.length);
+      c.fillStyle = CONTAINER_TINTS[tint];
+      c.fillRect(bx, by + 0.15, w, rh - 0.3);
+      // The light along the top of each box, its doors' end darker.
+      c.fillStyle = 'rgba(255,255,255,0.2)';
+      c.fillRect(bx, by + 0.15, w, 0.6);
+      c.fillStyle = 'rgba(0,0,0,0.22)';
+      c.fillRect(bx, by + 0.15, 0.8, rh - 0.3);
+    }
+    // The far side of the stack in shade.
+    c.fillStyle = 'rgba(0,0,0,0.12)';
+    c.fillRect(bx, 0, w, B - 2.2);
+  }
+  if (cranes) {
+    // Two deck cranes between the bays, their jibs swung fore and aft.
+    for (const i of [1, bays - 2]) {
+      const cx = x0 + (i + 1) * bw;
+      c.strokeStyle = '#d6b23a';
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.moveTo(cx, B - 1.8);
+      c.lineTo(cx + (i === 1 ? -bw * 1.3 : bw * 1.3), -B + 3);
+      c.stroke();
+      c.fillStyle = '#e3c04a';
+      c.fillRect(cx - 1.5, B - 3.4, 3, 3);
+      c.strokeStyle = '#1b1b1b';
+      c.lineWidth = 0.5;
+      c.strokeRect(cx - 1.5, B - 3.4, 3, 3);
+    }
+  }
+  // The house aft: the bridge wings out to the rail, the windows along its
+  // front, the funnel in the line's colours.
+  c.fillStyle = '#e8e4da';
+  c.fillRect(-L + 2, -B + 2, 7, 2 * B - 4);
+  c.fillStyle = '#d4d0c4';
+  c.fillRect(-L + 7, -B + 0.6, 2.4, 2 * B - 1.2);
+  c.fillStyle = 'rgba(0,0,0,0.12)';
+  c.fillRect(-L + 2, 0, 7.4, B - 0.6);
+  c.fillStyle = '#26323c';
+  c.fillRect(-L + 9, -B + 1.5, 0.9, 2 * B - 3);
+  const [band, top] = FUNNELS[Math.floor(lookRand(v, 3) * FUNNELS.length)];
+  c.fillStyle = band;
+  c.beginPath();
+  c.roundRect(-L + 3, -2.2, 3.4, 4.4, 1.2);
+  c.fill();
+  c.fillStyle = top;
+  c.fillRect(-L + 4, -1.2, 1.4, 2.4);
+  c.fillStyle = '#1b1b1b';
+  c.fillRect(-L + 3, -0.5, 1, 1);
+}
+
 function drawShip(ctx: CanvasRenderingContext2D, x: number, y: number, hp: number, id: number, t: number, maxHp: number = SHIP.hp, armored = false, heading = 0, vip = false): void {
   // The supertanker: twice the length, a plain red deck.
   const { L, B } = shipHull(vip);
@@ -666,6 +1042,13 @@ function drawShip(ctx: CanvasRenderingContext2D, x: number, y: number, hp: numbe
   ctx.lineTo(-L, B);
   ctx.closePath();
   ctx.fill();
+  if (!vip) {
+    // Art round 1: the freighter's detail, from the sprite cache (one look
+    // per id mod SHIP_LOOKS).
+    const v = id % SHIP_LOOKS;
+    stamp(ctx, `ship:${v}:${armored ? 1 : 0}`, 2 * L + 8, 2 * B + 8, L + 4, B + 4, (c) => paintFreighter(c, v, armored));
+    ctx.restore();
+  } else {
   ctx.beginPath();
   ctx.moveTo(-L, -B);
   ctx.lineTo(L - 10, -B);
@@ -679,25 +1062,20 @@ function drawShip(ctx: CanvasRenderingContext2D, x: number, y: number, hp: numbe
   ctx.strokeStyle = armored ? '#a3b8cc' : C.hullEdge;
   ctx.lineWidth = armored ? 3 : 1.5;
   ctx.stroke();
-  // Container stacks (the tanker: a long red deck with pipework)
-  if (vip) {
-    ctx.fillStyle = '#7a2e26';
-    ctx.fillRect(-L + 14, -B + 4, L * 2 - 34, B * 2 - 8);
-    ctx.strokeStyle = 'rgba(255,220,160,0.6)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-L + 16, 0);
-    ctx.lineTo(L - 22, 0);
-    ctx.stroke();
-  } else
-  for (let i = 0; i < 5; i++) {
-    ctx.fillStyle = CONTAINER_TINTS[(id + i * 3) % CONTAINER_TINTS.length];
-    ctx.fillRect(-L + 9 + i * 9, -B + 3, 7, B * 2 - 6);
-  }
+  // The tanker: a long red deck with pipework.
+  ctx.fillStyle = '#7a2e26';
+  ctx.fillRect(-L + 14, -B + 4, L * 2 - 34, B * 2 - 8);
+  ctx.strokeStyle = 'rgba(255,220,160,0.6)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-L + 16, 0);
+  ctx.lineTo(L - 22, 0);
+  ctx.stroke();
   // Bridge at the stern
   ctx.fillStyle = '#e8e4da';
   ctx.fillRect(-L + 2, -B + 3, 5, B * 2 - 6);
   ctx.restore();
+  }
   if (vip) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.fillRect(x - 40, y - 34, 80, 8);
@@ -1892,10 +2270,10 @@ function drawThreat(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
       ctx.stroke();
       return;
     case 'mothership':
-      deltaWing(ctx, th.x, th.y, heading, 2, '#9fd0a8');
+      drawMotherDrone(ctx, th.x, th.y, heading, 2, '#9fd0a8', g.t + th.id);
       return hpPips(ctx, th.x, th.y - 40, th.hp, th.maxHp ?? THREATS.mothership.hp);
     case 'minidrone':
-      deltaWing(ctx, th.x, th.y, heading, 0.7, '#cfe8d2');
+      drawMiniDrone(ctx, th.x, th.y, heading, 0.7, '#cfe8d2', g.t + th.id);
       return;
   }
   if (th.kind === 'ballistic') {
@@ -1939,34 +2317,9 @@ function drawThreat(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
     missile(ctx, th.x, th.y, heading, 28, 6, th.hp > 1 ? C.missile : '#ffb0a8', C.danger);
     return;
   }
-  // Shahed-style delta wing, with a shadow on the water below it.
-  deltaWing(ctx, th.x, th.y, heading, 1, C.drone);
-}
-
-export function deltaWing(ctx: CanvasRenderingContext2D, x: number, y: number, heading: number, k: number, fill: string): void {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(heading);
-  ctx.scale(k, k);
-  for (const [dx, dy, f] of [
-    [7, 12, 'rgba(0,0,0,0.35)'],
-    [0, 0, fill],
-  ] as const) {
-    ctx.beginPath();
-    ctx.moveTo(18 + dx, dy);
-    ctx.lineTo(-13 + dx, -16 + dy);
-    ctx.lineTo(-8 + dx, dy);
-    ctx.lineTo(-13 + dx, 16 + dy);
-    ctx.closePath();
-    ctx.fillStyle = f;
-    ctx.fill();
-  }
-  ctx.strokeStyle = '#1b1b1b';
-  ctx.lineWidth = 2 / k;
-  ctx.stroke();
-  ctx.fillStyle = '#1b1b1b';
-  ctx.fillRect(-9, -2, 14, 4);
-  ctx.restore();
+  // A Shahed-style loitering munition (ui/drones.ts), with a shadow on the
+  // water below it.
+  drawAttackDrone(ctx, th.x, th.y, heading, 1, C.drone, g.t + th.id);
 }
 
 /** Remaining hits over an armoured threat: one pip per hit, in a bar of
