@@ -296,8 +296,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   behemoth: {
-    look: 'In the campaign now: from wave 4 jets and heavies go for the supertanker, no torpedo sub before wave 6, and each boss round has a jet strike plus a pack of red boss subs (2, 3, 3) beside the big lead sub with its fan of five. Can you keep the tanker alive, read every torpedo line in time, and is the boss about a ship a round?',
+    look: 'In the campaign now (log v101, a small nudge harder): waves 4-10 send a little more at the convoy (swarms, shells and a missile from the south-east headland, a sub by your own shore); from wave 4 jets and heavies go for the supertanker, no torpedo sub before wave 6, and each boss round has a jet strike plus a pack of red boss subs (2, 3, 3) beside the big lead sub with its fan of five. Can you keep the tanker alive while the convoy below takes more fire, and is the boss about a ship a round?',
     history: [
+      {
+        date: '2026-12-08',
+        log: 101,
+        title: 'A little more fire in waves 4-10',
+        what: 'A small nudge: waves 4-10 send a little more of the map’s own fire at the convoy, never at the tanker: a swarm off the west silo (wave 4) and the east silo (wave 6), a shell (wave 5) and a guided missile (wave 8) from the south-east headland behind the convoy, a sub salvo by your own shore (wave 9). Waves 1-3, the tanker’s strikes and the boss are as they were.',
+        why: 'The player chose to tune chapter 2 into the band before the public beta (r40-ch2-bands: “Tune chapter 2 now, you play it after”); bot read (the rebased Armory, 192 seeds, skip 1-5 / every wave) 73% / 71% → 66% / 66%.',
+      },
       {
         date: '2026-12-06',
         log: 98,
@@ -341,8 +348,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   needle: {
-    look: 'In the campaign now: the convoy queues single file at the mouth, walls of armored drones from wave 4, and a Shield Wall that rises each round. Is it fairer than the old Needle you lost at waves 9-10?',
+    look: 'In the campaign now (log v101, harder in waves 4-10): the convoy queues single file at the mouth, walls of armored drones from wave 4, more shells and swarms from both headlands into the queue, a second cluster on waves 7 and 9, and a Shield Wall that rises each round. Does the queue at the mouth feel like a real threat by wave 6, and is it still fair?',
     history: [
+      {
+        date: '2026-12-08',
+        log: 101,
+        title: 'More fire into the queue, waves 4-10',
+        what: 'Waves 4-10 send more of the map’s own fire into the queue at the mouth: shells from the north headland (waves 4, 5, 6, 8, 10), a cluster over the queue on waves 7 and 9, more swarms from the south headland and the west silo, and a guided missile at the lead ship from the east or west silo (waves 6, 8, 10). No new enemy; waves 1-3 and the Shield Wall are as they were.',
+        why: 'The player chose to tune chapter 2 into the band before the public beta (r40-ch2-bands: “Tune chapter 2 now, you play it after”); bot read (the rebased Armory, 192 seeds, skip 1-5 / every wave) 78% / 82% → 68% / 64%.',
+      },
       ROLLOUT_234('needle'),
       NO_OVERLAP,
       BUSY,
@@ -357,8 +371,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   archipelago: {
-    look: 'In the campaign now: fire from the islets, the gaps and behind you, drone motherships with Scavenger escorts from wave 4, and a Supply Raid from every side. Do you read where each launch comes from in time?',
+    look: 'In the campaign now (log v101, harder in waves 4-10): fire from the islets, the gaps and behind you, more sub salvos through the gaps and shells off the far shore, drone motherships with Scavenger escorts from wave 4, and a Supply Raid from every side. Do you read where each launch comes from in time, now that more come at once?',
     history: [
+      {
+        date: '2026-12-08',
+        log: 101,
+        title: 'More through the gaps, waves 4-10',
+        what: 'Waves 4-10 send more of the map’s own fire: sub salvos through the gaps and from behind (waves 5, 6, 7, 9, 10), shells off the far shore (waves 4, 8), a swarm off the middle islet (waves 4, 8) and guided missiles off the islets (waves 7, 9, 10). No new enemy; waves 1-3 and the Supply Raid are as they were.',
+        why: 'The player chose to tune chapter 2 into the band before the public beta (r40-ch2-bands: “Tune chapter 2 now, you play it after”); bot read (the rebased Armory, 192 seeds, skip 1-5 / every wave) 74% / 71% → 66% / 63%.',
+      },
       ROLLOUT_234('archipelago'),
       NO_OVERLAP,
       BUSY,
@@ -372,8 +393,15 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   saltgate: {
-    look: 'In the campaign now: no torpedo subs; Rocket Trucks at the locks from wave 4, nine waves aimed at the ship held in a lock, and a new boss, the Gatecrashers (a parade of Missile Trucks you can\'t hit: shoot their missiles). A truck within 150 px of a ship (was 260) fires only ballistics and drones. Watch a lock through its 6 s: does the water read as rising in the west lock and falling in the east one, do the gates swing shut behind the ships and open ahead of them, and can you still see every missile over the chamber on your phone? Does guarding the held ship feel like the map\'s question?',
+    look: 'In the campaign now (log v101, harder in waves 6-10): no torpedo subs; Rocket Trucks at the locks from wave 4, nine waves aimed at the ship held in a lock, and from wave 6 more shells, sub salvos and guided missiles at the held ship; the Gatecrashers boss as before (a parade of Missile Trucks you can\'t hit: shoot their missiles). Does guarding the held ship now feel like the map\'s question, and can you still see every missile over the chamber on your phone?',
     history: [
+      {
+        date: '2026-12-08',
+        log: 101,
+        title: 'More fire at the locks, waves 6-10',
+        what: 'Waves 6-10 send more of the map’s own fire at the ship held in a lock: shells off the east and west shores (waves 6, 8, 10), sub salvos at the chambers (waves 9, 10), guided missiles off the silo over the west lock and the east shore (waves 8, 9, 10), a swarm off the east lock’s silo (waves 8, 10); wave 7, the jet’s, gets a salvo, a missile and a swarm at the convoy, not at the locks. No new enemy; waves 1-5 and the Gatecrashers are as they were.',
+        why: 'The player chose to tune chapter 2 into the band before the public beta (r40-ch2-bands: “Tune chapter 2 now, you play it after”); bot read (the rebased Armory, 192 seeds, skip 1-5 / every wave) 92% / 86% → 62% / 58%.',
+      },
       TRUCK_RANGE,
       {
         date: '2026-12-06',
