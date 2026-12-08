@@ -8,6 +8,7 @@ import { CARRIER_TARGET, type Game, type Threat } from '../sim/game';
 import type { Point } from '../data/maps';
 import { shellAt, siegeUp, truckMark, type FoeMark } from '../sim/foes';
 import { C, hpPips, missile } from './render';
+import { LOOKS } from './looks';
 import { drawArmoredBody, drawGuardDrone } from './drones';
 import { poly, stamp } from './art';
 
@@ -594,7 +595,7 @@ function drawRocketTruck(ctx: CanvasRenderingContext2D, g: Game, th: Threat): vo
     for (let r = 0; r < rows; r++) for (let i = 0; i < 10; i++) ctx.fillRect(fx + r * rw + 0.3, -6.6 + i * 1.4, Math.max(0.6, rw - 0.6), 1);
   }
   ctx.restore();
-  hpPips(ctx, th.x, th.y - 40, th.hp, th.maxHp ?? THREATS.rocketTruck.hp);
+  hpPips(ctx, th.x, th.y - 40, th.hp, th.maxHp ?? THREATS.rocketTruck.hp, th);
 }
 
 /** Log v42: a lock-aimed truck's mark, a dashed red line from the truck
@@ -836,7 +837,7 @@ function drawAttackHeli(ctx: CanvasRenderingContext2D, g: Game, th: Threat): voi
   ctx.arc(-1, 0, 3.2, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-  hpPips(ctx, th.x, th.y - 52, th.hp, th.maxHp ?? THREATS.attackHeli.hp);
+  hpPips(ctx, th.x, th.y - 52, th.hp, th.maxHp ?? THREATS.attackHeli.hp, th);
 }
 
 /** Where the helicopter is going to hover, while it flies there. */
@@ -1277,6 +1278,12 @@ function drawArmored(ctx: CanvasRenderingContext2D, g: Game, th: Threat, heading
     }
     ctx.restore();
   }
+  // Concept round 2026-12-08 (?hp=a|b|c, ui/hpLooks.ts): the plate goes in
+  // with the hits (b, c), or is left to the dome over the nose (a).
+  if (LOOKS.hp !== 'off') {
+    hpPips(ctx, th.x, th.y - 42, th.hp, th.maxHp ?? THREATS.armored.hp, th, LOOKS.hp === 'a' ? undefined : [plate, FOE.armored.plate]);
+    return;
+  }
   // Plate (blue) above the body's hits (red).
   if (plate > 0) {
     const w = 66;
@@ -1289,7 +1296,7 @@ function drawArmored(ctx: CanvasRenderingContext2D, g: Game, th: Threat, heading
       ctx.fillRect(th.x - w / 2 + i * (pw + 2), th.y - 55, pw, 7);
     }
   }
-  hpPips(ctx, th.x, th.y - 42, th.hp, th.maxHp ?? THREATS.armored.hp);
+  hpPips(ctx, th.x, th.y - 42, th.hp, th.maxHp ?? THREATS.armored.hp, th);
 }
 
 /** The Scavenger: a quadcopter, not a winged drone like the others (the
@@ -1383,7 +1390,7 @@ function drawScavenger(ctx: CanvasRenderingContext2D, g: Game, th: Threat, headi
   ctx.restore();
   // Its hits left (the 2026-11-20 playtest gave it more than one).
   const max = th.maxHp ?? THREATS.scavenger.hp;
-  if (max > 1) hpPips(ctx, th.x, th.y - 34, th.hp, max);
+  if (max > 1) hpPips(ctx, th.x, th.y - 34, th.hp, max, th);
 }
 
 /** A pickup a Scavenger's ring locks (round 8): dimmed under a dark veil,
@@ -1494,7 +1501,7 @@ function drawStealthJet(ctx: CanvasRenderingContext2D, g: Game, th: Threat): voi
     }
     ctx.restore();
   }
-  hpPips(ctx, th.x, th.y - 46, th.hp, th.maxHp ?? THREATS.stealthJet.hp);
+  hpPips(ctx, th.x, th.y - 46, th.hp, th.maxHp ?? THREATS.stealthJet.hp, th);
 }
 
 /** The Stealth Bomber: a flying wing (the B-2's shape, the player asked),
@@ -1606,7 +1613,7 @@ function drawStealthBomber(ctx: CanvasRenderingContext2D, th: Threat): void {
     stamp(ctx, dx ? 'b2:s' : 'b2', 56, 118, 30, 59, (c) => paintB2(c, !!dx));
     ctx.restore();
   }
-  hpPips(ctx, th.x, th.y - 60, th.hp, th.maxHp ?? THREATS.stealthBomber.hp);
+  hpPips(ctx, th.x, th.y - 60, th.hp, th.maxHp ?? THREATS.stealthBomber.hp, th);
 }
 
 /** The Dive Bomber (Test Lab round 1: "the perspective should match the
@@ -1655,7 +1662,7 @@ function drawDiveBomber(ctx: CanvasRenderingContext2D, th: Threat): void {
     }
   }
   drawWarthog(ctx, th.x, th.y, th.heading, k, fore, Math.cos(bank), '#8e979f', true, f.state === 0);
-  hpPips(ctx, th.x, th.y - 44 * k, th.hp, th.maxHp ?? THREATS.diveBomber.hp);
+  hpPips(ctx, th.x, th.y - 44 * k, th.hp, th.maxHp ?? THREATS.diveBomber.hp, th);
 }
 
 /** An A-10 Warthog from above (Test Lab round 2: "make it faster and an
@@ -1818,7 +1825,7 @@ function drawSiege(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
     ctx.arc(th.x, th.y, 32, 0, Math.PI * 2);
     ctx.stroke();
   }
-  hpPips(ctx, th.x, th.y - 44, th.hp, th.maxHp ?? THREATS.siege.hp);
+  hpPips(ctx, th.x, th.y - 44, th.hp, th.maxHp ?? THREATS.siege.hp, th);
 }
 
 function ease(u: number): number {
@@ -1980,7 +1987,7 @@ function drawSpotter(ctx: CanvasRenderingContext2D, th: Threat): void {
   ctx.arc(16, 0, 4, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-  hpPips(ctx, th.x, th.y - 50, th.hp, th.maxHp ?? THREATS.spotter.hp);
+  hpPips(ctx, th.x, th.y - 50, th.hp, th.maxHp ?? THREATS.spotter.hp, th);
 }
 
 /** The spotter's beam on its ship, and the bracket round it. */
@@ -2058,7 +2065,7 @@ function drawTender(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
   ctx.fillRect(-12, -3, 18, 6);
   ctx.fillRect(-6, -9, 6, 18);
   ctx.restore();
-  hpPips(ctx, th.x, th.y - 32, th.hp, th.maxHp ?? THREATS.tender.hp);
+  hpPips(ctx, th.x, th.y - 32, th.hp, th.maxHp ?? THREATS.tender.hp, th);
   void g;
 }
 
@@ -2124,7 +2131,7 @@ function drawLure(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
       ctx.fill();
     }
   }
-  hpPips(ctx, th.x, th.y - 52, th.hp, th.maxHp ?? THREATS.lure.hp);
+  hpPips(ctx, th.x, th.y - 52, th.hp, th.maxHp ?? THREATS.lure.hp, th);
 }
 
 /** The Lure's ring on the water, once it's up: everything a helper aims
@@ -2276,7 +2283,7 @@ function drawCloud(ctx: CanvasRenderingContext2D, g: Game, th: Threat, heading: 
   ctx.restore();
   // A flame mark on its side, upright so it reads.
   flameMark(ctx, th.x - Math.cos(heading) * 3, th.y - Math.sin(heading) * 3, 9, '#fde68a');
-  hpPips(ctx, th.x, th.y - 38, th.hp, th.maxHp ?? THREATS.cloud.hp);
+  hpPips(ctx, th.x, th.y - 38, th.hp, th.maxHp ?? THREATS.cloud.hp, th);
 }
 
 /** A flame: a teardrop with a notch, the fire warning sign. */

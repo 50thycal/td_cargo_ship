@@ -12,6 +12,9 @@ import { drawAlly, drawRoads, drawTunnels, drawPlane, drawPlaneWarnings, drawRai
 import { drawAground, drawMapUnder, drawNewThreat, drawNight, drawPosts, drawTideSea, drawTracked, lockLift } from './features';
 import { drawEventOver, drawEventUnder } from './events';
 import { drawSinking } from './sinking';
+import { LOOKS } from './looks';
+import { drawHeavyLook } from './heavyLooks';
+import { drawHpLook, hpClock, type HpOwner, type Plate } from './hpLooks';
 import { drawAttackDrone, drawMiniDrone, drawMotherDrone } from './drones';
 import { poly, stamp } from './art';
 import { drawBridge, drawSpanCut } from './bridge';
@@ -66,6 +69,7 @@ export const DRY_LIFE = 0.7;
  *  point, so a raid warning moves above it. */
 export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Ripple[], shake: number): void {
   ctx.save();
+  if (LOOKS.hp !== 'off') hpClock(g.t);
   if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
   drawWater(ctx, g);
   if (g.map.tide) drawTideSea(ctx, g);
@@ -165,7 +169,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Rippl
   // Aircraft fly above everything else, their warnings on top of that.
   for (const th of g.threats) if (th.kind === 'strafer' || th.kind === 'bomber') {
     drawPlane(ctx, g, th);
-    hpPips(ctx, th.x, th.y - 44, th.hp, th.maxHp ?? THREATS[th.kind].hp);
+    hpPips(ctx, th.x, th.y - 44, th.hp, th.maxHp ?? THREATS[th.kind].hp, th);
   }
   for (const th of g.threats) if (isFoeAircraft(th.kind)) drawFoeAir(ctx, g, th);
   for (const b of g.blades) drawBlade(ctx, b);
@@ -569,6 +573,9 @@ export interface CarrierSkin {
   /** Yellow safety lines. */
   lines: string;
   jets: string;
+  /** Painted camouflage over the deck (concept round 2026-12-08's dazzle):
+   *  polygons in the deck's own units (CARRIER_DECK), each [colour, x, y, ...]. */
+  camo?: [string, ...number[]][];
 }
 export const CARRIER_SKINS = {
   navy: {
@@ -582,8 +589,54 @@ export const CARRIER_SKINS = {
     lines: 'rgba(240,200,70,0.75)',
     jets: '#8e979f',
   },
+  // Concept round 2026-12-08 (the player: "are we still going to make
+  // skins for the carrier so the player can customize?"): three examples,
+  // shown with ?skin=<id> (ui/looks.ts). How a player gets one is still the
+  // player's call (docs/design/v3-concepts-dec8.md).
+  night: {
+    id: 'night',
+    deck: '#2f3640',
+    landing: 'rgba(0,0,0,0.2)',
+    edge: '#4f5a66',
+    island: '#3b434d',
+    islandTop: '#48515c',
+    marks: 'rgba(150,200,255,0.5)',
+    lines: 'rgba(255,90,80,0.7)',
+    jets: '#5b636c',
+  },
+  desert: {
+    id: 'desert',
+    deck: '#8f8268',
+    landing: 'rgba(60,40,20,0.16)',
+    edge: '#b3a483',
+    island: '#a8996f',
+    islandTop: '#bcae86',
+    marks: 'rgba(255,250,235,0.6)',
+    lines: 'rgba(120,70,30,0.75)',
+    jets: '#9c9a84',
+  },
+  dazzle: {
+    id: 'dazzle',
+    deck: '#7b858f',
+    landing: 'rgba(0,0,0,0.1)',
+    edge: '#cfd6dc',
+    island: '#e6eaee',
+    islandTop: '#2a323b',
+    marks: 'rgba(255,255,255,0.7)',
+    lines: 'rgba(240,200,70,0.8)',
+    jets: '#aab3bb',
+    camo: [
+      ['#2a323b', -86, -22, -60, -22, -84, 22, -86, 22],
+      ['#2a323b', -48, -22, -30, -22, -52, 22, -70, 22],
+      ['#d9dee3', -30, -22, -14, -22, -38, 22, -52, 22],
+      ['#2a323b', 6, -22, 26, -22, 4, 22, -14, 22],
+      ['#4d5964', 26, -22, 44, -22, 64, 22, 40, 22],
+      ['#d9dee3', 60, -22, 72, -22, 96, 22, 84, 22],
+      ['#2a323b', 76, -22, 96, -22, 96, 0],
+    ],
+  },
 } satisfies Record<string, CarrierSkin>;
-const CARRIER_SKIN: CarrierSkin = CARRIER_SKINS.navy;
+const CARRIER_SKIN: CarrierSkin = (CARRIER_SKINS as Record<string, CarrierSkin>)[LOOKS.skin] ?? CARRIER_SKINS.navy;
 
 /** The flight deck's outline, bow to the right (+x), port up (-y): the
  *  angled deck's sponson out to port, three deck-edge lifts to starboard
@@ -630,6 +683,13 @@ function paintCarrierDeck(c: CanvasRenderingContext2D, S: CarrierSkin): void {
   c.fill();
   c.save();
   c.clip();
+  if (S.camo)
+    for (const [col, ...pts] of S.camo) {
+      c.fillStyle = col;
+      c.beginPath();
+      poly(c, pts);
+      c.fill();
+    }
   // Deck panels: faint plates across the deck.
   c.strokeStyle = 'rgba(0,0,0,0.08)';
   c.lineWidth = 0.6;
@@ -2240,8 +2300,10 @@ function drawThreat(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
     case 'supersonic':
       return drawSupersonic(ctx, g, th, heading);
     case 'heavy':
-      missile(ctx, th.x, th.y, heading, 64, 17, '#5d5a52', '#c9a26b');
-      return hpPips(ctx, th.x, th.y - 32, th.hp, th.maxHp ?? THREATS.heavy.hp);
+      // Concept round 2026-12-08: ?heavy=a|b|c (ui/heavyLooks.ts).
+      if (LOOKS.heavy !== 'off') drawHeavyLook(ctx, LOOKS.heavy, th.x, th.y, heading, g.t, th.id);
+      else missile(ctx, th.x, th.y, heading, 64, 17, '#5d5a52', '#c9a26b');
+      return hpPips(ctx, th.x, th.y - 32, th.hp, th.maxHp ?? THREATS.heavy.hp, th);
     case 'cluster': {
       const pulse = 0.5 + 0.5 * Math.sin(g.t * 9);
       ctx.strokeStyle = `rgba(255,210,74,${0.35 + 0.4 * pulse})`;
@@ -2271,7 +2333,7 @@ function drawThreat(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
       return;
     case 'mothership':
       drawMotherDrone(ctx, th.x, th.y, heading, 2, '#9fd0a8', g.t + th.id);
-      return hpPips(ctx, th.x, th.y - 40, th.hp, th.maxHp ?? THREATS.mothership.hp);
+      return hpPips(ctx, th.x, th.y - 40, th.hp, th.maxHp ?? THREATS.mothership.hp, th);
     case 'minidrone':
       drawMiniDrone(ctx, th.x, th.y, heading, 0.7, '#cfe8d2', g.t + th.id);
       return;
@@ -2324,7 +2386,10 @@ function drawThreat(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
 
 /** Remaining hits over an armoured threat: one pip per hit, in a bar of
  *  fixed width so an 8-hit heavy stays as compact as a 5-hit mothership. */
-export function hpPips(ctx: CanvasRenderingContext2D, x: number, y: number, hp: number, max: number): void {
+export function hpPips(ctx: CanvasRenderingContext2D, x: number, y: number, hp: number, max: number, who?: HpOwner, plate?: Plate): void {
+  // Concept round 2026-12-08 (ui/hpLooks.ts): ?hp=a|b|c draws the hits
+  // another way; off (the default), the bar below.
+  if (LOOKS.hp !== 'off' && who) return drawHpLook(ctx, LOOKS.hp, who, y, hp, max, plate);
   const width = 66;
   const gap = 2;
   const w = (width - (max - 1) * gap) / max;
