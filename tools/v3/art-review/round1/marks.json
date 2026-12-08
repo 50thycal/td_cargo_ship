@@ -1,0 +1,62 @@
+[
+  {
+    "id": "cargo-ship",
+    "verdict": "fix",
+    "tags": ["Needs detail"],
+    "note": "I think styles good and it fits the game but needs just a little more detail and variety between ships"
+  },
+  {
+    "id": "carrier",
+    "verdict": "fix",
+    "tags": ["Needs detail"],
+    "note": "Really needs some more detail work i would like this to resemble a US modern air craft carrier. Also side comment for the final build: skins that allow the player to change the look of their carrier"
+  },
+  {
+    "id": "weapon-pickup",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "attack-heli",
+    "verdict": "fix",
+    "tags": ["Off style"],
+    "note": "Make it look like an old soviet style attack helicopter"
+  },
+  {
+    "id": "torpedo-sub",
+    "verdict": "fix",
+    "tags": ["Unclear what it is", "Needs detail"],
+    "note": "Make it more clear it is a slim modern attack submarine"
+  },
+  {
+    "id": "armored-drone",
+    "verdict": "fix",
+    "tags": ["Needs detail"],
+    "note": "The front could be more like a shield bubble, only protecting the front. Also general comment on drones: I would like to see some other ideas, they kinda look like tiny paper airplanes"
+  },
+  {
+    "id": "rocket-truck",
+    "verdict": "fix",
+    "tags": ["Off style", "Needs detail"],
+    "note": "I want it to look like an old soviet rocket truck"
+  },
+  {
+    "id": "stealth-bomber",
+    "verdict": "fix",
+    "tags": ["Needs detail"],
+    "note": "Just needs a bit more detail too, plan on top"
+  },
+  {
+    "id": "enemy-missile",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  },
+  {
+    "id": "player-shot",
+    "verdict": "good",
+    "tags": [],
+    "note": ""
+  }
+]
