@@ -1,0 +1,189 @@
+[
+ {
+  "id": "redraw3-strike-jet",
+  "name": "Strike Jet",
+  "group": "Redraw: Enemies",
+  "where": "Every map, from its aircraft wave",
+  "when": "Warned by an arrow at the screen edge, it flies a strafing run along the convoy; its guns hit every hull under its line.",
+  "what": "Your note: “Can def make this more detailed i say go for a modern looking fighter jet”. Now a J-20 like your photo: a long nose, canards just ahead of a big delta wing, twin canted tails with red tips, two nozzles, a gold-tinted canopy, panel lines and red stars; dark grey.",
+  "source": "src/v3/ui/render.ts:drawPlane (strafer)",
+  "close": "close/strike-jet.png",
+  "context": "context/strike-jet.jpg",
+  "mark": {
+   "x": 0.314,
+   "y": 0.469,
+   "r": 0.042
+  },
+  "before": "before/strike-jet.png"
+ },
+ {
+  "id": "redraw3-missile-bomber",
+  "name": "Missile Bomber",
+  "group": "Redraw: Enemies",
+  "where": "Every map, from its bomber wave",
+  "when": "Warned at the edge, it crosses the map slower than a jet and drops guided missiles on the convoy as it passes.",
+  "what": "Your note: “Needs update just like enemy jet”. Now an H-6 like your photos: a long body, swept wings, the two engines at the wing roots, a tall tail and tailplane, gear pods, a glazed nose and four missiles hung under the wings; light grey with red stars.",
+  "source": "src/v3/ui/render.ts:drawPlane (bomber)",
+  "close": "close/missile-bomber.png",
+  "context": "context/missile-bomber.jpg",
+  "mark": {
+   "x": 0.25,
+   "y": 0.747,
+   "r": 0.047
+  },
+  "before": "before/missile-bomber.png"
+ },
+ {
+  "id": "redraw3-stealth-strafer",
+  "name": "Stealth Strafer",
+  "group": "Redraw: Enemies",
+  "where": "Debuts on Battery Point (chapter 3, Dark Water)",
+  "when": "No warning arrow: it comes in low from a screen edge on a short strafing run over the convoy.",
+  "what": "Your note: “Just in needs in a in window in on the front and a little more details”. A faceted canopy window on the front (blue glass with its frames and a glint), the spine’s two facets, louvred intakes, exhaust slots, saw-tooth bay edges and a dull red star on each wing. Same shape.",
+  "source": "src/v3/ui/foes.ts:drawStealthJet",
+  "close": "close/stealth-strafer.png",
+  "context": "context/stealth-strafer.jpg",
+  "mark": {
+   "x": 0.5,
+   "y": 0.469,
+   "r": 0.037
+  },
+  "before": "before/stealth-strafer.png"
+ },
+ {
+  "id": "redraw3-spotter-plane",
+  "name": "Spotter Plane",
+  "group": "Redraw: Enemies",
+  "where": "Debuts on Dreadnought Pass (chapter 3, Dark Water)",
+  "when": "Flies in from an edge, circles over a ship and paints it; artillery from off the map falls on the painted ship.",
+  "what": "Your note: “Make it look like a traditional uv with the prop”. Now an MQ-1-style UAV: the satcom bulge over the nose, a long thin straight wing, an inverted-V tail and a pusher prop turning at the tail, the red-eyed sensor ball under the chin, red tips.",
+  "source": "src/v3/ui/foes.ts:drawSpotter",
+  "close": "close/spotter-plane.png",
+  "context": "context/spotter-plane.jpg",
+  "mark": {
+   "x": 0.518,
+   "y": 0.236,
+   "r": 0.037
+  },
+  "before": "before/spotter-plane.png"
+ },
+ {
+  "id": "redraw3-scavenger-drone",
+  "name": "Scavenger Drone",
+  "group": "Redraw: Enemies",
+  "where": "Debuts on The Archipelago (chapter 2, The Narrows)",
+  "when": "Flies in from the top edge and hovers over your pickups, its ring locking every one inside it.",
+  "what": "Your note: “Just needs a littleImore detail on the body and rotars”. More body and rotor detail: carbon arms with motor pods, amber prop guards, a chamfered shell with a lid, vents, battery and GPS puck, nav lights, a gimbal with its red eye; each rotor now a blur disc with two tapered blades turning.",
+  "source": "src/v3/ui/foes.ts:drawScavenger",
+  "close": "close/scavenger-drone.png",
+  "context": "context/scavenger-drone.jpg",
+  "mark": {
+   "x": 0.461,
+   "y": 0.368,
+   "r": 0.037
+  },
+  "before": "before/scavenger-drone.png"
+ },
+ {
+  "id": "redraw3-repair-ship",
+  "name": "Repair Ship",
+  "group": "Redraw: Enemies",
+  "where": "Debuts on Smugglers' Coves (chapter 4, Open War)",
+  "when": "Sails in from the edge to a spot in open water and mends the most damaged enemy near it, a pulse at a time.",
+  "what": "Your note: “Needs a lot more detail to look like a higher quality ship that repairs the enemy”. Now a repair tender: the bridge forward with its radar turning, red-banded funnels, a work deck with the green cross on a repair pad, a crane with its hook, a gantry over the stern where it welds (sparks while it works), spares on deck and fenders over the side.",
+  "source": "src/v3/ui/foes.ts:drawTender",
+  "close": "close/repair-ship.png",
+  "context": "context/repair-ship.jpg",
+  "mark": {
+   "x": 0.162,
+   "y": 0.767,
+   "r": 0.047
+  },
+  "before": "before/repair-ship.png"
+ },
+ {
+  "id": "redraw3-airstrike-jet",
+  "name": "Air Strike",
+  "group": "Redraw: Your weapons",
+  "where": "Any map, once Air Strike is drafted",
+  "when": "Loaded from a weapon drop: each tap sends one of your jets low across that row of the map.",
+  "what": "Your note: “Could use more detail like the other planes but make sure it follows the style if the players planes and not the enemesys”. Now a Super Hornet in your colours: pale blue with blue star roundels, twin canted tails with blue tips, wingtip missiles, a blue canopy and two afterburners; panel lines and the far half shaded like the other planes.",
+  "source": "src/v3/ui/render.ts:drawFrame (allies) / drawAlly",
+  "close": "close/airstrike-jet.png",
+  "context": "context/airstrike-jet.jpg",
+  "mark": {
+   "x": 0.5,
+   "y": 0.367,
+   "r": 0.042
+  },
+  "before": "before/airstrike-jet.png"
+ },
+ {
+  "id": "redraw3-frigate-escort",
+  "name": "Frigate Escort",
+  "group": "Redraw: Your weapons",
+  "where": "Any map, once Frigate Escort is drafted",
+  "when": "Loaded from a weapon drop: frigates sail in beside the convoy and fire on their own while it lasts.",
+  "what": "Your note: “Needs a lot more detail and look like a modern destroyer”. Now an Arleigh Burke-style destroyer: missile cells forward and aft, the 5-inch gun (still turning to its target), an angular superstructure with radar faces, the bridge and wings, a tripod mast, two stacks, boats, Harpoons, a hangar and a helo deck aft.",
+  "source": "src/v3/ui/render.ts:drawEscort",
+  "close": "close/frigate-escort.png",
+  "context": "context/frigate-escort.jpg",
+  "mark": {
+   "x": 0.282,
+   "y": 0.348,
+   "r": 0.037
+  },
+  "before": "before/frigate-escort.png"
+ },
+ {
+  "id": "redraw3-supertanker",
+  "name": "Supertanker",
+  "group": "Redraw: Your fleet",
+  "where": "The Behemoth Run (The Narrows, chapter 2)",
+  "when": "Once a wave on The Behemoth Run, a few seconds in: it sails its own lane, slow and long.",
+  "what": "Your note: “Make it look more like a modern oil tanker”. Now a modern crude carrier: the red cargo deck with six tank pairs and their hatches, the pipelines and a catwalk out to the forecastle, the midship manifold with hose cranes either side, the house aft with bridge wings, a funnel and the orange free-fall lifeboat.",
+  "source": "src/v3/ui/render.ts:drawShip (vip)",
+  "close": "close/supertanker.png",
+  "context": "context/supertanker.jpg",
+  "mark": {
+   "x": 0.313,
+   "y": 0.402,
+   "r": 0.075
+  },
+  "before": "before/supertanker.png"
+ },
+ {
+  "id": "redraw3-supply-tanker",
+  "name": "Supply Tanker",
+  "group": "Redraw: Your fleet",
+  "where": "Any map, once the Armory has the Supply Tanker",
+  "when": "Hold a weapon drop to store it: the next cargo ship to sail carries it, a gold crate over its deck; tap the crate to fire it.",
+  "what": "Your note: “Just upgrade the look of this cargo ship with the new t update”. The supply ship now has the new cargo-ship look of its own: the round-1 hull, forecastle and white house, a gold band along the rail and a gold funnel, product tanks forward, a gold-rimmed hold and cranes; the gold crate is a little smaller (34 to 28) so the ship shows, with a shadow, corner brackets and straps.",
+  "source": "src/v3/ui/render.ts:drawStash",
+  "close": "close/supply-tanker.png",
+  "context": "context/supply-tanker.jpg",
+  "mark": {
+   "x": 0.313,
+   "y": 0.458,
+   "r": 0.052
+  },
+  "before": "before/supply-tanker.png"
+ },
+ {
+  "id": "redraw3-cargo-plane-drop",
+  "name": "Supply Run Cargo Plane",
+  "group": "Redraw: Pickups",
+  "where": "Any map, once the Supply Run boost is drafted",
+  "when": "A boost from a weapon drop: a cargo plane crosses the map and drops crates on parachutes; tap the crates you want.",
+  "what": "Your note: “Can the props on the plane have animations to make it look spinning”. The four props now turn: each a blur disc with four blades going round (a ghost trailing each), every frame. The plane is a C-130 with nacelles, fuel tanks, flap lines, a cargo ramp and blue roundels.",
+  "source": "src/v3/ui/render.ts:drawCargoPlane + drawChute",
+  "close": "close/cargo-plane-drop.png",
+  "context": "context/cargo-plane-drop.jpg",
+  "mark": {
+   "x": 0.5,
+   "y": 0.433,
+   "r": 0.07
+  },
+  "before": "before/cargo-plane-drop.png"
+ }
+]

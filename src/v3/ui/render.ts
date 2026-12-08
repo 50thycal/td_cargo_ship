@@ -14,6 +14,8 @@ import { drawEventOver, drawEventUnder } from './events';
 import { drawSinking } from './sinking';
 import { drawAttackDrone, drawMiniDrone, drawMotherDrone } from './drones';
 import { poly, stamp } from './art';
+import { C130_BOX, C130_ENGINES, c130PropX, paintC130, propDisc } from './planes';
+import { DESTROYER_BOX, TANKER_BOX, destroyerGun, paintDestroyer, paintSupertanker } from './hulls';
 import { drawBridge, drawSpanCut } from './bridge';
 import { drawFoe, drawFoeAir, drawFoeGround, drawFoeShots, drawLockedPickup, drawWarningMarks, isFoeAircraft } from './foes';
 import { pickupLocked } from '../sim/foes';
@@ -98,7 +100,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Rippl
       ctx.scale(lift.scale, lift.scale);
       ctx.translate(-s.x, -s.y);
     }
-    drawShip(ctx, s.x, s.y, s.hp, s.id, g.t, s.vip ? VIP.hp : g.stats.shipHp, false, s.heading, s.vip);
+    drawShip(ctx, s.x, s.y, s.hp, s.id, g.t, s.vip ? VIP.hp : g.stats.shipHp, false, s.heading, s.vip, !!s.stash);
     if (lift && lift.scale !== 1) ctx.restore();
   }
   // Supply Tanker (log v100): the gold crate over the ship that carries a
@@ -886,7 +888,7 @@ const lookRand = (v: number, k: number) => {
   return r - Math.floor(r);
 };
 
-function paintFreighter(c: CanvasRenderingContext2D, v: number, armored: boolean): void {
+function paintFreighter(c: CanvasRenderingContext2D, v: number, armored: boolean, supply = false): void {
   const { L, B } = shipHull(false);
   c.lineJoin = 'round';
   // The hull: a square stern, a raked bow.
@@ -900,7 +902,7 @@ function paintFreighter(c: CanvasRenderingContext2D, v: number, armored: boolean
     p.quadraticCurveTo(-L, B, -L, B - 1.5);
     p.closePath();
   };
-  c.fillStyle = HULL_PAINT[v % HULL_PAINT.length];
+  c.fillStyle = supply ? '#26333d' : HULL_PAINT[v % HULL_PAINT.length];
   c.beginPath();
   hull(c);
   c.fill();
@@ -946,6 +948,10 @@ function paintFreighter(c: CanvasRenderingContext2D, v: number, armored: boolean
   c.moveTo(L - 13.5, -B + 1.8);
   c.quadraticCurveTo(L - 10.5, 0, L - 13.5, B - 1.8);
   c.stroke();
+  if (supply) {
+    supplyDeck(c, L, B);
+    return;
+  }
   // The containers: five or six bays, four rows of boxes across each, laid
   // fore and aft. A line's ships carry mostly its own colour (how much
   // varies), the rest mixed; now and then a row is empty, its hatch cover
@@ -1029,7 +1035,96 @@ function paintFreighter(c: CanvasRenderingContext2D, v: number, armored: boolean
   c.fillRect(-L + 3, -0.5, 1, 1);
 }
 
-function drawShip(ctx: CanvasRenderingContext2D, x: number, y: number, hp: number, id: number, t: number, maxHp: number = SHIP.hp, armored = false, heading = 0, vip = false): void {
+/** Art round 2 (the player on the Supply Tanker: "just upgrade the look of
+ *  this cargo ship with the new update"): the round-1 freighter's hull,
+ *  forecastle and house, fitted out as a supply ship: a gold band along the
+ *  rail (nothing else on the water is gold), product tanks and their pipes
+ *  forward, the gold-rimmed hold amidships where the crate rides, a crane
+ *  either side of it, and the house aft with a gold funnel. */
+function supplyDeck(c: CanvasRenderingContext2D, L: number, B: number): void {
+  // The gold band inside the rail.
+  c.strokeStyle = 'rgba(245,197,66,0.8)';
+  c.lineWidth = 0.9;
+  c.beginPath();
+  c.moveTo(-L + 9.5, -B + 1.4);
+  c.lineTo(L - 13, -B + 1.4);
+  c.moveTo(-L + 9.5, B - 1.4);
+  c.lineTo(L - 13, B - 1.4);
+  c.stroke();
+  // Forward: product tanks under round domes, their pipes and valves.
+  for (const tx of [L - 16.5, 11]) {
+    c.fillStyle = '#5b6670';
+    c.beginPath();
+    c.arc(tx, 0, 4.6, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#8b97a2';
+    c.beginPath();
+    c.arc(tx - 0.8, -0.8, 3.2, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.35)';
+    c.beginPath();
+    c.arc(tx - 1.6, -1.6, 1.1, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.strokeStyle = '#d8c7a0';
+  c.lineWidth = 0.7;
+  c.beginPath();
+  c.moveTo(4, -6.4);
+  c.lineTo(L - 14, -6.4);
+  c.moveTo(4, 6.4);
+  c.lineTo(L - 14, 6.4);
+  c.stroke();
+  c.fillStyle = '#2f6f4f';
+  for (const s of [-1, 1]) c.fillRect(L - 13.4, s * 6.4 - 0.8, 1.6, 1.6);
+  // Amidships: the hold, rimmed in gold, where the crate rides.
+  c.fillStyle = '#3c4650';
+  c.fillRect(-15, -B + 2.4, 22, 2 * B - 4.8);
+  c.strokeStyle = '#c89b2c';
+  c.lineWidth = 0.9;
+  c.strokeRect(-15, -B + 2.4, 22, 2 * B - 4.8);
+  c.strokeStyle = 'rgba(0,0,0,0.3)';
+  c.lineWidth = 0.4;
+  c.beginPath();
+  for (const hx of [-9.5, -4, 1.5]) {
+    c.moveTo(hx, -B + 2.6);
+    c.lineTo(hx, B - 2.6);
+  }
+  c.stroke();
+  // Two deck cranes, either side of the hold, jibs swung over it.
+  for (const [cx, cy, jx, jy] of [
+    [-19, B - 3, -9, -B + 3.4],
+    [-19, -B + 3, -26, -2],
+  ]) {
+    c.strokeStyle = '#d6b23a';
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.moveTo(cx, cy);
+    c.lineTo(jx, jy);
+    c.stroke();
+    c.fillStyle = '#e3c04a';
+    c.fillRect(cx - 1.5, cy - 1.5, 3, 3);
+    c.strokeStyle = '#1b1b1b';
+    c.lineWidth = 0.5;
+    c.strokeRect(cx - 1.5, cy - 1.5, 3, 3);
+  }
+  // The house aft, as every freighter's, its funnel in gold.
+  c.fillStyle = '#e8e4da';
+  c.fillRect(-L + 2, -B + 2, 7, 2 * B - 4);
+  c.fillStyle = '#d4d0c4';
+  c.fillRect(-L + 7, -B + 0.6, 2.4, 2 * B - 1.2);
+  c.fillStyle = 'rgba(0,0,0,0.12)';
+  c.fillRect(-L + 2, 0, 7.4, B - 0.6);
+  c.fillStyle = '#26323c';
+  c.fillRect(-L + 9, -B + 1.5, 0.9, 2 * B - 3);
+  c.fillStyle = STASH_GOLD;
+  c.beginPath();
+  c.roundRect(-L + 3, -2.2, 3.4, 4.4, 1.2);
+  c.fill();
+  c.fillStyle = '#1f2a33';
+  c.fillRect(-L + 4, -1.2, 1.4, 2.4);
+}
+
+function drawShip(ctx: CanvasRenderingContext2D, x: number, y: number, hp: number, id: number, t: number, maxHp: number = SHIP.hp, armored = false, heading = 0, vip = false, stash = false): void {
   // The supertanker: twice the length, a plain red deck.
   const { L, B } = shipHull(vip);
   ctx.save();
@@ -1045,36 +1140,21 @@ function drawShip(ctx: CanvasRenderingContext2D, x: number, y: number, hp: numbe
   if (!vip) {
     // Art round 1: the freighter's detail, from the sprite cache (one look
     // per id mod SHIP_LOOKS).
+    // Art round 2: a Supply Tanker (it carries a stored drop) has a look of
+    // its own: supplyShip in paintFreighter.
     const v = id % SHIP_LOOKS;
-    stamp(ctx, `ship:${v}:${armored ? 1 : 0}`, 2 * L + 8, 2 * B + 8, L + 4, B + 4, (c) => paintFreighter(c, v, armored));
+    stamp(ctx, `ship:${stash ? 's' : v}:${armored ? 1 : 0}`, 2 * L + 8, 2 * B + 8, L + 4, B + 4, (c) => paintFreighter(c, v, armored, stash));
     ctx.restore();
   } else {
-  ctx.beginPath();
-  ctx.moveTo(-L, -B);
-  ctx.lineTo(L - 10, -B);
-  ctx.lineTo(L, 0);
-  ctx.lineTo(L - 10, B);
-  ctx.lineTo(-L, B);
-  ctx.closePath();
-  ctx.fillStyle = C.hull;
-  ctx.fill();
-  // Armored Hulls: a heavy steel-blue edge.
-  ctx.strokeStyle = armored ? '#a3b8cc' : C.hullEdge;
-  ctx.lineWidth = armored ? 3 : 1.5;
-  ctx.stroke();
-  // The tanker: a long red deck with pipework.
-  ctx.fillStyle = '#7a2e26';
-  ctx.fillRect(-L + 14, -B + 4, L * 2 - 34, B * 2 - 8);
-  ctx.strokeStyle = 'rgba(255,220,160,0.6)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(-L + 16, 0);
-  ctx.lineTo(L - 22, 0);
-  ctx.stroke();
-  // Bridge at the stern
-  ctx.fillStyle = '#e8e4da';
-  ctx.fillRect(-L + 2, -B + 3, 5, B * 2 - 6);
-  ctx.restore();
+    // Art round 2 (the player: "make it look more like a modern oil tanker"):
+    // a crude carrier from the sprite cache (hulls.ts): the red cargo deck
+    // with its tanks and hatches, the pipelines and the catwalk to the
+    // forecastle, the midship manifold with its hose cranes, the house aft.
+    const tb = TANKER_BOX;
+    stamp(ctx, `tanker:${armored ? 1 : 0}`, tb.w, tb.h, tb.ox, tb.oy, (c) =>
+      paintSupertanker(c, C.hull, armored ? '#a3b8cc' : C.hullEdge, armored ? 3 : 1.5),
+    );
+    ctx.restore();
   }
   if (vip) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -1292,32 +1372,13 @@ function drawEscort(ctx: CanvasRenderingContext2D, e: Escort): void {
   ctx.beginPath();
   ctx.ellipse(4, 10, 76, 14, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#3f4a55';
-  ctx.strokeStyle = ICON_COLOR.frigate;
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(-74, -12);
-  ctx.lineTo(52, -12);
-  ctx.lineTo(78, 0);
-  ctx.lineTo(52, 12);
-  ctx.lineTo(-74, 12);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#8796a3';
-  ctx.fillRect(-40, -8, 44, 16);
-  ctx.fillRect(-18, -4, 12, 8);
-  // The gun: a turret forward, its barrel toward the last target.
-  ctx.fillStyle = '#e2e8f0';
-  ctx.beginPath();
-  ctx.arc(30, 0, 8, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#e2e8f0';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(30, 0);
-  ctx.lineTo(30 + Math.cos(e.aim - e.heading) * 24, Math.sin(e.aim - e.heading) * 24);
-  ctx.stroke();
+  // Art round 2 (the player: "needs a lot more detail and look like a
+  // modern destroyer"): an Arleigh Burke-style destroyer from the sprite
+  // cache (hulls.ts), in our grey with the weapon's steel outline; the gun
+  // mount turns live to its last target.
+  const b = DESTROYER_BOX;
+  stamp(ctx, 'destroyer', b.w, b.h, b.ox, b.oy, (c) => paintDestroyer(c, ICON_COLOR.frigate));
+  destroyerGun(ctx, e.aim - e.heading);
   ctx.restore();
 }
 
@@ -1454,15 +1515,42 @@ function drawStash(ctx: CanvasRenderingContext2D, g: Game, s: Ship): void {
   ctx.stroke();
   ctx.setLineDash([]);
   // The crate, upright whatever the ship's heading: bigger than the ship is
-  // wide, so it reads on a phone.
-  const w = 34;
+  // wide, so it reads on a phone. Art round 2: a touch smaller (34 to 28)
+  // so the supply ship under it shows fore and aft.
+  const w = 28;
+  // Art round 2: a steel-framed crate sitting on the deck (its shadow on
+  // it), the far side and lid edge in shade, corner brackets and straps.
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillRect(-w / 2 + 4, -w / 2, w, w);
   ctx.fillStyle = STASH_GOLD;
   ctx.strokeStyle = '#7a5a12';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.rect(-w / 2, -w / 2 - 4, w, w);
   ctx.fill();
+  ctx.fillStyle = 'rgba(122,90,18,0.28)';
+  ctx.fillRect(w / 2 - 5, -w / 2 - 4, 5, w);
+  ctx.fillRect(-w / 2, w / 2 - 8, w, 4);
+  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  ctx.fillRect(-w / 2 + 1, -w / 2 - 3, w - 2, 2);
   ctx.stroke();
+  ctx.strokeStyle = 'rgba(122,90,18,0.55)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (const sx of [-w / 2 + 7, w / 2 - 7]) {
+    ctx.moveTo(sx, -w / 2 - 4);
+    ctx.lineTo(sx, w / 2 - 4);
+  }
+  ctx.stroke();
+  ctx.fillStyle = '#9a7418';
+  for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    const px = (cx * w) / 2;
+    const py = (cy * w) / 2 - 4;
+    ctx.fillRect(cx > 0 ? px - 6 : px, cy > 0 ? py - 2 : py, 6, 2);
+    ctx.fillRect(cx > 0 ? px - 2 : px, cy > 0 ? py - 6 : py, 2, 6);
+  }
+  ctx.strokeStyle = '#7a5a12';
+  ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(-w / 2, -4);
   ctx.lineTo(w / 2, -4);
@@ -1471,9 +1559,9 @@ function drawStash(ctx: CanvasRenderingContext2D, g: Game, s: Ship): void {
   if (img) {
     ctx.fillStyle = 'rgba(10,20,28,0.85)';
     ctx.beginPath();
-    ctx.arc(0, -4, 12.5, 0, Math.PI * 2);
+    ctx.arc(0, -4, 11, 0, Math.PI * 2);
     ctx.fill();
-    ctx.drawImage(img, -11, -15, 22, 22);
+    ctx.drawImage(img, -9.5, -13.5, 19, 19);
   }
   // The weapon's name over it (the level it will fire at: one up from
   // level 2 of the card).
@@ -3028,67 +3116,20 @@ function drawChute(ctx: CanvasRenderingContext2D, x: number, y: number, left: nu
 }
 
 /** Supply Run's cargo plane: a high wing with four turning props, a fat
- *  fuselage and a high tail, its shadow on the water. */
+ *  fuselage and a high tail, its shadow on the water. Art round 2 (the
+ *  player: "can the props on the plane have animations to make it look
+ *  spinning"): a C-130 from the sprite cache (planes.ts), and each prop a
+ *  blur disc with its four blades going round, drawn live every frame. */
 function drawCargoPlane(ctx: CanvasRenderingContext2D, g: Game, pl: { x: number; y: number; vx: number }): void {
+  const b = C130_BOX;
   for (const shadow of [true, false]) {
     ctx.save();
     ctx.translate(pl.x + (shadow ? 30 : 0), pl.y + (shadow ? 54 : 0));
     if (pl.vx < 0) ctx.scale(-1, 1);
     ctx.globalAlpha = shadow ? 0.25 : 1;
-    const hull = shadow ? '#000' : '#8a9478';
-    ctx.fillStyle = hull;
-    // Fuselage, nose to the right.
-    ctx.beginPath();
-    ctx.moveTo(70, 0);
-    ctx.quadraticCurveTo(66, -12, 50, -13);
-    ctx.lineTo(-56, -10);
-    ctx.lineTo(-76, -3);
-    ctx.lineTo(-76, 3);
-    ctx.lineTo(-56, 10);
-    ctx.lineTo(50, 13);
-    ctx.quadraticCurveTo(66, 12, 70, 0);
-    ctx.fill();
-    // Wing and tailplane.
-    ctx.beginPath();
-    ctx.moveTo(18, -12);
-    ctx.lineTo(4, -86);
-    ctx.lineTo(-10, -86);
-    ctx.lineTo(-6, -12);
-    ctx.moveTo(18, 12);
-    ctx.lineTo(4, 86);
-    ctx.lineTo(-10, 86);
-    ctx.lineTo(-6, 12);
-    ctx.moveTo(-58, -8);
-    ctx.lineTo(-70, -32);
-    ctx.lineTo(-78, -32);
-    ctx.lineTo(-74, -6);
-    ctx.moveTo(-58, 8);
-    ctx.lineTo(-70, 32);
-    ctx.lineTo(-78, 32);
-    ctx.lineTo(-74, 6);
-    ctx.fill();
+    stamp(ctx, shadow ? 'c130:s' : 'c130', b.w, b.h, b.ox, b.oy, (c) => paintC130(c, shadow));
     if (!shadow) {
-      // Engines and props.
-      for (const ey of [-62, -34, 34, 62]) {
-        ctx.fillStyle = '#5f6852';
-        ctx.fillRect(4 + Math.abs(ey) * -0.12, ey - 4, 20, 8);
-        ctx.strokeStyle = 'rgba(235,240,230,0.55)';
-        ctx.lineWidth = 2;
-        const a = g.t * 40 + ey;
-        ctx.beginPath();
-        ctx.moveTo(25 + Math.abs(ey) * -0.12, ey + Math.cos(a) * 11);
-        ctx.lineTo(25 + Math.abs(ey) * -0.12, ey - Math.cos(a) * 11);
-        ctx.stroke();
-      }
-      // Cockpit glass and a cargo door line.
-      ctx.fillStyle = '#c9e3ff';
-      ctx.fillRect(54, -6, 8, 12);
-      ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(-50, -9);
-      ctx.lineTo(-50, 9);
-      ctx.stroke();
+      for (const ey of C130_ENGINES) propDisc(ctx, c130PropX(ey) + 1.5, ey, 13, g.t * 13 + ey * 0.37, 4);
     }
     ctx.restore();
   }

@@ -19,7 +19,9 @@
 // Env: ROUND (the asset list: 1, the default, or 2; see ROUNDS at the end of
 //   the list), BASE_URL (default http://localhost:4174), OUT_DIR (default
 //   tools/v3/art-review/round<ROUND>), CHROMIUM_PATH (default
-//   /opt/pw-browsers/chromium), DEBUG (also save each full phone frame).
+//   /opt/pw-browsers/chromium), DEBUG (also save each full phone frame),
+//   SHIFT_T (seconds to move the draw clock on before the shots, nothing
+//   else: a second frame of an animation).
 // With ids, only those assets are rendered; the manifest keeps the others'
 // marks from the manifest already on disk.
 //
@@ -1099,6 +1101,9 @@ async function renderIn(ctx, tool, a) {
   else pos = await page.evaluate(`(() => { const v = window.__v3; const until = ${STEP_UNTIL}; return (${a.setup})(v.game(), v, until); })()`);
   if (!pos) throw new Error(`${a.id}: not on screen`);
   if (!onScreen(pos, 20)) console.warn(`${a.id}: near the edge`, pos);
+  // SHIFT_T (seconds): move only the draw clock on, nothing in the sim, to
+  // see an animation (a prop turning) at another moment of the same frame.
+  if (process.env.SHIFT_T) await page.evaluate((dt) => { window.__v3.game().t += dt; }, +process.env.SHIFT_T);
   await draw(page);
   if (process.env.DEBUG) await page.screenshot({ path: `${OUT_DIR}/debug-${a.id}.png` });
 

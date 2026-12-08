@@ -1,0 +1,497 @@
+[
+  {
+    "id": "supertanker",
+    "name": "Supertanker",
+    "group": "Your fleet",
+    "where": "The Behemoth Run (The Narrows, chapter 2)",
+    "when": "Once a wave on The Behemoth Run, a few seconds in: it sails its own lane, slow and long.",
+    "what": "The VIP ship: a huge tanker with a hull bar of its own. Losing it costs several ships at once.",
+    "source": "src/v3/ui/render.ts:drawShip (vip)",
+    "close": "close/supertanker.png",
+    "context": "context/supertanker.jpg",
+    "mark": {
+      "x": 0.313,
+      "y": 0.402,
+      "r": 0.075
+    }
+  },
+  {
+    "id": "supply-tanker",
+    "name": "Supply Tanker",
+    "group": "Your fleet",
+    "where": "Any map, once the Armory has the Supply Tanker",
+    "when": "Hold a weapon drop to store it: the next cargo ship to sail carries it, a gold crate over its deck; tap the crate to fire it.",
+    "what": "A cargo ship carrying a stored weapon drop (shown: Air Strike), the gold crate and dashed tap ring over it.",
+    "source": "src/v3/ui/render.ts:drawStash",
+    "close": "close/supply-tanker.png",
+    "context": "context/supply-tanker.jpg",
+    "mark": {
+      "x": 0.313,
+      "y": 0.458,
+      "r": 0.052
+    }
+  },
+  {
+    "id": "attack-drone",
+    "name": "Attack Drone",
+    "group": "Enemies",
+    "where": "Every map, from wave 1",
+    "when": "Launched in swarms from the enemy bases on the far shore; each flies slowly at a ship and weaves.",
+    "what": "A one-way attack drone: slow, cheap, comes in swarms. One hit downs it.",
+    "source": "src/v3/ui/render.ts:drawThreat (drone)",
+    "close": "close/attack-drone.png",
+    "context": "context/attack-drone.jpg"
+  },
+  {
+    "id": "sprint-drones",
+    "name": "Sprint Drones",
+    "group": "Enemies",
+    "where": "Debuts on The Strait (chapter 1, Home Waters)",
+    "when": "A swarm of four out of an enemy base; near its ship each one flares its booster and sprints the rest of the way.",
+    "what": "A swarm that flares a booster near its ship and sprints in.",
+    "source": "src/v3/ui/foes.ts:drawSprinter",
+    "close": "close/sprint-drones.png",
+    "context": "context/sprint-drones.jpg"
+  },
+  {
+    "id": "hydra-missile",
+    "name": "Hydra Missile",
+    "group": "Enemies",
+    "where": "Debuts on Lee of Marrow (chapter 1, Home Waters)",
+    "when": "Launched from an enemy base at a ship; shot down, it splits into two fast darts.",
+    "what": "Kill it and it splits into two darts. Kill it early.",
+    "source": "src/v3/ui/foes.ts:drawHydra",
+    "close": "close/hydra-missile.png",
+    "context": "context/hydra-missile.jpg"
+  },
+  {
+    "id": "guided-missile",
+    "name": "Guided Missile",
+    "group": "Enemies",
+    "where": "Every map, from the first waves",
+    "when": "Launched from an enemy base; it homes on a ship and turns after it, and takes two hits.",
+    "what": "A homing missile: re-targets if its ship goes down, takes two hits.",
+    "source": "src/v3/ui/render.ts:drawThreat (guided) + missile",
+    "close": "close/guided-missile.png",
+    "context": "context/guided-missile.jpg"
+  },
+  {
+    "id": "supersonic-missile",
+    "name": "Supersonic Missile",
+    "group": "Enemies",
+    "where": "From chapter 1 maps with a supersonic base (e.g. Harbor Mouth)",
+    "when": "Locks on visibly (a red line to its ship), then crosses the screen in about a second.",
+    "what": "A supersonic missile: you see the lock, then it is there. One hit downs it, if you are fast.",
+    "source": "src/v3/ui/render.ts:drawSupersonic",
+    "close": "close/supersonic-missile.png",
+    "context": "context/supersonic-missile.jpg"
+  },
+  {
+    "id": "heavy-missile",
+    "name": "Heavy Cruise Missile",
+    "group": "Enemies",
+    "where": "Every map from mid-campaign waves",
+    "when": "Launched from an enemy base; slow and armoured, it crawls to a ship and bursts wide.",
+    "what": "Slow, armoured, a big splash: it needs several hits (its pips show how many are left).",
+    "source": "src/v3/ui/render.ts:drawThreat (heavy) + missile",
+    "close": "close/heavy-missile.png",
+    "context": "context/heavy-missile.jpg"
+  },
+  {
+    "id": "cluster-missile",
+    "name": "Cluster Missile",
+    "group": "Enemies",
+    "where": "Maps with a cluster base (chapter 1 on)",
+    "when": "Launched from an enemy base; close to its target it splits into a spray of bomblets unless it is hit first.",
+    "what": "Splits into bomblets close to its target unless it is hit first.",
+    "source": "src/v3/ui/render.ts:drawThreat (cluster) + missile",
+    "close": "close/cluster-missile.png",
+    "context": "context/cluster-missile.jpg"
+  },
+  {
+    "id": "mothership",
+    "name": "Drone Mothership",
+    "group": "Enemies",
+    "where": "Maps with a mothership base (chapter 1 on)",
+    "when": "Drifts out from an enemy base towards the carrier, dropping mini-drones as it goes, until shot down.",
+    "what": "Drifts at the carrier dropping mini-drones until it is shot down.",
+    "source": "src/v3/ui/render.ts:drawThreat (mothership)",
+    "close": "close/mothership.png",
+    "context": "context/mothership.jpg"
+  },
+  {
+    "id": "strike-jet",
+    "name": "Strike Jet",
+    "group": "Enemies",
+    "where": "Every map, from its aircraft wave",
+    "when": "Warned by an arrow at the screen edge, it flies a strafing run along the convoy; its guns hit every hull under its line.",
+    "what": "A jet on a strafing run along the convoy: guns hit every hull under its line. Three hits down it.",
+    "source": "src/v3/ui/render.ts:drawPlane (strafer)",
+    "close": "close/strike-jet.png",
+    "context": "context/strike-jet.jpg",
+    "mark": {
+      "x": 0.314,
+      "y": 0.469,
+      "r": 0.042
+    }
+  },
+  {
+    "id": "missile-bomber",
+    "name": "Missile Bomber",
+    "group": "Enemies",
+    "where": "Every map, from its bomber wave",
+    "when": "Warned at the edge, it crosses the map slower than a jet and drops guided missiles on the convoy as it passes.",
+    "what": "A slower aircraft that drops guided missiles on the convoy as it passes. Three hits down it.",
+    "source": "src/v3/ui/render.ts:drawPlane (bomber)",
+    "close": "close/missile-bomber.png",
+    "context": "context/missile-bomber.jpg",
+    "mark": {
+      "x": 0.25,
+      "y": 0.747,
+      "r": 0.047
+    }
+  },
+  {
+    "id": "scavenger-drone",
+    "name": "Scavenger Drone",
+    "group": "Enemies",
+    "where": "Debuts on The Archipelago (chapter 2, The Narrows)",
+    "when": "Flies in from the top edge and hovers over your pickups, its ring locking every one inside it.",
+    "what": "Hovers over your pickups: any pickup inside its ring is locked until it is shot down or leaves.",
+    "source": "src/v3/ui/foes.ts:drawScavenger",
+    "close": "close/scavenger-drone.png",
+    "context": "context/scavenger-drone.jpg",
+    "mark": {
+      "x": 0.461,
+      "y": 0.368,
+      "r": 0.037
+    }
+  },
+  {
+    "id": "stealth-strafer",
+    "name": "Stealth Strafer",
+    "group": "Enemies",
+    "where": "Debuts on Battery Point (chapter 3, Dark Water)",
+    "when": "No warning arrow: it comes in low from a screen edge on a short strafing run over the convoy.",
+    "what": "A strafing jet with no warning. Only its short run-in.",
+    "source": "src/v3/ui/foes.ts:drawStealthJet",
+    "close": "close/stealth-strafer.png",
+    "context": "context/stealth-strafer.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.469,
+      "r": 0.037
+    }
+  },
+  {
+    "id": "dive-bomber",
+    "name": "Dive Bomber",
+    "group": "Enemies",
+    "where": "Debuts on The Rig Field (chapter 3, Dark Water)",
+    "when": "A target circle appears on the water ahead of a ship; then the plane dives in out of nowhere and drops its red bomb.",
+    "what": "A circle on the water, then the plane dives in. Its red bomb can't be stopped.",
+    "source": "src/v3/ui/foes.ts:drawDiveBomber",
+    "close": "close/dive-bomber.png",
+    "context": "context/dive-bomber.jpg"
+  },
+  {
+    "id": "siege-battery",
+    "name": "Siege Battery",
+    "group": "Enemies",
+    "where": "Debuts on The Black Strait (chapter 3, Dark Water)",
+    "when": "A hatch opens on the enemy shore and the gun rises out of it to shell circles on the lane, then sinks back.",
+    "what": "Rises from a hatch to shell circles on the lane. Red shells: hit the gun while it's up.",
+    "source": "src/v3/ui/foes.ts:drawSiege",
+    "close": "close/siege-battery.png",
+    "context": "context/siege-battery.jpg"
+  },
+  {
+    "id": "spotter-plane",
+    "name": "Spotter Plane",
+    "group": "Enemies",
+    "where": "Debuts on Dreadnought Pass (chapter 3, Dark Water)",
+    "when": "Flies in from an edge, circles over a ship and paints it; artillery from off the map falls on the painted ship.",
+    "what": "Flies in, paints a ship and calls artillery from off the map on it, then leaves and comes back, hits kept, until shot down.",
+    "source": "src/v3/ui/foes.ts:drawSpotter",
+    "close": "close/spotter-plane.png",
+    "context": "context/spotter-plane.jpg",
+    "mark": {
+      "x": 0.518,
+      "y": 0.236,
+      "r": 0.037
+    }
+  },
+  {
+    "id": "repair-ship",
+    "name": "Repair Ship",
+    "group": "Enemies",
+    "where": "Debuts on Smugglers' Coves (chapter 4, Open War)",
+    "when": "Sails in from the edge to a spot in open water and mends the most damaged enemy near it, a pulse at a time.",
+    "what": "Sails in and mends the most damaged enemy near it, a pulse at a time.",
+    "source": "src/v3/ui/foes.ts:drawTender",
+    "close": "close/repair-ship.png",
+    "context": "context/repair-ship.jpg",
+    "mark": {
+      "x": 0.162,
+      "y": 0.767,
+      "r": 0.047
+    }
+  },
+  {
+    "id": "bodyguard-ring",
+    "name": "Bodyguard Ring",
+    "group": "Enemies",
+    "where": "Debuts on The Sharra Delta (chapter 4, Open War)",
+    "when": "A heavy missile out of an enemy base with a ring of guard drones circling it, taking your shots for it.",
+    "what": "Guard drones take your shots for a heavy missile.",
+    "source": "src/v3/ui/foes.ts (guard) + render.ts:drawThreat (heavy)",
+    "close": "close/bodyguard-ring.png",
+    "context": "context/bodyguard-ring.jpg"
+  },
+  {
+    "id": "lure-beacon",
+    "name": "Lure Beacon",
+    "group": "Enemies",
+    "where": "Debuts on Dunmar Crossing (chapter 4, Open War)",
+    "when": "Rises out of the water near the lane; its ring pulls every Auto weapon inside it onto itself.",
+    "what": "Rises from the water; every Auto weapon inside its ring locks on to it. Only weapons you fire can sink it; your Auto weapons can't.",
+    "source": "src/v3/ui/foes.ts:drawLure",
+    "close": "close/lure-beacon.png",
+    "context": "context/lure-beacon.jpg"
+  },
+  {
+    "id": "incendiary-missile",
+    "name": "Incendiary Missile",
+    "group": "Enemies",
+    "where": "Debuts on Tidewater Flats (chapter 4, Open War)",
+    "when": "A slow firebomb out of an enemy base; where it bursts, a fireball burns on the water.",
+    "what": "A slow firebomb. Where it bursts, a fireball burns on the water. Kill it far out.",
+    "source": "src/v3/ui/foes.ts:drawCloud",
+    "close": "close/incendiary-missile.png",
+    "context": "context/incendiary-missile.jpg"
+  },
+  {
+    "id": "drifting-mine",
+    "name": "Drifting Mine",
+    "group": "Enemies",
+    "where": "Sowers' Reach (Dark Water, chapter 3)",
+    "when": "Laid unseen (rings on the water), it drifts across the lane on the current; a ship that touches it takes three.",
+    "what": "A mine adrift on the current: a ship that touches it takes 3 damage. Shoot it first.",
+    "source": "src/v3/ui/render.ts:drawThreat (mine)",
+    "close": "close/drifting-mine.png",
+    "context": "context/drifting-mine.jpg"
+  },
+  {
+    "id": "fast-attack-boat",
+    "name": "Fast Attack Boat",
+    "group": "Enemies",
+    "where": "Smugglers' Coves (Open War, chapter 4)",
+    "when": "Bursts out of a cove on the shore and rams a ship, leaving a white wake behind it.",
+    "what": "A fast attack boat out of a cove: it rams a ship. Two hits sink it.",
+    "source": "src/v3/ui/boats.ts:drawAttackBoat",
+    "close": "close/fast-attack-boat.png",
+    "context": "context/fast-attack-boat.jpg"
+  },
+  {
+    "id": "enemy-silo",
+    "name": "Enemy Launch Site",
+    "group": "Enemy structures",
+    "where": "Every map: the enemy shore across the water",
+    "when": "Always there; its hatch opens as it launches what the wave sends.",
+    "what": "An enemy launch base on the far shore: the drones and missiles of a wave leave from its hatch.",
+    "source": "src/v3/ui/render.ts:drawBases",
+    "close": "close/enemy-silo.png",
+    "context": "context/enemy-silo.jpg"
+  },
+  {
+    "id": "oil-rig",
+    "name": "Oil Rig",
+    "group": "Enemy structures",
+    "where": "The Rig Field (Dark Water, chapter 3)",
+    "when": "Stands in the water from the start; enemies launch off it until you bring it down (it takes forty hits).",
+    "what": "An enemy oil rig: a launch site out on the water. Shot down, it always drops something.",
+    "source": "src/v3/ui/render.ts:drawBases (rig)",
+    "close": "close/oil-rig.png",
+    "context": "context/oil-rig.jpg"
+  },
+  {
+    "id": "dreadnought",
+    "name": "Dreadnought",
+    "group": "Enemy structures",
+    "where": "Dreadnought Pass (Dark Water, chapter 3)",
+    "when": "Its boss passes: the battleship sails across the map, its deck turrets firing on the convoy; shoot the turrets out, then the hull.",
+    "what": "The enemy battleship: fifty hits of hull, with gun turrets on its deck that can be shot out one by one.",
+    "source": "src/v3/ui/dread.ts:drawDreadnought + drawTurret",
+    "close": "close/dreadnought.png",
+    "context": "context/dreadnought.jpg"
+  },
+  {
+    "id": "citadel",
+    "name": "The Citadel",
+    "group": "Enemy structures",
+    "where": "Citadel of Vey (Open War, chapter 4, the last map)",
+    "when": "The fortress on the far shore launches the map's heaviest salvos; shield generators raise a dome over it.",
+    "what": "The enemy keep: forty hits, under a dome while its shield generators stand.",
+    "source": "src/v3/ui/citadel.ts:drawKeep",
+    "close": "close/citadel.png",
+    "context": "context/citadel.jpg"
+  },
+  {
+    "id": "shield-generator",
+    "name": "Shield Generator",
+    "group": "Enemy structures",
+    "where": "Citadel of Vey (Open War, chapter 4, the last map)",
+    "when": "Stand round the Citadel and hold its dome up; bring them down to open the keep to your shots.",
+    "what": "A shield generator: ten hits. While any stands, the Citadel is under its dome.",
+    "source": "src/v3/ui/citadel.ts:drawGenerator",
+    "close": "close/shield-generator.png",
+    "context": "context/shield-generator.jpg"
+  },
+  {
+    "id": "airstrike-jet",
+    "name": "Air Strike",
+    "group": "Your weapons",
+    "where": "Any map, once Air Strike is drafted",
+    "when": "Loaded from a weapon drop: each tap sends one of your jets low across that row of the map.",
+    "what": "Each tap sends a jet down that row: 2 hits on everything under it. 2 rounds a jet.",
+    "source": "src/v3/ui/render.ts:drawFrame (allies) / drawAlly",
+    "close": "close/airstrike-jet.png",
+    "context": "context/airstrike-jet.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.367,
+      "r": 0.042
+    }
+  },
+  {
+    "id": "flak-cloud",
+    "name": "Flak Cannon",
+    "group": "Your weapons",
+    "where": "Any map, once Flak Cannon is drafted",
+    "when": "Loaded from a weapon drop: each tap fires a shell that bursts into a cloud where you tapped.",
+    "what": "Each shell leaves a flak cloud for 1.5 s; anything in it takes 1 hit every 0.7 s.",
+    "source": "src/v3/ui/render.ts:drawFields (flak)",
+    "close": "close/flak-cloud.png",
+    "context": "context/flak-cloud.jpg"
+  },
+  {
+    "id": "charge-lance",
+    "name": "Charge Lance",
+    "group": "Your weapons",
+    "where": "Any map, once Charge Lance is drafted",
+    "when": "Loaded from a weapon drop: hold a finger on the water to charge it, let go to fire a bolt from the carrier through everything in line.",
+    "what": "Tap: a normal shot. Hold 0.35 s: a 3-hit bolt. Hold 0.7 s: a 6-hit lance through everything in line. (Shown: level 3, Sunspear, a full lance that leaves a burning line.)",
+    "source": "src/v3/ui/render.ts:drawFx (lance) + drawFields (sun)",
+    "close": "close/charge-lance.png",
+    "context": "context/charge-lance.jpg"
+  },
+  {
+    "id": "laser-cutter",
+    "name": "Laser Cutter",
+    "group": "Your weapons",
+    "where": "Any map, once Laser Cutter is drafted",
+    "when": "Loaded from a weapon drop: swipe a finger across the water and the laser cuts along it.",
+    "what": "Swipe across threats: 1 hit on everything under your finger. Keep it down to keep cutting. (Shown: level 3, Searing Edge, the cut left lit.)",
+    "source": "src/v3/ui/render.ts:drawPlanWeapons (cutter) + drawFields (laser)",
+    "close": "close/laser-cutter.png",
+    "context": "context/laser-cutter.jpg"
+  },
+  {
+    "id": "boomerang",
+    "name": "Boomerang",
+    "group": "Your weapons",
+    "where": "Any map, once Boomerang is drafted",
+    "when": "Loaded from a weapon drop: each tap throws a spinning blade from the carrier out to the tap and back.",
+    "what": "Each tap throws a blade to the threat and back: 1 hit on everything it passes, both ways.",
+    "source": "src/v3/ui/render.ts:drawBlade",
+    "close": "close/boomerang.png",
+    "context": "context/boomerang.jpg"
+  },
+  {
+    "id": "frigate-escort",
+    "name": "Frigate Escort",
+    "group": "Your weapons",
+    "where": "Any map, once Frigate Escort is drafted",
+    "when": "Loaded from a weapon drop: frigates sail in beside the convoy and fire on their own while it lasts.",
+    "what": "Two frigates sail in and fire on their own, a shot every 0.9 s each.",
+    "source": "src/v3/ui/render.ts:drawEscort",
+    "close": "close/frigate-escort.png",
+    "context": "context/frigate-escort.jpg",
+    "mark": {
+      "x": 0.282,
+      "y": 0.348,
+      "r": 0.037
+    }
+  },
+  {
+    "id": "gunship-pair",
+    "name": "Gunship Pair",
+    "group": "Your weapons",
+    "where": "Any map, once Gunship Pair is drafted",
+    "when": "Loaded from a weapon drop: two helicopters lift off and hover over the convoy, firing rockets on their own.",
+    "what": "Two helicopters hover over the convoy, each firing a rocket at the thickest cluster every 1.25 s.",
+    "source": "src/v3/ui/render.ts:drawGunship",
+    "close": "close/gunship-pair.png",
+    "context": "context/gunship-pair.jpg"
+  },
+  {
+    "id": "shield-boost",
+    "name": "Shield",
+    "group": "Your weapons",
+    "where": "Any map, once the Shield boost is drafted",
+    "when": "A boost from a weapon drop: every ship and the carrier glow under a shield bubble while it lasts.",
+    "what": "For 15 s, ships and the carrier take no damage from missiles, drones and boats; breaks after 2 hits.",
+    "source": "src/v3/ui/render.ts:drawShields",
+    "close": "close/shield-boost.png",
+    "context": "context/shield-boost.jpg"
+  },
+  {
+    "id": "repair-crate",
+    "name": "Repair Pickup",
+    "group": "Pickups",
+    "where": "Every map",
+    "when": "Dropped on the water where an enemy is shot down (now and then); tap it before it fades.",
+    "what": "A repair drop: tapped, it mends the most damaged ship.",
+    "source": "src/v3/ui/render.ts:drawPickup (repair)",
+    "close": "close/repair-crate.png",
+    "context": "context/repair-crate.jpg"
+  },
+  {
+    "id": "cargo-plane-drop",
+    "name": "Supply Run Cargo Plane",
+    "group": "Pickups",
+    "where": "Any map, once the Supply Run boost is drafted",
+    "when": "A boost from a weapon drop: a cargo plane crosses the map and drops crates on parachutes; tap the crates you want.",
+    "what": "A cargo plane drops 3 crates: ammo, a repair and one of your weapons or boosts. Tap the crates you want.",
+    "source": "src/v3/ui/render.ts:drawCargoPlane + drawChute",
+    "close": "close/cargo-plane-drop.png",
+    "context": "context/cargo-plane-drop.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.433,
+      "r": 0.07
+    }
+  },
+  {
+    "id": "nuke-blast",
+    "name": "Nuke",
+    "group": "Effects",
+    "where": "Every map, from wave 3 (the rarest drop)",
+    "when": "Tap the Nuke drop: a flash and a shock wave clear the screen of enemies.",
+    "what": "The Nuke: one tap and everything on screen is destroyed (structures take 3 hits).",
+    "source": "src/v3/ui/render.ts:drawFx (nuke) + drawPickup (nuke)",
+    "close": "close/nuke-blast.png",
+    "context": "context/nuke-blast.jpg"
+  },
+  {
+    "id": "dreadnought-sinking",
+    "name": "Dreadnought Sinking",
+    "group": "Effects",
+    "where": "Dreadnought Pass (Dark Water, chapter 3)",
+    "when": "When the Dreadnought's hull runs out: it lists, burns, breaks in two at the waist and slips under.",
+    "what": "The battleship's end (about 3 s): secondary explosions, black smoke, the hull breaking in two, then a splash and an oil slick.",
+    "source": "src/v3/ui/sinking.ts:drawSinking",
+    "close": "close/dreadnought-sinking.png",
+    "context": "context/dreadnought-sinking.jpg"
+  }
+]
