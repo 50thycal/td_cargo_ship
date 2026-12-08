@@ -148,7 +148,7 @@ textarea:focus{outline:none;border-color:var(--cyan)}
 
 <div class="wrap">
   <header>
-    <div><h1>Art Review</h1><div class="sub" id="sub">Round 1 · swipe right if it looks good, left if it needs work</div></div>
+    <div><h1>Art Review</h1><div class="sub" id="sub">Round ${round} · ${assets.length} assets · swipe right if it looks good, left if it needs work</div></div>
     <div class="prog"><span id="count">0 / 0</span><span class="bar"><i id="fill" style="width:0"></i></span><span class="save" id="save"></span></div>
   </header>
   <main>
