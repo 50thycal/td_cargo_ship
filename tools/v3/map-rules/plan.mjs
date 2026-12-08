@@ -323,6 +323,13 @@ export const STATUS = {
 // ---- What needs the player now. Only new things; new ids each round.
 export const NEEDS = [
   {
+    id: 'r42-ch2-fresh',
+    kind: 'question',
+    title: 'Chapter 2 is a wall for a player coming straight from chapter 1: ease it?',
+    text: 'The bot with the Armory a chapter-1 graduate really has (the economy model: Quick Reload 4, Plating 1, Supply Drops 1 after clearing each chapter 1 map first try; Reload 5, Plating 2, Drops 1 if each took two tries), log v102, cleared = survived wave 10. First try / two tries: Island 33 / 52%, Behemoth 52 / 58%, Needle 33 / 44%, Archipelago 25 / 42%, Saltgate 25 / 33%. Chapter 1 now ends at 58% (Harbor), so chapter 2 drops to 25-50%. v101 tuned chapter 2 against your mid-game Armory (Reload 5, Plating 3, Supply 4), which a beta player won’t have. The web beta is chapters 1-2 only. Recommended: ease chapter 2 for a graduate to about 60% stepping to 50% (as v102 did for chapter 1, waves 4-10, boss rounds stay the bonus).',
+    options: ['Ease chapter 2 for a chapter-1 graduate (recommended)', 'Pay more Scrap in chapter 1 so graduates arrive stronger', 'Both, lighter each', 'I’ll play chapter 2 fresh first'],
+  },
+  {
     id: 'r41-play-dec7',
     kind: 'item',
     title: 'Playtest the rebuilt campaign from chapter 1 (after Reset progress)',
