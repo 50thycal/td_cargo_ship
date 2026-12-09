@@ -34,6 +34,7 @@
     "v3:armory-economy": "vite-node tools/v3/armory-economy/print.ts",
     "v3:sweep": "vite-node tools/v3/sweep.ts --",
     "e2e:v3": "node e2e/v3.mjs && node e2e/v3-audio.mjs",
+    "e2e:v3:results": "node e2e/v3-result-screens.mjs",
     "e2e:v3:keys": "node e2e/v3-keys.mjs && node e2e/v3-keys-safe-area.mjs",
     "keys:sync": "node tools/sync-keys.mjs",
     "v3:campaign": "vite-node tools/v3/campaign/read.ts --",
