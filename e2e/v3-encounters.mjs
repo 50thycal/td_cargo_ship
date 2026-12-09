@@ -107,8 +107,11 @@ try {
   const s0 = await state(page);
   check(s0.wave === 5 && s0.enc?.rev === ENCOUNTER_REV && s0.log?.rev === ENCOUNTER_REV, `a map card opened with ?enc=1 carries the encounter layer at the current rev (${ENCOUNTER_REV}), and its log says so (wave ${s0.wave}; log ${JSON.stringify(s0.log)})`);
   check(s0.enc?.now.length === 1 && s0.enc.now[0] === strait5?.id && s0.queued.length > 0, `the wave has the map's encounter for it (${strait5?.id}), its launches in the queue (${s0.enc?.now.join()}: ${s0.queued.join(' ')})`);
-  const named = await page.waitForFunction(() => document.body.innerText.match(/ENCOUNTER: [^\n]*/)?.[0], null, { timeout: 10000 }).then((h) => h.jsonValue()).catch(() => '');
-  check(!!strait5 && named === `ENCOUNTER: ${strait5.name.toUpperCase()}`, `the encounter is named as the wave starts ("${named}")`);
+  // The notifications round: no "ENCOUNTER: <name>" card and premise as the
+  // wave starts (the player: "ain't no one reading all that"); the log still
+  // names it (below).
+  const named = await page.waitForFunction(() => document.body.innerText.match(/ENCOUNTER: [^\n]*/)?.[0], null, { timeout: 4000 }).then((h) => h.jsonValue()).catch(() => '');
+  check(!!strait5 && !named, `no encounter call-out as the wave starts ("${named}")`);
   await page.screenshot({ path: `${OUT_DIR}/strait-encounter-named.png` });
 
   // Played on with nobody shooting: its launches come, tagged, and the log

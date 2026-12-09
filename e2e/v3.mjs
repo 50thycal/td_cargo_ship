@@ -881,7 +881,7 @@ try {
     await cp.click('[data-lab-bring]');
     check(await cp.evaluate(() => !document.querySelector('.v2-overlay.open') && document.querySelector('.v2-pause').textContent === 'II'), 'Bring one on the pause menu closes it: the game goes on');
     const all = await titlesFor(2500);
-    check(all.some((t) => t.startsWith('NEW:') || t.startsWith('New on ')), `at Call-outs: All, a first sight gets its card (${all.join(' | ')})`);
+    check(all.some((t) => t.startsWith('NEW ENEMY · ')), `at Call-outs: All, a first sight gets its New enemy card (${all.join(' | ')})`);
     // Off, from Settings: kept across a reload, and no hint, wave or test card.
     await cp.goto(`${BASE_URL}/v3.html?seed=8`, { waitUntil: 'networkidle' });
     await cp.locator('.v2-settings-btn').tap();
@@ -924,7 +924,7 @@ try {
       }
       return [...seen];
     };
-    const drone = (t) => t === 'NEW: Attack drone';
+    const drone = (t) => t === 'NEW ENEMY · Attack drone';
     const texts = new Set();
     await sp.goto(`${BASE_URL}/v3.html?lab=map-strait&seed=7`, { waitUntil: 'networkidle' });
     await sp.waitForSelector('.playing.lab-on');
@@ -937,7 +937,9 @@ try {
     await sp.waitForSelector('.playing.lab-on');
     await sp.waitForFunction(() => window.__v3.game().threats.some((t) => t.kind === 'drone'), null, { timeout: 20000 });
     const second = await titles(5000);
-    check(!second.some(drone) && second.length > 0, `on the next map the drone is not announced again (${second.join(' | ')})`);
+    // (Nothing else need show by then: the raid warnings that used to fill
+    // these seconds are gone, the notifications round.)
+    check(!second.some(drone), `on the next map the drone is not announced again (${second.join(' | ') || 'no cards'})`);
     // Free Play shares the memory.
     await sp.goto(`${BASE_URL}/v3.html?seed=7`, { waitUntil: 'networkidle' });
     await sp.locator('.v2-settings-btn').tap();
@@ -1446,14 +1448,17 @@ try {
         g.ammo = g.stats.rack;
       });
     await calm();
+    // Wave 1's New player tip (a fresh save's first run) is sent away with
+    // its X, so the Supply Tanker's tip is next in line.
+    await tp.evaluate(() => document.querySelector('.v3-tip.show [data-tip-close]')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
     // A quick tap on a drop takes it, as it always did: nothing is stored.
     await dropWeapon(tp, 'railgun', 700, 220);
-    // The first drop that could be stored: a tip says how (once a save; it
-    // waits its turn behind the wave's own cards).
+    // The first drop that could be stored: a New player tip says how (once
+    // a save; the notifications round: across the middle of the field).
     const tipShown = await tp
-      .waitForFunction(() => [...document.querySelectorAll('.v2-alert')].some((a) => /Hold a weapon drop/.test(a.textContent)), null, { timeout: 9000 })
+      .waitForFunction(() => /Hold a weapon drop/.test(document.querySelector('.v3-tip.show')?.textContent ?? ''), null, { timeout: 9000 })
       .then(() => true, () => false);
-    const tip = await tp.evaluate(() => [...document.querySelectorAll('.v2-alert')].map((a) => a.textContent).join(' | '));
+    const tip = await tp.evaluate(() => document.querySelector('.v3-tip')?.textContent ?? '');
     check(tipShown, `a tip says how the Supply Tanker works, the first time a drop could be stored (${tip})`);
     await calm();
     await dropWeapon(tp, 'railgun', 700, 220);

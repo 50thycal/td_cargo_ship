@@ -5,7 +5,7 @@ import { ACHIEVEMENTS, _resetGameCenterForTests, earned, leaderboardId, setGameC
 import { _resetUnlockForTests, chapterOwned, ownsFullGame } from '../../src/v3/platform/unlock';
 import { loadProgress, recordResult, saveProgress } from '../../src/v3/platform/save';
 import { MAP_ORDER } from '../../src/v3/data/maps';
-import { MAX_TTL, TTL, calloutLook, loadCalloutLevel, saveCalloutLevel } from '../../src/v3/ui/alerts';
+import { MAX_TTL, TTL, calloutLook, loadCalloutLevel, lookFor, saveCalloutLevel } from '../../src/v3/ui/alerts';
 
 /** A localStorage stand-in. */
 function memStorage(init: Record<string, string> = {}): Storage {
@@ -219,11 +219,16 @@ describe('call-outs setting', () => {
     expect(loadCalloutLevel()).toBe('all');
   });
 
-  it('All shows every kind; Essential what must be answered now; Off only the alarm', () => {
-    const kinds = ['alarm', 'warn', 'info', 'hint', 'ack'] as const;
-    expect(kinds.map((k) => calloutLook(k, 'all'))).toEqual(['full', 'full', 'full', 'full', 'full']);
-    expect(kinds.map((k) => calloutLook(k, 'essential'))).toEqual(['full', 'full', null, null, 'tiny']);
-    expect(kinds.map((k) => calloutLook(k, 'off'))).toEqual(['full', null, null, null, null]);
+  it('All shows every category; Essential new enemies, the boss, the alarm and weapons as a line; Off only the alarm', () => {
+    const kinds = ['tip', 'enemy', 'boss', 'weapon', 'alert', 'status'] as const;
+    expect(kinds.map((k) => calloutLook(k, 'all'))).toEqual(['full', 'full', 'full', 'full', 'full', 'full']);
+    expect(kinds.map((k) => calloutLook(k, 'essential'))).toEqual([null, 'full', 'full', 'tiny', 'full', null]);
+    expect(kinds.map((k) => calloutLook(k, 'off'))).toEqual([null, null, null, null, 'full', null]);
+    // The answer to the player's own tap is a line at Essential; a purchase
+    // restored shows at any level.
+    expect(lookFor({ now: true }, 'essential')).toBe('tiny');
+    expect(lookFor({ now: true }, 'off')).toBeNull();
+    expect(lookFor({ always: true }, 'off')).toBe('full');
   });
 
   it('every card goes away on its own within a few seconds', () => {
