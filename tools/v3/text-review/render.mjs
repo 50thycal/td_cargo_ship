@@ -360,7 +360,7 @@ const ITEMS1 = [
     when: 'Before every run of the first map, the first thing a new player reads.',
     src: [
       ['src/v3/data/maps.ts', "blurb: 'Enemy on the north shore."],
-      ['src/v3/ui/app.ts', 'Bonus boss rounds:'],
+      ['src/v3/ui/app.ts', "'Boss round:'"],
     ],
     async run(page, h) {
       await briefing(page);
@@ -385,7 +385,7 @@ const ITEMS1 = [
     src: [
       ['src/v3/ui/app.ts', '`New enemies in ${'],
       ['src/v3/ui/app.ts', "'not met yet'"],
-      ['src/v3/ui/app.ts', 'win an Armory card. Equip cards here'],
+      ['src/v3/ui/app.ts', 'No Armory cards yet. The ones you find are equipped here.'],
     ],
     async run(page, h) {
       await briefing(page);
@@ -557,7 +557,7 @@ const ITEMS1 = [
     when: 'Between waves, when the draft deals it. Its line changes with each level.',
     src: [
       ['src/v3/data/abilities.ts', "name: 'Railgun'"],
-      ['src/v3/data/abilities.ts', "'Each shot is a beam that pierces everything in line, 1 hit each'"],
+      ['src/v3/data/abilities.ts', "'Each shot fires a powerful beam that pierces everything in one line'"],
     ],
     async run(page, h) {
       await startRun(page);
@@ -589,9 +589,9 @@ const ITEMS1 = [
     when: 'After wave 10 of any map with boss rounds: the map is cleared, and waves 11 to 13 are a bonus for one more card.',
     src: [
       ['src/v3/data/events.ts', "{ key: 'cleared', title: 'Map cleared'"],
-      ['src/v3/data/events.ts', "{ key: 'boss', title: 'Boss round', sub: 'Bonus' }"],
+      ['src/v3/data/events.ts', "{ key: 'boss', title: 'Boss round' }"],
       ['src/v3/data/events.ts', "{ key: 'name', eyebrow: 'The boss', title: name }"],
-      ['src/v3/data/events.ts', 'sub: `Survive ${runs} rounds for the bonus card`'],
+      ['src/v3/data/events.ts', 'sub: `Survive ${runs} rounds to earn an extra card`'],
     ],
     async run(page, h) {
       await startRun(page);
@@ -715,7 +715,7 @@ const ITEMS1 = [
     where: 'The Armory (the anchor button, top of the menu), Gun bay.',
     when: 'Opening the Armory before any card is found: every card greyed, the line under them says how to get one.',
     src: [
-      ['src/v3/ui/app.ts', 'waves in a run to find a card (a first clear finds two)'],
+      ['src/v3/ui/app.ts', 'waves in a run to earn a card.'],
       ['src/v3/ui/app.ts', "'No cards yet'"],
     ],
     async run(page, h) {

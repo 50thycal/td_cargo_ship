@@ -108,7 +108,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Swarm Pod',
     answers: 'Raids',
     levels: [
-      'Each tap launches 3 seekers at the threats nearest your finger, 1/3 hit each',
+      'Each shot launches 3 seekers at the threats nearest your finger, a third of a hit each',
       '4 seekers a tap',
       '5 seekers a tap; one whose target dies finds another',
     ],
@@ -122,7 +122,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Point Defense Grid',
     answers: 'Missiles',
     levels: [
-      'Every ship carries 1 interceptor that fires on its own at a missile, bomb or drone about to hit it (never at the aircraft)',
+      'Every ship carries 1 interceptor that fires automatically at incoming attacks (not at enemy aircraft)',
       '2 interceptors a ship; they fire from 33% further out',
       'Spent interceptors reload every 3 s; the carrier gets 3 of its own',
     ],
@@ -158,7 +158,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Mass Driver',
     answers: 'Heavies',
     levels: [
-      'Each shot is a beam that pierces everything in line, 1 hit each',
+      'Each shot fires a powerful beam that pierces everything in one line',
       'Beam hits for 2 and is 29% wider',
       'Beam hits for 4 and is 44% wider: two bring down a heavy missile',
     ],
@@ -170,7 +170,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Storm Coil',
     answers: 'Crowds',
     levels: [
-      'Every hit arcs to 3 threats nearby, 1 hit each',
+      'Every hit arcs on to 3 threats nearby',
       '4 arcs a hit, and every arc arcs again',
       'Each tap also fires a free second shot at a threat nearby',
     ],
@@ -182,7 +182,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Fragstorm',
     answers: 'Swarms',
     levels: [
-      'Each shell bursts into 10 fragments in every direction, 1 hit each',
+      'Each shell bursts into 10 fragments that fly out in every direction',
       '14 fragments, reaching 23% further',
       '18 fragments that pierce everything in their path',
     ],
@@ -206,7 +206,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Daisy Cutter',
     answers: 'Packs',
     levels: [
-      'Each shell bursts in a huge blast: 1 hit on everything in it',
+      'Each shell bursts in a huge blast that hits everything in it',
       'Blast 27% wider; hits for 2',
       'Blast 26% wider again; hits for 3',
     ],
@@ -218,7 +218,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: "Dragon's Breath",
     answers: 'Rushers',
     levels: [
-      'Each tap fires 8 pellets in a short cone toward your finger, 1 hit each',
+      'Each shot fires 8 pellets in a short cone toward your finger',
       '11 pellets, reaching 17% further',
       '15 pellets that pierce everything in their path',
     ],
@@ -230,7 +230,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Twin Blades',
     answers: 'Lines',
     levels: [
-      'Each tap throws a blade to the threat and back: 1 hit on everything it passes, both ways',
+      'Each shot throws a blade to the threat and back, hitting everything it passes both ways',
       'Blade 29% wider; hits for 2',
       'Two blades a tap',
     ],
@@ -254,7 +254,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Searing Edge',
     answers: 'Swarms',
     levels: [
-      'Swipe across threats: 1 hit on everything under your finger. Keep it down to keep cutting, 1 round per 320 px',
+      'Swipe to cut everything under your finger, 1 round per 320 px of cut',
       'Each round cuts 31% further (420 px)',
       'The cut stays lit for 1 s and burns what flies into it',
     ],
@@ -266,7 +266,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Wrecking Ball',
     answers: 'Packs',
     levels: [
-      'Hold a threat to hook it, drag to smash it into others (2 hits each), let go to throw it: it bursts for 2 on the first threat it hits',
+      'Hook a threat and drag it to smash others for 2 hits each. Let go to throw it: it bursts for 2 on the first threat it hits',
       'Swings 36% faster; smashes hit for 3',
       'The burst hits for 3 and is 86% wider',
     ],
@@ -290,7 +290,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Hornet Nest',
     answers: 'Drones',
     levels: [
-      'A drone lifts off the carrier every 1.2 s and rams the threat closest to your ships, 1 hit',
+      'A drone lifts off the carrier every 1.2 s and rams the threat closest to your ships',
       'Launch rate +33% (a drone every 0.9 s)',
       'Launch rate +29% (every 0.7 s); each ram bursts, hitting everything around it',
     ],
@@ -302,7 +302,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Hellfire Wing',
     answers: 'Packs',
     levels: [
-      'Two helicopters hover over the convoy, each firing a rocket at the thickest cluster every 1.25 s, 1 hit in a blast',
+      'Two helicopters guard the convoy, each firing a rocket at the thickest cluster every 1.25 s',
       'Fire rate +39%',
       'A third helicopter joins; rockets hit for 2',
     ],
@@ -326,7 +326,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Sky Spear',
     answers: 'Heavies',
     levels: [
-      'Every 2.5 s a beam from orbit hits the toughest threat on screen for 3 (1 to what is around it)',
+      'Every 2.5 s a beam from orbit hits the toughest threat on screen for 3, and what is around it for 1',
       'A strike every 1.8 s',
       'A strike every 1.2 s; each beam strikes the next toughest too',
     ],
@@ -343,9 +343,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Airdrop',
     answers: 'Running dry',
     levels: [
-      'A cargo plane drops 3 crates: ammo, a repair and one of your weapons or boosts; kills drop 2× as much. Tap the crates you want',
-      '5 crates (2 of them gear); kills drop 3× as much',
-      'Every 6 s another plane drops a crate of gear, now and then a Nuke',
+      'A cargo plane drops 3 crates: one ammo, one repair kit and one weapon from your loadout. Kills drop pickups 2× as often while it lasts',
+      '5 crates, 2 of them weapons. Kills drop pickups 3× as often',
+      'Every 6 s another plane drops a weapon crate, now and then a Nuke',
     ],
     how: 'Tap the crates you want',
   },
@@ -355,7 +355,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Arsenal Drop',
     answers: 'Combos',
     levels: [
-      'Hold two weapons: every tap fires both, for 1 round. Lasts 15 s; a weapon picked up meanwhile lasts as long as it does. Another restarts it',
+      'Hold two weapons at once: every shot fires both, for 1 round. Lasts 15 s; another Dual Wield restarts it',
       'Each weapon you pick up during it adds 2 s, to it and both weapons',
       'Weapons drop 2× as often while it lasts',
     ],
@@ -370,7 +370,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Jackpot',
     answers: 'Anything, by luck',
     levels: [
-      'Takes over the gun: each tap fires a random weapon\'s level 1 shot',
+      'Every shot is a random weapon\'s level 1 shot',
       'Each pickup also brings 1 random Auto weapon (frigates, gunships, drones…) for 8 s; shots at level 2',
       'Shots at MAX; the Auto weapon at level 2',
     ],
@@ -382,7 +382,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Deadeye',
     answers: 'Everything at once',
     levels: [
-      'Hold the button on the left for slow motion (35% speed), up to 10 s in all; tap anywhere to shoot. The rack reloads at full speed',
+      'Hold the button on the left for up to 10 s of slow motion at 35% speed. The rack reloads at full speed',
       'Slow motion at 25% speed; shots fired in it fly 3× as fast',
       'Shots fired in slow motion hit for 3× too',
     ],

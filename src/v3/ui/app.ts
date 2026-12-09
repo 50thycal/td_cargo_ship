@@ -69,7 +69,7 @@ import { BotRun, Mimic, PERSONAS, PERSONA_ORDER, YOU, lostByWave, type BotIO } f
 import { LOG_GAME, LOG_VERSION, Playback, Recorder, logTelemetry, playControl, playKind, replay, replayTo, type Controller, type PlayLog } from '../sim/playlog';
 import { Restorer, printDiff, runPrint, samePrint } from '../sim/resume';
 import { canContinue, canSaveRuns, clearRun, loadRun, makeRunSave, saveRun, timeAgo, type RunSave } from '../platform/runSave';
-import { CAT_LABEL, GESTURE_HINT, ROSTER, gestureOf, isBoost, isPrototype, newInChapter, type WeaponCategory } from '../data/roster';
+import { CAT_LABEL, GESTURE_HINT, ROSTER, gestureOf, isBoost, isPrototype, draftPool, newInChapter, type WeaponCategory } from '../data/roster';
 import { FOES, FOES_BUILT, RED_FOES, foeDebutTag, newOnTag, foesInChapter, type FoeSetting } from '../data/foes';
 import { foeSetting, launchFoe, mapDebut, redShots, tappedRedShot } from '../sim/foes';
 import { applyEncounters, applyLab, canSkipWave, focusBank } from '../sim/game';
@@ -323,6 +323,28 @@ function cardKindChip(kind: CardKind): HTMLElement {
   chip.innerHTML = `<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">${k.glyph}</svg>`;
   chip.append(el('b', '', k.word));
   return chip;
+}
+
+/** Text round 1 (the player: "just make it more concise don't use
+ *  parentheses ... so it's just not one string"): how Armory cards come,
+ *  one short line each, true to the rules (data/armory.ts CARD_DROPS and
+ *  cardsFor, SCRAP.duplicate; platform/save.ts recordResult). Shown under
+ *  the cards while none is picked. */
+function armoryRulesLines(): string[] {
+  return [
+    `Clear ${CARD_DROPS.minWaves} waves in a run to earn a card.`,
+    'Beat the boss rounds to earn one more.',
+    'Clear a map for the first time for an extra card.',
+    `A card you already hold gives ${SCRAP.duplicate} scrap instead.`,
+    'Spend scrap here to level up your cards.',
+  ];
+}
+
+function armoryRules(): HTMLElement {
+  const list = el('ul', 'v3-hint v3-armory-rules');
+  list.dataset.armoryRules = '1';
+  for (const line of armoryRulesLines()) list.append(el('li', '', line));
+  return list;
 }
 
 export class App {
@@ -1321,10 +1343,17 @@ export class App {
     // The encounter script is a tester's view: not in a plain campaign run
     // of a rolled-out map, where nothing of the script is told ahead.
     const script = g && (run || this.dev || this.tools) ? this.encounterScript(g) : null;
+    // Art round 4 (the player: "in the pause menu also let players access
+    // settings that are available like a volume"): Sound, Volume, Music
+    // (and Haptics where the phone has them), without leaving the run.
+    const settings = button('', 'v2-btn v3-pause-settings-btn', () => this.showPauseSettings());
+    settings.innerHTML = `${chromeSvg('sound', 16)}<span>Settings</span>`;
+    settings.dataset.pauseSettings = '1';
     const buttons = [
       button('Resume', 'v2-btn primary', () => this.togglePause()),
       ...extra,
       ...tools,
+      settings,
       button('Quit to menu', 'v2-btn', () => this.confirmQuit()),
     ];
     // With the encounter script below, or a test's commands, the buttons sit
@@ -1337,6 +1366,19 @@ export class App {
     this.showOverlay('v2-pause-panel', [head, ...back, ...(this.tools || this.skips ? [this.toolsLine()] : []), ...(script || lab || tools.length ? [row, ...(script ? [script] : [])] : buttons)]);
     if (lab) this.overlay.querySelector('.v2-pause-panel')?.classList.add('v3-lab-pause');
     if (this.tools || this.skips) this.overlay.querySelector('.v2-pause-panel')?.classList.add('v3-tools-pause');
+  }
+
+  /** The pause menu's Settings: the sound settings (Settings → Audio's own
+   *  rows) and Haptics, changed mid-run; Back returns to the pause menu,
+   *  the run still paused. */
+  private showPauseSettings(): void {
+    if (!this.game || !this.paused) return;
+    const redraw = () => this.showPauseSettings();
+    const rows = this.soundRows(redraw);
+    if (hapticsAvailable()) rows.push(this.switchRow('haptics', 'Haptics', 'A tap on kills, a thud when a ship is lost, a buzz for a cleared map.', hapticsEnabled(), (on) => setHapticsEnabled(on), redraw));
+    const back = button('Back', 'v2-btn primary', () => this.showPauseMenu());
+    back.dataset.pauseSettingsBack = '1';
+    this.showOverlay('v2-pause-panel v3-pause-settings', [el('h2', '', 'Settings'), this.setCard('Sound', rows), back]);
   }
 
   /** One line on the pause menu of a campaign run with the Test Lab's tools:
@@ -3120,7 +3162,7 @@ export class App {
       const news = skinNews(p);
       if (news.length) {
         markSkinsSeen(p, news);
-        toast.textContent = `New carrier skin: ${news.map((id) => SKINS[id].name).join(', ')}. Paint it on in the Armory.`;
+        toast.textContent = `New carrier skin: ${news.map((id) => SKINS[id].name).join(', ')}. Apply it in the Armory's Paint tab.`;
         toast.classList.add('show', 'long');
         toast.dataset.skinUnlocked = news.join(' ');
       }
@@ -3185,11 +3227,31 @@ export class App {
       if (fresh) pic.append(el('span', 'v3-map-flag', 'NEW'));
       if (forSale && k === 0) pic.append(el('span', 'v3-map-flag v3-full-flag', chapterComingSoon(chapterOf(id)) ? 'COMING SOON' : 'FULL GAME'));
       const status = el('span', 'v2-map-best');
-      if (best) {
-        // Log v102: a star once the map's bonus (its boss rounds) is won.
-        if (cleared) status.innerHTML = `${chromeSvg('check', 12)} ${best.score.toLocaleString()}${EVENT_MAPS[id] && bonusWonOn(p, id) ? ' ★' : ''}`;
-        if (cleared && EVENT_MAPS[id]) status.dataset.bonus = bonusWonOn(p, id) ? 'won' : 'not-yet';
-        else status.textContent = `Wave ${best.wave} · ${best.score.toLocaleString()}`;
+      if (best || cleared) {
+        // Art round 4 (the player: "show what the max level they currently
+        // made it ... and then it should be a symbol to whether or not they
+        // beat the boss waves"): the furthest wave ("Best: wave 7", or "Wave
+        // 10 cleared") and, on a map with boss rounds, a skull lit once they
+        // are beaten (Progress.bonus), in the picture's corner (a phone's
+        // card has no width for it on the line). The best score stays in
+        // the line's label.
+        const won = !!EVENT_MAPS[id] && bonusWonOn(p, id);
+        const reach = el('span', 'v3-map-reach');
+        if (cleared) reach.innerHTML = `${chromeSvg('check', 12)} Wave ${RULES.wavesToClear} cleared`;
+        else reach.textContent = `Best: wave ${Math.min(best!.wave, RULES.wavesToClear)}`;
+        status.append(reach);
+        if (EVENT_MAPS[id]) {
+          const skull = el('span', `v3-boss-mark v3-map-boss${won ? ' won' : ''}`);
+          skull.innerHTML = chromeSvg('skull', 15);
+          skull.title = won ? 'Boss rounds beaten' : 'Boss rounds not beaten yet';
+          skull.setAttribute('aria-label', skull.title);
+          skull.setAttribute('role', 'img');
+          skull.dataset.boss = won ? 'won' : 'not-yet';
+          pic.append(skull);
+          status.dataset.bonus = won ? 'won' : 'not-yet';
+        }
+        if (best) status.title = `Best score ${best.score.toLocaleString()}`;
+        status.dataset.reach = cleared ? 'cleared' : String(best!.wave);
         status.classList.toggle('cleared', cleared);
       }
       const name = el('span', 'v3-map-name');
@@ -3430,13 +3492,13 @@ export class App {
         return card;
       }),
     );
-    const bar = pick ? this.armoryBar(pick, again) : el('p', 'v3-hint', `Clear ${CARD_DROPS.minWaves} waves in a run to find a card (a first clear finds two). A card found again pays ${SCRAP.duplicate} scrap; spend scrap here to level the cards you hold.`);
+    const bar = pick ? this.armoryBar(pick, again) : armoryRules();
     return { row, bar };
   }
 
   /** The Armory's Paint tab: a card for each carrier skin offered
    *  (data/skins.ts), its deck painted on it, and the bar for the one
-   *  picked: Paint it on, or what unlocks it. */
+   *  picked: Apply paint, or what unlocks it. */
   private paintRow(again: () => void): { row: HTMLElement; bar: HTMLElement } {
     const p = this.progress;
     const worn = carrierSkinOf(p);
@@ -3457,7 +3519,7 @@ export class App {
       card.dataset.sfx = 'armory';
       card.style.setProperty('--card-color', PAINT_COLOR);
       const top = el('span', 'v2-card-top', '');
-      if (on) top.append(el('span', 'v2-badge max', 'PAINTED'));
+      if (on) top.append(el('span', 'v2-badge max', 'APPLIED'));
       else if (!open) top.insertAdjacentHTML('beforeend', `<span class="v3-card-lock">${chromeSvg('lock', 14)}</span>`);
       const art = el('span', 'v2-card-art v3-skin-art', '');
       art.append(carrierSkinPreview(id, 150));
@@ -3488,7 +3550,7 @@ export class App {
       what.append(el('span', '', `Locked · ${skinUnlockText(pick, true)}: ${done} of ${of} cleared`));
     } else what.append(el('span', '', pick === worn ? 'On your carrier' : 'Unlocked'));
     const btns = el('div', 'v3-armory-bar-btns');
-    const paint = button(pick === worn ? 'Painted' : open ? 'Paint it on' : 'Locked', `v2-btn${open && pick !== worn ? ' primary' : ''}`, () => {
+    const paint = button(pick === worn ? 'Applied' : open ? 'Apply paint' : 'Locked', `v2-btn${open && pick !== worn ? ' primary' : ''}`, () => {
       if (!open || pick === worn) return;
       if (chooseSkin(p, pick)) {
         setCarrierSkin(pick);
@@ -4362,7 +4424,7 @@ export class App {
       // A new player's loadout is the base gun; this is where cards will go.
       const empty = el('div', 'v3-kit-empty');
       empty.innerHTML = chromeSvg('anchor', 26);
-      empty.append(el('strong', '', 'Base gun'), el('span', '', `Clear ${CARD_DROPS.minWaves} waves in a run to win an Armory card. Equip cards here.`));
+      empty.append(el('strong', '', 'Base gun'), el('span', '', 'No Armory cards yet. The ones you find are equipped here.'));
       kit.append(empty);
     }
     const m = MAPS[id];
@@ -4402,17 +4464,20 @@ export class App {
     if (evId) {
       const line = el('p', 'v3-brief-event');
       line.dataset.briefEvent = evId;
-      const last = lastEventWave();
-      // Log v102: the boss rounds are a bonus after the clear (wave 10); the
-      // boss intro says the rest. Short: the briefing fits a phone.
-      line.append(el('b', '', last > EVENT_WAVE ? 'Bonus boss rounds:' : 'Bonus boss round:'), document.createTextNode(` ${eventName(evId, id, campaignSetup(id).encounters?.rev)}, ${last > EVENT_WAVE ? `waves ${EVENT_WAVE}–${last}` : `wave ${EVENT_WAVE}`}`));
+      // Log v102: the boss rounds come after the clear (wave 10); the boss
+      // intro says the rest. Text round 1 (the player's wording for The
+      // Strait: "Bonus round: Afterburner Rush", no waves; and one term,
+      // Boss round): the boss's name only.
+      line.append(el('b', '', 'Boss round:'), document.createTextNode(` ${eventName(evId, id, campaignSetup(id).encounters?.rev)}`));
       info.append(line);
     }
     if (best) {
       const b = el('span', 'v3-brief-best');
-      // Log v102: a cleared map with boss rounds says how its bonus stands.
-      const bonusNote = EVENT_MAPS[id] ? ` · Bonus: ${bonusWonOn(p, id) ? 'won ★' : 'not yet'}` : '';
-      b.innerHTML = p.cleared.includes(id) ? `${chromeSvg('check', 13)} Cleared · best ${best.score.toLocaleString()}${bonusNote}` : `Best: wave ${best.wave} · ${best.score.toLocaleString()}`;
+      // Log v102: a cleared map with boss rounds says whether they are beaten
+      // (the skull the map card shows, lit once they are).
+      const won = bonusWonOn(p, id);
+      const bossNote = EVENT_MAPS[id] ? ` · <span class="v3-boss-mark${won ? ' won' : ''}">${chromeSvg('skull', 13)}</span>${won ? 'Boss rounds beaten' : 'Boss rounds not beaten yet'}` : '';
+      b.innerHTML = p.cleared.includes(id) ? `${chromeSvg('check', 13)} Cleared · best ${best.score.toLocaleString()}${bossNote}` : `Best: wave ${best.wave} · ${best.score.toLocaleString()}`;
       if (p.cleared.includes(id) && EVENT_MAPS[id]) b.dataset.bonus = bonusWonOn(p, id) ? 'won' : 'not-yet';
       b.classList.toggle('cleared', p.cleared.includes(id));
       info.append(b);
@@ -4440,10 +4505,38 @@ export class App {
       chip.append(el('b', 'v3-hidden-mark', '?'), el('b', '', kind === 'weapon' ? 'New weapon' : 'New enemy'), el('i', '', kind === 'weapon' ? 'not used yet' : 'not met yet'));
       return chip;
     };
+    // Text round 1 (brief-panels, the player: "shouldn't they be aligned for
+    // player weapon pick ups too or a card? Rather I only see the enemy
+    // weapons here"): the player's side beside the enemy's, what this map
+    // offers: the weapon draft (and the chapter's new weapons), what kills
+    // drop, and the Armory cards a run here can find (data/armory.ts
+    // CARD_DROPS: a first clear only while the map is not cleared).
+    const yours = el('div', 'v3-brief-new v3-brief-yours');
+    yours.dataset.briefYours = id;
+    yours.append(el('span', 'v3-eyebrow', 'On your side'));
+    const facts = el('dl', 'v3-yours-list');
+    const fact = (key: string, label: string, ...what: (string | Node)[]) => {
+      const dt = el('dt', '', label);
+      const dd = el('dd', '');
+      dd.dataset.yours = key;
+      dd.append(...what);
+      facts.append(dt, dd);
+      return dd;
+    };
+    const pool = draftPool(chapterOf(id)).length;
+    const draft = fact('draft', 'Draft', `A new weapon after each wave, from ${pool}`);
+    fact('drops', 'Drops', 'Kills drop power-ups and the weapons you hold');
+    const offer = [`${CARD_DROPS.run} card for ${CARD_DROPS.minWaves} waves`];
+    if (!p.cleared.includes(id)) offer.push(`+${CARD_DROPS.firstClear} first clear`);
+    if (EVENT_MAPS[id]) offer.push(`+${CARD_DROPS.bonus} boss rounds`);
+    fact('armory', 'Armory', offer.join(' · '));
+    yours.append(facts);
+    boxes.push(yours);
     if (arrivals.length) {
-      const box = el('div', 'v3-brief-new');
-      box.dataset.newWeapons = arrivals.join(' ');
-      box.append(el('span', 'v3-eyebrow', `New weapons in ${CHAPTERS[chapterOf(id) - 1].name}`));
+      // The chapter's new weapons, under the draft they join.
+      const box = draft;
+      yours.dataset.newWeapons = arrivals.join(' ');
+      box.append(el('span', 'v3-yours-new', `New in ${CHAPTERS[chapterOf(id) - 1].name}:`));
       const list = el('div', 'v3-new-list');
       for (const a of arrivals) {
         if (!showAll && !isRevealed(`weapon:${a}`)) {
@@ -4457,7 +4550,6 @@ export class App {
         list.append(chip);
       }
       box.append(list);
-      boxes.push(box);
     }
     // The enemy build: the chapter's new enemies, the one this map leads
     // with marked (its border, on the map that is its debut). A chip reads
@@ -4757,10 +4849,12 @@ export class App {
     }
   }
 
-  /** Settings → Sound: on/off, volume, music. Saved on this device. */
-  private soundRows(): HTMLElement[] {
+  /** Settings → Sound: on/off, volume, music. Saved on this device.
+   *  `redraw`: the screen to draw again once Sound is switched (Settings,
+   *  or the pause menu's Settings). */
+  private soundRows(redraw?: () => void): HTMLElement[] {
     const a = this.audio.settings;
-    const mute = this.switchRow('sound', 'Sound', 'Effects and music. The phone’s silent switch still applies.', !a.muted, (on) => this.audio.setSettings({ muted: !on }));
+    const mute = this.switchRow('sound', 'Sound', 'Effects and music. The phone’s silent switch still applies.', !a.muted, (on) => this.audio.setSettings({ muted: !on }), redraw);
     const slider = (id: string, title: string, value: number, set: (v: number) => void) => {
       const r = el('label', 'v2-setting v3-slider-row');
       const input = document.createElement('input');
@@ -4846,10 +4940,10 @@ export class App {
     return row;
   }
 
-  private switchRow(id: string, title: string, text: string, on: boolean, set: (on: boolean) => void): HTMLElement {
+  private switchRow(id: string, title: string, text: string, on: boolean, set: (on: boolean) => void, redraw: () => void = () => this.showSettings()): HTMLElement {
     const sw = button('', `v2-switch${on ? ' on' : ''}`, () => {
       set(!on);
-      this.showSettings();
+      redraw();
     });
     sw.setAttribute('role', 'switch');
     sw.setAttribute('aria-checked', String(on));

@@ -161,7 +161,7 @@ try {
     // (Its chapter 1 is cleared: the toast now says, once, that the Night
     // Ops carrier skin is unlocked; data/skins.ts.)
     check(!/re-balanced/.test(r2.t ?? '') && JSON.stringify(r2.p.armory) === JSON.stringify(r.p.armory) && !r2.p.economyNotice, 'the second load does not rebase again or say it again');
-    check(r2.t === 'New carrier skin: Night Ops. Paint it on in the Armory.', `a save with chapter 1 cleared is told of its new carrier skin once (${r2.t})`);
+    check(r2.t === 'New carrier skin: Night Ops. Apply it in the Armory\'s Paint tab.', `a save with chapter 1 cleared is told of its new carrier skin once (${r2.t})`);
     await page.reload({ waitUntil: 'networkidle' });
     check((await page.evaluate(() => document.querySelector('.v3-menu-toast')?.textContent)) === '', 'the third load says nothing');
     await page.evaluate((keep) => localStorage.setItem('straitwatch.v3.progress', keep), legacy);
@@ -1852,7 +1852,8 @@ try {
     await lp.reload();
     await lp.locator('[data-map="strait"]').tap();
     const brief = await lp.locator('[data-brief-event="rush"]').textContent();
-    check(/Bonus boss rounds:\s*Afterburner Rush, waves 11–13/.test(brief ?? ''), `the briefing names the map's boss rounds and their waves (${brief})`);
+    // Text round 1: one term (Boss round), the boss's name, no waves.
+    check(/^Boss round:\s*Afterburner Rush$/.test((brief ?? '').trim()), `the briefing names the map's boss round, no waves (${brief})`);
     await lp.locator('[data-start]').tap();
     await lp.waitForSelector('.playing');
     await lp.waitForTimeout(400);
@@ -1893,7 +1894,7 @@ try {
     // lives restored, and then it could say win for bonus card"): the first
     // card is Map cleared, over Lives restored, over Win for a bonus card.
     check(cards.map((c) => c.key).join() === 'cleared,boss,name,round', `round 11 (log v102): four cards pop up in turn, map cleared, boss round, the boss, the round (${seq})`);
-    check(/^Map cleared$/i.test(cards[0]?.name ?? '') && /^Lives restored$/i.test(cards[0]?.sub ?? '') && /^Win for a bonus card$/i.test(cards[0]?.note ?? '') && /^Boss round$/i.test(cards[1]?.name ?? '') && cards[2]?.name === 'Afterburner Rush' && /^Boss 1\/3$/.test(cards[3]?.name ?? '') && /Survive 3 rounds for the bonus card/.test(cards[3]?.sub ?? ''), `the cards read MAP CLEARED (Lives restored, Win for a bonus card), BOSS ROUND, the boss's name, Boss 1/3 (${seq}; ${cards[0]?.note})`);
+    check(/^Map cleared$/i.test(cards[0]?.name ?? '') && /^Lives restored$/i.test(cards[0]?.sub ?? '') && /^Beat the boss to earn an extra card$/i.test(cards[0]?.note ?? '') && /^Boss round$/i.test(cards[1]?.name ?? '') && cards[2]?.name === 'Afterburner Rush' && /^Boss 1\/3$/.test(cards[3]?.name ?? '') && /Survive 3 rounds to earn an extra card/.test(cards[3]?.sub ?? ''), `the cards read MAP CLEARED (Lives restored, Beat the boss to earn an extra card), BOSS ROUND, the boss's name, Boss 1/3 (${seq}; ${cards[0]?.note})`);
     check(cards.every((c) => c.pop && c.launched === 0), `each card pops in, and nothing flies while they read (${seq})`);
     // Rounds 2 and 3: one short card each, Boss 2/3 and Boss 3/3 (round 12).
     const later = new Set();
