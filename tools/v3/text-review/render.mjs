@@ -628,9 +628,9 @@ const ITEMS1 = [
     when: 'Every lost run: too many ships sunk (shown) or the carrier down ("CARRIER DOWN").',
     src: [
       ['src/v3/ui/app.ts', "'CARRIER DOWN' : 'CONVOY LOST'"],
-      ['src/v3/ui/app.ts', '`Convoy lost on ${waveName(g.wave)}`'],
-      ['src/v3/ui/app.ts', "`${g.lost} ships sunk. ${culprit(g)}`"],
-      ['src/v3/ui/app.ts', 'ships through</span>'],
+      ['src/v3/ui/app.ts', '`${capFirst(waveName(g.wave))} failed`'],
+      ['src/v3/ui/app.ts', "resultLine('Most losses'"],
+      ['src/v3/ui/app.ts', "stat(String(g.delivered), 'ships through')"],
     ],
     async run(page, h) {
       await startRun(page);
@@ -655,8 +655,10 @@ const ITEMS1 = [
       await h.shot(
         [
           { sel: '[data-screen="result"] h2', label: 'Heading' },
-          { sel: '[data-screen="result"] .v2-sub', label: 'Why' },
+          { sel: '[data-screen="result"] .v3-res-head .v2-sub', label: 'Why' },
           { sel: '.v2-stats', parts: [['Stat', 'span', true]] },
+          { sel: '[data-result-section="debrief"]', parts: [['Debrief', '.v3-res-line'], ['Assessment', '.v3-res-assess']] },
+          { sel: '[data-result-section="next"]', parts: [['Next run', '.v3-res-line']] },
           { sel: '.v3-won', parts: [['Scrap', '.v3-scrap-ledger b'], ['Scrap', '.v3-scrap-ledger span'], ['No card', '.v2-sub']] },
           { sel: '[data-screen="result"] .v2-btn-row', parts: [['Button', '.v2-btn']] },
         ],
@@ -674,7 +676,7 @@ const ITEMS1 = [
     src: [
       ['src/v3/ui/app.ts', "this.setStamp('won', 'MAP CLEARED'"],
       ['src/v3/ui/app.ts', '`${g.map.name} cleared!`'],
-      ['src/v3/ui/app.ts', "'Bonus won: every boss round survived, one more card.'"],
+      ['src/v3/ui/app.ts', '`All ${bossRuns} boss rounds survived'],
       ['src/v3/ui/app.ts', '`${MAPS[next].name} unlocked.`'],
     ],
     async run(page, h) {
@@ -697,10 +699,10 @@ const ITEMS1 = [
       await h.shot(
         [
           { sel: '[data-screen="result"] h2', label: 'Heading' },
-          { sel: '[data-screen="result"] .v2-sub', label: 'Unlocked' },
-          { sel: '.v3-result-bonus', label: 'Bonus line' },
+          { sel: '[data-screen="result"] .v3-res-head .v2-sub', label: 'Unlocked' },
+          { sel: '.v3-result-bonus', label: 'Boss rounds line' },
           { sel: '.v2-stats', parts: [['Stat', 'span', true]] },
-          { sel: '.v3-won', parts: [['Cards heading', ':scope > .v2-draft-eyebrow'], ['Card note', '.v3-flip-note'], ['Scrap', '.v3-scrap-ledger b'], ['Scrap', '.v3-scrap-ledger span']] },
+          { sel: '[data-result-section="reward"]', parts: [['Cards heading', '.v3-res-h'], ['Card note', '.v3-flip-note'], ['Scrap', '.v3-scrap-ledger b'], ['Scrap', '.v3-scrap-ledger span']] },
           { sel: '[data-screen="result"] .v2-btn-row', parts: [['Button', '.v2-btn']] },
         ],
         'The result screen',

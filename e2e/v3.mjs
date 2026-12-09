@@ -608,8 +608,9 @@ try {
 
   {
     // The Recommended switch is on (above): a lost run's result names a card a bay.
-    const tip = await page.evaluate(() => ({ map: document.querySelector('[data-rec-tip]')?.dataset.recTip, text: document.querySelector('[data-rec-tip]')?.textContent ?? '' }));
-    check(tip.map === 'strait' && /^Tip: the Armory recommends .+ \(Gun\), .+ \(Hull\), .+ \(Supply\) for this map\.$/.test(tip.text), `a lost run's result gives the Armory's tip (${tip.text})`);
+    // Result screens round: in the Next run section, a card a bay and what to do with it.
+    const tip = await page.evaluate(() => ({ map: document.querySelector('[data-rec-tip]')?.dataset.recTip, picks: document.querySelectorAll('[data-rec-tip] [data-rec-pick]').length, text: document.querySelector('[data-rec-tip]')?.textContent ?? '' }));
+    check(tip.map === 'strait' && tip.picks === 3 && /^Armory.+\((find it|equip it|level up|maxed)\)/.test(tip.text) && !!(await page.$('[data-result-section="next"] [data-rec-tip]')), `a lost run's result gives the Armory's picks under Next run (${tip.text})`);
     await page.evaluate(() => localStorage.removeItem('straitwatch.v3.recommend'));
   }
 

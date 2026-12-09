@@ -1585,6 +1585,20 @@ function drawShipSink(ctx: CanvasRenderingContext2D, g: Game, f: Fx): void {
   });
 }
 
+/** The result screens' backdrop (resultScene.ts): a freighter as the run
+ *  draws one, at (x, y), nose along `heading`, hurt down to `hp`. */
+export function drawFreighter(ctx: CanvasRenderingContext2D, x: number, y: number, id: number, t: number, heading = 0, hp: number = SHIP.hp): void {
+  drawShip(ctx, x, y, hp, id, t, SHIP.hp, false, heading);
+}
+
+/** The same freighter going down, as the run's sinking draws it: `u` (0..1)
+ *  how far through. Reads nothing of a game. */
+export function drawFreighterSinking(ctx: CanvasRenderingContext2D, x: number, y: number, id: number, u: number, t: number, heading = 0): void {
+  const f: Fx = { kind: 'sink', x, y, x2: x, y2: y, r: 34, age: Math.max(0, Math.min(1, u)), life: 1 };
+  sinkOf.set(f, { x, y, heading, id, vip: false, stash: false, t });
+  drawShipSink(ctx, { t } as Game, f);
+}
+
 /** Full Steam: a white bow wave and speed streaks behind every hull. */
 function drawSteam(ctx: CanvasRenderingContext2D, x: number, y: number, t: number): void {
   // A churned white wake fanning out astern, streaks racing back, a bow wave.
