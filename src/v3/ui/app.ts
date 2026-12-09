@@ -39,7 +39,7 @@ import { bonusWonOn, carrierSkinOf, chooseSkin, equipArmory, isUnlocked, levelUp
 import { SKINS, SKIN_ORDER, skinProgress, skinUnlockText, skinUnlocked, type SkinId } from '../data/skins';
 import { campaignToolsOn, setCampaignTools } from '../platform/campaignTools';
 import { recommendOn, recommendReady, setRecommend } from '../platform/recommend';
-import { nextMapToPlay, recommendTip, recommendedFor } from '../data/armoryHints';
+import { nextMapToPlay, recommendedFor } from '../data/armoryHints';
 import {
   applyFreePlay,
   bonusLostAt,
@@ -144,6 +144,7 @@ import { chromeSvg, MARK_SVG } from './chrome';
 import { calm, mapThumb, quietGame, thumbNow } from './thumbs';
 import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RAID_LOOK, RIPPLE_LIFE, carrierSkinPreview, drawFrame, drawStorePress, loadedFill, setCarrierSkin, setStaticLayers, type Ripple } from './render';
 import { clearAll, kv } from '../platform/store';
+import { resultScene, type SceneKind } from './resultScene';
 import { REVEALED_KEY, clearSeen, hasSeen, isRevealed, meet, reveal, seenTypes, type SeenId } from '../platform/seen';
 import { mapDebutsFoe } from '../data/mapRules';
 import { BETA, PRIVACY_URL, STORE, VERSION } from '../platform/flavor';
@@ -3720,10 +3721,10 @@ export class App {
         const lv = armoryLevel(p.armory, c.id);
         const card = this.armoryCard(c.id, c.dup ? lv : 1, c.dup ? 'OWNED' : 'NEW', undefined, true, c.dup);
         card.classList.toggle('dup', c.dup);
-        // Log v102: the last card of a bonus won is the bonus card.
+        // Log v102: the last card of the boss rounds won is their card.
         if (bonus && i === cards.length - 1) {
           card.dataset.bonusCard = '1';
-          card.append(el('span', 'v3-bonus-tag', 'BONUS'));
+          card.append(el('span', 'v3-bonus-tag', 'BOSS CARD'));
         }
         card.tabIndex = -1;
         card.style.setProperty('--deal', `${i * 260}ms`);
@@ -3751,7 +3752,11 @@ export class App {
         return card;
       }),
     );
-    box.append(el('span', 'v2-draft-eyebrow', `Armory card${cards.length > 1 ? 's' : ''} found${firstClear ? ' · first clear bonus' : ''}${bonus ? ' · bonus card' : ''}`), row, ledger);
+    // The result screen's section says "Cards found"; here only why more
+    // than one (text review round 1: boss rounds, never "bonus").
+    const why = [firstClear ? '+1 first clear' : '', bonus ? '+1 boss rounds' : ''].filter(Boolean).join(' · ');
+    if (why) box.append(el('span', 'v2-draft-eyebrow v3-won-why', why));
+    box.append(row, ledger);
     return box;
   }
 
@@ -5722,35 +5727,159 @@ export class App {
     const free = this.free;
     const idx = MAP_ORDER.indexOf(g.map.id);
     const next = MAP_ORDER[idx + 1];
-    const stats = el('div', 'v2-stats');
+    // Log v102: the map cleared (wave 10), then lost in its boss rounds: a
+    // clear all the same, the boss rounds' card not won.
+    const bossAt = bonusLostAt(g);
+    const cleared = won || bossAt > 0;
+    const bossRuns = lastWave(g) - RULES.wavesToClear;
+    // Which of the three screens (and backdrops): lost, the map cleared, or
+    // the map cleared with its boss rounds beaten.
+    const kind: SceneKind = !cleared ? 'lost' : won && bonusRule(g) ? 'boss' : 'won';
+    const kills = Object.values(g.kills).reduce((a, b) => a + b, 0);
+
+    // ---- The head: what happened, in one line under the title.
+    const head = el('div', 'v3-res-head');
+    const kicker = kind === 'lost' ? (g.carrierHp <= 0 ? 'Carrier down' : 'Run over') : kind === 'boss' ? 'Boss rounds beaten' : 'Map cleared';
+    const title = cleared ? `${g.map.name} cleared!` : g.endless ? `Endless run over: wave ${g.wave}` : `${capFirst(waveName(g.wave))} failed`;
+    const unlocked = next ? `${MAPS[next].name} unlocked.` : 'Every map cleared.';
+    const reason = g.carrierHp <= 0 ? 'The carrier went down.' : `${g.lost} ${g.lost === 1 ? 'ship' : 'ships'} sunk.`;
+    const sub = free ? `Free Play · ${cleared ? 'cleared' : reason}` : this.tools ? `Lab tools · ${cleared ? 'cleared, nothing banked' : reason}` : cleared ? unlocked : reason;
+    head.append(el('span', 'v3-res-kicker', kicker), el('h2', '', title), el('p', 'v2-sub', sub));
+
+    // ---- Stats: a compact grid.
+    const stats = el('div', 'v2-stats v3-res-stats');
+    const stat = (n: string, label: string, cls = '') => `<span${cls ? ` class="${cls}"` : ''}><b>${n}</b>${label}</span>`;
+    // How far it got: the waves, or the boss rounds once past wave 10.
+    const inBoss = !g.endless && g.wave > RULES.wavesToClear;
+    const reached = g.endless ? `${g.wave}` : inBoss ? `${g.wave - RULES.wavesToClear}/${bossRuns}` : `${g.wave}/${RULES.wavesToClear}`;
     stats.innerHTML =
-      `<span><b>${g.score.toLocaleString()}</b>score${best ? ' · new best!' : ''}</span>` +
-      `<span><b>${g.delivered}</b>ships through</span>` +
-      `<span><b>${g.lost}</b>ships sunk${g.extraLives ? ` · ${g.extraLives} extra ${g.extraLives === 1 ? 'life' : 'lives'}` : ''}</span>` +
-      `<span><b>${Object.values(g.kills).reduce((a, b) => a + b, 0)}</b>shot down</span>` +
+      stat(String(g.lost), `ships sunk${g.extraLives ? ` · ${g.extraLives} extra ${g.extraLives === 1 ? 'life' : 'lives'}` : ''}`) +
+      stat(String(g.delivered), 'ships through') +
+      stat(String(kills), 'shot down') +
+      stat(g.score.toLocaleString(), best ? 'score · new best!' : 'score', best ? 'best' : '') +
       // The run's Scrap (the Armory overhaul), banked win or lose.
-      (res ? `<span class="v3-scrap-stat" data-scrap="${res.scrap.total}"><b>+${res.scrap.total.toLocaleString()}</b>scrap</span>` : '');
-    // The Armory cards this run found, at random, shown as cards, and the
-    // Scrap line by line.
-    const won_ = res ? this.wonCards(res.cards, res.firstClear, res.scrap, res.bonus) : null;
-    // Log v102: the map cleared (wave 10), then lost in its bonus (a boss
-    // round): a clear all the same, the bonus card not won.
-    const bonusAt = bonusLostAt(g);
+      (res ? `<span class="v3-scrap-stat" data-scrap="${res.scrap.total}"><b>+${res.scrap.total.toLocaleString()}</b>scrap</span>` : '') +
+      stat(reached, g.endless ? 'wave reached' : inBoss ? 'boss rounds' : 'waves');
+    const statsSec = resultSection('stats', 'Stats', [stats]);
+
+    // ---- Debrief: what did it, and how the run went.
+    const debrief: HTMLElement[] = [];
+    const top = topThreat(g);
+    if (top) {
+      const line = resultLine('Most losses', `${threatPlural(top.kind)} (${top.n} ${top.n === 1 ? 'ship' : 'ships'})`);
+      line.dataset.resultCulprit = top.kind;
+      debrief.push(line);
+    }
+    const moments = runMoments(g);
+    if (cleared && moments.best) debrief.push(resultLine('Best wave', `${capFirst(waveName(moments.best.wave))}: ${moments.best.kills} shot down`));
+    if (cleared && moments.close) debrief.push(resultLine('Closest call', `${capFirst(waveName(moments.close.wave))}: ${moments.close.lost} ${moments.close.lost === 1 ? 'ship' : 'ships'} lost`));
+    // The boss rounds (and a bonus event), one line: each round, how it went.
+    const met = g.eventLog.filter((e) => e.outcome !== 'rerun');
+    if (met.length) {
+      const ev = el('p', 'v3-res-line v3-result-event');
+      ev.dataset.resultEvent = met.map((e) => `${e.id}:${e.outcome}`).join(' ');
+      const whole = endingOutcome(g);
+      if (whole) ev.dataset.resultEnding = whole;
+      const boss = met.filter((e) => e.kind !== 'bonus' && e.runs);
+      const other = met.filter((e) => !(e.kind !== 'bonus' && e.runs));
+      if (boss.length) {
+        ev.append(el('i', '', 'Boss rounds'), el('b', '', eventName(boss[0].id, g.map.id, g.enc?.setup.rev)));
+        for (const e of boss) {
+          const chip = el('span', `v3-result-event-chip ${e.outcome}`);
+          chip.append(el('em', '', `${e.run} ${OUTCOME_NAME[e.outcome as EventOutcome]}`));
+          chip.title = `${bossRound(e.run!, e.runs!)}: ${OUTCOME_NAME[e.outcome as EventOutcome]}`;
+          ev.append(chip);
+        }
+      }
+      for (const e of other) {
+        const chip = el('span', `v3-result-event-chip ${e.outcome}`);
+        chip.append(el('b', '', e.kind === 'bonus' ? EVENTS[e.id].name : eventName(e.id, g.map.id, g.enc?.setup.rev)), el('em', '', OUTCOME_NAME[e.outcome as EventOutcome]));
+        ev.append(chip);
+      }
+      debrief.push(ev);
+    }
+    // The one-line read of the run; after the boss rounds, how they went
+    // (their card won, or the round that ended them).
+    const assess = el('p', `v3-res-assess${cleared && bonusRule(g) ? ` v3-result-bonus ${bossAt ? 'lost' : 'won'}` : ''}`, assessment(g, kind, top, best, bossAt, bossRuns));
+    assess.dataset.resultAssess = kind;
+    if (cleared && bonusRule(g)) assess.dataset.resultBonus = bossAt ? `lost:${bossAt}` : 'won';
+    debrief.push(assess);
+    const debriefSec = resultSection('debrief', 'Debrief', debrief);
+
+    // ---- Next run: only what the game can back up. After a loss, what
+    // answers the threat that did the most (its own advice line, as the
+    // result has always given it) and the Armory's measured picks for this
+    // map (armoryHints.ts); after a clear, the next map.
+    const nextEls: HTMLElement[] = [];
+    if (!cleared) {
+      const advice = top ? (SUNK_BY[top.kind] ?? '').split(': ').slice(1).join(': ') : '';
+      if (advice) {
+        const p = resultLine('Answer', capFirst(advice));
+        p.dataset.resultAdvice = top!.kind;
+        nextEls.push(p);
+      }
+      if (res && !g.endless && recommendReady(this.progress, g.map.id)) {
+        const picks = el('p', 'v3-res-line v3-rec-tip');
+        picks.dataset.recTip = g.map.id;
+        picks.append(el('i', '', 'Armory'));
+        recommendPicks(g.map.id, this.progress).forEach((c, i) => {
+          if (i) picks.append(document.createTextNode(' · '));
+          const b = el('b', '', ARMORY[c.id].name);
+          b.style.color = BAYS[c.bay].color;
+          b.dataset.recPick = c.id;
+          picks.append(b, el('small', '', ` ${c.how}`));
+        });
+        nextEls.push(picks);
+      }
+      if (!nextEls.length) nextEls.push(resultLine('Try', free ? 'another setup, or the same one again.' : 'again: every wave cleared banks Scrap for the Armory.'));
+    } else {
+      if (next) nextEls.push(resultLine('Next map', `${MAPS[next].name} (map ${idx + 2}), now open.`));
+      else nextEls.push(resultLine('Next', 'Every map cleared. Endless mode is open on each one.'));
+      if (bossAt) nextEls.push(resultLine('Boss rounds', `Play the map again and beat all ${bossRuns} for one more card.`));
+    }
+    // A carrier skin this run unlocked (clearing its chapter's last map).
+    const skins = res?.skins ?? [];
+    if (skins.length) {
+      const skinEl = resultLine('New skin', `${skins.map((id) => SKINS[id].name).join(', ')}. Apply it in the Armory's Paint tab.`);
+      skinEl.classList.add('v3-result-skin');
+      skinEl.dataset.resultSkin = skins.join(' ');
+      markSkinsSeen(this.progress, skins);
+      nextEls.push(skinEl);
+    }
+    const nextSec = resultSection('next', 'Next run', nextEls);
+
+    // ---- The reward: the Armory cards this run found and the Scrap.
+    const found = res?.cards.length ?? 0;
+    const rewards = res ? this.wonCards(res.cards, res.firstClear, res.scrap, res.bonus) : null;
+    const rewardSec = rewards ? resultSection('reward', found ? (found > 1 ? 'Cards found' : 'Card found') : 'Scrap', [rewards]) : null;
+    // No card: one slim strip under the sections (the sea stays open below).
+    rewardSec?.classList.toggle('slim', !found);
+    // Why more than one card, beside the heading.
+    const why = rewardSec?.querySelector('.v3-won-why');
+    if (why) rewardSec!.querySelector('.v3-res-h')?.append(why);
+
+    // ---- The buttons, always in view.
     const buttons: HTMLElement[] = [];
     if (free) {
       buttons.push(button('Play it again', 'v2-btn primary', () => this.play(g.map.id, free)));
       buttons.push(button('Change setup', 'v2-btn', () => this.showFreePlay()));
-    } else if (bonusAt) {
+    } else if (bossAt) {
       if (next) buttons.push(button(`Next: ${MAPS[next].name}`, 'v2-btn primary', () => this.prepare(next)));
-      buttons.push(button('Try the bonus again', `v2-btn${next ? '' : ' primary'}`, () => this.prepare(g.map.id, false)));
+      // The map again from its first wave: the boss rounds are never retried
+      // on their own outside the Test Lab (its jumps: labJumps).
+      const again = button('Play the map again', `v2-btn${next ? '' : ' primary'}`, () => this.prepare(g.map.id, false));
+      again.dataset.replayMap = '1';
+      buttons.push(again);
     } else if (won) {
-      // Short labels: five buttons fit one row on a small phone (playthrough
-      // round: they wrapped and Menu fell off the bottom).
+      // Short labels: five buttons fit one row on a small phone.
       buttons.push(button('Endless mode', 'v2-btn', () => this.rec?.endless()));
       if (next) buttons.push(button(`Next: ${MAPS[next].name}`, 'v2-btn primary', () => this.prepare(next)));
     } else {
-      if (this.dev && rec) buttons.push(button(`Retry wave ${g.wave}`, 'v2-btn primary v2-dev-retry', () => this.retryWave(rec)));
-      buttons.push(button(this.bot ? 'Watch a new run' : 'Try again', `v2-btn${this.dev ? '' : ' primary'}`, () => this.prepare(g.map.id, false)));
+      // Dev: the wave just lost, again (never a boss round: those are the
+      // Test Lab's to retry).
+      const retry = this.dev && !!rec && g.wave <= RULES.wavesToClear;
+      if (retry) buttons.push(button(`Retry wave ${g.wave}`, 'v2-btn primary v2-dev-retry', () => this.retryWave(rec!)));
+      buttons.push(button(this.bot ? 'Watch a new run' : 'Try again', `v2-btn${retry ? '' : ' primary'}`, () => this.prepare(g.map.id, false)));
     }
     if (res) buttons.push(button('⚓ Armory', `v2-btn${res.cards.some((c) => !c.dup) || this.canLevel() ? ' v3-can-buy' : ''}`, () => this.showArmory(undefined, false, g.map.id)));
     if (this.notesOn && log) {
@@ -5759,57 +5888,32 @@ export class App {
     }
     if (BETA) buttons.push(button('Send feedback', 'v2-btn v3-beta-feedback', () => openFeedback(this.root, { where: 'result', map: g.map.id, wave: g.wave, runId: log?.id })));
     buttons.push(button('Menu', 'v2-btn', () => this.showMenu()));
-    const reason = g.carrierHp <= 0 ? 'The carrier went down.' : `${g.lost} ships sunk. ${culprit(g)}`;
-    const title = won || bonusAt
-      ? `${g.map.name} cleared!`
-      : g.endless
-        ? `Endless run over: wave ${g.wave}`
-        : `Convoy lost on ${waveName(g.wave)}`;
-    // Log v102: the boss rounds are a bonus after the clear.
-    const unlocked = next ? `${MAPS[next].name} unlocked.` : 'Every map cleared.';
-    const bonusLine = bonusAt ? `Bonus lost on boss round ${bonusAt}: no bonus card this time.` : won && bonusRule(g) ? 'Bonus won: every boss round survived, one more card.' : '';
-    const sub = free ? `Free play · ${won || bonusAt ? 'cleared' : reason}` : this.tools ? `Lab tools · ${won || bonusAt ? 'cleared, nothing banked' : reason}` : won || bonusAt ? unlocked : reason;
-    const row = el('div', 'v2-btn-row');
+    const row = el('div', 'v2-btn-row v3-res-buttons');
     row.append(...buttons);
-    // The special events and how they went: a bonus event, and each run of
-    // the map's (round 7: three runs, and the worst of them as the whole).
-    const met = g.eventLog.filter((e) => e.outcome !== 'rerun');
-    const evLine = met.length ? el('p', 'v3-result-event') : null;
-    if (evLine) {
-      evLine.dataset.resultEvent = met.map((e) => `${e.id}:${e.outcome}`).join(' ');
-      for (const e of met) {
-        const o = e.outcome as EventOutcome;
-        const chip = el('span', `v3-result-event-chip ${o}`);
-        const label = e.kind === 'bonus' ? 'Bonus event' : e.runs ? bossRound(e.run!, e.runs) : 'Special event';
-        chip.append(el('i', '', label), el('b', '', e.kind === 'bonus' ? EVENTS[e.id].name : eventName(e.id, g.map.id, g.enc?.setup.rev)), el('em', '', OUTCOME_NAME[o]), ...(e.bonus ? [el('small', '', `+${e.bonus.toLocaleString()}`)] : []));
-        evLine.append(chip);
-      }
-      const whole = endingOutcome(g);
-      if (whole) {
-        evLine.dataset.resultEnding = whole;
-        const chip = el('span', `v3-result-event-chip ending ${whole}`);
-        chip.append(el('i', '', 'Boss rounds'), el('b', '', 'Worst round'), el('em', '', OUTCOME_NAME[whole]));
-        evLine.append(chip);
-      }
-    }
+
     // Dev ghost check: how bot-you does on this same seed, for any run you
     // played some of (a run the bot played alone needs no comparing).
     const ghost = !view.ghosted && this.dev && !free && log && !g.endless && !(log.dev?.watch && !log.commands.some((c) => c[1] === 'c'));
     const ghostLine = el('div', 'v2-ghost');
-    // A lost campaign run with the Armory's Recommended switch on: what the
-    // Armory recommends for this map, a card a bay.
-    const tip = res && !won && !g.endless && recommendOn() && recommendReady(this.progress, g.map.id) ? el('p', 'v3-rec-tip', recommendTip(g.map.id, this.progress.armory)) : null;
-    if (tip) tip.dataset.recTip = g.map.id;
-    const bonusEl = bonusLine ? el('p', `v3-result-bonus ${bonusAt ? 'lost' : 'won'}`, bonusLine) : null;
-    if (bonusEl) bonusEl.dataset.resultBonus = bonusAt ? `lost:${bonusAt}` : 'won';
-    // A carrier skin this run unlocked (clearing its chapter's last map).
-    const skins = res?.skins ?? [];
-    const skinEl = skins.length ? el('p', 'v3-result-skin', `New carrier skin: ${skins.map((id) => SKINS[id].name).join(', ')}. Paint it on in the Armory.`) : null;
-    if (skinEl) {
-      skinEl.dataset.resultSkin = skins.join(' ');
-      markSkinsSeen(this.progress, skins);
-    }
-    this.showOverlay('v2-result', [el('h2', '', title), el('p', 'v2-sub', sub), ...(bonusEl ? [bonusEl] : []), ...(skinEl ? [skinEl] : []), stats, ...(evLine ? [evLine] : []), ...(won_ ? [won_] : []), ...(tip ? [tip] : []), ...(ghost ? [ghostLine] : []), row, ...(STORE ? [] : [el('p', 'v2-log-status', 'Saving playtest log…')])]);
+
+    // No card: the three sections side by side, the Scrap on a strip under
+    // them. Cards found: Stats and Debrief down the left, the cards and Next
+    // run down the right (style.css: the grid's areas).
+    const body = el('div', `v3-res-body${found ? ' with-cards' : ''}`);
+    body.append(statsSec, debriefSec, nextSec, ...(rewardSec ? [rewardSec] : []), ...(ghost ? [ghostLine] : []));
+    const foot = el('div', 'v3-res-foot');
+    foot.append(row, ...(STORE ? [] : [el('p', 'v2-log-status', 'Saving playtest log…')]));
+    this.showOverlay('v2-result', [head, body, foot]);
+    this.overlay.querySelector('.v2-result')?.classList.add('v3-res', `res-${kind}`);
+    // The backdrop: the run's own sprites at work, behind the panel; the
+    // convoy sails in the open sea under it.
+    const overlay = this.overlay;
+    overlay.prepend(
+      resultScene(kind, () => {
+        const f = overlay.querySelector('.v3-res-foot');
+        return f ? f.getBoundingClientRect().bottom - overlay.getBoundingClientRect().top + 2 : Infinity;
+      }).el,
+    );
     if (ghost && log) {
       view.ghosted = true;
       this.startGhost(g, log, ghostLine);
@@ -6237,10 +6341,86 @@ const SUNK_BY: Partial<Record<ThreatKind, string>> = {
   cloud: 'Incendiary fire did the most damage: shoot the firebombs down far out, before they reach the lane.',
 };
 
-/** One line naming what sank the most ships, and what answers it. */
-function culprit(g: Game): string {
-  const top = (Object.keys(g.sunkBy) as ThreatKind[]).sort((a, b) => g.sunkBy[b] - g.sunkBy[a])[0];
-  return g.sunkBy[top] > 0 ? (SUNK_BY[top] ?? '') : '';
+/** The threat that sank the most ships this run, and how many. */
+function topThreat(g: Game): { kind: ThreatKind; n: number } | null {
+  const kinds = Object.keys(g.sunkBy) as ThreatKind[];
+  const kind = kinds.sort((a, b) => g.sunkBy[b] - g.sunkBy[a])[0];
+  return kind && g.sunkBy[kind] > 0 ? { kind, n: g.sunkBy[kind] } : null;
+}
+
+/** A threat's name, more than one of it ("Attack drones"). */
+function threatPlural(kind: ThreatKind): string {
+  const name = THREATS[kind]?.label ?? kind;
+  return /s$/.test(name) || /^The /.test(name) ? name : `${name}s`;
+}
+
+function capFirst(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** A section of the result screen: a small heading over its lines. */
+function resultSection(key: string, heading: string, children: HTMLElement[]): HTMLElement {
+  const sec = el('section', `v3-res-sec ${key}`);
+  sec.dataset.resultSection = key;
+  sec.append(el('h3', 'v3-res-h', heading), ...children);
+  return sec;
+}
+
+/** One line of a section: its label, then what it says. */
+function resultLine(label: string, text: string): HTMLElement {
+  const p = el('p', 'v3-res-line');
+  p.append(el('i', '', label), document.createTextNode(text));
+  return p;
+}
+
+/** The run's best wave (the most shot down) and its closest call (the most
+ *  ships lost), from its wave records (each holds the run's totals so far). */
+function runMoments(g: Game): { best?: { wave: number; kills: number }; close?: { wave: number; lost: number } } {
+  let best: { wave: number; kills: number } | undefined;
+  let close: { wave: number; lost: number } | undefined;
+  let prevKills = 0;
+  let prevLost = 0;
+  for (const h of g.history) {
+    const k = Object.values(h.kills).reduce((a, b) => a + b, 0);
+    const kills = k - prevKills;
+    // The convoy restored for the boss rounds: a fresh count.
+    const lost = Math.max(0, h.lost - prevLost);
+    if (kills > 0 && (!best || kills > best.kills)) best = { wave: h.wave, kills };
+    if (lost > 0 && (!close || lost > close.lost)) close = { wave: h.wave, lost };
+    prevKills = k;
+    prevLost = h.lost;
+  }
+  return { best, close };
+}
+
+/** The debrief's one-line read of the run, from what it holds. */
+function assessment(g: Game, kind: 'lost' | 'won' | 'boss', top: { kind: ThreatKind; n: number } | null, best: boolean, bossAt: number, bossRuns: number): string {
+  const ships = (n: number) => `${n} ${n === 1 ? 'ship' : 'ships'}`;
+  if (kind === 'boss') return `All ${bossRuns} boss rounds survived${g.lost ? `, ${ships(g.lost)} lost` : ' without losing a ship'}: one more card.`;
+  if (bossAt) return `Lost in boss round ${bossAt} of ${bossRuns}: the map stays cleared, no boss card this time.`;
+  if (kind === 'won') return g.lost ? `Cleared with ${ships(g.lost)} lost.` : 'Cleared without losing a ship.';
+  const share = top && g.lost ? top.n / g.lost : 0;
+  const how = g.carrierHp <= 0 ? 'The carrier went down' : share >= 0.5 ? `${threatPlural(top!.kind)} did most of the damage` : 'The losses came from several threats';
+  const done = g.history.filter((h) => h.outcome === 'cleared').length;
+  const far = g.endless ? `Endless wave ${g.wave} reached` : `${Math.min(done, RULES.wavesToClear)} of ${RULES.wavesToClear} waves cleared`;
+  return `${how}. ${far}${best ? ', your best score here yet' : ''}.`;
+}
+
+/** The Armory's measured picks for a map (armoryHints.ts recommendedFor):
+ *  one card a bay, a held one first when the top two include it, and what to
+ *  do with it: equip it, level it up, or find it. */
+function recommendPicks(map: MapId, p: Progress): { id: ArmoryId; bay: BayId; how: string }[] {
+  const r = recommendedFor(map);
+  const out: { id: ArmoryId; bay: BayId; how: string }[] = [];
+  for (const bay of BAY_ORDER) {
+    const top = r.bays[bay];
+    if (!top.length) continue;
+    const c = top.find((x) => armoryLevel(p.armory, x.id) > 0) ?? top[0];
+    const lv = armoryLevel(p.armory, c.id);
+    const how = !lv ? '(find it)' : p.equipped[bay] !== c.id ? '(equip it)' : lv < ARMORY[c.id].max ? '(level up)' : '(maxed)';
+    out.push({ id: c.id, bay, how });
+  }
+  return out;
 }
 
 /** A draft card's name at the level it brings. */
