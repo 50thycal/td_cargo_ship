@@ -1312,7 +1312,9 @@ describe('card text matches the numbers', () => {
     expect(L('airstrike', 1)).toContain(`${AB.airstrike.cost} rounds a jet`);
     expect(L('airstrike', 2)).toBe(`Row ${up(AB.airstrike.band[0], AB.airstrike.band[1])} wider; hits for ${AB.airstrike.damage[1]}`);
     expect(L('airstrike', 3)).toContain(`Hits for ${AB.airstrike.damage[2]}; the row burns for ${AB.airstrike.burnTime} s`);
-    expect(L('railgun', 1)).toContain(`${AB.railgun.damage[0]} hit each`);
+    // Text round 1: the beam's 1 hit is not spelled out (the player: "remove one hit each").
+    expect(AB.railgun.damage[0]).toBe(1);
+    expect(L('railgun', 1)).toContain('pierces everything in one line');
     expect(L('railgun', 2)).toBe(`Beam hits for ${AB.railgun.damage[1]} and is ${up(AB.railgun.width[0], AB.railgun.width[1])} wider`);
     expect(L('railgun', 3)).toContain(`Beam hits for ${AB.railgun.damage[2]} and is ${up(AB.railgun.width[1], AB.railgun.width[2])} wider`);
     expect(AB.railgun.damage[2] * 2).toBeGreaterThanOrEqual(8); // "two bring down a heavy" (8 HP)
@@ -1328,22 +1330,25 @@ describe('card text matches the numbers', () => {
     expect(L('frigate', 2)).toBe(`Fire rate ${rate(AB.frigate.gap[0], AB.frigate.gap[1])}`);
     expect(AB.frigate.ships[2]).toBe(3); // "a third frigate"
     expect(L('frigate', 3)).toContain(`fire rate ${rate(AB.frigate.gap[1], AB.frigate.gap[2])}`);
-    expect(L('thermo', 1)).toContain(`${AB.thermo.damage[0]} hit on everything`);
+    expect(AB.thermo.damage[0]).toBe(1);
+    expect(L('thermo', 1)).toContain('hits everything in it');
     expect(L('thermo', 2)).toBe(`Blast ${up(AB.thermo.radius[0], AB.thermo.radius[1])} wider; hits for ${AB.thermo.damage[1]}`);
     expect(L('thermo', 3)).toBe(`Blast ${up(AB.thermo.radius[1], AB.thermo.radius[2])} wider again; hits for ${AB.thermo.damage[2]}`);
     expect(L('scatter', 1)).toContain(`${AB.scatter.pellets[0]} pellets`);
     expect(L('scatter', 2)).toBe(`${AB.scatter.pellets[1]} pellets, reaching ${up(AB.scatter.range[0], AB.scatter.range[1])} further`);
     expect(L('scatter', 3)).toContain(`${AB.scatter.pellets[2]} pellets`);
-    expect(L('boomerang', 1)).toContain(`${AB.boomerang.damage[0]} hit on everything`);
+    expect(AB.boomerang.damage[0]).toBe(1);
+    expect(L('boomerang', 1)).toContain('hitting everything it passes both ways');
     expect(L('boomerang', 2)).toBe(`Blade ${up(AB.boomerang.width[0], AB.boomerang.width[1])} wider; hits for ${AB.boomerang.damage[1]}`);
     expect(L('lance', 1)).toBe(`Tap: a normal shot. Hold ${AB.lance.half} s: a ${AB.lance.halfDmg}-hit bolt. Hold ${AB.lance.full} s: a ${AB.lance.fullDmg}-hit lance through everything in line`);
     expect(L('lance', 2)).toContain(`Charges ${up(1, AB.lance.rate[1])} faster`);
     expect(L('lance', 3)).toContain(`burns for ${AB.lance.burn} s`);
-    expect(L('cutter', 1)).toContain(`${AB.cutter.damage} hit on everything`);
+    expect(AB.cutter.damage).toBe(1);
+    expect(L('cutter', 1)).toContain('cut everything under your finger');
     expect(L('cutter', 1)).toContain(`1 round per ${AB.cutter.length[0]} px`);
     expect(L('cutter', 2)).toBe(`Each round cuts ${up(AB.cutter.length[0], AB.cutter.length[1])} further (${AB.cutter.length[1]} px)`);
     expect(L('cutter', 3)).toContain(`lit for ${AB.cutter.lit} s`);
-    expect(L('grapnel', 1)).toContain(`(${AB.grapnel.smack[0]} hits each)`);
+    expect(L('grapnel', 1)).toContain(`smash others for ${AB.grapnel.smack[0]} hits each`);
     expect(L('grapnel', 1)).toContain(`bursts for ${AB.grapnel.burst[0]}`);
     expect(L('grapnel', 2)).toBe(`Swings ${up(AB.grapnel.speed[0], AB.grapnel.speed[1])} faster; smashes hit for ${AB.grapnel.smack[1]}`);
     expect(L('grapnel', 3)).toBe(`The burst hits for ${AB.grapnel.burst[2]} and is ${up(AB.grapnel.burstR[1], AB.grapnel.burstR[2])} wider`);
@@ -1352,12 +1357,13 @@ describe('card text matches the numbers', () => {
     expect(L('cadence', 2)).toBe(`Beat window ${up(AB.cadence.window[0], AB.cadence.window[1])} longer`);
     expect(L('cadence', 3)).toContain(`${AB.cadence.run} beats in a row and the ${AB.cadence.run + 1}th fires a free broadside at ${AB.cadence.broadside} threats`);
     expect(L('droneScreen', 1)).toContain(`every ${AB.droneScreen.gap[0]} s`);
-    expect(L('droneScreen', 1)).toContain(`${AB.droneScreen.damage} hit`);
+    expect(AB.droneScreen.damage).toBe(1);
     expect(L('droneScreen', 2)).toBe(`Launch rate ${rate(AB.droneScreen.gap[0], AB.droneScreen.gap[1])} (a drone every ${AB.droneScreen.gap[1]} s)`);
     expect(L('droneScreen', 3)).toContain(`Launch rate ${rate(AB.droneScreen.gap[1], AB.droneScreen.gap[2])} (every ${AB.droneScreen.gap[2]} s)`);
     expect(AB.droneScreen.burst[2]).toBeGreaterThan(0);
     expect(AB.gunships.count[0]).toBe(2);
-    expect(L('gunships', 1)).toContain(`every ${AB.gunships.gap[0]} s, ${AB.gunships.damage[0]} hit`);
+    expect(L('gunships', 1)).toContain(`every ${AB.gunships.gap[0]} s`);
+    expect(AB.gunships.damage[0]).toBe(1);
     expect(L('gunships', 2)).toBe(`Fire rate ${rate(AB.gunships.gap[0], AB.gunships.gap[1])}`);
     expect(AB.gunships.count[2]).toBe(3);
     expect(L('gunships', 3)).toContain(`rockets hit for ${AB.gunships.damage[2]}`);
@@ -1367,12 +1373,13 @@ describe('card text matches the numbers', () => {
     expect(L('bomberWing', 3)).toContain(`every ${AB.bomberWing.gap[2]} s with ${AB.bomberWing.targets[2]} bombers`);
     expect(L('bomberWing', 3)).toContain(`silent ${AB.bomberWing.quiet[2]} s`);
     expect(L('orbital', 1)).toContain(`Every ${AB.orbital.gap[0]} s`);
-    expect(L('orbital', 1)).toContain(`for ${AB.orbital.damage} (1 to`);
+    expect(L('orbital', 1)).toContain(`for ${AB.orbital.damage}, and what is around it for 1`);
     expect(L('orbital', 2)).toBe(`A strike every ${AB.orbital.gap[1]} s`);
     expect(L('orbital', 3)).toContain(`every ${AB.orbital.gap[2]} s`);
     expect(L('supplyRun', 1)).toContain(`drops ${AB.supplyRun.crates[0]} crates`);
-    expect(L('supplyRun', 1)).toContain(`kills drop ${AB.supplyRun.mult[0]}×`);
-    expect(L('supplyRun', 2)).toContain(`${AB.supplyRun.crates[1]} crates (${AB.supplyRun.load.slice(0, AB.supplyRun.crates[1]).filter((c) => c === 'gear').length} of them gear); kills drop ${AB.supplyRun.mult[1]}×`);
+    expect(L('supplyRun', 1)).toContain(`Kills drop pickups ${AB.supplyRun.mult[0]}× as often`);
+    expect(AB.supplyRun.load.slice(0, AB.supplyRun.crates[0])).toEqual(['ammo', 'gear', 'repair']);
+    expect(L('supplyRun', 2)).toBe(`${AB.supplyRun.crates[1]} crates, ${AB.supplyRun.load.slice(0, AB.supplyRun.crates[1]).filter((c) => c === 'gear').length} of them weapons. Kills drop pickups ${AB.supplyRun.mult[1]}× as often`);
     expect(L('supplyRun', 3)).toContain(`Every ${AB.supplyRun.crate} s`);
     expect(L('dualWield', 1)).toContain(`Lasts ${T * AB.dualWield.time[0]} s`);
     expect(L('dualWield', 2)).toBe(`Each weapon you pick up during it adds ${AB.dualWield.extend[1]} s, to it and both weapons`);
@@ -1380,7 +1387,7 @@ describe('card text matches the numbers', () => {
     expect(L('wildCard', 2)).toContain(`for ${T * AB.wildCard.time} s; shots at level 2`);
     expect(AB.wildCard.passive[1]).toBe(1);
     expect(L('wildCard', 3)).toContain(`the Auto weapon at level ${AB.wildCard.passive[2]}`);
-    expect(L('focus', 1)).toContain(`(${AB.focus.scale[0] * 100}% speed), up to ${AB.focus.bank[0]} s`);
+    expect(L('focus', 1)).toContain(`up to ${AB.focus.bank[0]} s of slow motion at ${AB.focus.scale[0] * 100}% speed`);
     expect(L('focus', 2)).toBe(`Slow motion at ${AB.focus.scale[1] * 100}% speed; shots fired in it fly ${AB.focus.shotSpeed}× as fast`);
     expect(AB.focus.bank[1]).toBe(AB.focus.bank[0]);
     expect(L('focus', 3)).toContain(`hit for ${AB.focus.damage}×`);

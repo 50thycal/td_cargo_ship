@@ -119,10 +119,14 @@ describe('the boss rounds are a bonus (log v102)', () => {
     expect(again.bonus).toBe(false);
   });
 
-  it('the boss intro: Map cleared in green over Lives restored over Win for a bonus card', () => {
+  it('the boss intro: Map cleared in green over Lives restored over Beat the boss to earn an extra card', () => {
     const cards = bossIntroCards('drone-storm', 1, 3, 6, true, undefined, true);
-    expect(cards[0]).toMatchObject({ key: 'cleared', title: 'Map cleared', sub: 'Lives restored', note: 'Win for a bonus card' });
+    expect(cards[0]).toMatchObject({ key: 'cleared', title: 'Map cleared', sub: 'Lives restored', note: 'Beat the boss to earn an extra card' });
     expect(cards.map((c) => c.key)).toEqual(['cleared', 'boss', 'name', 'round']);
+    // Text round 1: one term, Boss round; no card says "bonus".
+    expect(cards[1]).toMatchObject({ key: 'boss', title: 'Boss round' });
+    expect(cards[3].sub).toBe('Survive 3 rounds to earn an extra card');
+    for (const c of cards) expect(JSON.stringify(c), c.key).not.toMatch(/bonus/i);
     // Without the rule (an older log), the intro is as it was.
     expect(bossIntroCards('drone-storm', 1, 3, 6, true).map((c) => c.key)).toEqual(['boss', 'restore', 'name', 'round']);
   });

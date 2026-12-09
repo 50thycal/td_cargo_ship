@@ -113,7 +113,7 @@ const ROUND12 = (what: string): MapIteration => ({
 
 export const MAP_HISTORY: Record<MapId, MapNotes> = {
   strait: {
-    look: 'In the campaign now (log v102): you clear The Strait by surviving wave 10, and waves 6-10 are gentler (fewer launches, a little slower). Is a first run with no Armory card now about three times in four through wave 10, and does the Afterburner Rush still feel like a hard bonus worth the extra card?',
+    look: 'In the campaign now (log v102): you clear The Strait by surviving wave 10, and waves 6-10 are gentler (fewer launches, a little slower). Is a first run with no Armory card now about three times in four through wave 10, and does the Afterburner Rush still feel like a hard boss worth the extra card?',
     history: [
       {
         date: '2026-12-08',
@@ -155,7 +155,7 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   kesh: {
-    look: 'In the campaign now (log v102): waves 5-10 are gentler for a player with no Armory card, the Hook’s shells still land at the apex; wave 10 survived clears the map, the Drone Storm after it is the bonus. Is it a step up from The Strait but clearable on a first try or two?',
+    look: 'In the campaign now (log v102): waves 5-10 are gentler for a player with no Armory card, the Hook’s shells still land at the apex; wave 10 survived clears the map, the Drone Storm after it is the boss round. Is it a step up from The Strait but clearable on a first try or two?',
     history: [
       {
         date: '2026-12-08',
@@ -192,7 +192,7 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   marrow: {
-    look: 'In the campaign now (log v102): waves 6-10 are gentler for a player with no Armory card; wave 10 survived clears the map, the boss rounds after it are the bonus. Does the radar tower still matter in the late waves, and are the losses still spread rather than a cliff at wave 9?',
+    look: 'In the campaign now (log v102): waves 6-10 are gentler for a player with no Armory card; wave 10 survived clears the map, the boss rounds after it earn an extra card. Does the radar tower still matter in the late waves, and are the losses still spread rather than a cliff at wave 9?',
     history: [
       {
         date: '2026-12-08',
@@ -236,7 +236,7 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   gauntlet: {
-    look: 'In the campaign now (log v102): waves 4-10 are gentler for a player with no Armory card; the shore you turn from still fires at the ships coming in. Wave 10 survived clears the map, the Rocket Convoy is the bonus. Is it clearable now on a first few tries, and still the crossfire map?',
+    look: 'In the campaign now (log v102): waves 4-10 are gentler for a player with no Armory card; the shore you turn from still fires at the ships coming in. Wave 10 survived clears the map, the Rocket Convoy is the boss round. Is it clearable now on a first few tries, and still the crossfire map?',
     history: [
       {
         date: '2026-12-08',
@@ -257,7 +257,7 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   harbor: {
-    look: 'In the campaign now (log v102): the chapter’s last map is much gentler for a player with no Armory card (fewer shells at the neck in waves 6-10); wave 10 survived clears the map, the Breakout is the bonus. Is it the hardest of chapter 1 but clearable, and does the neck still feel like the danger?',
+    look: 'In the campaign now (log v102): the chapter’s last map is much gentler for a player with no Armory card (fewer shells at the neck in waves 6-10); wave 10 survived clears the map, the Breakout is the boss round. Is it the hardest of chapter 1 but clearable, and does the neck still feel like the danger?',
     history: [
       {
         date: '2026-12-08',
@@ -286,7 +286,7 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   island: {
-    look: 'In the campaign now (log v103, eased for a player coming from chapter 1): waves 6-10 draw fewer new enemies (fewer attack helicopters), and from wave 7 a little less fire; waves 1-5 and the Gunship Wall (the bonus after wave 10) are as they were. With the Armory you bring from chapter 1, is the chapter’s first map about a clear in three tries at first, and do the helicopters still make it the Island?',
+    look: 'In the campaign now (log v103, eased for a player coming from chapter 1): waves 6-10 draw fewer new enemies (fewer attack helicopters), and from wave 7 a little less fire; waves 1-5 and the Gunship Wall (the boss rounds after wave 10) are as they were. With the Armory you bring from chapter 1, is the chapter’s first map about a clear in three tries at first, and do the helicopters still make it the Island?',
     history: [
       {
         date: '2026-12-08',
@@ -338,7 +338,7 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   behemoth: {
-    look: 'In the campaign now (log v103, eased for a player coming from chapter 1): log v101’s extra fire at the convoy is gone again (the swarms, the headland’s shell and missile, the sub by your own shore), and waves 8-10 draw half the new enemies; the tanker’s strikes and the boss (the bonus after wave 10) are as they were. Can you keep the tanker alive with the Armory you bring from chapter 1, and is it still the tanker map?',
+    look: 'In the campaign now (log v103, eased for a player coming from chapter 1): log v101’s extra fire at the convoy is gone again (the swarms, the headland’s shell and missile, the sub by your own shore), and waves 8-10 draw half the new enemies; the tanker’s strikes and the boss rounds (after wave 10) are as they were. Can you keep the tanker alive with the Armory you bring from chapter 1, and is it still the tanker map?',
     history: [
       {
         date: '2026-12-08',
@@ -427,7 +427,7 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   archipelago: {
-    look: 'In the campaign now (log v103, eased for a player coming from chapter 1): log v101’s extra sub salvos, shells and missiles are gone again, and waves 8-10 draw half the new enemies (fewer motherships, each still with its Scavenger); the Supply Raid (the bonus after wave 10) is as it was. Do you still read where each launch comes from, through the gaps and from behind?',
+    look: 'In the campaign now (log v103, eased for a player coming from chapter 1): log v101’s extra sub salvos, shells and missiles are gone again, and waves 8-10 draw half the new enemies (fewer motherships, each still with its Scavenger); the Supply Raid (the boss rounds after wave 10) is as it was. Do you still read where each launch comes from, through the gaps and from behind?',
     history: [
       {
         date: '2026-12-08',
@@ -456,7 +456,7 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   saltgate: {
-    look: 'In the campaign now (log v103, eased for a player coming from chapter 1): log v101’s extra fire on waves 7-9 and wave 10’s sub salvo are gone again; wave 6’s shells and wave 10’s missiles, shells and swarm still go for the ship held in a lock, and the Gatecrashers (the bonus after wave 10) are as they were. As the chapter’s last map, is it the hardest of chapter 2 but clearable with the Armory you bring from chapter 1?',
+    look: 'In the campaign now (log v103, eased for a player coming from chapter 1): log v101’s extra fire on waves 7-9 and wave 10’s sub salvo are gone again; wave 6’s shells and wave 10’s missiles, shells and swarm still go for the ship held in a lock, and the Gatecrashers (the boss rounds after wave 10) are as they were. As the chapter’s last map, is it the hardest of chapter 2 but clearable with the Armory you bring from chapter 1?',
     history: [
       {
         date: '2026-12-08',
