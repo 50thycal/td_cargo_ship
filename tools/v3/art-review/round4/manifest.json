@@ -1,0 +1,269 @@
+[
+  {
+    "id": "focus",
+    "name": "Focus",
+    "group": "Your weapons",
+    "where": "Any map, once Focus is drafted (it is a boost from a weapon drop)",
+    "when": "While you hold the round HOLD button at the bottom left: time slows right down and you tap anywhere to shoot.",
+    "what": "The whole screen in slow motion: the edges darken and a pale blue frame runs round the field; a blue bar over the carrier shows the slow motion left, and the HOLD button counts it down.",
+    "source": "src/v3/ui/render.ts:drawBoosts (focus) + app.ts (the Focus button)",
+    "close": "close/focus.png",
+    "context": "context/focus.jpg",
+    "mark": null,
+    "wide": true
+  },
+  {
+    "id": "dual-wield",
+    "name": "Dual Wield",
+    "group": "Your weapons",
+    "where": "Any map, once Dual Wield is drafted (a boost from a weapon drop)",
+    "when": "Pick it up, then a second weapon: for 15 seconds every tap fires both weapons at once.",
+    "what": "The carrier with two weapons loaded at once: a ring in each weapon's colour round it (shown: Flak Cannon and Railgun) and the dashed Dual Wield ring outside them, both shots fired from one tap.",
+    "source": "src/v3/ui/render.ts:drawLoaded (weapon2) + the two weapons' shots",
+    "close": "close/dual-wield.png",
+    "context": "context/dual-wield.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.739,
+      "r": 0.141
+    }
+  },
+  {
+    "id": "wild-card",
+    "name": "Wild Card",
+    "group": "Your weapons",
+    "where": "Any map, once Wild Card is drafted",
+    "when": "Tap its drop to load it into the main gun: every tap after that fires a different random weapon's shot.",
+    "what": "The Wild Card loaded: its lilac ring round the carrier, its chip (two playing cards) on the right-hand rail, and the random shot one tap fired on its way up.",
+    "source": "src/v3/ui/render.ts:drawLoaded + game.ts wildTap (a random weapon's shot)",
+    "close": "close/wild-card.png",
+    "context": "context/wild-card.jpg",
+    "mark": null,
+    "wide": true
+  },
+  {
+    "id": "delta-bridge",
+    "name": "Sharra Bridge",
+    "group": "Maps",
+    "where": "The Sharra Delta (Open War, chapter 4), in its boss rounds",
+    "when": "Each boss round a stone bridge rolls out across the delta and a span drops onto the river under it; the ships wait at it until you shoot the span away.",
+    "what": "The stone bridge running top to bottom across the whole delta (a gatehouse at each end, red guard lamps on its piers), and the red-edged span it has dropped across the river under it: the number over the span is the shots it still takes.",
+    "source": "src/v3/ui/bridge.ts",
+    "close": "close/delta-bridge.png",
+    "context": "context/delta-bridge.jpg",
+    "mark": {
+      "x": 0.25,
+      "y": 0.516,
+      "r": 0.122
+    }
+  },
+  {
+    "id": "wave-banner",
+    "name": "Wave Call-out",
+    "group": "Interface",
+    "where": "Every map, at the bottom right of the field",
+    "when": "As each wave starts: the wave number slides in (the very first one, shown, also says how to shoot).",
+    "what": "The WAVE call-out: a flag icon, the wave number and, on your first wave, one line of help.",
+    "source": "src/v3/ui/alerts.ts (the call-out stack)",
+    "close": "close/wave-banner.png",
+    "context": "context/wave-banner.jpg",
+    "mark": {
+      "x": 0.602,
+      "y": 0.698,
+      "r": 0.204
+    },
+    "wide": true
+  },
+  {
+    "id": "boss-banner",
+    "name": "Boss Round Card",
+    "group": "Interface",
+    "where": "Every map, at its boss rounds (after wave 10 is survived); shown on the Sharra Delta",
+    "when": "At the start of the first boss round, a short run of cards pops up in the middle of the field: MAP CLEARED (lives restored, win for a bonus card), then BOSS ROUND, the boss's name and Round 1 of 3.",
+    "what": "The BOSS ROUND card, big over the field, with \"Bonus\" under it (the rounds after the clear win you a bonus card).",
+    "source": "src/v3/ui/app.ts:tickBossIntro (.v3-event-card)",
+    "close": "close/boss-banner.png",
+    "context": "context/boss-banner.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.4,
+      "r": 0.379
+    },
+    "wide": true
+  },
+  {
+    "id": "main-menu",
+    "name": "Main Menu",
+    "group": "Screens",
+    "where": "The first screen when the game opens",
+    "when": "Every time you open the game, and when you leave a run (shown: a first launch, only the first map open).",
+    "what": "The title and radar logo, the top bar (Armory, Settings and the test buttons), the chapter tabs and the five map cards of a chapter.",
+    "source": "src/v3/ui/app.ts:showMenu",
+    "close": "close/main-menu.png",
+    "context": "context/main-menu.jpg",
+    "mark": null,
+    "wide": true
+  },
+  {
+    "id": "chapter-select",
+    "name": "Chapter Tabs and Map Row",
+    "group": "Screens",
+    "where": "The main menu, under the title",
+    "when": "Later in the campaign (shown: chapter 1 cleared, partway into chapter 2): tap a tab to see that chapter's five maps.",
+    "what": "The four chapter tabs (cleared count or a lock on each) over the chapter's map cards: ticks and best scores on the cleared ones, a star for a bonus won, NEW on the next map, a lock on the rest.",
+    "source": "src/v3/ui/app.ts:showMenu (.v3-chapter-tabs, .v2-map-grid)",
+    "close": "close/chapter-select.png",
+    "context": "context/chapter-select.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.726,
+      "r": 0.737
+    },
+    "wide": true
+  },
+  {
+    "id": "map-card",
+    "name": "Map Card",
+    "group": "Screens",
+    "where": "The main menu's map row",
+    "when": "One card per map: tap it to open the map's briefing.",
+    "what": "A map card: a picture of the map, its number and name, and once cleared a tick, your best score and a star if you won its bonus (shown: The Island).",
+    "source": "src/v3/ui/app.ts:showMenu (.v2-map-card) + thumbs.ts",
+    "close": "close/map-card.png",
+    "context": "context/map-card.jpg",
+    "mark": {
+      "x": 0.131,
+      "y": 0.773,
+      "r": 0.142
+    }
+  },
+  {
+    "id": "map-briefing",
+    "name": "Map Briefing",
+    "group": "Screens",
+    "where": "After tapping a map card",
+    "when": "Before every run: what the map is, its new enemies and your loadout, then Sail to start (shown: The Archipelago, the next map).",
+    "what": "The briefing: the map's picture and one line about it, its bonus boss rounds, the chapter's new enemies, the Armory cards you take, and the Sail button.",
+    "source": "src/v3/ui/app.ts:prepare (the loadout screen)",
+    "close": "close/map-briefing.png",
+    "context": "context/map-briefing.jpg",
+    "mark": null,
+    "wide": true
+  },
+  {
+    "id": "result-won",
+    "name": "Result: Map Cleared",
+    "group": "Screens",
+    "where": "After a run, every map",
+    "when": "You survived wave 10 (the map is cleared) but lost the convoy in a boss round after it.",
+    "what": "The result screen for a clear: the map cleared, the next map unlocked, the bonus lost line, your numbers, the Armory cards found and the Scrap earned, and the buttons on.",
+    "source": "src/v3/ui/app.ts:renderResult",
+    "close": "close/result-won.png",
+    "context": "context/result-won.jpg",
+    "mark": null,
+    "wide": true
+  },
+  {
+    "id": "result-lost",
+    "name": "Result: Convoy Lost",
+    "group": "Screens",
+    "where": "After a run, every map",
+    "when": "Too many cargo ships sunk (or the carrier down) before wave 10.",
+    "what": "The result screen for a loss: the wave you fell on, what did the most damage, your numbers, and Try again / Armory / Menu.",
+    "source": "src/v3/ui/app.ts:renderResult",
+    "close": "close/result-lost.png",
+    "context": "context/result-lost.jpg",
+    "mark": null,
+    "wide": true
+  },
+  {
+    "id": "result-bonus",
+    "name": "Result: Bonus Won",
+    "group": "Screens",
+    "where": "After a run, every map",
+    "when": "You survived wave 10 and every boss round after it.",
+    "what": "The best result: the map cleared with its bonus won, each boss round's outcome, an extra Armory card, and the Scrap.",
+    "source": "src/v3/ui/app.ts:renderResult",
+    "close": "close/result-bonus.png",
+    "context": "context/result-bonus.jpg",
+    "mark": null,
+    "wide": true
+  },
+  {
+    "id": "armory-gun",
+    "name": "Armory: Gun Tab",
+    "group": "Screens",
+    "where": "The main menu's Armory button (and from a result screen)",
+    "when": "Between runs: look at the cards you have found, level them up with Scrap and equip one per bay.",
+    "what": "The whole Armory on its Gun tab: the bay tabs (Gun, Hull, Supply, Paint), the row of gun cards (it scrolls sideways; cards not found yet are greyed), and the bar under it to level up or take off the card picked.",
+    "source": "src/v3/ui/app.ts:showArmory",
+    "close": "close/armory-gun.png",
+    "context": "context/armory-gun.jpg",
+    "mark": null,
+    "wide": true
+  },
+  {
+    "id": "armory-paint",
+    "name": "Armory: Paint Tab",
+    "group": "Screens",
+    "where": "The Armory's Paint tab",
+    "when": "Once you have cleared chapter 1, to change the carrier's paint.",
+    "what": "The Paint tab: a card for each carrier skin (Navy Grey, Night Ops) with a picture of the carrier in it, and the button to paint it on.",
+    "source": "src/v3/ui/app.ts:paintRow",
+    "close": "close/armory-paint.png",
+    "context": "context/armory-paint.jpg",
+    "mark": null,
+    "wide": true
+  },
+  {
+    "id": "pause-menu",
+    "name": "Pause Menu",
+    "group": "Screens",
+    "where": "Any run: the pause button on the right-hand rail",
+    "when": "Whenever you pause a run.",
+    "what": "The pause menu over the dimmed field: Paused, Resume, Add a note (a playtest note) and Quit to menu.",
+    "source": "src/v3/ui/app.ts:showPauseMenu",
+    "close": "close/pause-menu.png",
+    "context": "context/pause-menu.jpg",
+    "mark": null,
+    "wide": true
+  },
+  {
+    "id": "settings",
+    "name": "Settings",
+    "group": "Screens",
+    "where": "The gear button at the top right of the main menu",
+    "when": "Whenever you open Settings.",
+    "what": "The Settings screen, three cards: Audio (sound, volume, music), Gameplay (how many call-outs, show tips again, campaign tools) and Playtest (playtest notes, reset progress).",
+    "source": "src/v3/ui/app.ts:showSettings",
+    "close": "close/settings.png",
+    "context": "context/settings.jpg",
+    "mark": null,
+    "wide": true
+  },
+  {
+    "id": "app-icon",
+    "name": "App Icon",
+    "group": "Screens",
+    "where": "Your home screen (the web install), and the App Store / iPhone home screen",
+    "when": "Always: it is how you find and open the game.",
+    "what": "The game's icon: the carrier crossing a radar sweep with a red contact. The iPhone build still uses an older, simpler icon (a white boat on the radar): 'In play' shows both side by side.",
+    "source": "public/icons/icon-512.png (manifest) + ios/App/App/Assets.xcassets/AppIcon.appiconset",
+    "close": "close/app-icon.png",
+    "context": "context/app-icon.jpg",
+    "mark": null
+  },
+  {
+    "id": "splash",
+    "name": "Launch Screen",
+    "group": "Screens",
+    "where": "The iPhone app, as it opens",
+    "when": "For a moment each time the app starts, before the main menu (the web game has none: it opens straight on the menu).",
+    "what": "The launch screen: the small radar-and-boat badge in the middle of a plain dark screen.",
+    "source": "assets-src/splash-2732.png (ios/App/App/Assets.xcassets/Splash.imageset)",
+    "close": "close/splash.png",
+    "context": "context/splash.jpg",
+    "mark": null,
+    "wide": true
+  }
+]

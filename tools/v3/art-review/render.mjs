@@ -16,7 +16,7 @@
 //   npx vite build && npx vite preview --port 4174 &
 //   node tools/v3/art-review/render.mjs [id ...]
 //   ROUND=2 node tools/v3/art-review/render.mjs [id ...]
-// Env: ROUND (the asset list: 1, the default, 2, 3 or r3fix; see ROUNDS at the end
+// Env: ROUND (the asset list: 1, the default, 2, 3, r3fix or 4; see ROUNDS at the end
 //   of the list), BASE_URL (default http://localhost:4174), OUT_DIR (default
 //   tools/v3/art-review/round<ROUND>), CHROMIUM_PATH (default
 //   /opt/pw-browsers/chromium), DEBUG (also save each full phone frame),
@@ -25,9 +25,10 @@
 // With ids, only those assets are rendered; the manifest keeps the others'
 // marks from the manifest already on disk.
 //
-// To add an asset: add an entry to ASSETS (round 1), ASSETS2 (round 2) or
+// To add an asset: add an entry to ASSETS (round 1), ASSETS2 (round 2),
 // ASSETS3 (round 3; its extra fields `query`, `dom` and `dark` are described
-// there) with
+// there) or ASSETS4 (round 4; saves, menus, whole screens, wide pieces and
+// pictures from files, described there) with
 // a `setup` that runs in the page
 // (it gets the live game `g` and the hook `v`, may spawn and advance, and
 // returns the asset's world position and a rough world size), or `act`
@@ -1917,7 +1918,562 @@ const R3FIX = [
   },
 ];
 
-const ROUNDS = { 1: ASSETS, 2: ASSETS2, 3: ASSETS3, truck: TRUCK_STAGES, r3fix: R3FIX };
+// --- Round 4 (the last) ---------------------------------------------------------
+// Nineteen more (2026-12-09): the three weapons the rounds left out (Focus,
+// Dual Wield, Wild Card), the Sharra Delta's bridge, the two big call-outs,
+// and the screens round the game. More kinds of asset:
+//   `progress` a save to start from (straitwatch.v3.progress), else fresh;
+//   `menu`     the asset is a screen off the menu: `act` starts there;
+//   `map`, `chapter`  another map than the Strait, from its chapter's tab;
+//   `alerts`   the call-outs left on (the asset is one);
+//   `act` may return { screen: true }: the close is the whole phone screen
+//            (874 x 402, DPR 2) and the context the same screen in a phone
+//            frame (renderScreen);
+//   `wide`     the close keeps its own shape (a screen, a wide call-out: the
+//            page letterboxes it, never squashes it square); with `dom`, a
+//            crop `pad` CSS px round the piece;
+//   `still(tool)`  a picture made from the repository's files (the app
+//            icon, the splash), not the game.
+
+/** A save for the screens: a player partway into chapter 2 (eight maps
+ *  cleared, five bonuses won, cards in each bay). */
+const best = (ids, base) => Object.fromEntries(ids.map((id, i) => [id, { score: base + i * 1370 + (i % 3) * 415, wave: 13 }]));
+const R4_CLEARED = ['strait', 'kesh', 'marrow', 'gauntlet', 'harbor', 'island', 'behemoth', 'needle'];
+const SAVE_MID = {
+  unlocked: 9,
+  best: best(R4_CLEARED, 6120),
+  cards: 14,
+  armory: { reload: 3, warhead: 2, motor: 1, fuse: 1, plating: 2, pointdef: 1, repair: 1, magazine: 2, stockpile: 1, drops: 1 },
+  equipped: { gun: 'reload', hull: 'plating', supply: 'magazine' },
+  cleared: R4_CLEARED,
+  bonus: ['strait', 'kesh', 'marrow', 'gauntlet', 'island'],
+  armoryV: 3,
+  scrap: 420,
+  scrapEarned: 3960,
+  open: [],
+  mapsV: 2,
+  economyV: 2,
+  skin: 'navy',
+  skinsSeen: ['night'],
+};
+
+/** Wait for the menu's map pictures (drawn after it opens). */
+async function menuSettled(page) {
+  await page.waitForFunction(() => ![...document.querySelectorAll('.v3-map-pic img, .v3-brief img, [data-screen] img')].some((i) => !i.complete || !i.naturalWidth) && !document.querySelector('.loading'), null, { timeout: 15000 }).catch(() => console.warn('pictures still loading'));
+  await page.waitForTimeout(1200);
+}
+
+/** Run the frames on, unfrozen, with real time between (the app's own
+ *  timers and the call-outs' animations), `n` frames of 16 ms. */
+async function frames(page, n, wait = 0) {
+  await page.evaluate((n) => {
+    window.__v3.freeze(false);
+    for (let k = 0; k < n; k++) window.__v3.tick(16);
+  }, n);
+  if (wait) await page.waitForTimeout(wait);
+}
+
+/** Play the run on, frames at a time, until `done()` on the page holds;
+ *  each batch first runs `each` on the game (keep the convoy afloat, or
+ *  sink it). */
+async function playUntil(page, each, done, max = 600) {
+  for (let i = 0; i < max; i++) {
+    const phase = await page.evaluate(`(() => { const v = window.__v3; v.freeze(false); for (let k = 0; k < 30; k++) { const g = v.game(); if (g && g.phase === 'wave') (${each})(g); v.tick(33); } return v.game()?.phase; })()`);
+    if (await page.evaluate(done)) return true;
+    // Between waves: the beat runs on real time; the wave's rating is
+    // skipped and the first draft card taken, as a player in a hurry would.
+    if (phase !== 'wave') {
+      await page.waitForTimeout(60);
+      const skip = await page.$('[data-rate-skip]');
+      if (skip) await skip.click().catch(() => {});
+      // (Slots full: the card swaps in for the first weapon held.)
+      const slot = await page.$('.v2-slot.swap');
+      if (slot) await slot.click().catch(() => {});
+      else {
+        const card = await page.$('.v2-draft[data-armed] .v2-card');
+        if (card) await card.click().catch(() => {});
+      }
+    }
+  }
+  return false;
+}
+
+/** A result screen: the run (the Strait, a fresh save, from the wave the
+ *  query names) played on with the convoy kept afloat until `sinkWhen(g)`,
+ *  then left to sink. */
+async function resultScreen(page, sinkWhen) {
+  await page.evaluate(() => window.__v3.clock(true));
+  const ok = await playUntil(
+    page,
+    `(g) => { const sink = (${sinkWhen})(g); for (const s of g.ships) s.hp = sink ? Math.min(s.hp, 1) : 99; if (!sink) g.carrierHp = Math.max(g.carrierHp, 40); }`,
+    () => !!document.querySelector('[data-screen="result"]'),
+    500,
+  );
+  if (!ok) return null;
+  // The cards found are dealt and turned over: all of it settled.
+  await page.waitForTimeout(4500);
+  return { screen: true };
+}
+
+/** Hold the Focus button down (as a finger), `n` frames. */
+async function holdFocus(page, n) {
+  await page.evaluate((n) => {
+    const v = window.__v3;
+    const b = document.querySelector('.v3-focus-btn');
+    const r = b.getBoundingClientRect();
+    v.freeze(false);
+    b.dispatchEvent(new PointerEvent('pointerdown', { clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, pointerId: 9, pointerType: 'touch', isPrimary: false, bubbles: true, cancelable: true }));
+    for (let k = 0; k < n; k++) v.tick(16);
+    v.freeze(true);
+  }, n);
+}
+
+/** The Sharra Delta's boss rounds: the map's Test Lab card (its full run,
+ *  the campaign's own setup, bridge and all) and its "Skip to boss", from
+ *  the pause menu, as a tester would. The run then is wave 11, frozen. */
+async function deltaBoss(page) {
+  await page.evaluate(() => window.__v3.freeze(false));
+  await page.tap('.v2-pause');
+  await page.waitForSelector('.v3-lab-skip');
+  await page.tap('.v3-lab-skip');
+  await page.waitForFunction(() => window.__v3.game()?.wave === 11 && !!document.querySelector('.playing'));
+  await page.evaluate(() => {
+    const v = window.__v3;
+    v.clock(true);
+    v.freeze(true);
+  });
+}
+
+/** A picture file as a data-URL-ready base64 string. */
+const b64 = (path) => readFileSync(path).toString('base64');
+
+const ASSETS4 = [
+  // Your weapons.
+  {
+    id: 'focus',
+    name: 'Focus',
+    group: 'Your weapons',
+    where: 'Any map, once Focus is drafted (it is a boost from a weapon drop)',
+    when: 'While you hold the round HOLD button at the bottom left: time slows right down and you tap anywhere to shoot.',
+    what: 'The whole screen in slow motion: the edges darken and a pale blue frame runs round the field; a blue bar over the carrier shows the slow motion left, and the HOLD button counts it down.',
+    source: 'src/v3/ui/render.ts:drawBoosts (focus) + app.ts (the Focus button)',
+    wide: true,
+    act: async (page) => {
+      await page.evaluate(STEP('(g) => g.ships.some((s) => s.x > 480 && s.x < 800)', 90));
+      await placeFoes(page, 'drone', [{ x: 760, y: 260 }, { x: 980, y: 330 }, { x: 1180, y: 240 }]);
+      await loadGun(page, 'focus', 2, { x: 1150, y: 640 });
+      await frames(page, 4);
+      await page.evaluate(() => window.__v3.freeze(true));
+      await holdFocus(page, 40);
+      await page.evaluate(() => { const g = window.__v3.game(); g.fx = g.fx.filter((f) => f.kind !== 'text'); });
+      await draw(page);
+      const on = await page.evaluate(() => window.__v3.game().focusing);
+      if (!on) throw new Error('slow motion is not on');
+      return { screen: true };
+    },
+  },
+  {
+    id: 'dual-wield',
+    name: 'Dual Wield',
+    group: 'Your weapons',
+    where: 'Any map, once Dual Wield is drafted (a boost from a weapon drop)',
+    when: 'Pick it up, then a second weapon: for 15 seconds every tap fires both weapons at once.',
+    what: 'The carrier with two weapons loaded at once: a ring in each weapon\'s colour round it (shown: Flak Cannon and Railgun) and the dashed Dual Wield ring outside them, both shots fired from one tap.',
+    source: 'src/v3/ui/render.ts:drawLoaded (weapon2) + the two weapons\' shots',
+    zoom: 1.5,
+    act: async (page) => {
+      await page.evaluate(STEP('(g) => g.ships.some((s) => s.x > 480 && s.x < 800)', 90));
+      await placeFoes(page, 'drone', [{ x: 820, y: 420 }, { x: 900, y: 380 }]);
+      await loadGun(page, 'flak', 1, { x: 1200, y: 600 });
+      await loadGun(page, 'dualWield', 1, { x: 1250, y: 680 });
+      await loadGun(page, 'railgun', 1, { x: 1300, y: 600 });
+      await page.evaluate(() => window.__v3.advance(0.3));
+      await tapWorld(page, 860, 400);
+      await page.evaluate(() => { for (let i = 0; i < 4; i++) window.__v3.advance(1 / 60); });
+      return page.evaluate(() => {
+        const g = window.__v3.game();
+        if (!g.weapon2) return null;
+        const c = g.map.carrier;
+        return { x: c.x, y: c.y - 40, size: 300 };
+      });
+    },
+  },
+  {
+    id: 'wild-card',
+    name: 'Wild Card',
+    group: 'Your weapons',
+    where: 'Any map, once Wild Card is drafted',
+    when: 'Tap its drop to load it into the main gun: every tap after that fires a different random weapon\'s shot.',
+    what: 'The Wild Card loaded: its lilac ring round the carrier, its chip (two playing cards) on the right-hand rail, and the random shot one tap fired on its way up.',
+    source: 'src/v3/ui/render.ts:drawLoaded + game.ts wildTap (a random weapon\'s shot)',
+    wide: true,
+    act: async (page) => {
+      await page.evaluate(STEP('(g) => g.ships.some((s) => s.x > 480 && s.x < 800)', 90));
+      await placeFoes(page, 'drone', [{ x: 760, y: 330 }, { x: 900, y: 290 }]);
+      await loadGun(page, 'wildCard', 1, { x: 1200, y: 620 });
+      await page.evaluate(() => window.__v3.advance(0.3));
+      await tapWorld(page, 830, 310);
+      await page.evaluate(() => { for (let i = 0; i < 14; i++) window.__v3.advance(1 / 60); });
+      await page.evaluate(() => { const g = window.__v3.game(); g.fx = g.fx.filter((f) => f.kind !== 'text'); });
+      await draw(page);
+      if (!(await page.evaluate(() => window.__v3.game().weapon?.id === 'wildCard'))) return null;
+      return { screen: true };
+    },
+  },
+
+  // Maps.
+  {
+    id: 'delta-bridge',
+    name: 'Sharra Bridge',
+    group: 'Maps',
+    where: 'The Sharra Delta (Open War, chapter 4), in its boss rounds',
+    when: 'Each boss round a stone bridge rolls out across the delta and a span drops onto the river under it; the ships wait at it until you shoot the span away.',
+    what: 'The stone bridge running top to bottom across the whole delta (a gatehouse at each end, red guard lamps on its piers), and the red-edged span it has dropped across the river under it: the number over the span is the shots it still takes.',
+    source: 'src/v3/ui/bridge.ts',
+    start: 'lab=map-delta&plays=full',
+    zoom: 2.1,
+    act: async (page) => {
+      await deltaBoss(page);
+      await page.evaluate(STEP("(g) => g.threats.some((t) => t.kind === 'span' && !t.dead && t.age > 2.5)", 60));
+      return page.evaluate(() => {
+        const s = window.__v3.game().threats.find((t) => t.kind === 'span' && !t.dead);
+        return s ? { x: s.x, y: s.y, size: 260 } : null;
+      });
+    },
+  },
+
+  // Interface.
+  {
+    id: 'wave-banner',
+    name: 'Wave Call-out',
+    group: 'Interface',
+    where: 'Every map, at the bottom right of the field',
+    when: 'As each wave starts: the wave number slides in (the very first one, shown, also says how to shoot).',
+    what: 'The WAVE call-out: a flag icon, the wave number and, on your first wave, one line of help.',
+    source: 'src/v3/ui/alerts.ts (the call-out stack)',
+    dom: true,
+    wide: true,
+    alerts: true,
+    pad: 16,
+    act: async (page) => {
+      for (let i = 0; i < 20 && !(await page.$('.v2-alert.show')); i++) await frames(page, 3, 60);
+      await page.evaluate(() => window.__v3.freeze(true));
+      await page.waitForTimeout(700);
+      // Only the wave's call-out: the map's encounter line under it is hidden.
+      await page.evaluate(() => {
+        for (const e of document.querySelectorAll('.v2-alert')) {
+          if (/^WAVE \d/.test(e.querySelector('strong')?.textContent ?? '')) e.dataset.r4 = 'wave';
+          else e.style.visibility = 'hidden';
+        }
+      });
+      return domBox(page, '.v2-alert[data-r4="wave"]');
+    },
+  },
+  {
+    id: 'boss-banner',
+    name: 'Boss Round Card',
+    group: 'Interface',
+    where: 'Every map, at its boss rounds (after wave 10 is survived); shown on the Sharra Delta',
+    when: 'At the start of the first boss round, a short run of cards pops up in the middle of the field: MAP CLEARED (lives restored, win for a bonus card), then BOSS ROUND, the boss\'s name and Round 1 of 3.',
+    what: 'The BOSS ROUND card, big over the field, with "Bonus" under it (the rounds after the clear win you a bonus card).',
+    source: 'src/v3/ui/app.ts:tickBossIntro (.v3-event-card)',
+    start: 'lab=map-delta&plays=full',
+    dom: true,
+    wide: true,
+    pad: 22,
+    act: async (page) => {
+      await deltaBoss(page);
+      // The second card of the intro (after MAP CLEARED): BOSS ROUND.
+      for (let i = 0; i < 200 && !(await page.$('.v3-event-card.show[data-boss-key="boss"]')); i++) await frames(page, 4, 20);
+      await page.evaluate(() => window.__v3.freeze(true));
+      await page.waitForTimeout(900);
+      const b = await domBox(page, '.v3-event-card.show');
+      console.log('boss card:', await page.evaluate(() => document.querySelector('.v3-event-card')?.dataset.bossCard + ' ' + document.querySelector('.v3-event-card')?.textContent));
+      return b;
+    },
+  },
+
+  // Screens.
+  {
+    id: 'main-menu',
+    name: 'Main Menu',
+    group: 'Screens',
+    where: 'The first screen when the game opens',
+    when: 'Every time you open the game, and when you leave a run (shown: a first launch, only the first map open).',
+    what: 'The title and radar logo, the top bar (Armory, Settings and the test buttons), the chapter tabs and the five map cards of a chapter.',
+    source: 'src/v3/ui/app.ts:showMenu',
+    menu: true,
+    wide: true,
+    act: async (page) => {
+      await menuSettled(page);
+      return { screen: true };
+    },
+  },
+  {
+    id: 'chapter-select',
+    name: 'Chapter Tabs and Map Row',
+    group: 'Screens',
+    where: 'The main menu, under the title',
+    when: 'Later in the campaign (shown: chapter 1 cleared, partway into chapter 2): tap a tab to see that chapter\'s five maps.',
+    what: 'The four chapter tabs (cleared count or a lock on each) over the chapter\'s map cards: ticks and best scores on the cleared ones, a star for a bonus won, NEW on the next map, a lock on the rest.',
+    source: 'src/v3/ui/app.ts:showMenu (.v3-chapter-tabs, .v2-map-grid)',
+    progress: SAVE_MID,
+    menu: true,
+    dom: true,
+    wide: true,
+    dpr: 3,
+    pad: 6,
+    act: async (page) => {
+      await menuSettled(page);
+      return domBox(page, '.v3-menu-maps');
+    },
+  },
+  {
+    id: 'map-card',
+    name: 'Map Card',
+    group: 'Screens',
+    where: 'The main menu\'s map row',
+    when: 'One card per map: tap it to open the map\'s briefing.',
+    what: 'A map card: a picture of the map, its number and name, and once cleared a tick, your best score and a star if you won its bonus (shown: The Island).',
+    source: 'src/v3/ui/app.ts:showMenu (.v2-map-card) + thumbs.ts',
+    progress: SAVE_MID,
+    menu: true,
+    dom: true,
+    zoom: 1.12,
+    act: async (page) => {
+      await menuSettled(page);
+      return domBox(page, '[data-map="island"]');
+    },
+  },
+  {
+    id: 'map-briefing',
+    name: 'Map Briefing',
+    group: 'Screens',
+    where: 'After tapping a map card',
+    when: 'Before every run: what the map is, its new enemies and your loadout, then Sail to start (shown: The Archipelago, the next map).',
+    what: 'The briefing: the map\'s picture and one line about it, its bonus boss rounds, the chapter\'s new enemies, the Armory cards you take, and the Sail button.',
+    source: 'src/v3/ui/app.ts:prepare (the loadout screen)',
+    progress: SAVE_MID,
+    menu: true,
+    wide: true,
+    act: async (page) => {
+      await menuSettled(page);
+      await page.tap('[data-map="archipelago"]');
+      await page.waitForSelector('[data-screen="loadout"]');
+      await menuSettled(page);
+      return { screen: true };
+    },
+  },
+  {
+    id: 'result-won',
+    name: 'Result: Map Cleared',
+    group: 'Screens',
+    where: 'After a run, every map',
+    when: 'You survived wave 10 (the map is cleared) but lost the convoy in a boss round after it.',
+    what: 'The result screen for a clear: the map cleared, the next map unlocked, the bonus lost line, your numbers, the Armory cards found and the Scrap earned, and the buttons on.',
+    source: 'src/v3/ui/app.ts:renderResult',
+    query: 'wave=9',
+    keepQueue: true,
+    wide: true,
+    act: async (page) => resultScreen(page, '(g) => g.wave >= 11 && g.waveT > 14'),
+  },
+  {
+    id: 'result-lost',
+    name: 'Result: Convoy Lost',
+    group: 'Screens',
+    where: 'After a run, every map',
+    when: 'Too many cargo ships sunk (or the carrier down) before wave 10.',
+    what: 'The result screen for a loss: the wave you fell on, what did the most damage, your numbers, and Try again / Armory / Menu.',
+    source: 'src/v3/ui/app.ts:renderResult',
+    query: 'wave=3',
+    keepQueue: true,
+    wide: true,
+    act: async (page) => resultScreen(page, '(g) => g.wave >= 5 && g.waveT > 12'),
+  },
+  {
+    id: 'result-bonus',
+    name: 'Result: Bonus Won',
+    group: 'Screens',
+    where: 'After a run, every map',
+    when: 'You survived wave 10 and every boss round after it.',
+    what: 'The best result: the map cleared with its bonus won, each boss round\'s outcome, an extra Armory card, and the Scrap.',
+    source: 'src/v3/ui/app.ts:renderResult',
+    query: 'wave=11',
+    keepQueue: true,
+    wide: true,
+    act: async (page) => resultScreen(page, '() => false'),
+  },
+  {
+    id: 'armory-gun',
+    name: 'Armory: Gun Tab',
+    group: 'Screens',
+    where: 'The main menu\'s Armory button (and from a result screen)',
+    when: 'Between runs: look at the cards you have found, level them up with Scrap and equip one per bay.',
+    what: 'The whole Armory on its Gun tab: the bay tabs (Gun, Hull, Supply, Paint), the row of gun cards (it scrolls sideways; cards not found yet are greyed), and the bar under it to level up or take off the card picked.',
+    source: 'src/v3/ui/app.ts:showArmory',
+    progress: SAVE_MID,
+    menu: true,
+    wide: true,
+    act: async (page) => {
+      await menuSettled(page);
+      await page.tap('.v3-armory-btn');
+      await page.waitForSelector('[data-screen="armory"]');
+      await page.waitForTimeout(1200);
+      return { screen: true };
+    },
+  },
+  {
+    id: 'armory-paint',
+    name: 'Armory: Paint Tab',
+    group: 'Screens',
+    where: 'The Armory\'s Paint tab',
+    when: 'Once you have cleared chapter 1, to change the carrier\'s paint.',
+    what: 'The Paint tab: a card for each carrier skin (Navy Grey, Night Ops) with a picture of the carrier in it, and the button to paint it on.',
+    source: 'src/v3/ui/app.ts:paintRow',
+    progress: SAVE_MID,
+    menu: true,
+    wide: true,
+    act: async (page) => {
+      await menuSettled(page);
+      await page.tap('.v3-armory-btn');
+      await page.waitForSelector('[data-screen="armory"]');
+      await page.tap('.v3-paint-tab');
+      await page.waitForTimeout(400);
+      // The Night Ops card picked, as the player would to see it.
+      const night = await page.$('[data-skin="night"]');
+      if (night) await night.tap();
+      await page.waitForTimeout(1200);
+      return { screen: true };
+    },
+  },
+  {
+    id: 'pause-menu',
+    name: 'Pause Menu',
+    group: 'Screens',
+    where: 'Any run: the pause button on the right-hand rail',
+    when: 'Whenever you pause a run.',
+    what: 'The pause menu over the dimmed field: Paused, Resume, Add a note (a playtest note) and Quit to menu.',
+    source: 'src/v3/ui/app.ts:showPauseMenu',
+    progress: SAVE_MID,
+    chapter: 1,
+    keepQueue: true,
+    wide: true,
+    act: async (page) => {
+      await playUntil(page, '(g) => { for (const s of g.ships) s.hp = 99; }', () => window.__v3.game().waveT > 9, 40);
+      await page.evaluate(() => window.__v3.freeze(false));
+      await page.tap('.v2-pause');
+      await page.waitForSelector('.v2-pause-panel');
+      await page.waitForTimeout(900);
+      return { screen: true };
+    },
+  },
+  {
+    id: 'settings',
+    name: 'Settings',
+    group: 'Screens',
+    where: 'The gear button at the top right of the main menu',
+    when: 'Whenever you open Settings.',
+    what: 'The Settings screen, three cards: Audio (sound, volume, music), Gameplay (how many call-outs, show tips again, campaign tools) and Playtest (playtest notes, reset progress).',
+    source: 'src/v3/ui/app.ts:showSettings',
+    progress: SAVE_MID,
+    menu: true,
+    wide: true,
+    act: async (page) => {
+      await menuSettled(page);
+      await page.tap('.v2-settings-btn');
+      await page.waitForSelector('[data-screen="settings"]');
+      await page.waitForTimeout(1200);
+      return { screen: true };
+    },
+  },
+  {
+    id: 'app-icon',
+    name: 'App Icon',
+    group: 'Screens',
+    where: 'Your home screen (the web install), and the App Store / iPhone home screen',
+    when: 'Always: it is how you find and open the game.',
+    what: 'The game\'s icon: the carrier crossing a radar sweep with a red contact. The iPhone build still uses an older, simpler icon (a white boat on the radar): \'In play\' shows both side by side.',
+    source: 'public/icons/icon-512.png (manifest) + ios/App/App/Assets.xcassets/AppIcon.appiconset',
+    still: async (tool) => {
+      const web = b64('public/icons/icon-512.png');
+      const ios = b64('ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png');
+      const out = await tool.evaluate(
+        async ({ web, ios, W, H, S }) => {
+          const load = async (b) => { const i = new Image(); i.src = `data:image/png;base64,${b}`; await i.decode(); return i; };
+          const [a, b] = await Promise.all([load(web), load(ios)]);
+          const close = document.createElement('canvas');
+          close.width = close.height = S;
+          const cx = close.getContext('2d');
+          cx.imageSmoothingQuality = 'high';
+          cx.drawImage(a, 0, 0, S, S);
+          const c = document.createElement('canvas');
+          c.width = W;
+          c.height = H;
+          const x = c.getContext('2d');
+          x.fillStyle = '#04080b';
+          x.fillRect(0, 0, W, H);
+          x.imageSmoothingQuality = 'high';
+          const side = 300;
+          const tile = (img, left, label) => {
+            x.save();
+            x.beginPath();
+            x.roundRect(left, 150, side, side, side * 0.225);
+            x.clip();
+            x.drawImage(img, left, 150, side, side);
+            x.restore();
+            x.fillStyle = '#e8f4f8';
+            x.font = '600 30px Inter, system-ui, sans-serif';
+            x.textAlign = 'center';
+            x.fillText(label, left + side / 2, 520);
+          };
+          tile(a, 250, 'Home screen (web)');
+          tile(b, 730, 'iPhone app');
+          return [close.toDataURL('image/png'), c.toDataURL('image/jpeg', 0.9)];
+        },
+        { web, ios, W: CTX_W, H: CTX_H, S: CLOSE_PX },
+      );
+      writeFileSync(`${OUT_DIR}/close/app-icon.png`, Buffer.from(out[0].split(',')[1], 'base64'));
+      writeFileSync(`${OUT_DIR}/context/app-icon.jpg`, Buffer.from(out[1].split(',')[1], 'base64'));
+      return null;
+    },
+  },
+  {
+    id: 'splash',
+    name: 'Launch Screen',
+    group: 'Screens',
+    where: 'The iPhone app, as it opens',
+    when: 'For a moment each time the app starts, before the main menu (the web game has none: it opens straight on the menu).',
+    what: 'The launch screen: the small radar-and-boat badge in the middle of a plain dark screen.',
+    source: 'assets-src/splash-2732.png (ios/App/App/Assets.xcassets/Splash.imageset)',
+    wide: true,
+    still: async (tool) => {
+      // The square splash fills the phone held landscape (a crop of its
+      // middle), as iOS draws it.
+      const png = await tool.evaluate(
+        async ({ b, w, h }) => {
+          const i = new Image();
+          i.src = `data:image/png;base64,${b}`;
+          await i.decode();
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          const x = c.getContext('2d');
+          x.imageSmoothingQuality = 'high';
+          const s = Math.max(w / i.naturalWidth, h / i.naturalHeight);
+          x.drawImage(i, (w - i.naturalWidth * s) / 2, (h - i.naturalHeight * s) / 2, i.naturalWidth * s, i.naturalHeight * s);
+          return c.toDataURL('image/png');
+        },
+        { b: b64('assets-src/splash-2732.png'), w: PHONE.width * DPR, h: PHONE.height * DPR },
+      );
+      const buf = Buffer.from(png.split(',')[1], 'base64');
+      writeFileSync(`${OUT_DIR}/close/splash.png`, buf);
+      writeFileSync(`${OUT_DIR}/context/splash.jpg`, await framed(tool, buf));
+      return null;
+    },
+  },
+];
+
+const ROUNDS = { 1: ASSETS, 2: ASSETS2, 3: ASSETS3, truck: TRUCK_STAGES, r3fix: R3FIX, 4: ASSETS4 };
 
 // --- Browser -----------------------------------------------------------------
 
@@ -1925,18 +2481,41 @@ async function startRun(page, a = {}) {
   // `query` (round 3): more of the URL, the same for both ways in.
   const q = a.query ? `&${a.query}` : '';
   await page.goto(`${BASE_URL}/v3.html?seed=7${q}`, { waitUntil: 'networkidle' });
-  await page.evaluate(() => localStorage.clear());
+  // `progress` (round 4): a save to play from (the menus' lived-in look,
+  // a map further on), else a fresh one.
+  await page.evaluate((p) => {
+    localStorage.clear();
+    if (p) localStorage.setItem('straitwatch.v3.progress', JSON.stringify(p));
+  }, a.progress ?? null);
   if (a.start) {
     // A Test Lab link: the map's run starts as the page opens.
     await page.goto(`${BASE_URL}/v3.html?seed=7&${a.start}${q}`, { waitUntil: 'networkidle' });
   } else {
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForSelector('[data-screen="menu"]');
-    await page.tap('[data-map="strait"]');
+    // `menu` (round 4): the asset is a screen round the menu; its `act`
+    // goes on from here.
+    if (a.menu) return;
+    // `map`/`chapter` (round 4): another map, from its chapter's tab.
+    if (a.chapter) {
+      await page.tap(`[data-chapter="${a.chapter}"]`);
+      await page.waitForTimeout(300);
+    }
+    await page.tap(`[data-map="${a.map ?? 'strait'}"]`);
     await page.waitForSelector('[data-screen="loadout"]');
     await page.tap('[data-start]');
   }
   await page.waitForSelector('.playing');
+  // `alerts` (round 4): the call-outs are the asset; left on.
+  if (a.alerts) {
+    await page.evaluate((keep) => {
+      const v = window.__v3;
+      v.clock(true);
+      v.freeze(true);
+      if (!keep) for (const q of v.game().queue) q.at += 10000;
+    }, !!a.keepQueue);
+    return;
+  }
   await page.evaluate((keep) => {
     const v = window.__v3;
     v.clock(true);
@@ -2041,6 +2620,9 @@ async function resize(page, toPng, buf, w, h, type) {
 }
 
 async function renderAsset(browser, tool, a) {
+  // `still` (round 4): a picture made from files (the app icon, the
+  // splash), not the game.
+  if (a.still) return a.still(tool);
   // An interface piece (`dom`) is shot at its own pixel ratio: the close
   // crop is a plain screenshot of it (the page can't be blown up as the
   // canvas is).
@@ -2063,10 +2645,11 @@ async function renderIn(ctx, tool, a) {
   // (A setup is a function, or its source as a string: foeSetup below.)
   else pos = await page.evaluate(`(() => { const v = window.__v3; const until = ${STEP_UNTIL}; return (${a.setup})(v.game(), v, until); })()`);
   if (!pos) throw new Error(`${a.id}: not on screen`);
+  if (pos.screen) return renderScreen(page, tool, a, errors);
   if (pos.dom) return renderDom(page, tool, a, pos.dom, errors);
   // Round 3: the floating words (a weapon's name as it loads, '+1') are
   // cleared from the frame: they sat over the art.
-  if (ROUND === '3' || ROUND === 'r3fix') await page.evaluate(() => { const g = window.__v3.game(); g.fx = g.fx.filter((f) => f.kind !== 'text'); });
+  if (ROUND === '3' || ROUND === 'r3fix' || ROUND === '4') await page.evaluate(() => { const g = window.__v3.game(); g.fx = g.fx.filter((f) => f.kind !== 'text'); });
   if (!onScreen(pos, 20)) console.warn(`${a.id}: near the edge`, pos);
   // SHIFT_T (seconds): move only the draw clock on, nothing in the sim, to
   // see an animation (a prop turning) at another moment of the same frame.
@@ -2124,6 +2707,21 @@ async function renderDom(page, tool, a, box, errors) {
     y: +(c.y / ch).toFixed(3),
     r: +((Math.max(box.w, box.h) * 0.62) / cw).toFixed(3),
   };
+  if (a.wide) {
+    // A wide piece (round 4): the close crop keeps its own shape, `pad` CSS
+    // px round it (the page shows it whole, letterboxed, not squashed into
+    // a square).
+    const pad = a.pad ?? 14;
+    const x0 = Math.max(0, box.x - pad);
+    const y0 = Math.max(0, box.y - pad);
+    const w = Math.min(PHONE.width, box.x + box.w + pad) - x0;
+    const h = Math.min(PHONE.height, box.y + box.h + pad) - y0;
+    const raw = await page.screenshot({ clip: { x: x0, y: y0, width: w, height: h } });
+    const k = Math.min(1, 1600 / (w * (a.dpr ?? 4)));
+    writeFileSync(`${OUT_DIR}/close/${a.id}.png`, await resize(page, tool, raw, Math.round(w * (a.dpr ?? 4) * k), Math.round(h * (a.dpr ?? 4) * k), 'image/png'));
+    if (errors.length) console.warn(`${a.id}: page errors`, errors);
+    return mark;
+  }
   const side = Math.min(PHONE.height, Math.max(box.w, box.h) * (a.zoom ?? 1.25));
   const bx = Math.max(0, Math.min(PHONE.width - side, c.x - side / 2));
   const by = Math.max(0, Math.min(PHONE.height - side, c.y - side / 2));
@@ -2131,6 +2729,70 @@ async function renderDom(page, tool, a, box, errors) {
   writeFileSync(`${OUT_DIR}/close/${a.id}.png`, await resize(page, tool, closeRaw, CLOSE_PX, CLOSE_PX, 'image/png'));
   if (errors.length) console.warn(`${a.id}: page errors`, errors);
   return mark;
+}
+
+/** A whole screen (round 4): the close is the phone's screen as it is,
+ *  874 x 402 at the context's pixel ratio (wide: the page letterboxes it);
+ *  the context the same screen framed in a phone, 16:9. */
+async function renderScreen(page, tool, a, errors) {
+  await page.waitForTimeout(a.settle ?? 900);
+  // In a run, the field is drawn before the shot (shoot: a cleared canvas
+  // is drawn again); a menu over it is left as it is.
+  if (await page.$('.playing')) {
+    await draw(page);
+    if (!(await page.$('.v2-overlay.open, .open[data-screen]'))) await shoot(page, tool, { x: 0, y: 0, width: 600, height: PHONE.height }, a.dark);
+  }
+  const shot = await page.screenshot();
+  writeFileSync(`${OUT_DIR}/close/${a.id}.png`, shot);
+  writeFileSync(`${OUT_DIR}/context/${a.id}.jpg`, await framed(tool, shot));
+  if (errors.length) console.warn(`${a.id}: page errors`, errors);
+  return null;
+}
+
+/** A phone-shaped frame round a landscape screen (PNG buffer), on the review
+ *  page's navy, as a 1280 x 720 JPEG. */
+async function framed(tool, buf, type = 'image/png') {
+  const url = await tool.evaluate(
+    async ({ b64, type, W, H }) => {
+      const img = new Image();
+      img.src = `data:${type};base64,${b64}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      const x = c.getContext('2d');
+      x.fillStyle = '#04080b';
+      x.fillRect(0, 0, W, H);
+      const ar = img.naturalWidth / img.naturalHeight;
+      const w = Math.min(W - 150, (H - 90) * ar);
+      const h = w / ar;
+      const ix = (W - w) / 2;
+      const iy = (H - h) / 2;
+      // The phone: a dark body with rounded corners, the camera notch on
+      // its left (held landscape).
+      x.fillStyle = '#111a20';
+      x.strokeStyle = '#2b4250';
+      x.lineWidth = 3;
+      x.beginPath();
+      x.roundRect(ix - 34, iy - 20, w + 68, h + 40, 42);
+      x.fill();
+      x.stroke();
+      x.fillStyle = '#04080b';
+      x.beginPath();
+      x.roundRect(ix - 24, iy + h / 2 - 34, 10, 68, 5);
+      x.fill();
+      x.save();
+      x.beginPath();
+      x.roundRect(ix, iy, w, h, 24);
+      x.clip();
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(img, ix, iy, w, h);
+      x.restore();
+      return c.toDataURL('image/jpeg', 0.9);
+    },
+    { b64: buf.toString('base64'), type, W: CTX_W, H: CTX_H },
+  );
+  return Buffer.from(url.split(',')[1], 'base64');
 }
 
 // --- Main ----------------------------------------------------------------------
@@ -2206,6 +2868,8 @@ async function main() {
         close: `close/${a.id}.png`,
         context: `context/${a.id}.jpg`,
         mark,
+        // Round 4: a close-up that is not square (a screen, a wide banner).
+        ...(a.wide ? { wide: true } : {}),
       });
     }
   } finally {

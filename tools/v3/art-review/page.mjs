@@ -17,11 +17,13 @@ const [dir, out] = process.argv.slice(2);
 if (!dir || !out) throw new Error('usage: page.mjs <round dir> <out.html>');
 const assets = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
 // Optional: a round label (e.g. 'Round 1 redraws') and the marks' round number.
+// (Round 4: an asset marked `wide` in the manifest, a whole screen or a wide
+// call-out, has its close-up shown whole, letterboxed, not cropped square.)
 const label = process.argv[4];
 const round = Number(process.argv[5] ?? (dir.match(/round(\d+)/) ?? [])[1] ?? 1);
 const data = JSON.stringify({ round, assets }).replace(/</g, '\\u003c');
 
-const html = `<title>${label ? 'Straitwatch Art ' + label.replace(/^Round \d+ /, '').replace(/^./, (c) => c.toUpperCase()) : 'Straitwatch Art Review'}</title>
+const html = `<title>${label ? 'Straitwatch Art ' + label.replace(/\s*\(.*\)$/, '').replace(/^Round \d+ (?=[a-z])/i, '').replace(/^./, (c) => c.toUpperCase()) : 'Straitwatch Art Review'}</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -258,7 +260,7 @@ textarea:focus{outline:none;border-color:var(--cyan)}
   function cardFor(a, layer) {
     const c = el('article', 'card' + (layer ? ' ' + layer : ''));
     const pic = el('div', 'pic');
-    const img = el('img'); img.alt = a.name; img.src = view === 'ctx' && !layer ? a.context : view === 'before' && !layer && a.before ? a.before : a.close; if (view === 'ctx' && !layer) img.className = 'ctx'; img.draggable = false;
+    const img = el('img'); img.alt = a.name; img.src = view === 'ctx' && !layer ? a.context : view === 'before' && !layer && a.before ? a.before : a.close; if ((view === 'ctx' || a.wide) && !layer) img.className = 'ctx'; img.draggable = false;
     pic.append(img);
     if (view === 'ctx' && !layer && a.mark) {
       const ns = 'http://www.w3.org/2000/svg';
