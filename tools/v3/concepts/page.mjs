@@ -5,6 +5,12 @@
 // 'drop', note, at }; answers/<question id> = { choice, note, at };
 // answers/<round>-else = { note, at }.
 //
+// Optional, per topic (dec9 on): `aspect` (the pictures' CSS aspect ratio,
+// default 16/10), `flip` ({ close, context }: what the picture's switch says
+// it shows; default In play / Close-up), `baseline: null` with `todayText`
+// (nothing to compare against yet), `extras` ([{ img, title, text }]: more
+// pictures under the cards); per concept, `tag` (default Concept A, B, ...).
+//
 //   node tools/v3/concepts/page.mjs tools/v3/concepts/dec8 /tmp/concepts.html
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -89,7 +95,7 @@ textarea:focus{outline:none;border-color:var(--cyan)}
 
 <div class="wrap">
   <header>
-    <div><h1>Concepts</h1><div class="sub">Three options each, drawn by the game. Pick, maybe or drop each one, and answer the questions.</div></div>
+    <div><h1>Concepts</h1><div class="sub" id="sub">Three options each, drawn by the game. Pick, maybe or drop each one, and answer the questions.</div></div>
     <div class="tally"><span id="count"></span><span class="save" id="save"></span></div>
   </header>
   <nav id="tabs" role="tablist"></nav>
@@ -138,10 +144,12 @@ textarea:focus{outline:none;border-color:var(--cyan)}
   function zoom(src) { $('lbImg').src = src; $('lb').hidden = false; }
   $('lb').onclick = () => { $('lb').hidden = true; };
 
-  function pic(close, context) {
+  function pic(close, context, t) {
     const p = el('div', 'pic'); const im = el('img'); im.src = close; im.alt = ''; p.append(im, el('span', 'corner c1'), el('span', 'corner c2'));
-    let ctx = false; const f = el('span', 'flip', 'In play ⇄');
-    f.onclick = (e) => { e.stopPropagation(); ctx = !ctx; im.src = ctx ? context : close; f.textContent = ctx ? 'Close-up ⇄' : 'In play ⇄'; };
+    if (t && t.aspect) p.style.aspectRatio = t.aspect;
+    const fl = Object.assign({ close: 'Close-up', context: 'In play' }, t && t.flip);
+    let ctx = false; const f = el('span', 'flip', fl.context + ' ⇄');
+    f.onclick = (e) => { e.stopPropagation(); ctx = !ctx; im.src = ctx ? context : close; f.textContent = (ctx ? fl.close : fl.context) + ' ⇄'; };
     p.onclick = () => zoom(im.src); p.append(f); return p;
   }
 
@@ -153,19 +161,25 @@ textarea:focus{outline:none;border-color:var(--cyan)}
       b.onclick = () => { tab = t.id; try { history.replaceState(null, '', '#' + t.id); } catch {} render(); scrollTo({ top: 0 }); };
       tabs.append(b);
     }
+    const on = tabs.querySelector('[aria-selected=true]');
+    if (on && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = Math.max(0, on.offsetLeft - tabs.offsetLeft - 16);
     const t = D.topics.find((x) => x.id === tab);
     const m = $('main'); m.replaceChildren();
     const n = el('div', 'note'); n.append(el('b', '', 'Your note'), document.createTextNode(t.note)); m.append(n);
-    const today = el('div', 'today'); const tp = pic(t.baseline.close, t.baseline.context);
-    const tl = el('div'); tl.append(el('div', 'lbl', 'Today'), el('p', '', 'How it looks now, in the same scene, for comparison. Tap a picture to see it bigger; “In play” shows the full frame.'));
-    today.append(tp, tl); m.append(today);
+    if (t.baseline) {
+      const today = el('div', 'today'); const tp = pic(t.baseline.close, t.baseline.context, t);
+      const tl = el('div'); tl.append(el('div', 'lbl', 'Today'), el('p', '', t.todayText || 'How it looks now, in the same scene, for comparison. Tap a picture to see it bigger; “In play” shows the full frame.'));
+      today.append(tp, tl); m.append(today);
+    } else if (t.todayText) {
+      const today = el('div', 'today'); const tl = el('div'); tl.append(el('div', 'lbl', 'Today'), el('p', '', t.todayText)); today.append(tl); m.append(today);
+    }
     const cards = el('div', 'cards');
     t.concepts.forEach((c, i) => {
       const mk = st.concepts[c.id] || {};
       const card = el('article', 'card ' + (mk.verdict || ''));
-      card.append(pic(c.close, c.context));
+      card.append(pic(c.close, c.context, t));
       const b = el('div', 'body');
-      b.append(el('span', 'tag', 'Concept ' + String.fromCharCode(65 + i)), el('h3', '', c.name), el('p', 'pitch', c.pitch), el('p', 'how', c.how));
+      b.append(el('span', 'tag', c.tag || 'Concept ' + String.fromCharCode(65 + i)), el('h3', '', c.name), el('p', 'pitch', c.pitch), el('p', 'how', c.how));
       const pc = el('div', 'pc');
       const pr = el('div', 'p'); pr.append(el('b', '', 'Good')); const ul1 = el('ul'); (c.pros || []).forEach((x) => ul1.append(el('li', '', x))); pr.append(ul1);
       const co = el('div', 'c'); co.append(el('b', '', 'Watch out')); const ul2 = el('ul'); (c.cons || []).forEach((x) => ul2.append(el('li', '', x))); co.append(ul2);
@@ -186,6 +200,11 @@ textarea:focus{outline:none;border-color:var(--cyan)}
       const tx = el('div'); tx.append(el('div', 'lbl', 'Bosses'), el('p', '', 'The Dreadnought with concept B on: its big boss bar stays as it is. The question below decides what bosses do.'));
       x.append(im, tx); m.append(x);
     }
+    for (const xt of t.extras || []) {
+      const x = el('div', 'extra'); const im = el('img'); im.src = xt.img; im.alt = xt.title || ''; im.onclick = () => zoom(im.src);
+      const tx = el('div'); tx.append(el('div', 'lbl', xt.title || ''), el('p', '', xt.text || ''));
+      x.append(im, tx); m.append(x);
+    }
     for (const q of D.questions.filter((q) => q.topic === t.id)) {
       const a = st.answers[q.id] || {};
       const box = el('section', 'q'); box.append(el('h3', '', q.text));
@@ -198,6 +217,7 @@ textarea:focus{outline:none;border-color:var(--cyan)}
     }
     tally();
   }
+  if (D.subtitle) $('sub').textContent = D.subtitle;
   const elseId = D.round + '-else';
   $('elseNote').value = st.answers[elseId]?.note || '';
   $('elseNote').oninput = () => setAnswer(elseId, { note: $('elseNote').value });
