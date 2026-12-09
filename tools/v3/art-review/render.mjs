@@ -16,7 +16,7 @@
 //   npx vite build && npx vite preview --port 4174 &
 //   node tools/v3/art-review/render.mjs [id ...]
 //   ROUND=2 node tools/v3/art-review/render.mjs [id ...]
-// Env: ROUND (the asset list: 1, the default, 2, 3, r3fix or 4; see ROUNDS at the end
+// Env: ROUND (the asset list: 1, the default, 2, 3, r3fix, 4 or carrier; see ROUNDS at the end
 //   of the list), BASE_URL (default http://localhost:4174), OUT_DIR (default
 //   tools/v3/art-review/round<ROUND>), CHROMIUM_PATH (default
 //   /opt/pw-browsers/chromium), DEBUG (also save each full phone frame),
@@ -43,7 +43,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const ROUND = process.env.ROUND ?? '1';
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:4174';
-const OUT_DIR = process.env.OUT_DIR ?? `tools/v3/art-review/round${ROUND}`;
+const OUT_DIR = process.env.OUT_DIR ?? (ROUND === 'carrier' ? 'tools/v3/art-review/redraw5' : `tools/v3/art-review/round${ROUND}`);
 const CHROMIUM = process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium';
 const PHONE = { width: 874, height: 402 };
 const DPR = 2;
@@ -2473,7 +2473,113 @@ const ASSETS4 = [
   },
 ];
 
-const ROUNDS = { 1: ASSETS, 2: ASSETS2, 3: ASSETS3, truck: TRUCK_STAGES, r3fix: R3FIX, 4: ASSETS4 };
+// --- The carrier redraw (ROUND=carrier, into redraw5/) ------------------------
+// The player (2026-12-09): "I do not like the rounded nose — we should have
+// something like the ref image I provided" (refs/carrier-topdown.png: overhead
+// photos of US supercarriers). The carrier in a run in each paint, hull low,
+// Overdrive, the Paint tab, and the new deck beside the reference. Run it
+// once on the old drawing with OUT_DIR=<scratch> for the "before" shots and
+// copy their close-ups to redraw5/before/.
+const byId = (list, id) => list.find((a) => a.id === id);
+const REF = 'tools/v3/art-review/refs/carrier-topdown.png';
+/** The carrier close up (its rack and hull bar in the frame), at `hp` of
+ *  its hull when given: a setup's source (it runs in the page). */
+const CLOSE_CARRIER = (size, hp) =>
+  `(g, v, until) => { until((g) => g.t > 2, 3);${hp ? ` g.carrierHp = Math.max(1, Math.round(g.stats.carrierHp * ${hp}));` : ''} return { x: g.map.carrier.x, y: g.map.carrier.y - 4, size: ${size} }; }`;
+const CARRIER5 = [
+  {
+    ...byId(ASSETS, 'carrier'),
+    group: 'Redraw: Your fleet',
+    what: 'Your note: "I do not like the rounded nose — we should have something like the ref image". Now drawn after the overhead photos of a US supercarrier: a flat-cut, squared-off bow on a narrow straight-sided forward deck with two catapult lanes, the angled landing deck canted to port and jutting past the port side, its forward corner stepping back in; the island to starboard just aft of midships with its shadow; four deck-edge lifts (three starboard, one port), catwalks and gun sponsons round the edge, jets parked along the edges, white and yellow deck lines, the hull number at the stern, grey non-skid plating and a wake off the stern. Same footprint (hit area, hull bar, ammo rack unchanged).',
+    source: 'src/v3/ui/render.ts:paintCarrierDeck (CARRIER_DECK) + drawCarrier',
+    zoom: 2.6,
+    setup: CLOSE_CARRIER(100),
+  },
+  {
+    ...byId(ASSETS3, 'night-ops-carrier'),
+    group: 'Redraw: Your fleet',
+    what: 'The new hull in the Night Ops paint: charcoal deck, blue deck marks, red safety lines (the same colours as before, only the shape and detail are new).',
+    zoom: 2.6,
+    setup: CLOSE_CARRIER(100),
+  },
+  {
+    ...byId(ASSETS3, 'carrier-low-hull'),
+    group: 'Redraw: Your fleet',
+    what: 'The new hull badly hurt: the five hits (soot, holes with curled plating and embers, a lifted deck plate) now sit on the new deck, clipped to its outline; smoke and fire rise off them as before.',
+    source: 'src/v3/ui/art3.ts:paintCarrierDamage + render.ts:drawCarrier',
+    zoom: 2.6,
+    setup: CLOSE_CARRIER(115, 0.18),
+  },
+  {
+    id: 'carrier-overdrive',
+    name: 'Carrier, Overdrive',
+    group: 'Redraw: Your fleet',
+    where: 'Any map, when you pick up Overdrive',
+    when: 'While Overdrive runs: free, fast fire.',
+    what: 'Overdrive\'s blue glow now follows the new deck outline (the halo and the draining timer ring are unchanged).',
+    source: 'src/v3/ui/render.ts:drawCarrier (carrierOutline)',
+    zoom: 2.6,
+    setup: (g, v, until) => {
+      until((g) => g.t > 2, 3);
+      g.overdriveT = 4;
+      return { x: g.map.carrier.x, y: g.map.carrier.y - 4, size: 135 };
+    },
+  },
+  { ...byId(ASSETS4, 'armory-paint'), group: 'Redraw: Interface', what: 'The Paint tab\'s cards show the new hull in each paint (Navy Grey, Night Ops).' },
+  {
+    id: 'carrier-vs-ref',
+    name: 'Carrier Beside Your Reference',
+    group: 'Redraw: Your fleet',
+    where: 'Your reference screenshot (refs/carrier-topdown.png)',
+    when: 'For comparison: the two overhead photos with the bow to the right, as the carrier sails in the game.',
+    what: 'Your reference photos (top) over the carrier as the game now draws it (bottom): the flat-cut bow and straight-sided forward deck, the angled deck stepping out to port, the island and lifts to starboard.',
+    source: 'tools/v3/art-review/refs/carrier-topdown.png + close/carrier.png',
+    wide: true,
+    still: async (tool) => {
+      const out = await tool.evaluate(
+        async ({ ref, deck, W, H }) => {
+          const load = async (b) => { const i = new Image(); i.src = `data:image/png;base64,${b}`; await i.decode(); return i; };
+          const [r, d] = await Promise.all([load(ref), load(deck)]);
+          // The two overhead photos, bow right (in the 736 x 1600 copy).
+          const photos = [[372, 470, 360, 116], [6, 452, 360, 109]];
+          const shot = (w, h) => {
+            const c = document.createElement('canvas');
+            c.width = w;
+            c.height = h;
+            const x = c.getContext('2d');
+            x.fillStyle = '#04080b';
+            x.fillRect(0, 0, w, h);
+            x.imageSmoothingQuality = 'high';
+            x.fillStyle = '#e8f4f8';
+            x.font = `600 ${Math.round(h * 0.035)}px Inter, system-ui, sans-serif`;
+            return [c, x];
+          };
+          const [c, x] = shot(W, H);
+          const pw = (W - 60) / 2;
+          photos.forEach(([sx, sy, sw, sh], i) => x.drawImage(r, sx, sy, sw, sh, 20 + i * (pw + 20), 50, pw, (pw * sh) / sw));
+          x.fillText('Your reference', 20, 36);
+          // The game's carrier: the middle band of its close-up, bow right.
+          const [bx, by, bw, bh] = [d.width * 0.04, d.height * 0.34, d.width * 0.92, d.height * 0.3];
+          x.drawImage(d, bx, by, bw, bh, (W - 900) / 2, 296, 900, (900 * bh) / bw);
+          x.fillText('In game', 20, 280);
+          // The close: the first photo over the carrier, square.
+          const S = 640;
+          const [cc, cx] = shot(S, S);
+          const [sx, sy, sw, sh] = photos[0];
+          cx.drawImage(r, sx, sy, sw, sh, 10, 20, S - 20, ((S - 20) * sh) / sw);
+          cx.drawImage(d, bx, by, bw, bh, 10, 300, S - 20, ((S - 20) * bh) / bw);
+          return [cc.toDataURL('image/png'), c.toDataURL('image/jpeg', 0.9)];
+        },
+        { ref: b64(REF), deck: b64(`${OUT_DIR}/close/carrier.png`), W: CTX_W, H: CTX_H },
+      );
+      writeFileSync(`${OUT_DIR}/close/carrier-vs-ref.png`, Buffer.from(out[0].split(',')[1], 'base64'));
+      writeFileSync(`${OUT_DIR}/context/carrier-vs-ref.jpg`, Buffer.from(out[1].split(',')[1], 'base64'));
+      return null;
+    },
+  },
+];
+
+const ROUNDS = { 1: ASSETS, 2: ASSETS2, 3: ASSETS3, truck: TRUCK_STAGES, r3fix: R3FIX, 4: ASSETS4, carrier: CARRIER5 };
 
 // --- Browser -----------------------------------------------------------------
 
@@ -2870,6 +2976,8 @@ async function main() {
         mark,
         // Round 4: a close-up that is not square (a screen, a wide banner).
         ...(a.wide ? { wide: true } : {}),
+        // A redraw round: the old drawing's close-up, when one was copied in.
+        ...(existsSync(`${OUT_DIR}/before/${a.id}.png`) ? { before: `before/${a.id}.png` } : {}),
       });
     }
   } finally {
