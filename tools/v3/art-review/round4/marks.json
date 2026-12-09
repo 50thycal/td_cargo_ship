@@ -1,0 +1,139 @@
+{
+ "app-icon": {
+  "at": "2026-12-09T04:21:25.279Z",
+  "note": "I said give me three options for the app logo here give it your best idea for matching the theme that we have and then slightly modify this existing one and then the third one due do something off cuff what does compare those three will pick one from",
+  "round": 4,
+  "tags": [],
+  "verdict": "fix"
+ },
+ "armory-gun": {
+  "at": "2026-12-09T04:19:06.843Z",
+  "note": "",
+  "round": 4,
+  "tags": [],
+  "verdict": "good"
+ },
+ "armory-paint": {
+  "at": "2026-12-09T04:19:59.613Z",
+  "note": "instead of saying painted all just say apply paint then also we should make like three default ones that players can use and then yeah all the other ones that you’ll unlock through with the as you complete your waves or as you complete the chapters rather default one should be like simple and they can also change the actual shape of the carrier too. It doesn’t have to be just paint.",
+  "round": 4,
+  "tags": [],
+  "verdict": "fix"
+ },
+ "boss-banner": {
+  "at": "2026-12-09T04:14:55.253Z",
+  "note": "",
+  "round": 4,
+  "tags": [],
+  "verdict": "good"
+ },
+ "chapter-select": {
+  "at": "2026-12-09T04:15:18.525Z",
+  "note": "",
+  "round": 4,
+  "tags": [],
+  "verdict": "good"
+ },
+ "delta-bridge": {
+  "at": "2026-12-09T04:14:39.485Z",
+  "note": "",
+  "round": 4,
+  "tags": [],
+  "verdict": "good"
+ },
+ "dual-wield": {
+  "at": "2026-12-09T04:14:07.381Z",
+  "note": "",
+  "round": 4,
+  "tags": [],
+  "verdict": "good"
+ },
+ "focus": {
+  "at": "2026-12-09T04:14:00.780Z",
+  "note": "",
+  "round": 4,
+  "tags": [],
+  "verdict": "good"
+ },
+ "main-menu": {
+  "at": "2026-12-09T04:14:59.939Z",
+  "note": "",
+  "round": 4,
+  "tags": [],
+  "verdict": "good"
+ },
+ "map-briefing": {
+  "at": "2026-12-09T04:16:10.663Z",
+  "note": "",
+  "round": 4,
+  "tags": [],
+  "verdict": "good"
+ },
+ "map-card": {
+  "at": "2026-12-09T04:15:54.823Z",
+  "note": "on the map cards, you should show what the max level they currently made it so they made it to level 10 like show level 10 completed or wave to rather and then it should be a symbol to whether or not they beat the boss waves as well at the end",
+  "round": 4,
+  "tags": [],
+  "verdict": "fix"
+ },
+ "pause-menu": {
+  "at": "2026-12-09T04:20:39.117Z",
+  "note": "in the pause menu also let players access settings that are available like a volume. That looks good.",
+  "round": 4,
+  "tags": [],
+  "verdict": "fix"
+ },
+ "result-bonus": {
+  "at": "2026-12-09T04:18:55.873Z",
+  "note": "need to have more animations in the background make this look interesting since the bonus one is completed on this one it should look more interesting than the other ones add in Something or unique and winning without the bonus here but yeah, look at the other comments",
+  "round": 4,
+  "tags": [],
+  "verdict": "fix"
+ },
+ "result-lost": {
+  "at": "2026-12-09T04:17:25.647Z",
+  "note": "add some like background animations, maybe some cargo ship sinking and like missiles flying for the lost page here make a little bit more interesting than just a blank background and move the text around as needed for that",
+  "round": 4,
+  "tags": [
+   "Needs detail"
+  ],
+  "verdict": "fix"
+ },
+ "result-won": {
+  "at": "2026-12-09T04:18:25.718Z",
+  "note": "not sure if this is production or test environment, but the player in the production environment should not be allowed to retry the boat boss waves they have to play through the back\n\n\nand then also make sure that the back Savannah Bay play clear the waves here it should show more cargo ship sailing and missiles being intercepted",
+  "round": 4,
+  "tags": [],
+  "verdict": "fix"
+ },
+ "settings": {
+  "at": "2026-12-09T04:20:46.259Z",
+  "note": "",
+  "round": 4,
+  "tags": [],
+  "verdict": "good"
+ },
+ "splash": {
+  "at": "2026-12-09T04:22:15.507Z",
+  "note": "can definitely make the loading screen a little bit more interesting here she also had a loading screen for our developer studio here too, which we haven’t really established. I don’t think she’ll look on my other thing. It’s a farm repo. I named the whatever I have for my Developer account for Apple. See if I have a date for that but we need a logo and name for the studio two that we can show.",
+  "round": 4,
+  "tags": [
+   "Needs detail"
+  ],
+  "verdict": "fix"
+ },
+ "wave-banner": {
+  "at": "2026-12-09T04:14:45.953Z",
+  "note": "",
+  "round": 4,
+  "tags": [],
+  "verdict": "good"
+ },
+ "wild-card": {
+  "at": "2026-12-09T04:14:13.265Z",
+  "note": "",
+  "round": 4,
+  "tags": [],
+  "verdict": "good"
+ }
+}

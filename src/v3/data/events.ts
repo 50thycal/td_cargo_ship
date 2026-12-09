@@ -591,6 +591,9 @@ export interface IntroCard {
  *  carry over), then
  *  the boss's name, then "Boss 1/3". Rounds 2 and 3: "Boss 2/3" (round 12:
  *  was "Round 1 of 3"). */
+/** Text round 1: the boss intro's promise once a map is cleared. */
+export const BOSS_CARD_NOTE = 'Beat the boss to earn an extra card';
+
 export function bossIntroCards(id: EventId, run: number, runs: number, left: number, restored: boolean, name: string = EVENTS[id].name, bonus = false): IntroCard[] {
   const d = EVENT.introCard;
   const ships = `${left} ship${left === 1 ? '' : 's'}`;
@@ -602,12 +605,16 @@ export function bossIntroCards(id: EventId, run: number, runs: number, left: num
   // then below that should say lives restored, and then it could say win
   // for bonus card"): the first card is "Map cleared" in green over "Lives
   // restored" over "Win for a bonus card", then the boss round as before.
+  // Text round 1 (2026-12-09, the player: "say beat the boss to earn an
+  // additional card ... we're using the word bonus round and boss
+  // interchangeably. Let's just call it boss round"): one term, Boss round;
+  // the reward is an extra card.
   const cards: Omit<IntroCard, 'at' | 'until'>[] = bonus
     ? [
-        { key: 'cleared', title: 'Map cleared', sub: restored ? 'Lives restored' : `${ships} left, lives carry over`, note: 'Win for a bonus card' },
-        { key: 'boss', title: 'Boss round', sub: 'Bonus' },
+        { key: 'cleared', title: 'Map cleared', sub: restored ? 'Lives restored' : `${ships} left, lives carry over`, note: BOSS_CARD_NOTE },
+        { key: 'boss', title: 'Boss round' },
         { key: 'name', eyebrow: 'The boss', title: name },
-        { ...round, sub: `Survive ${runs} rounds for the bonus card` },
+        { ...round, sub: `Survive ${runs} rounds to earn an extra card` },
       ]
     : [
         { key: 'boss', title: 'Boss round' },
