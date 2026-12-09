@@ -462,7 +462,7 @@ function drawHeldShips(ctx: CanvasRenderingContext2D, g: Game): void {
   ctx.restore();
 }
 
-/** Each raid's colour and call-out (the tray card in app.ts uses it too). */
+/** Each raid's colour and name (the notes sheet names a raid by it). */
 export const RAID_LOOK: Record<RaidTheme, { color: string; name: string; tip: string }> = {
   swarm: { color: '255,255,255', name: 'SWARM', tip: 'drones' },
   barrage: { color: '255,180,80', name: 'BARRAGE', tip: 'splash' },

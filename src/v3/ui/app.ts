@@ -63,7 +63,8 @@ import {
   type Phase,
   type RaiderKind,
 } from '../sim/game';
-import { Alerts, CALLOUT_LEVELS, calloutKind, calloutLook, saveCalloutLevel, type AlertOpts, type Box, type CalloutIcon, type CalloutKind, type CalloutLevel } from './alerts';
+import { Alerts, CALLOUT_LEVELS, CATEGORY, calloutLook, lookFor, newEnemyTitle, saveCalloutLevel, type AlertOpts, type Box, type CalloutIcon, type CalloutKind, type CalloutLevel } from './alerts';
+import { TipCard, type TipMark, type TipSpec } from './tips';
 import { BotRun, Mimic, PERSONAS, PERSONA_ORDER, YOU, lostByWave, type BotIO } from '../sim/mimic';
 import { LOG_GAME, LOG_VERSION, Playback, Recorder, logTelemetry, playControl, playKind, replay, replayTo, type Controller, type PlayLog } from '../sim/playlog';
 import { Restorer, printDiff, runPrint, samePrint } from '../sim/resume';
@@ -130,7 +131,7 @@ import { reconcile, sidecarDigest, type TelemetrySidecar } from '../sim/telemetr
 import type { MapLabMemory } from './mapLab';
 import { COMMANDS, CONVOY, type CommandId, type ConvoySetup } from '../data/convoy';
 import { applyConvoy, commandState, convoyCommands, holdable, refusalText } from '../sim/convoy';
-import { ENCOUNTERS, arcGroups, beatText, calloutsOn, encountersFor, liveBeats, pairBeatText, setupVersion, versionLabel, waveFire, waveScale, type EncounterSetup } from '../data/encounters';
+import { arcGroups, beatText, encountersFor, liveBeats, pairBeatText, setupVersion, versionLabel, waveFire, waveScale, type EncounterSetup } from '../data/encounters';
 import { enemyPair } from '../data/pairs';
 import { DEV_ARMORY, DEV_ORDER, DEV_PRESETS, devEnabled, firstPlayedWave, setDevEnabled, loadDevSettings, saveDevSettings, type DevArmory } from './dev';
 import { armoryArtSvg, cardArtSvg } from './cardArt';
@@ -142,7 +143,7 @@ import { SOUNDS } from '../audio/manifest';
 import { activeLoops, battleMusic } from '../audio/state';
 import { chromeSvg, MARK_SVG } from './chrome';
 import { calm, mapThumb, quietGame, thumbNow } from './thumbs';
-import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RAID_LOOK, RIPPLE_LIFE, carrierSkinPreview, drawFrame, drawStorePress, loadedFill, setCarrierSkin, setStaticLayers, type Ripple } from './render';
+import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RIPPLE_LIFE, carrierSkinPreview, drawFrame, drawStorePress, loadedFill, setCarrierSkin, setStaticLayers, type Ripple } from './render';
 import { clearAll, kv } from '../platform/store';
 import { resultScene, type SceneKind } from './resultScene';
 import { REVEALED_KEY, clearSeen, hasSeen, isRevealed, meet, reveal, seenTypes, type SeenId } from '../platform/seen';
@@ -215,90 +216,57 @@ const STANDALONE =
 
 /** Weapon feedback is about what the player just did (round 14's rule):
  *  shown at once, one card that each new message replaces. */
-const WEAPON_NOTE: AlertOpts = { now: true, key: 'weapon', kind: 'ack', icon: 'zap' };
-/** A first meeting, a tip or a map's idea (call-outs round: smaller, and
- *  only at Call-outs: All). */
-const HINT: AlertOpts = { kind: 'hint' };
-/** Something to react to now: shown at Call-outs: Essential too. */
-const WARN: AlertOpts = { kind: 'warn' };
+const WEAPON_NOTE: AlertOpts = { now: true, key: 'weapon', kind: 'weapon' };
+/** Weapons whose loaded card says only its name and seconds: how to use it
+ *  is obvious (the player, on Supply Run's "Tap the crates you want"). */
+const NO_HOW: ReadonlySet<string> = new Set(['supplyRun']);
+/** A new enemy's card (the notifications round): its name, nothing more. */
+const ENEMY: AlertOpts = { kind: 'enemy' };
+/** The dreadnought and the boss rounds. */
+const BOSS: AlertOpts = { kind: 'boss' };
 
-/** Dunmar Crossing (log v58): a spotter beacon's first-sight line. */
-const SPOTTER_HINT = 'Marks the ship nearest it (the dashed line) and calls a shell on it. Your Auto weapons can\'t sink it; four hits of your own do.';
-
-const DEBUT_HINT: Partial<Record<ThreatKind, string>> = {
-  drone: 'Slow, in swarms. Tap each one, or hold on the swarm.',
-  ballistic: 'Fast arc. The red circle is where it lands.',
-  guided: 'Homes on a ship. Takes two hits.',
-  supersonic: 'Watch for the red lock line, then tap fast.',
-  heavy: 'Eight hits to stop. It sinks any ship it reaches and takes half the carrier.',
-  cluster: 'Splits near the ships. Hit it early.',
-  mothership: 'Drops mini-drones. Kill the source.',
-  strafer: 'Strafes the convoy along its line: a tight block takes it all. Three hits.',
-  bomber: 'Drops guided missiles on the convoy. Shoot it down before it gets over them.',
-  mine: 'Drifts on the current. A ship that touches one takes 3. One shot clears it.',
-  fastboat: 'Out of a cove, watch for the white wake. A speedboat rams and burns; a gunboat sails beside one ship and shells it until it sinks; a rocket boat hangs far off and fires red rockets.',
-  dreadnought: 'A battleship shelling the convoy from three gun turrets (shoot them out), launching missiles and drones from its silo. Fifty hits to sink it, or ride it out.',
-  span: 'A span of the bridge, dropped across the river: the ships wait short of it, and its guards send drones. Any weapon cuts it, one shot at a time (the count is the shots left); a charged Lance cuts it whole in one.',
-  // The enemy build.
-  sprinter: 'A swarm that flares a booster near its ship, then sprints in. Get them before the flare.',
-  hydra: 'Kill it and it splits into two darts. Kill it far out, or catch both with a blast.',
-  rocketTruck: 'Its red rockets can\'t be stopped. Kill the truck while the red ring fills (four hits).',
-  attackHeli: 'Fires missile pairs on sight, hovers, moves. Five hits, or shoot its missiles.',
-  torpedoSub: 'Under water, out of reach. It fires two torpedoes, each at a ship, now and then a fast amber one, then dives. Shoot the torpedoes, or get off the dashed lines.',
-  armored: 'The plate takes shots from the front. Hit it as it banks (the yellow ring), or use a blast.',
-  scavenger: 'Any pickup inside its red ring is locked: you can\'t take it while the drone is there. Three hits frees them.',
-  stealthJet: 'No warning: a strafing jet with only a short run-in. Three hits.',
-  stealthBomber: 'No warning: a flying wing with three missiles. Six hits, or shoot what it drops.',
-  diveBomber: 'The red circle is where it hits. The plane dives in from the top: shoot it, or move the ships out. Its red bomb can\'t be stopped.',
-  siege: 'It rises out of a hatch to shell the orange circles; its red shells can\'t be stopped. Hit the gun while it\'s up, or move.',
-  spotter: 'It paints a ship and calls shells in from off the map, then flies off and comes back for another, its hits kept. Shoot it down before it calls.',
-  tender: 'Sails in, then mends the most damaged enemy near it, a green pulse at a time. Six hits.',
-  guard: 'Guard drones take your shots for the heavy. A blast clears the ring; the Railgun goes through.',
-  lure: 'Every Auto weapon inside its yellow ring locks on to it, and does nothing to it. Two hits of your own sink it: a shot, a cut, a blast.',
-  cloud: 'A slow firebomb. Shot down or at its ship, it leaves a fireball burning on the water that hurts ships sailing through. Kill it far out.',
-};
-
-/** What each map's own system is, said once as the map starts (the 20-map
- *  plan: one new idea a map). */
-/** One-time tips on the first map, by wave (see drainEvents): how-to, not
- *  a new type, so only on a fresh save's first campaign runs. */
-const FIRST_TIPS: Record<number, [SeenId, string, string]> = {
-  1: ['tip:basics', 'WAVE 1', 'Tap threats to shoot them down. Hold to keep firing.'],
-  // Round 16: the SHIPS slider and the formation button are gone, and their
-  // tips (waves 2 and 3, 'tip:ships' and 'tip:formations') with them.
-};
+/** The first-run how-to tip (drainEvents): how-to, not a new type, so only
+ *  on a fresh save's first campaign runs, on the first map. Round 16: the
+ *  SHIPS slider and the formation button are gone, and their tips (waves 2
+ *  and 3, 'tip:ships' and 'tip:formations') with them. The notifications
+ *  round: wave 1's tip is a New player tip across the middle of the field,
+ *  a ring on one incoming threat, gone at the player's first shot. */
+const BASICS_TIP = { title: 'Tap a threat to shoot it down', sub: 'Hold to keep firing.' };
 
 /** The Call-outs setting, as Settings shows it. */
 const CALLOUT_LABEL: Record<CalloutLevel, string> = { all: 'All', essential: 'Essential', off: 'Off' };
 const CALLOUT_BLURB: Record<CalloutLevel, string> = {
-  all: 'Every notice: waves, tips and each new threat the first time.',
-  essential: 'Only what needs an answer now: raids, the dreadnought, the last ship.',
+  all: 'Every notice: new player tips, new enemies, waves and weapons.',
+  essential: 'New enemies, the boss, weapons and the last ship. No tips.',
   off: 'None, except the last-ship alarm.',
 };
 
+/** What each map's own system is, said once as the map starts (the 20-map
+ *  plan: one new idea a map), as a New player tip. */
 const MAP_HINT: Partial<Record<MapId, [string, string]>> = {
-  kesh: ['THE HOOK', 'Ships turn north round the cape. Lead your shots round the bend.'],
-  behemoth: ['SUPERTANKER', 'One a wave. Eight hits sink it, and it counts as three ships. Get it home.'],
-  needle: ['SINGLE FILE', 'The convoy queues at the gap, single file. Guard the queue.'],
-  saltgate: ['LOCK GATES', 'Ships wait in each chamber while it fills. Guard them.'],
-  battery: ['SHORE BATTERY', 'Two allied guns fire on their own. A hit knocks one out for a while.'],
-  sowers: ['MINES', 'Mines drift across the lane on the current. Clear them before a ship sails in.'],
-  rigs: ['OIL RIGS', 'Rigs launch from the sea. Bring one down and it stays down.'],
-  lantern: ['NIGHT', 'Threats show only as a glow until the beam or your lamp finds them. It stays dark.'],
-  dreadnought: ['DREADNOUGHT PASS', 'On waves 3, 6, 9 and 10 a battleship steams through.'],
-  coves: ['ATTACK BOATS', 'Speedboats ram, gunboats lock on a ship, rocket boats fire from afar. Watch the white wakes.'],
-  delta: ['THE LONG RIVER', 'One river, three times as long: the ships are under fire every mile of it. Trucks on the banks.'],
-  crossing: ['TWO-WAY TRAFFIC', 'Outbound east up top, inbound west below. Both edges are a front.'],
-  tide: ['THE TIDE', 'The flats lane is open only at high tide. Push ships through while it lasts.'],
-  citadel: ['THE CITADEL', 'Destroy the shield generators, then wear the Citadel down: destroyed once, it stays down until the boss.'],
+  kesh: ['The Hook', 'Ships turn north round the cape. Lead your shots round the bend.'],
+  behemoth: ['Supertanker', 'One a wave. Eight hits sink it, and it counts as three ships. Get it home.'],
+  needle: ['Single file', 'The convoy queues at the gap, single file. Guard the queue.'],
+  saltgate: ['Lock gates', 'Ships wait in each chamber while it fills. Guard them.'],
+  battery: ['Shore battery', 'Two allied guns fire on their own. A hit knocks one out for a while.'],
+  sowers: ['Mines', 'Mines drift across the lane on the current. Clear them before a ship sails in.'],
+  rigs: ['Oil rigs', 'Rigs launch from the sea. Bring one down and it stays down.'],
+  lantern: ['Night', 'Threats show only as a glow until the beam or your lamp finds them. It stays dark.'],
+  dreadnought: ['Dreadnought Pass', 'On waves 3, 6, 9 and 10 a battleship steams through.'],
+  coves: ['Attack boats', 'They come out of the coves: watch for the white wakes.'],
+  delta: ['The long river', 'One river, three times as long: the ships are under fire every mile of it.'],
+  crossing: ['Two-way traffic', 'Outbound east up top, inbound west below. Both edges are a front.'],
+  tide: ['The tide', 'The flats lane is open only at high tide. Push ships through while it lasts.'],
+  citadel: ['The Citadel', 'Destroy the shield generators, then wear the Citadel down.'],
 };
 
-/** Round 4: launchers that aren't targets — what they are, what to watch for. */
-const VECTOR_HINT: Record<RaiderKind, [string, string]> = {
-  sub: ['NEW: Submarine', 'Watch for the periscope: it surfaces and fires a salvo.'],
-  popup: ['NEW: Missile truck', 'Drives to the shore, raises its launcher, fires, backs off.'],
-  runner: ['NEW: Shore runner', 'Drives the whole coast road, stopping to fire.'],
-  parade: ['NEW: Missile truck', 'Drives the road without stopping, raising a missile as it goes. Shoot the missile.'],
+/** Round 4: launchers that aren't targets, named on first sight as a New
+ *  enemy (the notifications round: the name only). */
+const VECTOR_NAME: Record<RaiderKind, string> = {
+  sub: 'Submarine',
+  popup: 'Missile truck',
+  runner: 'Shore runner',
+  parade: 'Missile truck',
 };
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -395,6 +363,8 @@ export class App {
   private overlay = el('div', 'v2-overlay');
   private hud = el('div', 'v2-hud');
   private alerts = new Alerts();
+  /** New player tips, across the middle of the field (ui/tips.ts). */
+  private tips = new TipCard<Game>();
   /** Sound (audio/engine.ts): the sim's cues, the UI's, loops and music. */
   private audio = new AudioEngine();
   /** Raid warnings already sounded (one siren per raid). */
@@ -624,7 +594,7 @@ export class App {
     root.classList.add('v2-root');
     root.classList.toggle('dev', this.dev);
     root.classList.toggle('notes', this.notesOn);
-    root.append(this.canvas, this.dangerEdge, this.vignette, this.stamp, this.eventCard, this.alerts.el, this.leftRail, this.rightRail, this.overlay, this.rotateNote, this.safeProbe, this.sizeProbe);
+    root.append(this.canvas, this.dangerEdge, this.vignette, this.stamp, this.eventCard, this.alerts.el, this.tips.el, this.leftRail, this.rightRail, this.overlay, this.rotateNote, this.safeProbe, this.sizeProbe);
     // Landscape only: on every screen, not just in a run (menus round).
     const phone = el('div', 'v3-rotate-phone');
     phone.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="6" width="24" height="52" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="51" r="2.2" fill="currentColor"/></svg>`;
@@ -1128,6 +1098,9 @@ export class App {
       },
       // A call-out as the game would make it (e2e and screenshots of each kind).
       notify: (title: string, sub: string, opts?: AlertOpts) => this.alerts.notify(title, sub, opts),
+      // The New player tip up now (ui/tips.ts): its id, where its ring is,
+      // the game speed it asks for, and how each tip so far went.
+      tip: () => ({ id: this.tips.queue.current?.id ?? null, mark: this.tips.queue.mark, scale: this.tips.queue.timeScale, ended: [...this.tips.queue.ended] }),
       // The map behind the screens around a run, and how far it has sailed.
       backdrop: () => (this.backdrop ? { map: this.backdropId, steps: this.backdrop.steps } : null),
       log: () => this.rec?.snapshot() ?? null,
@@ -1458,6 +1431,7 @@ export class App {
     this.hold = null;
     this.dropGesture();
     this.alerts.clear();
+    this.tips.queue.clear();
     this.hideOverlay();
     this.skipJump = true;
     if (!rec.skipWave()) this.skipJump = false;
@@ -1577,7 +1551,7 @@ export class App {
         rec.note({ where: 'pause', ...form.value(), ...(thumb ? { thumb } : {}) });
         this.saveProgress();
         done();
-        this.showBanner('NOTE SAVED', `${stopWhen(g)}. It's in the log.`, { now: true, kind: 'ack', icon: 'note' });
+        this.showBanner('NOTE SAVED', `${stopWhen(g)}. It's in the log.`, { now: true, kind: 'status', icon: 'note' });
       }, done),
     ]);
   }
@@ -1608,7 +1582,7 @@ export class App {
         if (!form.empty()) rec.note({ where: 'volley', volley: last.index, ...form.value(), ...(thumb ? { thumb } : {}) });
         this.saveProgress();
         done();
-        this.showBanner('VOLLEY RATED', 'Thanks: it is in the log.', { now: true, kind: 'ack', icon: 'star' });
+        this.showBanner('VOLLEY RATED', 'Thanks: it is in the log.', { now: true, kind: 'status', icon: 'star' });
       }, done),
     ]);
   }
@@ -2078,7 +2052,11 @@ export class App {
       // A watched bot plays at its own game speed (you 1.2×, the rusher 2×),
       // so 1× on the slider is that player's real time.
       const pace = this.bot && this.control === 'bot' ? this.bot.pace : 1;
-      this.acc += real * this.speed * pace;
+      // A first-time tip that asks for a tap eases the game into a short
+      // slow motion while its target is up (ui/tips.ts): fewer steps a real
+      // second, the same steps, so logs and replays are untouched.
+      const slow = this.bot && this.control === 'bot' ? 1 : this.tips.queue.timeScale;
+      this.acc += real * this.speed * pace * slow;
       // Enough steps a frame to keep up at 10× on a slow frame; past that,
       // drop the backlog rather than spiral.
       const cap = Math.ceil((this.speed * pace * 0.1) / DT) + 2;
@@ -2130,7 +2108,15 @@ export class App {
     this.alerts.speed = this.speed;
     this.alerts.update(real);
     this.alerts.dodge(g && this.dodging ? this.launcherBoxes(g) : [], this.offY + 8, this.offX, real);
-    if (g) this.raidAlert(g);
+    if (g) this.raidCue(g);
+    // Tips run on real time while the wave plays (paused, they wait).
+    if (!g || g.phase !== 'wave' || this.playback) this.tips.queue.clear();
+    else if (!this.paused && !this.portrait && this.hitStop <= 0) {
+      this.tips.queue.update(real, g);
+      // Clear of its own target (a drop in mid-field): above or below it.
+      const mk = this.tips.queue.mark;
+      this.tips.place(mk ? this.offY + mk.y * this.scale : null, this.offY, VIEW.height * this.scale);
+    }
     if (g) this.radarHint(g);
     if (g) this.tickBossIntro(g);
     if (g) this.redHint(g);
@@ -2241,6 +2227,7 @@ export class App {
     drawFrame(ctx, this.game, this.ripples, this.shake);
     const sp = this.storePress;
     if (sp) drawStorePress(ctx, sp.x, sp.y, (performance.now() - sp.since) / STORE_HOLD_MS);
+    this.drawTipGlow(ctx);
   }
 
   /** Supply Tanker (log v100): the long press on a weapon drop, each frame.
@@ -2251,9 +2238,11 @@ export class App {
   private storeStep(g: Game): void {
     if (!this.stashTipped && g.stats.tankers > 0 && canStash(g) && g.pickups.some((p) => p.kind === 'weapon')) {
       this.stashTipped = true;
-      // As a weapon's how-to (an 'ack': a short line at Call-outs: Essential
-      // too): the long press is the card's whole point.
-      if (this.explain('tip:supplyTanker', 'ack')) this.showBanner('SUPPLY TANKER', 'Hold a weapon drop to store it for the next cargo ship. Tap that ship any time to fire it.', { kind: 'ack', icon: 'info' });
+      // A New player tip, the drop glowing; gone once a drop is stored.
+      if (this.explain('tip:supplyTanker', 'tip')) {
+        const stored = g.stashTally?.stored ?? 0;
+        this.showTip({ id: 'supply-tanker', title: 'Hold a weapon drop to store it', sub: 'The next cargo ship carries it. Tap that ship to fire it.', target: this.pickupMark('weapon'), done: (gg) => (gg.stashTally?.stored ?? 0) > stored, ttl: 9 });
+      }
     }
     const sp = this.storePress;
     if (!sp || !this.rec) return;
@@ -2300,54 +2289,53 @@ export class App {
           // card says so.
           this.showEventOutcome(ev.id, ev.outcome, ev.bonus, ev.runs ? bossShort(ev.run!, ev.runs) : '', eventName(ev.id, g.map.id, g.enc?.setup.rev), g.events.some((e) => e.kind === 'restore' && e.bonus === ev.id));
           break;
-        case 'encounter': {
-          // Round 12: an encounter's call-out as its warning shows (v2, Set
-          // pieces; any version with `callouts=1`): its name and one line.
-          // A warning, so it shows at Call-outs: Essential too, and at once.
-          const e = ENCOUNTERS.find((x) => x.id === ev.id);
-          if (e) this.showBanner(e.name.toUpperCase(), e.callout, { now: true, kind: 'warn', tone: 'raid', icon: 'target', key: `enc-${e.id}` });
+        case 'encounter':
+          // Round 12 named an encounter as its warning showed (v2, Set
+          // pieces; any version with `callouts=1`), with one line on how it
+          // attacks. The notifications round cut it (the player: "we don't
+          // display ... how they're attacking"): a new type it brings gets
+          // its New enemy card from its debut instead.
           break;
-        }
         case 'restore':
           // Round 7's experiment: the convoy back to full before the ending
           // (said on the boss intro's second card when the first boss round
           // starts with it, log v30).
           // (After a bonus wave, log v95: said on its outcome card.)
-          if (!ev.bonus && !g.events.some((e) => e.kind === 'special' && !e.bonus && e.run === 1)) this.showBanner('SHIP LIVES RESET', 'Every ship back, and the carrier\'s hull repaired, for the boss rounds.', { icon: 'info' }, null);
+          if (!ev.bonus && !g.events.some((e) => e.kind === 'special' && !e.bonus && e.run === 1)) this.showBanner('SHIP LIVES RESET', 'Every ship back for the boss rounds.', BOSS, null);
           break;
         case 'wave': {
           // A special event's wave has its own card instead.
           if (g.event?.wave === ev.wave) break;
+          // The wave's bell is the sim's own cue (wave.start). The card is
+          // the wave's beat (its number is the HUD's too), one line.
+          this.showBanner(`WAVE ${ev.wave}`, '', { icon: 'wave' }, null);
+          // Playthrough round: the first map teaches the basics. Pause-menu
+          // round: how-to, not a new type, so only in the campaign, on the
+          // first map, once per save. The notifications round: a New player
+          // tip across the field, a ring on one incoming threat, slowing the
+          // game a moment when that threat first shows; gone at the first
+          // shot (or the X).
+          const first = ev.wave === 1 && g.map.id === MAP_ORDER[0] && !this.free && !this.labRun && (!g.convoy || rolledOut(g.map.id));
+          if (first && this.explain('tip:basics', 'tip')) {
+            const shots = g.taps.fire;
+            this.showTip({ id: 'basics', ...BASICS_TIP, target: this.threatMark(), done: (gg) => gg.taps.fire > shots, slow: true });
+          }
           // A map's own system is a new type too: said the first time the
           // player plays that map, in any mode, not on every run of it.
           const hint = ev.wave === 1 ? MAP_HINT[g.map.id] : undefined;
-          // Playthrough round: the first map teaches the basics. Pause-menu
-          // round: how-to, not a new type, so only in the campaign, on the
-          // first map, once per save. (Round 16: the slider and formation
-          // tips went with the controls.)
-          const tip = g.map.id === MAP_ORDER[0] && !this.free && !this.labRun && (!g.convoy || rolledOut(g.map.id)) ? FIRST_TIPS[ev.wave] : undefined;
-          const basics = tip?.[0] === 'tip:basics' && this.explain(tip[0]);
-          // The wave's bell is the sim's own cue (wave.start). The card is
-          // the wave's beat (its number is the HUD's too), never a tip.
-          this.showBanner(`WAVE ${ev.wave}`, basics ? tip![2] : '', { icon: 'wave' }, null);
-          if (hint && this.explain(`map:${g.map.id}`)) this.showBanner(...hint, { ...HINT, icon: 'info' });
-          // The Map & Convoy Lab: this wave's authored encounter, by name,
-          // so a tester knows which one they are judging.
-          // (Round 12: a version with call-outs names each encounter as it
-          // starts instead, so not here as well.)
-          const enc = g.enc?.wave === ev.wave ? ENCOUNTERS.find((e) => e.id === g.enc!.now[0]) : undefined;
-          if (enc && !calloutsOn(g.map.id, g.enc!.setup)) this.showBanner(`ENCOUNTER: ${enc.name.toUpperCase()}`, enc.premise, { icon: 'info' }, null);
-          if (tip && tip[0] !== 'tip:basics' && this.explain(tip[0])) this.showBanner(tip[1], tip[2], { ...HINT, icon: 'info' });
+          if (hint && this.explain(`map:${g.map.id}`, 'tip')) this.showTip({ id: `map-${g.map.id}`, title: hint[0], sub: hint[1] });
+          // (The Map & Convoy Lab named the wave's authored encounter here,
+          // with its premise; the notifications round cut it.)
           break;
         }
         case 'tanker':
-          // One every wave on Behemoth: said the first time only.
-          if (this.explain('ship:supertanker', 'warn')) this.showBanner('SUPERTANKER UNDER WAY', 'Eight hits sink it, and it counts as three ships.', WARN, null);
+          // One every wave on Behemoth. (Its "SUPERTANKER UNDER WAY" card
+          // said what the map's own tip says at wave 1: cut.)
           break;
         case 'post': {
           const def = g.map.posts?.[ev.post];
           // News, not something to answer: shown at Call-outs: All only.
-          if (def?.kind === 'radar' && ev.lost) this.showBanner('RADAR LOST', 'No more tracking for the rest of the run.', {}, null);
+          if (def?.kind === 'radar' && ev.lost) this.showBanner('RADAR LOST', 'No more tracking this run.', {}, null);
           else if (def?.kind === 'radar' && !ev.down) {
             // Hits as the player counts them: a missile or shell takes
             // THREATS.guided.damage of its points (log v32: 6, so three).
@@ -2356,14 +2344,16 @@ export class App {
           }
           else if (def?.kind === 'battery' && ev.down) this.showBanner('BATTERY KNOCKED OUT', 'Back in a few seconds.', {}, null);
           // Log v96: the Black Strait's lighthouse, shelled.
-          else if (def?.kind === 'lighthouse' && ev.down) this.showBanner('LIGHTHOUSE OUT', `The beam is dark for ${LIGHTHOUSE.dark} seconds.`, WARN, null);
-          else if (def?.kind === 'lighthouse' && g.posts[ev.post].hp < def.hp) this.showBanner('LIGHTHOUSE HIT', 'The beam is dimmed. One more shell puts it out.', {}, null);
-          else if (def?.kind === 'lighthouse') this.showBanner('LIGHTHOUSE RELIT', 'The beam is back.', {}, null);
+          else if (def?.kind === 'lighthouse' && ev.down) this.showBanner('LIGHTHOUSE OUT', `Dark for ${LIGHTHOUSE.dark} seconds.`, {}, null);
+          else if (def?.kind === 'lighthouse' && g.posts[ev.post].hp < def.hp) this.showBanner('LIGHTHOUSE HIT', 'One more shell puts it out.', {}, null);
+          else if (def?.kind === 'lighthouse') this.showBanner('LIGHTHOUSE RELIT', '', {}, null);
           if (ev.down) this.shake = Math.max(this.shake, 10);
           break;
         }
         case 'boss':
-          this.showBanner('DREADNOUGHT INBOUND', 'Shoot out its gun turrets, or sink it, or keep the convoy alive till it passes.', WARN, null);
+          // The dreadnought: a Boss card, its name only (the notifications
+          // round: no how-to; its first sight gets a New enemy card too).
+          this.showBanner('DREADNOUGHT INBOUND', '', BOSS, null);
           this.shake = Math.max(this.shake, 8);
           break;
         case 'fork':
@@ -2372,30 +2362,27 @@ export class App {
         // the first time a player meets it, not again on every map (map 2
         // re-taught all of map 1). Pause-menu round: the same memory in the
         // campaign, Free Play and the Test Lab (the player, in the lab: "so
-        // drones isn't said every time"); Settings → Show tips again.
+        // drones isn't said every time"); Settings → Show tips again. The
+        // notifications round: a New enemy card says the name only ("NEW
+        // ENEMY · Attack drone"); the player: "It doesn't need to say the slow
+        // and swarms yada yada".
         case 'debut': {
           // The map briefing may name it from now on (platform/seen.ts).
           if (!this.playback) reveal(`threat:${ev.threat}`);
-          // Log v58 (Dunmar Crossing): a spotter beacon (a Lure Beacon that
-          // calls shells, four hits) says so, not a plain beacon's two hits.
-          const hint = ev.threat === 'lure' && g.threats.some((t) => t.kind === 'lure' && t.foe?.spot) ? SPOTTER_HINT : (DEBUT_HINT[ev.threat] ?? '');
           // Rule m-debut-tag: a chapter's new enemy says which chapter
-          // brought it, as its new weapons' cards do.
+          // brought it, as its new weapons' cards do (a line under the name).
           // Round 8: on a Test Lab map card, the map's own new enemies
-          // always get their card on their debut, seen before or not, at
-          // any Call-outs level but Off (WARN); the campaign: once a device.
+          // always get their card on their debut, seen before or not; the
+          // campaign: once a device.
+          const tag = foeDebutTag(ev.threat) ?? '';
           if ((g.lab?.full || this.tools) && !this.playback && mapDebutsFoe(g.map.id, ev.threat)) {
             meet(`threat:${ev.threat}`);
-            const tag = foeDebutTag(ev.threat);
-            this.showBanner(tag ? `${tag}: ${THREATS[ev.threat].label}` : `NEW: ${THREATS[ev.threat].label}`, hint, WARN, null);
-          } else if (this.explain(`threat:${ev.threat}`)) {
-            const tag = foeDebutTag(ev.threat);
-            this.showBanner(tag ? `${tag}: ${THREATS[ev.threat].label}` : `NEW: ${THREATS[ev.threat].label}`, hint, HINT, null);
-          }
+            this.showBanner(newEnemyTitle(THREATS[ev.threat].label), tag, ENEMY, null);
+          } else if (this.explain(`threat:${ev.threat}`, 'enemy')) this.showBanner(newEnemyTitle(THREATS[ev.threat].label), tag, ENEMY, null);
           break;
         }
         case 'vector':
-          if (this.explain(`launcher:${ev.vector}`)) this.showBanner(...VECTOR_HINT[ev.vector], HINT, null);
+          if (this.explain(`launcher:${ev.vector}`, 'enemy')) this.showBanner(newEnemyTitle(VECTOR_NAME[ev.vector]), '', ENEMY, null);
           break;
         case 'shipLost':
           this.shake = 10;
@@ -2410,8 +2397,12 @@ export class App {
           break;
         case 'stash':
           // Supply Tanker (log v100): the first drop stored says where it
-          // went and how to fire it (once a save, as any new type).
-          if (ev.what === 'aboard' && this.explain('ship:supplyTanker')) this.showBanner('DROP ABOARD', 'The ship with the gold crate carries it. Tap it before it leaves to fire the drop; if it sinks, the drop is lost.', { ...HINT, icon: 'info' });
+          // went and how to fire it (once a save, as any new type), the ship
+          // carrying it glowing; gone when it is fired.
+          if (ev.what === 'aboard' && this.explain('ship:supplyTanker', 'tip')) {
+            const fired = g.stashTally?.fired ?? 0;
+            this.showTip({ id: 'drop-aboard', title: 'Tap the ship with the gold crate', sub: 'It fires the stored drop. If the ship sinks, the drop is lost.', target: this.stashShipMark(), done: (gg) => (gg.stashTally?.fired ?? 0) > fired, ttl: 9 });
+          }
           break;
         case 'bigKill': {
           // Watching fast, the freeze shrinks with the speed.
@@ -2445,7 +2436,7 @@ export class App {
           // loaded (the right rail's card shows what is loaded, and its
           // seconds, every time after).
           const secs = g.boost?.id === ev.id ? Math.round(g.boost.t) : g.stats.weaponTime;
-          if (this.explain(`weapon:${ev.id}`, 'ack')) this.showBanner(`${abilityName(ev.id, ev.level).toUpperCase()} · ${secs}s`, `${ABILITIES[ev.id].how}.`, WEAPON_NOTE, null);
+          if (this.explain(`weapon:${ev.id}`, 'weapon')) this.showBanner(`${abilityName(ev.id, ev.level).toUpperCase()} · ${secs}s`, NO_HOW.has(ev.id) ? '' : `${ABILITIES[ev.id].how}.`, WEAPON_NOTE, null);
           this.shake = Math.max(this.shake, 4);
           break;
         }
@@ -2453,11 +2444,18 @@ export class App {
           if (!this.playback) reveal(`weapon:${ev.id}`);
           // Wild Card's pickup brought a passive (Test Lab round 8): the
           // banner names both (it takes the plain one's place).
-          if (this.explain(`weapon:wildCard+${ev.id}`, 'ack')) this.showBanner(`WILD CARD + ${abilityName(ev.id, ev.level).toUpperCase()} · ${Math.round(g.wildPassive?.t ?? g.stats.weaponTime * AB.wildCard.time)}s`, `Each tap is a random weapon; the ${ABILITIES[ev.id].name} works on its own.`, WEAPON_NOTE, null);
+          if (this.explain(`weapon:wildCard+${ev.id}`, 'weapon')) this.showBanner(`WILD CARD + ${abilityName(ev.id, ev.level).toUpperCase()} · ${Math.round(g.wildPassive?.t ?? g.stats.weaponTime * AB.wildCard.time)}s`, `Each tap is a random weapon; the ${ABILITIES[ev.id].name} works on its own.`, WEAPON_NOTE, null);
           break;
         case 'newPickup': {
+          // A New player tip, the drop glowing (the player, on the weapon
+          // drop: "it should glow the weapon drop ... and then [go] away as
+          // soon as I pick up the weapon or if they've dismissed it").
           const hint = ev.pickup === 'weapon' ? weaponHint(g.stats.weaponTime) : PICKUP_HINT[ev.pickup];
-          if (hint && this.explain(`pickup:${ev.pickup}`)) this.showBanner(...hint, { ...HINT, icon: 'info' });
+          if (hint && this.explain(`pickup:${ev.pickup}`, 'tip')) {
+            const target = this.pickupMark(ev.pickup);
+            // Done: the drop is gone (taken, or floated off).
+            this.showTip({ id: `pickup-${ev.pickup}`, title: hint[0], sub: hint[1], target, done: (gg) => !target(gg), slow: ev.pickup === 'weapon' });
+          }
           break;
         }
       }
@@ -2468,10 +2466,10 @@ export class App {
   /** Introduce a type the player meets for the first time (platform/
    *  seen.ts)? Once per save, in every mode: the campaign, Free Play and
    *  the Test Lab share the memory (pause-menu round). Never while the
-   *  Call-outs setting hides that kind of card, and then it isn't used up
+   *  Call-outs setting hides that category, and then it isn't used up
    *  either: switched back to All, the player still meets it. Never in a
    *  replay (history: nothing in it is met). */
-  private explain(id: SeenId, kind: CalloutKind = 'hint'): boolean {
+  private explain(id: SeenId, kind: CalloutKind): boolean {
     if (this.playback) return false;
     if (!calloutLook(kind, this.alerts.level)) return false;
     return meet(id);
@@ -2481,8 +2479,79 @@ export class App {
    *  sound plays only if the card shows. */
   private showBanner(title: string, sub: string, opts: AlertOpts = {}, sound: CueId | null = 'notice'): void {
     this.placeBanner();
-    if (sound && calloutLook(calloutKind(opts), this.alerts.level)) this.audio.ui(sound);
+    if (sound && lookFor(opts, this.alerts.level)) this.audio.ui(sound);
     this.alerts.notify(title, sub, opts);
+  }
+
+  /** A New player tip across the middle of the field (ui/tips.ts), already
+   *  met (explain) by the caller. Never while a bot plays for the player. */
+  private showTip(spec: TipSpec<Game>): void {
+    if (this.bot && this.control === 'bot') return;
+    if (!this.tips.queue.current) this.audio.ui('notice');
+    this.tips.queue.offer(spec);
+  }
+
+  /** The tip's ring on one incoming threat: the one it picked while that
+   *  one lives and is on the field, else the nearest new one to the
+   *  convoy's side of the field (the first to reach the ships). */
+  private threatMark(): (g: Game) => TipMark | null {
+    let lock = -1;
+    const onField = (t: Game['threats'][number]) => !t.dead && t.x > 20 && t.x < VIEW.width - 20 && t.y > 20 && t.y < VIEW.height - 20;
+    return (g) => {
+      let t = g.threats.find((o) => o.id === lock && onField(o));
+      if (!t) {
+        t = g.threats.filter(onField).sort((a, b) => b.age - a.age)[0];
+        lock = t?.id ?? -1;
+      }
+      return t ? { x: t.x, y: t.y, r: 34 } : null;
+    };
+  }
+
+  /** The tip's ring on a pickup of this kind (the newest), while it floats. */
+  private pickupMark(kind: Game['pickups'][number]['kind']): (g: Game) => TipMark | null {
+    let lock = -1;
+    return (g) => {
+      let p = g.pickups.find((o) => o.id === lock);
+      if (!p && lock < 0) {
+        p = [...g.pickups].reverse().find((o) => o.kind === kind);
+        lock = p?.id ?? -1;
+      }
+      return p ? { x: p.x, y: p.y, r: kind === 'weapon' ? 46 : 32 } : null;
+    };
+  }
+
+  /** The tip's ring on the cargo ship carrying a stored drop. */
+  private stashShipMark(): (g: Game) => TipMark | null {
+    return (g) => {
+      const s = g.ships.find((o) => o.stash && o.hp > 0);
+      return s ? { x: s.x, y: s.y, r: 40 } : null;
+    };
+  }
+
+  /** The tip's ring, over the frame (world units): two rings breathing
+   *  out from the target in the tip's gold. */
+  private drawTipGlow(ctx: CanvasRenderingContext2D): void {
+    const m = this.tips.queue.mark;
+    if (!m) return;
+    const t = performance.now() / 1000;
+    const [r, gg, b] = CATEGORY.tip.color.split(',');
+    ctx.save();
+    for (const k of [0, 0.5]) {
+      const p = (t * 0.9 + k) % 1;
+      ctx.strokeStyle = `rgba(${r},${gg},${b},${(0.9 * (1 - p)).toFixed(3)})`;
+      ctx.lineWidth = 5 - 2 * p;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r * (0.85 + 0.75 * p), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.shadowColor = `rgba(${r},${gg},${b},0.9)`;
+    ctx.shadowBlur = 18;
+    ctx.strokeStyle = `rgba(${r},${gg},${b},0.95)`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, m.r * (0.8 + 0.05 * Math.sin(t * 6)), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
   /** A special event begins: its card in the middle of the field through
@@ -2591,29 +2660,39 @@ export class App {
    *  wave-1 notice, lost among wave 1's own. */
   private radarHint(g: Game): void {
     if (this.radarShown || g.phase !== 'wave' || this.playback) return;
-    if (!g.map.posts?.some((p) => p.kind === 'radar') || !g.threats.some((t) => tracked(g, t))) return;
+    const post = g.map.posts?.find((p) => p.kind === 'radar');
+    if (!post || !g.threats.some((t) => tracked(g, t))) return;
     this.radarShown = true;
-    if (this.explain('post:radar')) this.showBanner('RADAR TOWER', 'Drones and missiles in its sweep are slowed (the icy ring). Missiles will go for it.', { ...HINT, icon: 'info' });
+    // A New player tip, the tower glowing (the notifications round).
+    if (this.explain('post:radar', 'tip')) this.showTip({ id: 'radar', title: 'Your radar tower', sub: 'Drones and missiles in its sweep are slowed. Missiles will go for it.', target: () => ({ x: post.x, y: post.y, r: 40 }) });
   }
 
   /** Test Lab round 1 ("make the projectiles red ... then we can mention to
    *  the player: red projectiles you just cannot intercept"): the first red
-   *  shot in the air in a run gets one small card, without a sound. */
+   *  shot in the air in a run gets a New player tip, the shot glowing. */
   private redHint(g: Game): void {
     if (this.redShown || g.phase !== 'wave' || this.playback) return;
     if (!redShots(g).length) return;
     this.redShown = true;
-    if (this.explain('munition:red')) this.showBanner('RED SHOTS CAN\'T BE STOPPED', 'Hit the launcher instead.', { ...HINT, key: 'red-shots' }, null);
+    if (this.explain('munition:red', 'tip'))
+      this.showTip({
+        id: 'red-shots',
+        title: 'Red shots can\'t be stopped',
+        sub: 'Hit the launcher instead.',
+        target: (gg) => {
+          const s = redShots(gg)[0];
+          return s ? { x: s.x, y: s.y, r: 30 } : null;
+        },
+      });
   }
 
-  /** A raid on its way: its card stays up as long as the warning, four
-   *  seconds at the most (the bases' rings on the map still say which ones
-   *  will fire). Asked every frame: the stack keeps one card for it, and none
-   *  again once that card has gone. */
-  private raidAlert(g: Game): void {
+  /** A raid on its way: the siren (the bases' rings on the map say which
+   *  ones will fire). The notifications round cut its "SWARM INBOUND" card
+   *  (the player: "I think we have enough visual warnings"); the sound
+   *  stays. Asked every frame: once a raid. */
+  private raidCue(g: Game): void {
     const w = raidWarning(g);
     if (!w || this.beat) return;
-    const look = RAID_LOOK[w.raid.theme];
     const raid = w.raid;
     const key = `raid-${g.wave}-${raid.at}`;
     if (!this.raidSounded.has(key)) {
@@ -2621,15 +2700,6 @@ export class App {
       this.audio.ui(raid === g.raids[0] ? 'raid.warning' : 'raid.next');
       this.raidSounded.add(key);
     }
-    // Round 16: no formation to change in any game type, so the card says
-    // only what is coming (it used to add which formation answers it).
-    const tip = look.tip;
-    this.alerts.notify(`${look.name} INBOUND`, tip, {
-      key,
-      tone: 'raid',
-      color: look.color,
-      alive: () => this.game === g && raidWarning(g)?.raid === raid,
-    });
   }
 
   /** The power-up countdowns in the dock; rebuilt only when a number changes. */
@@ -2888,6 +2958,7 @@ export class App {
       if (g.carrierHp > 0 && sink) focus = { x: sink.x, y: sink.y };
       this.shake = 24;
       this.alerts.clear();
+      this.tips.queue.clear();
       this.root.classList.add('finale');
       this.setStamp('lost', g.carrierHp <= 0 ? 'CARRIER DOWN' : 'CONVOY LOST');
     } else {
@@ -2895,6 +2966,7 @@ export class App {
       const last = g.history[g.history.length - 1];
       const wave = last?.wave ?? g.wave;
       this.alerts.clear();
+      this.tips.queue.clear();
       if (kind === 'won') this.setStamp('won', 'MAP CLEARED', wave > RULES.wavesToClear ? 'Every wave and boss round survived' : `All ${wave} waves survived`);
       // Log v102: wave 10 survived clears the map; the boss rounds a bonus.
       else if (g.cleared && bonusRule(g) && wave === RULES.wavesToClear) this.setStamp('won', 'MAP CLEARED', `All ${wave} waves survived`);
@@ -2960,7 +3032,7 @@ export class App {
     // The last ship gets its alert; a critical carrier's klaxon is a loop
     // (audio/state.ts) that runs as long as the danger does.
     if (on && !this.danger)
-      this.showBanner(lastShip ? 'LAST SHIP' : 'CARRIER CRITICAL', lastShip ? 'One more loss and the convoy is lost.' : 'One more hit could sink the carrier.', { tone: 'danger', key: 'danger' }, lastShip ? 'last.ship' : null);
+      this.showBanner(lastShip ? 'LAST SHIP' : 'CARRIER CRITICAL', lastShip ? 'One more loss and the convoy is lost.' : 'One more hit could sink the carrier.', { kind: 'alert', key: 'danger' }, lastShip ? 'last.ship' : null);
     if (on !== this.danger) {
       this.danger = on;
       this.root.classList.toggle('danger', on);
@@ -3025,6 +3097,7 @@ export class App {
     this.beat = null;
     this.hideEventCard();
     this.alerts.clear();
+    this.tips.queue.clear();
     this.hitStop = 0;
     this.danger = false;
     this.root.classList.remove('danger');
@@ -4729,7 +4802,7 @@ export class App {
   /** The answer to a purchase restore, once the screen has settled (after a
    *  redraw): shown whatever the Call-outs setting. */
   private showBannerSoon(title: string, text: string, icon: CalloutIcon): void {
-    requestAnimationFrame(() => this.showBanner(title, text, { now: true, kind: 'alarm', icon }));
+    requestAnimationFrame(() => this.showBanner(title, text, { now: true, always: true, icon }));
   }
 
   /** A titled card of settings rows. */
@@ -5095,10 +5168,10 @@ export class App {
     const lab = this.labWatch;
     if (who === 'you') {
       this.setSpeed(1);
-      this.showBanner('YOU HAVE CONTROL', lab ? 'Playing from here. Let the bot play hands it back.' : 'Tap BOT on the right to hand back.', { now: true, key: 'control', kind: 'ack' });
+      this.showBanner('YOU HAVE CONTROL', lab ? 'Playing from here. Let the bot play hands it back.' : 'Tap BOT on the right to hand back.', { now: true, key: 'control', kind: 'status' });
     } else {
       this.setSpeed(this.botSpeed);
-      this.showBanner('BOT HAS CONTROL', lab ? 'Tap Take over to play from here.' : 'Touch the battlefield to take over.', { now: true, key: 'control', kind: 'ack' });
+      this.showBanner('BOT HAS CONTROL', lab ? 'Tap Take over to play from here.' : 'Touch the battlefield to take over.', { now: true, key: 'control', kind: 'status' });
       if (this.game.phase === 'draft') this.botDraft(this.game);
     }
     this.syncControl();
@@ -5405,7 +5478,7 @@ export class App {
     if (!this.commandsTaught.has(id)) {
       this.commandsTaught.add(id);
       const def = COMMANDS[id];
-      this.showBanner(def.name.toUpperCase(), `${def.says} ${def.cost}`, { now: true, kind: 'ack', icon: 'wave' }, null);
+      this.showBanner(def.name.toUpperCase(), `${def.says} ${def.cost}`, { now: true, kind: 'status', icon: 'wave' }, null);
     }
   }
 
@@ -6074,7 +6147,7 @@ export class App {
     this.syncConvoy();
     this.hideOverlay();
     this.pauseBtn.textContent = '■';
-    this.showBanner('REPLAY', `${stopWhen(pb.game)}: the moment is ${Math.round((step - from) / 60)} s in. Tap ■ on the right to stop.`, { now: true, kind: 'ack', icon: 'play' });
+    this.showBanner('REPLAY', `${stopWhen(pb.game)}: the moment is ${Math.round((step - from) / 60)} s in. Tap ■ on the right to stop.`, { now: true, kind: 'status', icon: 'play' });
   }
 
   /** Per frame while a replay runs: real time at 1×. */
@@ -6100,6 +6173,7 @@ export class App {
     this.pauseBtn.textContent = 'II';
     this.root.classList.remove('replaying');
     this.alerts.clear();
+    this.tips.queue.clear();
     // A replay opened from the Map Analytics screen goes back to it.
     if (p.after) {
       this.game = null;
@@ -6301,18 +6375,19 @@ function typingBox(e: EventTarget | Element | null): e is HTMLTextAreaElement | 
   return e instanceof HTMLTextAreaElement || (e instanceof HTMLInputElement && e.type === 'text');
 }
 
-/** Round 4's new pickups get a one-line banner the first time one drops. */
+/** Round 4's new pickups get a New player tip the first time one drops,
+ *  the pickup glowing until it is taken. */
 const PICKUP_HINT: Partial<Record<PickupKind, [string, string]>> = {
-  timewarp: ['PICKUP: Time Warp', 'Tap it: every threat slows to a crawl for a few seconds.'],
-  shield: ['PICKUP: Shield', 'Tap it: the convoy and carrier shrug off every hit for a few seconds.'],
-  steam: ['PICKUP: Full Steam', 'Tap it: the convoy races ahead for a few seconds.'],
-  starshell: ['PICKUP: Star Shell', 'No longer dropped (the strait stays dark). A flare lit the whole strait for a few seconds.'],
-  nuke: ['PICKUP: Nuke', 'Tap it: everything in the air and on the water is destroyed. Rare.'],
+  timewarp: ['Tap the Time Warp', 'Every threat slows to a crawl for a few seconds.'],
+  shield: ['Tap the Shield', 'The convoy and carrier shrug off every hit for a few seconds.'],
+  steam: ['Tap the Full Steam', 'The convoy races ahead for a few seconds.'],
+  starshell: ['Tap the Star Shell', 'A flare lights the whole strait for a few seconds.'],
+  nuke: ['Tap the Nuke', 'Everything in the air and on the water is destroyed. Rare.'],
 };
 
-/** The first weapon drop's banner, with the run's seconds (Long Loads). */
+/** The first weapon drop's tip, with the run's seconds (Long Loads). */
 function weaponHint(seconds: number): [string, string] {
-  return ['WEAPON DROP', `Tap it: the gun fires that weapon for ${seconds} s. Each shot still uses a round.`];
+  return ['Tap the weapon drop', `Your gun fires that weapon for ${seconds} s.`];
 }
 
 const SUNK_BY: Partial<Record<ThreatKind, string>> = {

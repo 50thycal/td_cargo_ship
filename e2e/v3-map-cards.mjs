@@ -261,9 +261,9 @@ try {
   await page.waitForTimeout(1500);
   await shot(page, 'strait-wave1-commands');
 
-  // ---- An encounter is called out by wave 1-4 (pause-menu round: with no
-  // TESTING card ahead of it, wave 1's shows on wave 1); the draft after
-  // wave 1 is checked either way ----
+  // ---- Waves 1-4: no encounter is called out (the notifications round cut
+  // the "ENCOUNTER: <name>" card and its premise; the player: "ain't no one
+  // reading all that"); the draft after wave 1 is checked ----
   await tough(page);
   let called = '';
   let calledOn = 0;
@@ -290,12 +290,12 @@ try {
     await page.locator('.v2-card:not([disabled])').first().click();
     await page.waitForFunction(() => window.__v3.game()?.phase === 'wave', null, { timeout: 8000 });
     if (!called) {
-      called = await page.waitForFunction(() => document.body.innerText.match(/ENCOUNTER: [^\n]*/)?.[0], null, { timeout: 6000 }).then((h) => h.jsonValue()).catch(() => '');
+      called = await page.waitForFunction(() => document.body.innerText.match(/ENCOUNTER: [^\n]*/)?.[0], null, { timeout: 1500 }).then((h) => h.jsonValue()).catch(() => '');
       if (called) calledOn = w + 1;
     }
   }
   const s1 = await runState(page);
-  check(!!called && calledOn >= 1 && calledOn <= 4 && s1.wave >= 2 && s1.count === `full map · wave ${s1.wave} of 10`, `an encounter is called out on wave ${calledOn} ("${called}"); on wave ${s1.wave} the pause menu reads "${s1.count}"`);
+  check(!called && s1.wave >= 2 && s1.count === `full map · wave ${s1.wave} of 10`, `no encounter is called out in waves 1-${s1.wave} ("${called}"); on wave ${s1.wave} the pause menu reads "${s1.count}"`);
 
   // ---- The setup sheet (from the pause menu): Production setup, Reset,
   // Quick slice ----
@@ -501,7 +501,7 @@ try {
   // Log v48 (docs/design/v3-ch3-sowers.md): and its encounters.
   check(s6.map === 'sowers' && s6.wave === 1 && s6.plays === 'full' && s6.policy === 'tactical' && s6.cmds.join() === '' && s6.enc === 4, `the bare link v3.html?lab=map-sowers opens the full map with no Hold button (it is automatic) and its encounters (${JSON.stringify({ wave: s6.wave, cmds: s6.cmds, enc: s6.enc, count: s6.count })})`);
   // Round 8: a map card always gives its own new enemies their debut card
-  // ("New on The Narrows: …"), even on a device that has met them (say in the
+  // ("NEW ENEMY · …", "New on The Narrows" under it), even on a device that has met them (say in the
   // Test Lab's enemy cards), at Call-outs: Essential too. Another map's card
   // and Call-outs: Off keep it quiet.
   const debutTitles = async (map, level, kind) => {
@@ -520,7 +520,7 @@ try {
     return [...seen];
   };
   const onIsland = await debutTitles('island', 'essential', 'attackHeli');
-  check(onIsland.includes('New on The Narrows: Attack helicopter'), `the Island's card: the Attack Helicopter's debut card, though met before, at Call-outs: Essential (${onIsland.join(' | ')})`);
+  check(onIsland.includes('NEW ENEMY · Attack helicopter'), `the Island's card: the Attack Helicopter's debut card, though met before, at Call-outs: Essential (${onIsland.join(' | ')})`);
   const onStrait = await debutTitles('strait', 'all', 'attackHeli');
   // Only the helicopter's own debut is under test. At Call-outs: All the
   // Strait may still give a NEW card to what it fires (its missile, "NEW:
