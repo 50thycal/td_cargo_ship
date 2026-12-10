@@ -11,6 +11,11 @@
 // (nothing to compare against yet), `extras` ([{ img, title, text }]: more
 // pictures under the cards); per concept, `tag` (default Concept A, B, ...).
 //
+// Dec 10 on: a concept may give `views` ([{ img, label }], two or more): the
+// picture then has a row of labelled chips to switch between them (e.g.
+// Close-up, an animated WebP loop, the frame strip, In play) in place of
+// the two-way switch; `close` stays the first view for older readers.
+//
 //   node tools/v3/concepts/page.mjs tools/v3/concepts/dec8 /tmp/concepts.html
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -61,6 +66,10 @@ nav button .n{font-size:12px;opacity:.75;margin-left:6px}
 .pic{position:relative;aspect-ratio:16/10;background:#071017;cursor:zoom-in}
 .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .pic .flip{position:absolute;right:10px;bottom:10px;font:600 12px Inter;background:rgb(4 8 11/.8);border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:#c3d6de}
+.views{position:absolute;left:8px;right:8px;bottom:8px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px}
+.views button{all:unset;cursor:pointer;font:600 12px Inter;background:rgb(4 8 11/.82);border:1px solid var(--line);border-radius:999px;padding:5px 10px;color:#c3d6de;white-space:nowrap}
+.views button[aria-pressed=true]{background:var(--cyan);color:#04121a;border-color:var(--cyan)}
+.views button:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
 .corner{position:absolute;width:16px;height:16px;border:2px solid var(--cyan);opacity:.75}
 .c1{top:8px;left:8px;border-right:0;border-bottom:0}.c2{top:8px;right:8px;border-left:0;border-bottom:0}
 .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
@@ -144,9 +153,18 @@ textarea:focus{outline:none;border-color:var(--cyan)}
   function zoom(src) { $('lbImg').src = src; $('lb').hidden = false; }
   $('lb').onclick = () => { $('lb').hidden = true; };
 
-  function pic(close, context, t) {
-    const p = el('div', 'pic'); const im = el('img'); im.src = close; im.alt = ''; p.append(im, el('span', 'corner c1'), el('span', 'corner c2'));
+  function pic(close, context, t, views) {
+    const p = el('div', 'pic'); const im = el('img'); im.src = views ? views[0].img : close; im.alt = ''; p.append(im, el('span', 'corner c1'), el('span', 'corner c2'));
     if (t && t.aspect) p.style.aspectRatio = t.aspect;
+    if (views) {
+      const row = el('div', 'views');
+      views.forEach((v, i) => {
+        const b = el('button', '', v.label); b.type = 'button'; b.setAttribute('aria-pressed', String(i === 0));
+        b.onclick = (e) => { e.stopPropagation(); im.src = v.img; for (const x of row.children) x.setAttribute('aria-pressed', String(x === b)); };
+        row.append(b);
+      });
+      p.onclick = () => zoom(im.src); p.append(row); return p;
+    }
     const fl = Object.assign({ close: 'Close-up', context: 'In play' }, t && t.flip);
     let ctx = false; const f = el('span', 'flip', fl.context + ' ⇄');
     f.onclick = (e) => { e.stopPropagation(); ctx = !ctx; im.src = ctx ? context : close; f.textContent = (ctx ? fl.close : fl.context) + ' ⇄'; };
@@ -167,7 +185,7 @@ textarea:focus{outline:none;border-color:var(--cyan)}
     const m = $('main'); m.replaceChildren();
     const n = el('div', 'note'); n.append(el('b', '', 'Your note'), document.createTextNode(t.note)); m.append(n);
     if (t.baseline) {
-      const today = el('div', 'today'); const tp = pic(t.baseline.close, t.baseline.context, t);
+      const today = el('div', 'today'); const tp = pic(t.baseline.close, t.baseline.context, t, t.baseline.views);
       const tl = el('div'); tl.append(el('div', 'lbl', 'Today'), el('p', '', t.todayText || 'How it looks now, in the same scene, for comparison. Tap a picture to see it bigger; “In play” shows the full frame.'));
       today.append(tp, tl); m.append(today);
     } else if (t.todayText) {
@@ -177,7 +195,7 @@ textarea:focus{outline:none;border-color:var(--cyan)}
     t.concepts.forEach((c, i) => {
       const mk = st.concepts[c.id] || {};
       const card = el('article', 'card ' + (mk.verdict || ''));
-      card.append(pic(c.close, c.context, t));
+      card.append(pic(c.close, c.context, t, c.views));
       const b = el('div', 'body');
       b.append(el('span', 'tag', c.tag || 'Concept ' + String.fromCharCode(65 + i)), el('h3', '', c.name), el('p', 'pitch', c.pitch), el('p', 'how', c.how));
       const pc = el('div', 'pc');
