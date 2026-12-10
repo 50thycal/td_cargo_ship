@@ -484,6 +484,27 @@ try {
   check((await page.locator('.v3-weapon.held').count()) === 1, 'its loadout chip appears, not loaded');
   check((await page.locator('.v3-weapon').evaluateAll((bs) => bs.every((b) => getComputedStyle(b).animationName === 'none'))), 'nothing in the loadout animates');
 
+  // ---- Dec 10 concepts: the heal (heal-weld) and ammo animations ----
+  {
+    const frames = (n) => page.evaluate((n) => new Promise((r) => { const f = (k) => (k ? requestAnimationFrame(() => f(k - 1)) : r()); f(n); }), n);
+    await page.evaluate(() => { const g = window.__v3.game(); g.carrierHp = Math.max(1, g.stats.carrierHp - 4); g.ammo = g.stats.rack - 1; g.reloadT = 0; });
+    await frames(3);
+    await page.evaluate(() => { const g = window.__v3.game(); g.carrierHp = Math.min(g.stats.carrierHp, g.carrierHp + 2); });
+    await frames(2);
+    const heal = await page.evaluate(() => window.__v3.mends().find((m) => m.kind === 'heal' && m.on === 'c'));
+    check(heal && heal.n === 2, `a mended carrier plays the weld with +2 (${JSON.stringify(heal)})`);
+    // The rack reloading its last round on its own: no ammo animation.
+    await page.waitForFunction(() => window.__v3.game().ammo >= window.__v3.game().stats.rack, null, { timeout: 10000 });
+    await frames(2);
+    check(!(await page.evaluate(() => window.__v3.mends().some((m) => m.kind === 'ammo'))), 'the rack reloading on its own plays no ammo animation');
+    await page.evaluate(() => { window.__v3.game().ammo = 1; });
+    await frames(2);
+    await page.evaluate(() => { const g = window.__v3.game(); g.ammo = g.stats.rack; g.events.push({ kind: 'pickup', pickup: 'ammo' }); });
+    await frames(2);
+    const ammo = await page.evaluate(() => [window.__v3.mends().find((m) => m.kind === 'ammo'), window.__v3.game().stats.rack]);
+    check(ammo[0] && ammo[0].n === ammo[1] - 1, `an ammo crate plays the loading with +N rounds (${JSON.stringify(ammo)})`);
+  }
+
   // ---- Playtest notes: pause and say something; rate a volley ----
   // Round 15: no note button in the rail (in every game type): notes and
   // volley ratings are the pause menu's.

@@ -17,6 +17,9 @@ import { drawHeavyMissile } from './heavyMissile';
 import { drawHitRing, hpClock, type HpOwner, type Plate } from './hitRing';
 import { drawAttackDrone, drawMiniDrone, drawMotherDrone } from './drones';
 import { poly, stamp } from './art';
+import { CARRIER_DECK, SHIP_LOOKS, carrierHits, shipHull, shipStage } from './deck';
+import { drawMends } from './mendFx';
+import type { Mend } from './mend';
 import { C130_BOX, C130_ENGINES, c130PropX, paintC130, propDisc } from './planes';
 import { B52_BAY, B52_BOX, B52_PODS, CARRIER_HITS, SCREEN_BOX, SCREEN_PROP, flame, paintB52, paintCarrierDamage, paintScreenDrone, paintShipDamage, rnd, shipHitSpots } from './art3';
 import { DESTROYER_BOX, TANKER_BOX, destroyerGun, paintDestroyer, paintSupertanker } from './hulls';
@@ -70,7 +73,9 @@ export const DRY_LIFE = 0.7;
 
 /** `bannerUp`: the wave/new-threat banner is showing at the map's callout
  *  point, so a raid warning moves above it. */
-export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Ripple[], shake: number): void {
+/** `mends`: the heal and ammo animations playing (ui/mend.ts), drawn over
+ *  the hulls and the field's effects, under the aircraft. */
+export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Ripple[], shake: number, mends?: readonly Mend[]): void {
   ctx.save();
   hpClock(g.t);
   if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
@@ -168,6 +173,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Rippl
   }
   drawFoeShots(ctx, g);
   drawFx(ctx, g);
+  if (mends?.length) drawMends(ctx, g, mends);
   drawPlanWeapons(ctx, g);
   drawPassives(ctx, g);
   // Aircraft fly above everything else, their warnings on top of that.
@@ -680,20 +686,6 @@ export function carrierSkinPreview(id: string, css: number): HTMLCanvasElement {
   return c;
 }
 
-/** The flight deck's outline, bow to the right (+x), port up (-y), drawn
- *  after overhead photos of a US supercarrier (the player, 2026-12-09: "I do
- *  not like the rounded nose — we should have something like the ref image",
- *  tools/v3/art-review/refs/carrier-topdown.png). Straight edges throughout:
- *  a square stern; the angled deck's sponson jutting out to port, its forward
- *  corner stepping back in to the narrow bow; the bow's straight sides, the
- *  starboard one angled in, to a flat-cut front; three deck-edge lifts to
- *  starboard (two forward of the island, one aft) and one to port, aft. In
- *  CARRIER's half length and beam (86 by 22). */
-const CARRIER_DECK = [
-  -86, -11, -80, -17, -74, -17, -74, -21, -62, -21, -62, -19.5, 26, -22, 30, -22, 36, -13, 88, -11.5, 92, -9.5, 92, 5.5,
-  89, 8.5, 56, 11, 40, 17, 36, 17, 36, 21, 26, 21, 26, 17, 20, 17, 20, 21, 10, 21, 10, 17, -28, 17, -28, 21, -40, 21, -40, 17,
-  -80, 17, -86, 13,
-];
 /** The deck-edge lifts: x, y, width, height (the platforms in the outline). */
 const CARRIER_LIFTS: readonly [number, number, number, number][] = [[26, 17, 10, 4], [10, 17, 10, 4], [-40, 17, 12, 4], [-74, -21, 12, 3.5]];
 /** The angled landing deck's centreline, stern to its forward port corner
@@ -1033,7 +1025,7 @@ function drawCarrier(ctx: CanvasRenderingContext2D, g: Game): void {
   // dark soot and light metal so they read on either paint; smoke rises off
   // every hit, and from under half its hull the worst ones burn.
   const hurt = 1 - g.carrierHp / g.stats.carrierHp;
-  const hits = Math.max(0, Math.min(CARRIER_HITS.length, Math.floor(hurt * 5 + 0.25)));
+  const hits = carrierHits(g.carrierHp, g.stats.carrierHp, CARRIER_HITS.length);
   const ksx = L / 86;
   const ksy = B / 22;
   if (hits) {
@@ -1101,11 +1093,7 @@ function drawRack(
   }
 }
 
-/** A hull's half length and half beam as drawn: the supertanker twice the
- *  length of a freighter. */
-export function shipHull(vip = false): { L: number; B: number } {
-  return vip ? { L: 70, B: 16 } : { L: 34, B: 10 };
-}
+export { shipHull };
 
 /** Art round 1 (the player: "needs just a little more detail and variety
  *  between ships"): each freighter takes one of SHIP_LOOKS looks from its id:
@@ -1113,7 +1101,6 @@ export function shipHull(vip = false): { L: number; B: number } {
  *  stacked two across (now and then a slot empty), deck cranes on some, and
  *  on all a forecastle with its windlass and a white house aft with the
  *  bridge wings, its windows and the funnel. */
-const SHIP_LOOKS = 24;
 const HULL_PAINT = ['#2d3640', '#3a2c2a', '#233638', '#2c2f44', '#36383a'];
 const FUNNELS: [string, string][] = [
   ['#c2523d', '#f4f1e8'],
@@ -1399,7 +1386,7 @@ function drawShip(ctx: CanvasRenderingContext2D, x: number, y: number, hp: numbe
   // containers, holes with the plating curled back, a breach in the side;
   // on its last hit point it burns at every hole and lists, the sea
   // lapping along its low side.
-  const stage = hp >= maxHp ? 0 : hp <= 1 ? 3 : hp <= maxHp / 2 ? 2 : 1;
+  const stage = shipStage(hp, maxHp);
   const spots = stage ? shipHitSpots(L, B, id % SHIP_LOOKS) : [];
   if (stage) {
     const seed = id % SHIP_LOOKS;

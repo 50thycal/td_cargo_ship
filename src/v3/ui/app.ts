@@ -144,6 +144,8 @@ import { activeLoops, battleMusic } from '../audio/state';
 import { chromeSvg, MARK_SVG } from './chrome';
 import { calm, mapThumb, quietGame, thumbNow } from './thumbs';
 import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RIPPLE_LIFE, carrierSkinPreview, drawFrame, drawStorePress, loadedFill, setCarrierSkin, setStaticLayers, type Ripple } from './render';
+import { MendWatch } from './mend';
+import { setMendStill } from './mendFx';
 import { clearAll, kv } from '../platform/store';
 import { resultScene, type SceneKind } from './resultScene';
 import { REVEALED_KEY, clearSeen, hasSeen, isRevealed, meet, reveal, seenTypes, type SeenId } from '../platform/seen';
@@ -554,6 +556,8 @@ export class App {
   // Test hook (__v3.clock): the frame loop waits for tick() calls, so a browser
   // test steps the game and its call-outs by exact amounts, not by wall time.
   private manualClock = false;
+  /** The heal and ammo animations playing (ui/mend.ts, drawn by mendFx.ts). */
+  private mends = new MendWatch();
   private lastPhase: Phase | null = null;
   private ripples: Ripple[] = [];
   private shake = 0;
@@ -1058,6 +1062,10 @@ export class App {
     // Test hook for the browser smoke test: read the game, map world → screen.
     (window as unknown as { __v3: unknown }).__v3 = {
       game: () => this.game,
+      // The heal and ammo animations playing (kind, on, id, n, age).
+      mends: () => this.mends.list.map((m) => ({ kind: m.kind, on: m.on, id: m.id, n: m.n, age: m.age, life: m.life })),
+      // Reduced motion for the heal and ammo animations (screenshots).
+      mendStill: (on: boolean) => setMendStill(on),
       toClient: (x: number, y: number) => ({ x: this.offX + x * this.scale, y: this.offY + y * this.scale }),
       // The enemy build's checks: bring a new enemy in now (from base 1, or
       // from where it comes on its own).
@@ -2084,6 +2092,11 @@ export class App {
     if (g && this.beat) this.runBeat(now, real);
     if (g) {
       if (this.rec?.game === g) this.rec.observe();
+      // The heal and ammo animations (ui/mend.ts): what was mended since the
+      // last frame, read before its events are drained; they run on real
+      // time and hold while paused.
+      this.mends.observe(g);
+      if (!this.paused && !this.portrait) this.mends.tick(real);
       this.drainEvents(g);
       // A dev stride deals a second draft straight after the first: same
       // phase, new wave, so that counts as a change too. A replay's phases
@@ -2192,7 +2205,7 @@ export class App {
     // 60 times a second: on a phone that redraw alone stalled frames for up
     // to 90 ms, and it slowed the ghost check running underneath.
     const g = this.game ?? this.backdrop;
-    const still = !!g && !!this.game && !this.beat && (g.phase !== 'wave' || this.paused || this.portrait) && !this.ripples.length && this.shake <= 0;
+    const still = !!g && !!this.game && !this.beat && (g.phase !== 'wave' || this.paused || this.portrait) && !this.ripples.length && this.shake <= 0 && (!this.mends.list.length || this.paused);
     const key = g ? `${g.phase}:${g.steps}:${this.canvas.width}x${this.canvas.height}:${this.offX}:${this.offY}:${this.zoom.z}` : '';
     // The backdrop redraws only when it has stepped (and never while a
     // player who asked for reduced motion is looking at it).
@@ -2224,7 +2237,7 @@ export class App {
       ctx.scale(z, z);
       ctx.translate(-x, -y);
     }
-    drawFrame(ctx, this.game, this.ripples, this.shake);
+    drawFrame(ctx, this.game, this.ripples, this.shake, this.mends.list);
     const sp = this.storePress;
     if (sp) drawStorePress(ctx, sp.x, sp.y, (performance.now() - sp.since) / STORE_HOLD_MS);
     this.drawTipGlow(ctx);

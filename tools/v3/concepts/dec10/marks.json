@@ -1,0 +1,24 @@
+{
+  "concepts": {
+    "ammo-crane": { "verdict": "drop", "note": "" },
+    "ammo-helo": { "verdict": "drop", "note": "" },
+    "ammo-shells": { "verdict": "drop", "note": "" },
+    "fire-ripple": { "verdict": "drop", "note": "" },
+    "fire-salvo": { "verdict": "drop", "note": "" },
+    "fire-shell": { "verdict": "drop", "note": "" },
+    "fire-track": { "verdict": "pick", "note": "" },
+    "heal-plates": { "verdict": "drop", "note": "" },
+    "heal-tug": { "verdict": "drop", "note": "" },
+    "heal-weld": { "verdict": "pick", "note": "Apply this to the cargo ship too" },
+    "pick-glow": { "verdict": "drop", "note": "" },
+    "pick-module": { "verdict": "drop", "note": "" },
+    "pick-refit": { "verdict": "drop", "note": "" },
+    "pick-swap": { "verdict": "pick", "note": "" }
+  },
+  "answers": {
+    "c10-skins": { "choice": 0, "note": "" },
+    "free": { "choice": null, "note": "None of these [ammo ideas] — it should be like the heal animation I chose but make it ammo instead." }
+  },
+  "pending": "Ship concepts (ship-*) and Strike Jet concepts (jet-*) not marked yet: the player is polling followers on the ship.",
+  "at": "2026-12-10"
+}
