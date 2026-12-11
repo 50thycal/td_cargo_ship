@@ -7,7 +7,8 @@
 // on the water, and the banked wing's shade). What moves (props, engine
 // glow, muzzle flash) is drawn live by the callers.
 //
-//   paintJ20        the enemy Strike Jet (a J-20: canards, delta, twin tails)
+//   paintStrikeJet  the enemy Strike Jet (since 2026-12-11 the concept
+//                   round's 'jet-sharp': the original jet, sharpened)
 //   paintH6         the enemy Missile Bomber (an H-6: swept wing, engines at
 //                   the roots, tall tail, missiles under the wings)
 //   paintHornet     the player's Air Strike jet (a Super Hornet, our colours)
@@ -59,143 +60,147 @@ export function farHalf(c: CanvasRenderingContext2D, a: number, x0: number, x1: 
   c.restore();
 }
 
-// --- The enemy Strike Jet: a J-20 ------------------------------------------
+// --- The enemy Strike Jet: the original, sharpened -------------------------
+// Concept round 2026-12-10 (tools/v3/concepts/dec10/jets.js `sharp`, the
+// player's pick 'jet-sharp' of 2026-12-11), in place of art round 2's J-20:
+// the original jet's layout (before round 2) with its lines tightened: a
+// needle nose, a framed glass canopy, wings swept a touch more with a
+// dogtooth, twin fins, a two-tone grey splinter scheme, red wingtips with a
+// missile on each rail, twin burners, panel lines and a shaded far half, red
+// roundels and the original's white outline (it reads on any water).
 
-/** Footprint: x -31..30, y -22..22 (the old jet's). */
-export const J20_BOX = { w: 66, h: 50, ox: 33, oy: 25 };
-const J20 = {
-  skin: '#59616b',
-  dark: '#434a53',
-  light: '#717a85',
-  edge: '#cfd6dd',
-  panel: 'rgba(20,24,30,0.45)',
-  glass: '#c9a24a',
+/** Footprint: the airframe x -30..30, y -22..23 (the old jet's), plus the
+ *  white outline's needle-nose point and the burners' glow. */
+export const STRIKE_JET_BOX = { w: 72, h: 52, ox: 36, oy: 26 };
+const SJ = {
+  skin: '#98a2ac',
+  camo: '#6f7984',
+  edge: '#f2f4f6',
+  panel: 'rgba(28,34,42,0.5)',
+  red: '#d94a3a',
+  missile: '#eef1f3',
 };
-// One side, nose to tail: the long nose, the intake, the canard root, the
-// delta, the trailing edge stepping in to the tail booms and the nozzles.
-const J20_BODY = [30, 0, 25, -1.2, 18, -2.6, 11, -3.6, 5, -5.6, 0, -6.4, -17, -21.5, -21.5, -21.5, -19, -9, -26, -6.2, -26.6, -4.8, -30, -4.4, -30, -1.2, -28.5, 0];
-const J20_CANARD = [9, -5, 0.5, -12.6, -2.6, -12.6, -0.8, -5.6];
-const J20_FIN = [-11, -5.8, -20.5, -10.4, -25.6, -11, -24.4, -6.2];
+// One side, nose to tail: the needle nose, the wing root, the swept wing
+// to its tip, the dogtooth, the fin, the tail and the nozzles.
+const SJ_BODY = [30, 0, 22, -1.6, 12, -3.4, 3, -4.4, -2, -4.4, -17, -21.5, -22.5, -21.5, -15, -6, -21, -5, -24, -12.5, -28, -12.5, -27, -4, -30, -3.6, -30, 0];
+// The splinter camouflage's darker patches.
+const SJ_CAMO = [
+  [-4, -4.4, -12, -12, -10, -18, -20, -22, -26, -22, -18, -8],
+  [-2, 4.4, -8, 9, -16, 21, -22, 22, -18, 10, -10, 4],
+  [8, -3.6, 2, -4.6, -8, 0, 4, 3],
+  [-20, -5, -27, -13, -29, -8, -24, 0],
+];
 
-export function paintJ20(c: CanvasRenderingContext2D, shadow: boolean): void {
-  const P = J20;
-  c.lineJoin = 'round';
-  c.fillStyle = shadow ? SHADOW : P.skin;
+function ell(c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, style: string | CanvasGradient, rot = 0): void {
+  c.fillStyle = style;
   c.beginPath();
-  poly(c, J20_BODY, true);
+  c.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
   c.fill();
+}
+
+function fillPoly(c: CanvasRenderingContext2D, pts: readonly number[], style: string): void {
+  c.fillStyle = style;
   c.beginPath();
-  poly(c, J20_CANARD);
-  poly(c, J20_CANARD.map((v, i) => (i % 2 ? -v : v)));
+  poly(c, pts);
+  c.fill();
+}
+
+export function paintStrikeJet(c: CanvasRenderingContext2D, shadow: boolean): void {
+  const P = SJ;
+  const body = (): void => {
+    c.beginPath();
+    poly(c, SJ_BODY, true);
+  };
+  c.lineJoin = 'miter';
+  c.fillStyle = shadow ? SHADOW : P.skin;
+  body();
   c.fill();
   if (shadow) return;
+  // Splinter camouflage, darker grey, clipped to the airframe.
+  c.save();
+  body();
+  c.clip();
+  for (const p of SJ_CAMO) fillPoly(c, p, P.camo);
+  c.restore();
   // The far half in shade, the spine lit.
-  c.beginPath();
-  poly(c, J20_BODY, true);
-  farHalf(c, 0.16, -32, 32, 24);
-  c.fillStyle = P.light;
-  c.beginPath();
-  poly(c, [24, -0.6, 12, -2, 2, -3.2, -18, -2.6, -26, -1.4, -26, 0], true);
-  c.fill();
-  c.fillStyle = 'rgba(0,0,0,0.16)';
-  c.fillRect(-26, 0, 50, 2.6);
-  // The DSI bumps and intake lips ahead of the canards.
+  body();
+  farHalf(c, 0.15, -40, 40, 30);
+  fillPoly(c, [22, -0.8, 12, -2.2, -26, -2, -26, 0, 22, 0], 'rgba(255,255,255,0.18)');
+  // The intakes under the wing roots.
   for (const s of [-1, 1]) {
-    c.fillStyle = P.dark;
-    c.beginPath();
-    poly(c, [9, s * 3.8, 4.5, s * 5.6, 1, s * 5.9, 3.5, s * 4.2]);
-    c.fill();
-    c.fillStyle = 'rgba(255,255,255,0.18)';
-    c.beginPath();
-    c.ellipse(6, s * 4.3, 1.6, 0.8, s * -0.3, 0, Math.PI * 2);
-    c.fill();
+    fillPoly(c, [5, s * 4.4, 0, s * 6.2, -6, s * 6.2, -6, s * 4.4], '#252b32');
+    lines(c, [5, s * 4.4, -6, s * 4.6], 'rgba(255,255,255,0.35)', 0.4);
   }
-  // Panel lines: wing roots, the flaperons and the leading-edge flaps, the
-  // canard pivots, the weapons-bay doors along the belly line.
+  // Panel lines: the wing roots, the flaps, the leading-edge line, the
+  // tailplane hinges, the seam behind the radome.
   linesM(
     c,
     [
-      0, -6.4, -19, -7.6,
-      -3, -8.6, -15.6, -19.8,
-      -17.6, -9.4, -20.4, -19.6,
-      -12, -8.6, -19.2, -8.9,
-      4.6, -5.4, -0.6, -11.8,
-      4, -3.6, -16, -3.8,
-      -16, -3.8, -16, -1.6,
+      -2, -4.4, -12, -9,
+      -12.6, -15.2, -20.8, -15.2,
+      -15, -6, -22.6, -21,
+      -22, -5, -26, -12,
+      16, -2.6, 16, 2.6,
     ],
     P.panel,
-    0.55,
+    0.5,
   );
-  lines(c, [16, 0, -24, 0], 'rgba(20,24,30,0.3)', 0.5);
-  // The canards, a shade lighter, their outline.
-  c.fillStyle = P.light;
-  c.beginPath();
-  poly(c, J20_CANARD);
-  c.fill();
-  c.fillStyle = '#4d545d';
-  c.beginPath();
-  poly(c, J20_CANARD.map((v, i) => (i % 2 ? -v : v)));
-  c.fill();
-  // The two all-moving fins, canted out: seen from above, a slim blade each.
+  // Red wingtips.
+  for (const s of [-1, 1]) fillPoly(c, [-16.2, s * 19.4, -21.8, s * 19.4, -22.5, s * 21.5, -17, s * 21.5], P.red);
+  // A missile on each wingtip rail, a red band behind its seeker.
   for (const s of [-1, 1]) {
-    c.fillStyle = s < 0 ? '#838c97' : '#4a525b';
+    c.fillStyle = P.missile;
+    c.fillRect(-21, s * 22.6 - 0.7, 11, 1.4);
+    fillPoly(c, [-10, s * 22.6 - 0.7, -8.4, s * 22.6, -10, s * 22.6 + 0.7], P.missile);
+    c.fillStyle = P.red;
+    c.fillRect(-12.2, s * 22.6 - 0.7, 1, 1.4);
+  }
+  // The canopy: a framed glass bubble, a frame bow, a glint.
+  const cx = 15.5;
+  const len = 5.8;
+  const w = 2.1;
+  const frame = '#26323c';
+  ell(c, cx, 0, len + 0.9, w + 0.8, frame);
+  const glass = c.createLinearGradient(cx, -w, cx, w);
+  glass.addColorStop(0, '#d9f1ff');
+  glass.addColorStop(0.45, '#9fd3ef');
+  glass.addColorStop(1, '#3f7ea3');
+  ell(c, cx, 0, len, w, glass);
+  lines(c, [cx - len * 0.35, -w, cx - len * 0.35, w], frame, 0.55);
+  ell(c, cx + len * 0.3, -w * 0.38, len * 0.35, w * 0.22, 'rgba(255,255,255,0.85)', -0.08);
+  // The roundels on the wings: red in a white ring, a highlight.
+  for (const wy of [-12.5, 12.5]) {
+    const r = 2.6;
+    ell(c, -10.5, wy, r + 0.6, r + 0.6, P.edge);
+    ell(c, -10.5, wy, r, r, P.red);
+    ell(c, -10.5 - r * 0.3, wy - r * 0.3, r * 0.3, r * 0.3, 'rgba(255,255,255,0.35)');
+  }
+  // The two burner cans, a warm glow round each (the flicker is live).
+  for (const s of [-1, 1]) {
+    const x = -29.4;
+    const y = s * 1.9;
+    const r = 1.7;
+    ell(c, x, y, r * 0.75, r, '#23272d');
+    const g = c.createRadialGradient(x - 1, y, 0, x - 1, y, r * 2.4);
+    g.addColorStop(0, 'rgba(255,236,170,0.45)');
+    g.addColorStop(0.4, 'rgba(255,160,70,0.36)');
+    g.addColorStop(1, 'rgba(255,120,40,0)');
+    c.fillStyle = g;
     c.beginPath();
-    poly(c, J20_FIN.map((v, i) => (i % 2 ? s * -v : v)));
-    c.fill();
-    c.strokeStyle = 'rgba(207,214,221,0.75)';
-    c.lineWidth = 0.6;
-    c.stroke();
-    // The fin's root, where it meets the body, in shadow.
-    lines(c, [-11, s * 5.8, -24.4, s * 6.2], 'rgba(10,12,16,0.6)', 0.8);
-    // A red flash at the fin tip.
-    c.fillStyle = '#b91c1c';
-    c.beginPath();
-    poly(c, [-21.8, s * 10.5, -25.6, s * 11, -25.2, s * 9.4, -21.4, s * 9]);
+    c.arc(x - 1, y, r * 2.4, 0, Math.PI * 2);
     c.fill();
   }
-  // The nozzles: two dark cans with a warm ring.
-  for (const s of [-1, 1]) {
-    c.fillStyle = '#23272d';
-    c.beginPath();
-    c.roundRect(-30.4, s * 2.9 - 1.6, 3.6, 3.2, 0.8);
-    c.fill();
-    c.fillStyle = 'rgba(255,170,90,0.35)';
-    c.fillRect(-30.4, s * 2.9 - 0.8, 1, 1.6);
-  }
-  // The canopy: a long gold-tinted bubble, the frame, a glint.
-  c.fillStyle = '#2a2d33';
-  c.beginPath();
-  c.ellipse(15.5, 0, 6.6, 2.5, 0, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = P.glass;
-  c.beginPath();
-  c.ellipse(15.8, 0, 5.8, 1.9, 0, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = 'rgba(255,245,210,0.65)';
-  c.beginPath();
-  c.ellipse(17.6, -0.7, 2.2, 0.5, -0.1, 0, Math.PI * 2);
-  c.fill();
-  lines(c, [12.6, -1.8, 12.6, 1.8], 'rgba(30,30,30,0.6)', 0.5);
-  // The red stars on the wings.
-  c.fillStyle = '#c81e1e';
-  for (const s of [-1, 1]) star5(c, -14.2, s * 14.6, 2.6, s > 0 ? 0.2 : -0.2);
-  // The outline last, crisp over the detail.
+  // The white outline last, crisp over the detail.
   c.strokeStyle = P.edge;
-  c.lineWidth = 1.1;
-  c.beginPath();
-  poly(c, J20_BODY, true);
-  c.stroke();
-  c.lineWidth = 0.8;
-  c.beginPath();
-  poly(c, J20_CANARD);
-  poly(c, J20_CANARD.map((v, i) => (i % 2 ? -v : v)));
+  c.lineWidth = 1.8;
+  body();
   c.stroke();
 }
 
-/** Where the J-20's two nozzles glow (frame units). */
-export const J20_NOZZLES: readonly [number, number][] = [
-  [-30.5, -2.9],
-  [-30.5, 2.9],
+/** Where the Strike Jet's two burners glow (frame units). */
+export const STRIKE_JET_NOZZLES: readonly [number, number][] = [
+  [-30.4, -1.9],
+  [-30.4, 1.9],
 ];
 
 // --- The enemy Missile Bomber: an H-6 ----------------------------------------
@@ -389,7 +394,7 @@ export const H6_NOZZLES: readonly [number, number][] = [
 // --- The player's Air Strike jet: a Super Hornet ----------------------------
 
 /** Footprint: x -31..30, y -22..22 (the old jet's), in our colours. */
-export const HORNET_BOX = J20_BOX;
+export const HORNET_BOX = { w: 66, h: 50, ox: 33, oy: 25 };
 const HORNET = {
   skin: '#cfe3f7',
   light: '#e6f1fc',
