@@ -27,7 +27,7 @@ H.264 + AAC (a silent track, because X's uploader wants one), 60 fps, +faststart
 | `convoy` | the launch clip (studio, vertical only): what the game is, the first missile, an upgrade, a new weapon |
 | `railgun` | a natural wave: the game drops a Railgun pickup, tap it, beams through real threats |
 | `arsenal` | a natural wave: Thermobaric Shell, Air Strike and Gravity Well as the game drops them |
-| `devlog1` | devlog #1 (vertical, about 45 s): the hook over V3, then V1, V2 and V3 really playing, then the end card |
+| `devlog1` | devlog #1 (vertical, about 45 s): the hook over V3 on Sowers' Reach (chapter 3's pack ice), then V1, V2 and V3 really playing, then the end card |
 
 ## How it stays smooth: frames mode (the standard)
 
