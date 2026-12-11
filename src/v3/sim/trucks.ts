@@ -188,6 +188,16 @@ function underWay(g: Game, path: Point[], sign: number): Set<number> {
 function slideStep(g: Game, id: number, kind: string, path: Point[], dist: number, want: number, lane: Lane, scale: number, dt: number): number {
   const lat0 = lane.lat ?? 0;
   if (!LANES.on || (want === dist && lat0 === 0)) return want;
+  // Log v104: a truck whose wait has run out goes on, even while it was
+  // nudging across (before, each nudge restarted the wait, so two trucks
+  // at a crossing could nudge back and forth for ever: Saltgate Canal,
+  // its bent pop-up road).
+  const keepWait = rulesFrom(g, 104);
+  if (keepWait && (lane.held ?? 0) >= LANES.holdMax) {
+    lane.held = (lane.held ?? 0) + dt;
+    lane.lat = approach(lat0, 0, LANES.speed * dt) || undefined;
+    return want;
+  }
   // A truck already sunk into another one that is younger (it came on
   // behind, or the wait ran out on it) does not wait for it: it goes on, and
   // clear. One sunk into an older truck waits for that one to move on.
@@ -218,7 +228,8 @@ function slideStep(g: Game, id: number, kind: string, path: Point[], dist: numbe
     }
     if (clearAt(dist, lat)) {
       lane.lat = lat === 0 ? undefined : lat;
-      lane.held = undefined;
+      // (Sliding across where it stands is still waiting, log v104.)
+      if (!keepWait) lane.held = undefined;
       return dist;
     }
   }
