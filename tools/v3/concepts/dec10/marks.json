@@ -10,6 +10,7 @@
     "heal-plates": { "verdict": "drop", "note": "" },
     "heal-tug": { "verdict": "drop", "note": "" },
     "heal-weld": { "verdict": "pick", "note": "Apply this to the cargo ship too" },
+    "jet-sharp": { "verdict": "pick", "note": "", "at": "2026-12-11" },
     "pick-glow": { "verdict": "drop", "note": "" },
     "pick-module": { "verdict": "drop", "note": "" },
     "pick-refit": { "verdict": "drop", "note": "" },
@@ -19,6 +20,6 @@
     "c10-skins": { "choice": 0, "note": "" },
     "free": { "choice": null, "note": "None of these [ammo ideas] — it should be like the heal animation I chose but make it ammo instead." }
   },
-  "pending": "Ship concepts (ship-*) and Strike Jet concepts (jet-*) not marked yet: the player is polling followers on the ship.",
+  "pending": "Ship concepts (ship-*) not marked yet: the player is polling followers on the ship. Strike Jet: jet-sharp picked on 2026-12-11 (built: art-review/redraw6); the other jet-* concepts are not marked.",
   "at": "2026-12-10"
 }

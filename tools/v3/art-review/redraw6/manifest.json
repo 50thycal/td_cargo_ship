@@ -1,0 +1,66 @@
+[
+  {
+    "id": "strike-jet",
+    "name": "Strike Jet",
+    "group": "Redraw: Enemies",
+    "where": "Every map, from its aircraft wave (shown: The Strait)",
+    "when": "Warned by an arrow at the screen edge, it flies a strafing run along the convoy; its guns hit every hull under its line.",
+    "what": "Your pick from the Dec 10 concept round, \"B · Sharpened\", in place of the J-20: the original jet's layout with its lines tightened. A needle nose, a framed glass canopy, wings swept a touch more with a dogtooth, twin fins, a two-tone grey splinter scheme, red wingtips with a missile on each rail, twin burners glowing, panel lines and a shaded far half, red roundels, and the original's white outline so it reads on any water. Same size, speed and hit area; the guns, contrails and shadow fly as before.",
+    "source": "src/v3/ui/planes.ts:paintStrikeJet + vectors.ts:drawPlane",
+    "close": "close/strike-jet.png",
+    "context": "context/strike-jet.jpg",
+    "mark": {
+      "x": 0.305,
+      "y": 0.469,
+      "r": 0.042
+    },
+    "before": "before/strike-jet.png"
+  },
+  {
+    "id": "strike-jet-hit",
+    "name": "Strike Jet, Last Hit",
+    "group": "Redraw: Enemies",
+    "where": "Every map, from its aircraft wave",
+    "when": "After two of its three hits: the hit ring round it turns red and pulses until it is shot down or leaves.",
+    "what": "The new jet inside its hit ring on its last hit: the ring still sits round the airframe, clear of the wingtips and the nose.",
+    "source": "src/v3/ui/planes.ts:paintStrikeJet + hitRing.ts:drawHitRing",
+    "close": "close/strike-jet-hit.png",
+    "context": "context/strike-jet-hit.jpg",
+    "mark": {
+      "x": 0.305,
+      "y": 0.469,
+      "r": 0.042
+    },
+    "before": "before/strike-jet-hit.png"
+  },
+  {
+    "id": "strike-jet-banked",
+    "name": "Strike Jet, Banking",
+    "group": "Redraw: Enemies",
+    "where": "The Kesh Hook (chapter 1), where the lanes bend",
+    "when": "On a curved lane the jet follows the convoy round the turn and banks into it.",
+    "what": "The new jet banked into the Kesh Hook's turn: its wings foreshorten and the low wing goes into shade, as the old one did.",
+    "source": "src/v3/ui/vectors.ts:drawPlane (bank) + planes.ts:paintStrikeJet",
+    "close": "close/strike-jet-banked.png",
+    "context": "context/strike-jet-banked.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.746,
+      "r": 0.042
+    },
+    "before": "before/strike-jet-banked.png"
+  },
+  {
+    "id": "strike-jet-vs-concept",
+    "name": "Strike Jet Beside the Concept",
+    "group": "Redraw: Enemies",
+    "where": "The concept round of Dec 10 (concepts/dec10/close/jet-sharp.png)",
+    "when": "For comparison: the concept you picked beside the jet as the game now draws it.",
+    "what": "Left, the concept \"B · Sharpened\" as you picked it; right, the same frame in the game: the strafing run on The Strait.",
+    "source": "tools/v3/concepts/dec10/close/jet-sharp.png + close/strike-jet.png",
+    "close": "close/strike-jet-vs-concept.png",
+    "context": "context/strike-jet-vs-concept.jpg",
+    "mark": null,
+    "wide": true
+  }
+]
