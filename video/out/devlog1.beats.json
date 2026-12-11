@@ -1,5 +1,5 @@
 {
-  "seconds": 45.3,
+  "seconds": 44.9,
   "beats": [
     {
       "beat": "Hook: V3 play",
@@ -11,16 +11,17 @@
       ]
     },
     {
-      "beat": "V1 · July",
+      "beat": "V1 \u00b7 July",
       "from": 3.1,
       "to": 13.1,
       "notes": [
-        "V1: 7 taps on real missiles at 2×, then the technology draft and the prep loadout (after the round played out, cut)",
-        "frames mode: 6345 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "V1 re-recorded (render of 405a4c6) and spliced in at 3.1-13.1 s; the other segments are the 19:52 final's frames",
+        "one virtual clock for V1's frame timer: the round steps on every frame (old cut held 38 of 293 play frames)",
+        "the draft and prep screens scroll a little every frame (old cut moved them six times a second)"
       ]
     },
     {
-      "beat": "V2 · October",
+      "beat": "V2 \u00b7 October",
       "from": 13.1,
       "to": 23.1,
       "notes": [
@@ -29,7 +30,7 @@
       ]
     },
     {
-      "beat": "V3 · now",
+      "beat": "V3 \u00b7 now",
       "from": 23.1,
       "to": 42.1,
       "notes": [
@@ -40,7 +41,7 @@
     {
       "beat": "End card: Next: public playtest, then the App Store",
       "from": 42.1,
-      "to": 45.3,
+      "to": 44.93,
       "notes": [
         "a still card"
       ]
