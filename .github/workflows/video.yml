@@ -43,6 +43,7 @@ jobs:
           npx playwright-core install chromium chromium-headless-shell
       - run: npm run build
       # A push renders devlog1 unless its commit message names other clips: "[clips: short1]" (letters, digits, spaces).
+      # "[only: v1]" renders just those segments of a composite clip (VIDEO_ONLY), each to its own MP4.
       - name: Clips named in the commit message
         if: github.event_name == 'push'
         env:
@@ -50,6 +51,8 @@ jobs:
         run: |
           named=$(printf '%s' "$MSG" | sed -n 's/.*\[clips: *\([a-z0-9 ]*\)\].*/\1/p' | head -1)
           if [ -n "$named" ]; then echo "CLIPS=$named" >> "$GITHUB_ENV"; fi
+          only=$(printf '%s' "$MSG" | sed -n 's/.*\[only: *\([a-z0-9,]*\)\].*/\1/p' | head -1)
+          if [ -n "$only" ]; then echo "VIDEO_ONLY=$only" >> "$GITHUB_ENV"; fi
       - run: npm run video -- $CLIPS
       - if: always()
         uses: actions/upload-artifact@v4

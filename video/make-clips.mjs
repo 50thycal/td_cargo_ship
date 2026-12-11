@@ -140,12 +140,33 @@ const state = (page) =>
 
 /** Counts real threats taken down (gone from play) so a clip can prove its shots hit. */
 async function installCounter(page) {
-  await page.addInitScript((evenClock) => {
+  await page.addInitScript(([evenClock, virtualNow]) => {
     // An even 60 Hz clock for the game. Its loop adds the time since the last frame to an accumulator and takes a fixed
     // 1/60 s step each time it passes one; on a real phone display that is one step per frame, but headless Chromium's
     // frame timestamps wobble by a fraction of a millisecond, and every wobble gives a frame with no step (everything
     // freezes) followed by one with two (everything jumps). Reporting exact 1/60 s frame times (a hair over, so float
     // rounding can never fall short) makes it one step per frame, like a real display.
+    // Frames mode draws each frame on a virtual clock that falls behind the wall clock (a frame takes longer than 1/60 s to
+    // capture). A game that times its loop by requestAnimationFrame alone is fine, but one that seeds its frame timer
+    // from performance.now() (V1's transit view does) sees its first frame come seconds "before" it started: the time
+    // step goes hugely negative and the round sits frozen on screen. A page that opts in gets one clock: every frame is
+    // reported exactly 1/60 s after the one before, and performance.now() reads the current frame's time.
+    if (virtualNow) {
+      const orig = window.requestAnimationFrame.bind(window);
+      const origNow = performance.now.bind(performance);
+      const STEP = 1000 / 60 + 0.003; // a hair over, so a fixed 1/30 s sim step at 2x never falls a float short
+      let virt = null;
+      let lastReal = -1;
+      performance.now = () => virt ?? origNow();
+      window.requestAnimationFrame = (cb) =>
+        orig((t) => {
+          if (t !== lastReal) {
+            lastReal = t;
+            virt = virt === null ? t : virt + STEP;
+          }
+          cb(virt);
+        });
+    }
     if (evenClock) {
       const orig = window.requestAnimationFrame.bind(window);
       const STEP = 1000 / 60 + 0.003;
@@ -187,7 +208,7 @@ async function installCounter(page) {
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
-  }, !page.__frames);
+  }, [!page.__frames, !!(page.__frames && page.__virtualNow)]);
 }
 const kills = (page) => page.evaluate(() => ({ kills: window.__vc.kills, seen: window.__vc.seen }));
 /** Which enemy kinds were on the water between two animation frames (counted by the page). */
@@ -470,7 +491,8 @@ const studioDealOnDraft = (page, id) =>
 // On-screen text is the hook and the version labels only; the story goes in the post.
 
 /** A fresh profile on one of the older pages, with the even 60 Hz clock and the counter installed. */
-async function openPage(page, path) {
+async function openPage(page, path, { virtualNow = false } = {}) {
+  page.__virtualNow = virtualNow;
   await installCounter(page);
   await page.goto(`http://localhost:${PORT}${path}`, { waitUntil: 'networkidle' });
   await page.evaluate(() => localStorage.clear());
@@ -529,13 +551,19 @@ async function v1Defend(page, gap = 380) {
 
 /** Scroll a screen's body slowly, the way a player reads down it. */
 async function readDown(page, secs, px = 70) {
-  const end = nowMs() + secs * 1000;
-  while (nowMs() < end) {
-    await g(page, (px) => {
-      for (const el of document.querySelectorAll('.prep-content, [data-screen] .screen-body')) el.scrollBy({ top: px / 6 });
-    }, px);
-    await sleep(1000 / 6);
-  }
+  // Scrolls px a second, a little every frame, inside the page (six jumps a second used to look like lag).
+  await g(page, ([secs, px]) => {
+    const els = [...document.querySelectorAll('.prep-content, [data-screen] .screen-body')].map((el) => [el, el.scrollTop]);
+    const n = Math.round(secs * 60);
+    let k = 0;
+    const f = () => {
+      k++;
+      for (const [el, top0] of els) el.scrollTo({ top: Math.round(top0 + (px * k) / 60), behavior: 'instant' });
+      if (k < n) requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  }, [secs, px]);
+  await sleep(secs * 1000);
 }
 
 const DEVLOG1 = [
@@ -606,7 +634,7 @@ const DEVLOG1 = [
     viewport: { width: 1080, height: 608 },
     async play(page, t) {
       t.maxSeconds = 10;
-      await openPage(page, '/?legacy=1');
+      await openPage(page, '/?legacy=1', { virtualNow: true }); // V1 times its loop partly by performance.now(): see installCounter
       await page.waitForSelector('[data-screen="menu"]');
       await sleep(400);
       await page.getByRole('button', { name: 'Begin Regional Run' }).click();
