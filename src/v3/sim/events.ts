@@ -35,7 +35,7 @@ import { layBeat, paradeCalls, paradeSpacing, paradeSpawns, type ParadeCall } fr
 import { makeRng } from '../../sim/rng';
 import type { AbilityId } from '../data/abilities';
 import type { Point } from '../data/maps';
-import { popupPath } from './roadShape';
+import { popupPath, roadsOf } from './roadShape';
 import { laneAt, laneLength } from './lanes';
 import { crossingSpot, foeData, launchFoe, spotterLife, offMapGun, onLand, seesLane, siegeSpotAt, subRooms, subSite, subSpot, wetRun } from './foes';
 import { CARRIER_TARGET, launchBoss, addFx, branchMouth, raiseShield, callCargoPlane, clamp, cue, dist, launchPlane, pathLength, pickBase, raiseRig, rigAt, rigStations, rulesFrom, shipAhead, sowMines, sowOut, sowVee, spawnThreat, targetable, type Game, type Ship, type Threat } from './game';
@@ -1642,7 +1642,7 @@ function truck(g: Game, ev: EventRun, col: number, i: number, E: { trucks: numbe
 /** The Gatecrashers' road (log v62): the map's road behind the silos,
  *  west to east (its first runner, driven from its western end). */
 function paradeRoad(g: Game): Point[] {
-  const r = g.map.roads.runners[0] ?? [{ x: -60, y: 200 }, { x: VIEW.width + 60, y: 200 }];
+  const r = roadsOf(g).runners[0] ?? [{ x: -60, y: 200 }, { x: VIEW.width + 60, y: 200 }];
   return r[0].x <= r[r.length - 1].x ? r : [...r].reverse();
 }
 
@@ -1897,9 +1897,9 @@ function openWater(g: Game, n: number, apart: number, subs = false): Point[] {
 /** A Rocket Convoy column's road: the map's shore roads in turn (with just
  *  one, every other column drives it from the far end). */
 function roadFor(g: Game, col: number): Point[] {
-  const runners = g.map.roads.runners;
+  const runners = roadsOf(g).runners;
   if (!runners.length) {
-    return popupPath(g.map.roads.popups[col % g.map.roads.popups.length]);
+    return popupPath(roadsOf(g).popups[col % roadsOf(g).popups.length]);
   }
   const path = runners[col % runners.length];
   return runners.length === 1 && col % 2 === 1 ? [...path].reverse() : path;

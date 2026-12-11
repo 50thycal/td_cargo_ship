@@ -1023,14 +1023,16 @@ import type { EncounterSetup } from '../data/encounters';
  * 104: the chapter backdrops (2026-12-11, the player's picks on the
  *      backdrop review page: "the roads ... are just like straight lines",
  *      and "if there is ice on the water ... a mine or a submarine ...
- *      should be pushed around and then stay there"). (1) Every map's truck
- *      roads bend (sim/roadShape.ts naturalRoads: a runner swings gently, a
- *      pop-up's road takes a shallow S; both ends unchanged), and the trucks
- *      drive the bends. (2) On the pack-ice maps (Sowers' Reach, the Rig
+ *      should be pushed around and then stay there"). (1) Every map's
+ *      pop-up roads (the straight spurs from a bunker to the shore) take a
+ *      shallow S (sim/roadShape.ts naturalRoads; both ends unchanged, straight
+ *      near a shore road, which keeps its line), and the trucks drive the
+ *      bends. (2) On the pack-ice maps (Sowers' Reach, the Rig
  *      Field, the Lantern, the Dreadnought) floes drift east along the
  *      shores outside the lanes and shove a mine or a torpedo sub aside
- *      (sim/ice.ts, fixed by the map and the clock, no dice). Both gated on
- *      the log's version (createGame, rulesFrom(g, 104)): 81-103 replay
+ *      (sim/ice.ts, fixed by the map and the clock, no dice; a drifting
+ *      mine slides round a floe). Both gated on the log's version
+ *      (roadsOf, rulesFrom(g, 104)): 81-103 replay
  *      unchanged. The look itself (ui/backdrop.ts) is not in the log. */
 export const LOG_VERSION = 104;
 /** The log versions this build replays exactly. Tools that replay logs

@@ -1,10 +1,11 @@
 // Log v104 (2026-12-11, the player on the chapter backdrops: "the roads
 // ... they're just like straight lines ... we're going for more of a
-// realistic look"): every truck road bends a little, the way a road follows
-// the ground. A runner's path is resampled and swings gently along its
-// length; a pop-up's straight run from its bunker to the shore becomes a
-// shallow S (`via`). Both ends stay exactly where they were (the bend fades
-// to nothing at each end), so tunnel mouths, shore stops and every road's
+// realistic look"): a pop-up road, the straight spur from its bunker to the
+// shore, becomes a shallow S (`via`), as a road that follows the ground. The
+// shore roads (runners) already wind round the land and keep their line, and
+// a pop-up runs straight near one, so every crossing stays square. Both ends
+// stay exactly where they were (the bend fades to nothing at each end), so
+// tunnel mouths, shore stops and every road's
 // index are unchanged. Deterministic from the map's id: no dice are drawn.
 
 import { VIEW } from '../data/config';
@@ -95,6 +96,15 @@ export function meander(pts: Point[], seed: number, amp: number, wave: number, s
 
 const shaped = new WeakMap<MapDef, MapDef>();
 
+/** Distance from p to segment ab. */
+function segDist(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const L = dx * dx + dy * dy;
+  const u = L ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L)) : 0;
+  return Math.hypot(p.x - a.x - u * dx, p.y - a.y - u * dy);
+}
+
 /** The map with its roads bent (log v104). The same object for the same
  *  map, so a cached layer keyed on it stays valid for the run. */
 export function naturalRoads(map: MapDef): MapDef {
@@ -105,25 +115,37 @@ export function naturalRoads(map: MapDef): MapDef {
   const ok = (p: Point): boolean =>
     (p.x <= 0 || p.x >= VIEW.width || p.y <= 0 || p.y >= VIEW.height || map.land.some((l) => inPoly(p.x, p.y, l.points))) &&
     map.bases.every((b) => Math.hypot(b.x - p.x, b.y - p.y) > ROAD_BEND.padGap);
-  const runners = map.roads.runners.map((p, k) => meander(p, id + k, ROAD_BEND.runner.amp, ROAD_BEND.runner.wave, ROAD_BEND.runner.step, ROAD_BEND.runner.taper, ok));
+  // The shore roads already wind round the land and the pads, and keep their
+  // line; a pop-up (a straight spur to the shore) bends, but runs straight
+  // within ROAD_BEND.crossGap of a shore road, so a crossing stays square.
+  const runnerSegs = map.roads.runners.flatMap((r) => r.slice(1).map((q, i) => [r[i], q] as const));
+  const awayRunners = (p: Point): boolean => runnerSegs.every(([a, b]) => segDist(p, a, b) > ROAD_BEND.crossGap);
+  const runners = map.roads.runners;
   const popups = map.roads.popups.map((p, k) => {
     const L = Math.hypot(p.to.x - p.from.x, p.to.y - p.from.y);
     const B = ROAD_BEND.popup;
-    return { from: p.from, to: p.to, via: meander([p.from, p.to], id + 50 + k, Math.min(B.amp, L * B.ampShare), Math.max(B.wave, L * B.waveShare), B.step, B.taper, ok) };
+    return { from: p.from, to: p.to, via: meander([p.from, p.to], id + 50 + k, Math.min(B.amp, L * B.ampShare), Math.max(B.wave, L * B.waveShare), B.step, B.taper, (q) => ok(q) && awayRunners(q)) };
   });
   const out: MapDef = { ...map, roads: { runners, popups } };
   shaped.set(map, out);
   return out;
 }
 
-/** How far the roads bend (log v104), px. A runner swings gently over a
- *  long wave; a pop-up makes one shallow S between its bunker and the shore. */
+/** How far the pop-up roads bend (log v104), px: one shallow S between the
+ *  bunker and the shore. */
 export const ROAD_BEND = {
-  runner: { amp: 9, wave: 360, step: 20, taper: 120 },
   popup: { amp: 24, ampShare: 0.08, wave: 170, waveShare: 0.8, step: 14, taper: 50 },
   /** A bend comes no nearer a launch pad than this, px. */
   padGap: 50,
+  /** Within this of a shore road a pop-up runs straight, px. */
+  crossGap: 60,
 } as const;
+
+/** The roads a game's trucks drive: bent from log v104 (naturalRoads), the
+ *  map's straight ones before, so an older log replays on the roads it had. */
+export function roadsOf(g: { map: MapDef; logV?: number }): MapDef['roads'] {
+  return (g.logV ?? Infinity) >= 104 ? naturalRoads(g.map).roads : g.map.roads;
+}
 
 /** A pop-up road's driven path: its bends (log v104), or the straight run. */
 export function popupPath(road: { from: Point; to: Point; via?: Point[] }): Point[] {
