@@ -27,6 +27,7 @@ H.264 + AAC (a silent track, because X's uploader wants one), 60 fps, +faststart
 | `convoy` | the launch clip (studio, vertical only): what the game is, the first missile, an upgrade, a new weapon |
 | `railgun` | a natural wave: the game drops a Railgun pickup, tap it, beams through real threats |
 | `arsenal` | a natural wave: Thermobaric Shell, Air Strike and Gravity Well as the game drops them |
+| `devlog1` | devlog #1 (vertical, about 45 s): the hook over V3, then V1, V2 and V3 really playing, then the end card |
 
 ## How it stays smooth: frames mode (the standard)
 
@@ -75,6 +76,23 @@ Add an entry to `CLIPS` in `make-clips.mjs`: an async `play(page, t)` that drive
   `waitForThreat` waits for a kind to be out on the water so a beat can point at it; `playFor(page, secs)` plays with the normal gun.
 
 The bot plays calmly: it taps only with rounds in the rack, one tap at a time, and not while three interceptors are in the air.
+
+## Composite clips (the devlog)
+
+A clip with `segments` is cut together from several recordings: each segment is recorded like a clip of its own (its own
+page, takes and best take), encoded to 9:16 with its label, then all are joined with hard cuts and an end card. `devlog1`
+records the hook (V3), V1 (`index.html?legacy=1`), V2 (`v2.html`) and V3 (`v3.html`). V1 is read through `window.__v1`
+(a read-only hook in `src/ui/transitView.ts`), V2 through `window.__v2`.
+
+It writes `devlog1-9x16.mp4` (60 fps, capped at 4 Mbit/s, under 30 MB), `devlog1-9x16-small.mp4` (30 fps, two-pass, about
+9 MB, for uploading from a browser), `devlog1-contact.jpg` (a frame every 2 s with its time) and `devlog1.beats.json`.
+`VIDEO_ONLY=v1,v2 npm run video -- devlog1` renders just those segments, each to its own file, to check a driver.
+
+A cue with `noFade` shows from its first frame (the hook: the first frame is the X thumbnail), and `atStart` pins a cue to
+the clip's first frame.
+
+GitHub Actions can render a clip too (`.github/workflows/video.yml`): it runs on a push to a `claude/*video*` branch that
+touches the pipeline, or by hand with the clip names, and uploads `video/out/` as an artifact.
 
 ## Older real-time modes
 

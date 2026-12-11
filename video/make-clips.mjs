@@ -16,7 +16,7 @@
 
 import { chromium } from 'playwright-core';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -461,6 +461,375 @@ const studioDealOnDraft = (page, id) =>
     });
   }, id);
 
+// ------------------------------------------------------------ devlog #1: V1 -> V2 -> V3
+// A composite clip: one recording per version (each page is its own game), cut together with a
+// hook and an end card. Every segment is real play with real taps, rendered in frames mode.
+// V1 (index.html?legacy=1) and V2 (v2.html) were never built for this pipeline, so they get
+// their own small drivers: V1 reads the round through window.__v1 (a read-only hook in
+// src/ui/transitView.ts), V2 through the window.__v2 hook its browser test already uses.
+// On-screen text is the hook and the version labels only; the story goes in the post.
+
+/** A fresh profile on one of the older pages, with the even 60 Hz clock and the counter installed. */
+async function openPage(page, path) {
+  await installCounter(page);
+  await page.goto(`http://localhost:${PORT}${path}`, { waitUntil: 'networkidle' });
+  await page.evaluate(() => localStorage.clear());
+  await page.reload({ waitUntil: 'networkidle' });
+}
+
+/** A pulsing ring (no text) on a point for a moment, so a viewer sees where the tap goes. */
+const ring = (page, p, r = 46) =>
+  g(page, ([p, r]) => {
+    document.getElementById('vc-ring')?.remove();
+    const el = document.createElement('div');
+    el.id = 'vc-ring';
+    el.innerHTML = '<style>@keyframes vcring{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.15);opacity:.7}}</style>';
+    el.style.cssText = `position:fixed;left:${p.x - r}px;top:${p.y - r}px;width:${2 * r}px;height:${2 * r}px;border:5px solid #8fe3ff;border-radius:50%;box-shadow:0 0 18px #8fe3ff,inset 0 0 12px rgba(143,227,255,.5);pointer-events:none;z-index:99999;animation:vcring .5s ease-in-out infinite`;
+    document.body.append(el);
+  }, [p, r]);
+const unring = (page) => g(page, () => document.getElementById('vc-ring')?.remove());
+
+/** A version label (or the hook) shown from the segment's first frame to its last, no fade, no pause. */
+const label = (t, head, sub = null, dur = 30) => t.cues.push({ atStart: true, head, sub, dur, noFade: true });
+
+// ---- V1: the classic game
+
+/** Missiles in the air with no interceptor on them yet, nearest the convoy first (client coords). */
+const v1Targets = (page) =>
+  g(page, () => {
+    const s = window.__v1?.state();
+    if (!s || s.over) return [];
+    const inbound = new Set(s.interceptors.map((i) => i.targetThreatId));
+    return s.threats
+      .filter((th) => th.alive && (th.kind === 'missile' || th.kind === 'guidedMissile') && !inbound.has(th.id))
+      .sort((a, b) => b.y - a.y)
+      .map((th) => window.__v1.toClient(th.x, th.y))
+      .filter((p) => p.x > 20 && p.x < innerWidth - 20 && p.y > 70 && p.y < innerHeight - 90);
+  });
+
+let v1LastTap = 0;
+async function v1Defend(page, gap = 380) {
+  if (nowMs() - v1LastTap < gap) return;
+  const pts = await v1Targets(page);
+  if (pts[0]) {
+    await page.mouse.click(pts[0].x, pts[0].y);
+    v1LastTap = nowMs();
+  }
+}
+
+/** Scroll a screen's body slowly, the way a player reads down it. */
+async function readDown(page, secs, px = 70) {
+  const end = nowMs() + secs * 1000;
+  while (nowMs() < end) {
+    await g(page, (px) => {
+      for (const el of document.querySelectorAll('.prep-content, [data-screen] .screen-body')) el.scrollBy({ top: px / 6 });
+    }, px);
+    await sleep(1000 / 6);
+  }
+}
+
+const DEVLOG1 = [
+  // 0-3 s hook over V3 play. The first frame is the X thumbnail: live action and the hook text, no fade.
+  {
+    id: 'hook',
+    title: 'Hook: V3 play',
+    takes: 2,
+    vertical: true,
+    viewport: { width: 1080, height: 608 },
+    async play(page, t) {
+      t.maxSeconds = 3.1;
+      await startFreePlay(page, { wave: 8, weapons: ['thermo', 'airstrike', 'railgun'] });
+      const tPlay = t.now();
+      // Normal gun until the game drops a weapon over a busy sea, then load it.
+      let loaded = null;
+      while (!loaded) {
+        if (t.now() - tPlay > 70) throw new Error('no weapon dropped');
+        await playUntil(page, async () => t.now() - tPlay > 3 && !!(await weaponPickup(page)) && (await fieldThreats(page)) >= 3, { limit: 70 });
+        const pk = await weaponPickup(page);
+        if (!pk) continue;
+        await page.mouse.click(pk.x, pk.y);
+        await sleep(120);
+        loaded = (await state(page))?.weapon ?? null;
+      }
+      // The clip opens on the first shot that hits two or more, then keeps firing.
+      let hits = 0;
+      let shots = 0;
+      for (const w0 = nowMs(); !shots && nowMs() - w0 < 6000; ) {
+        const n = await fireAt(page, loaded, 2);
+        if (n) {
+          t.start = t.now() - 0.25;
+          shots++;
+          hits += n;
+        } else {
+          await defend(page, 1);
+          await sleep(100);
+        }
+      }
+      if (!shots) throw new Error('the loaded weapon never had a shot worth taking');
+      label(t, "I've rebuilt my game", '3 times', 3.2);
+      let last = nowMs();
+      while (t.now() - t.start < 3.1) {
+        const s = await state(page);
+        if (s?.weapon && s.ammo > 0 && nowMs() - last > 700) {
+          const n = await fireAt(page, s.weapon, 1);
+          if (n) {
+            shots++;
+            hits += n;
+            last = nowMs();
+          }
+        } else if (!s?.weapon) await defend(page, 1);
+        await sleep(100);
+      }
+      t.stopAt = t.start + 3.1;
+      t.score = hits + shots;
+      t.note(`hook: natural wave 8, the game dropped ${loaded}; ${shots} shots at ${hits} threats`);
+    },
+  },
+
+  // V1 (Jul-Sep): real transit play, then the screens between rounds (the draft, then the prep loadout).
+  {
+    id: 'v1',
+    title: 'V1 · July',
+    takes: 1,
+    vertical: true,
+    viewport: { width: 1080, height: 608 },
+    async play(page, t) {
+      t.maxSeconds = 10;
+      await openPage(page, '/?legacy=1');
+      await page.waitForSelector('[data-screen="menu"]');
+      await sleep(400);
+      await page.getByRole('button', { name: 'Begin Regional Run' }).click();
+      await page.waitForSelector('[data-screen="regionSelect"]');
+      await page.getByRole('button', { name: /^Deploy to / }).first().click();
+      await page.waitForSelector('[data-screen="loadout"]');
+      await page.getByRole('button', { name: 'Equip' }).first().click().catch(() => {});
+      await page.getByRole('button', { name: /Start Run/ }).click();
+      await page.waitForSelector('[data-screen="prep"]');
+      await sleep(900);
+      await page.getByRole('button', { name: 'Begin Transit' }).click();
+      await page.waitForSelector('#hud-bottom');
+      await page.locator('.tutorial-tip').click({ timeout: 1500 }).catch(() => {});
+      await page.getByRole('button', { name: '1×' }).click(); // the speed button steps 1× -> 2×
+      // Wait for the first missiles to be out over the water.
+      const w0 = t.now();
+      while ((await v1Targets(page)).length < 1) {
+        if (t.now() - w0 > 90) throw new Error('V1: no missile came');
+        await sleep(100);
+      }
+      await sleep(600);
+      t.start = t.now();
+      label(t, 'V1 · July');
+      let taps = 0;
+      while (t.now() - t.start < 5.4) {
+        const before = v1LastTap;
+        await v1Defend(page);
+        if (v1LastTap !== before) taps++;
+        await sleep(100);
+      }
+      // Fast-forward the rest of the round (cut out), then the after-action report (cut out).
+      const cutFrom = t.now();
+      await page.getByRole('button', { name: '2×' }).click().catch(() => {}); // -> 3×
+      let reached = 'draft';
+      for (const r0 = t.now(); !(await page.locator('[data-screen="aar"]').count()); ) {
+        if (t.now() - r0 > 150 || (await g(page, () => !window.__v1?.state() && !document.querySelector('#hud-bottom')))) {
+          reached = 'prep';
+          break;
+        }
+        await v1Defend(page, 250);
+        await sleep(150);
+      }
+      if (reached === 'draft') {
+        for (const a0 = t.now(); t.now() - a0 < 30; ) {
+          const cont = page.getByRole('button', { name: /Continue to Technology Draft/ });
+          if (await cont.isVisible().catch(() => false)) {
+            await cont.click();
+            break;
+          }
+          await page.locator('[data-screen="aar"] .screen-body').click({ position: { x: 30, y: 30 } }).catch(() => {});
+          await sleep(200);
+        }
+        if (!(await page.waitForSelector('[data-screen="draft"]', { timeout: 10000 }).catch(() => null))) reached = 'prep';
+      }
+      if (reached === 'prep' && !(await page.locator('[data-screen="prep"]').count())) {
+        // The round would not end in time: stop the clock and restart it, which goes back to preparation.
+        await page.getByRole('button', { name: 'II' }).click();
+        await page.getByRole('button', { name: 'RESTART' }).click();
+        await page.getByRole('button', { name: 'SURE?' }).click();
+        await page.waitForSelector('[data-screen="prep"]');
+      }
+      await sleep(700); // the screen's entry stagger (cut out)
+      t.cuts.push([cutFrom, t.now()]);
+      if (reached === 'draft') {
+        await readDown(page, 2.2, 40);
+        await page.locator('.draft-option button').first().click();
+        await page.waitForSelector('[data-screen="prep"]');
+        const c = t.now();
+        await sleep(500);
+        t.cuts.push([c, t.now()]);
+      }
+      await readDown(page, reached === 'draft' ? 2.4 : 4.4, 90);
+      t.stopAt = t.now();
+      t.score = taps;
+      t.note(`V1: ${taps} taps on real missiles at 2×, then the ${reached === 'draft' ? 'technology draft and the prep loadout (after the round played out, cut)' : 'prep loadout (the round was restarted, cut)'}`);
+    },
+  },
+
+  // V2 (late Oct): real play with the side rails in use (formation, ships, speed).
+  {
+    id: 'v2',
+    title: 'V2 · October',
+    takes: 2,
+    vertical: true,
+    viewport: { width: 1080, height: 608 },
+    async play(page, t) {
+      t.maxSeconds = 10;
+      await openPage(page, '/v2.html');
+      await page.waitForSelector('[data-screen="menu"]');
+      await sleep(400);
+      await page.click('[data-map="strait"]');
+      await page.waitForSelector('.playing');
+      const v2Targets = () =>
+        g(page, () => {
+          const gm = window.__v2.game();
+          if (!gm || gm.phase !== 'wave') return { threats: [], pickups: [] };
+          return {
+            threats: gm.threats
+              .filter((th) => !th.dead && !gm.interceptors.some((i) => i.target === th.id))
+              .sort((a, b) => b.y - a.y)
+              .map((th) => window.__v2.toClient(th.x, th.y))
+              .filter((p) => p.x > 130 && p.x < innerWidth - 130 && p.y > 20 && p.y < innerHeight - 20),
+            pickups: gm.pickups.map((q) => window.__v2.toClient(q.x, q.y)).filter((p) => p.x > 130 && p.x < innerWidth - 130),
+          };
+        });
+      let last = 0;
+      let taps = 0;
+      const play = async () => {
+        const { threats, pickups } = await v2Targets();
+        for (const p of pickups) await page.mouse.click(p.x, p.y);
+        if (threats[0] && nowMs() - last > 360) {
+          await page.mouse.click(threats[0].x, threats[0].y);
+          last = nowMs();
+          taps++;
+        }
+      };
+      const w0 = t.now();
+      while ((await v2Targets()).threats.length < 2) {
+        if (t.now() - w0 > 60) throw new Error('V2: no threats came');
+        await sleep(100);
+      }
+      t.start = t.now();
+      label(t, 'V2 · October');
+      const formations = await page.$$eval('[data-formation]', (els) => els.map((e) => e.dataset.formation));
+      const used = [];
+      const rail = async (sel, frac) => {
+        const box = await page.locator(sel).boundingBox();
+        if (box) await page.mouse.click(box.x + box.width / 2, box.y + box.height * (1 - frac));
+        used.push(sel);
+      };
+      const script = [
+        [1.0, () => rail('.v2-rail-right .v2-track', 1)], // speed up
+        [2.4, () => page.click('.v2-formation-btn')], // open the formation picker
+        [3.6, () => page.click(`[data-formation="${formations[1] ?? formations[0]}"]`)],
+        [5.4, () => rail('.v2-rail-left .v2-track', 0.75)], // more ships
+        [7.2, () => page.click('.v2-formation-btn')],
+        [8.3, () => page.click(`[data-formation="${formations[2] ?? formations[0]}"]`)],
+      ];
+      while (t.now() - t.start < 10) {
+        while (script.length && t.now() - t.start >= script[0][0]) await script.shift()[1]().catch(() => {});
+        // While the formation picker is open the player is choosing, not shooting.
+        if (!(await page.locator('.open').count())) await play();
+        if ((await g(page, () => window.__v2.game()?.phase)) !== 'wave') break;
+        await sleep(100);
+      }
+      t.stopAt = t.now();
+      const s = await g(page, () => ({ shots: window.__v2.game().shots, formation: window.__v2.game().formation, flow: window.__v2.game().flow }));
+      t.score = taps;
+      t.note(`V2: ${taps} taps, ${s.shots} interceptors fired; side rail used: speed, formation (${s.formation}), ships flow (step ${s.flow})`);
+    },
+  },
+
+  // V3 (now): weapons drop as pickups, a tap loads one, the main gun fires it. Natural waves.
+  {
+    id: 'v3',
+    title: 'V3 · now',
+    takes: 3,
+    vertical: true,
+    viewport: { width: 1080, height: 608 },
+    async play(page, t) {
+      t.maxSeconds = 19;
+      await startFreePlay(page, { wave: 7, weapons: ['railgun', 'thermo', 'airstrike'] });
+      const tPlay = t.now();
+      const seen = [];
+      let tFirst = null;
+      let shots = 0;
+      let hits = 0;
+      let lastShot = 0;
+      let lastLoad = nowMs() - 4000;
+      for (;;) {
+        if (tFirst !== null && t.now() - tFirst > 15.5) break;
+        if (t.now() - tPlay > 90) break;
+        const s = await state(page);
+        if (s?.phase !== 'wave') break;
+        if (s.weapon) {
+          if (s.ammo > 0 && nowMs() - lastShot > 900) {
+            const n = await fireAt(page, s.weapon, s.weapon === 'airstrike' ? 1 : 2);
+            if (n) {
+              lastShot = nowMs();
+              shots++;
+              hits += n;
+            }
+          }
+        } else await defend(page, 2);
+        await grabSupplies(page);
+        const pk = (!s.weapon || nowMs() - lastLoad > 6500) && nowMs() - lastLoad > 3000 && t.now() - tPlay > 4 && (await fieldThreats(page)) >= 2 ? await weaponPickup(page) : null;
+        if (pk && !seen.includes(pk.weapon)) {
+          // The drop is ringed for a beat (no pause), then tapped.
+          await ring(page, pk);
+          await sleep(650);
+          await unring(page);
+          const p2 = await weaponPickup(page);
+          if (p2) {
+            await page.mouse.click(p2.x, p2.y);
+            await sleep(120);
+            const w = (await state(page))?.weapon;
+            if (w) {
+              seen.push(w);
+              if (tFirst === null) tFirst = t.now() - 0.8;
+              lastLoad = nowMs();
+              lastShot = 0;
+            }
+          }
+        }
+        await sleep(120);
+      }
+      if (tFirst === null) throw new Error('V3: no weapon was loaded');
+      t.start = Math.max(tPlay, tFirst - 3);
+      t.stopAt = Math.min(t.now(), t.start + 19);
+      label(t, 'V3 · now');
+      t.score = hits + 10 * seen.length;
+      t.note(`V3: natural wave 7; the game dropped ${seen.join(', ')}; ${shots} shots at ${hits} threats; the ring on each drop is a video overlay`);
+    },
+  },
+];
+
+/** The end card: the game's mark and wordmark, what is next, the handle. Drawn in the browser, held still. */
+async function endCard(browser, file, secs) {
+  const icon = readFileSync(join(ROOT, 'public', 'icons', 'icon.svg'), 'utf8');
+  const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
+  await page.setContent(`<!doctype html><html><body style="margin:0;width:1080px;height:1920px;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#123247 0%,#0a1b27 55%,#050b11 100%);font-family:Inter,'DejaVu Sans',system-ui,sans-serif;color:#eef3f4">
+    <div style="position:absolute;left:0;right:0;top:500px;display:flex;flex-direction:column;align-items:center">
+      <div style="width:300px;height:300px;border-radius:66px;overflow:hidden;box-shadow:0 0 60px rgba(111,230,255,.35),0 0 0 3px rgba(111,230,255,.5)">${icon.replace('<svg ', '<svg width="300" height="300" ')}</div>
+      <div style="margin-top:70px;font-weight:800;font-size:96px;letter-spacing:.2em;padding-left:.2em;color:#eef3f4;text-shadow:0 0 26px rgba(111,230,255,.75),0 0 4px rgba(111,230,255,.9)">STRAITWATCH</div>
+      <div style="margin-top:110px;font-weight:800;font-size:64px;line-height:1.25;text-align:center">Next: public playtest,<br><span style="color:#6fe6ff">then the App Store</span></div>
+    </div>
+    <div style="position:absolute;left:0;right:0;bottom:300px;text-align:center;font-weight:700;font-size:40px;letter-spacing:.04em;color:#94aab5">@50th_ETH</div>
+  </body></html>`);
+  const png = file.replace(/\.mp4$/, '.png');
+  await page.screenshot({ path: png });
+  await page.close();
+  ffmpeg(['-loop', '1', '-framerate', '60', '-t', String(secs), '-i', png, '-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', '60', '-c:a', 'aac', '-b:a', '128k', '-shortest', file]);
+}
+
 // ------------------------------------------------------------------- clips
 // `t` is the director: t.mark() = where the clip starts (all before is cut),
 // t.cue(head, sub, secs) = a caption from now, t.stop() = where it ends.
@@ -713,6 +1082,14 @@ const CLIPS = {
       t.stop();
       t.stopAt -= (await state(page))?.phase === 'wave' ? 0 : 0.9;
     },
+  },
+
+  // Devlog #1: the hook, V1, V2 and V3 (each its own recording), then the end card. See DEVLOG1.
+  devlog1: {
+    title: 'Devlog #1: V1 -> V2 -> V3',
+    vertical: true,
+    segments: DEVLOG1,
+    endSeconds: 3.2,
   },
 };
 
@@ -971,11 +1348,11 @@ function captionFilters(cues, start, { headSize, subSize, yHead, ySub, boxPad })
     const next = cues[i + 1] ? Math.max(0, cues[i + 1].at - start) - 0.15 : Infinity;
     const b = Math.min(a + c.dur, next);
     const en = `enable='between(t,${a.toFixed(2)},${b.toFixed(2)})'`;
-    const fade = `alpha='min(1,(t-${a.toFixed(2)})/0.25)'`;
-    const common = `fontfile='${FONT}':fontcolor=white:${en}:${fade}:x=(w-text_w)/2:shadowcolor=black@0.8:shadowx=0:shadowy=3`;
+    const fade = c.noFade ? '' : `:alpha='min(1,(t-${a.toFixed(2)})/0.25)'`;
+    const common = `fontfile='${FONT}':fontcolor=white:${en}${fade}:x=(w-text_w)/2:shadowcolor=black@0.8:shadowx=0:shadowy=3`;
     out.push(`drawtext=text='${esc(c.head)}':fontsize=${headSize}:y=${yHead}:box=1:boxcolor=0x0a1620@0.72:boxborderw=${boxPad}:${common}`);
     for (const [li, line] of (c.sub ? c.sub.split('|') : []).entries()) {
-      out.push(`drawtext=text='${esc(line)}':fontsize=${subSize}:y=${ySub}+${Math.round(li * subSize * 1.35)}:fontcolor=0x8fe3ff:${en}:${fade}:x=(w-text_w)/2:fontfile='${FONT}':shadowcolor=black@0.8:shadowx=0:shadowy=2`);
+      out.push(`drawtext=text='${esc(line)}':fontsize=${subSize}:y=${ySub}+${Math.round(li * subSize * 1.35)}:fontcolor=0x8fe3ff:${en}${fade}:x=(w-text_w)/2:fontfile='${FONT}':shadowcolor=black@0.8:shadowx=0:shadowy=2`);
     }
   }
   return out;
@@ -986,8 +1363,9 @@ function ffmpeg(args) {
   if (r.status) throw new Error('ffmpeg failed');
 }
 
-function encode(name, { raw, t, end, fps = 30, offset = 0 }) {
+function encode(name, { raw, t, end, fps = 30, offset = 0 }, { file = join(OUT, `${name}-9x16.mp4`), fadeOut: fade = true, json = join(OUT, `${name}.captions.json`) } = {}) {
   const start = Math.max(0, t.start - (t.studio ? 0 : 0.1));
+  t.cues = t.cues.map((c) => (c.atStart ? { ...c, at: start } : c)); // a label from the clip's first frame
   t.cues = t.cues.filter((c) => c.at >= start); // nothing from before the clip starts
   const rawDur = Math.min(end - start + (t.studio ? 0.3 : 0.6), (t.maxSeconds ?? 25) + t.cuts.reduce((x, [a, b]) => x + (b - a), 0));
   // Cuts (seconds on the director's clock) are taken out of the video; later captions move up to match.
@@ -1002,7 +1380,7 @@ function encode(name, { raw, t, end, fps = 30, offset = 0 }) {
   // Silent AAC track: X's uploader and some players reject video with no audio stream.
   const silent = ['-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100'];
   const enc = ['-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', String(fps), '-c:a', 'aac', '-b:a', '128k', '-shortest', '-movflags', '+faststart'];
-  const fadeOut = `fade=t=out:st=${tail.toFixed(2)}:d=0.6`;
+  const fadeOut = fade ? `fade=t=out:st=${tail.toFixed(2)}:d=0.6` : 'null';
   const base = ['-ss', Math.max(0, start - offset).toFixed(3), '-t', rawDur.toFixed(2), '-i', raw];
 
   // 16:9
@@ -1023,9 +1401,75 @@ function encode(name, { raw, t, end, fps = 30, offset = 0 }) {
     const next = t.cues[i + 1] ? Math.max(0, t.cues[i + 1].at - mStart) - 0.15 : Infinity;
     return { from: +a.toFixed(1), to: +Math.min(a + c.dur, next, dur).toFixed(1), headline: c.head, sub: c.sub ?? null };
   });
-  writeFileSync(join(OUT, `${name}.captions.json`), JSON.stringify({ seconds: +dur.toFixed(1), studio: !!t.studio, notes: t.notes, captions: timeline }, null, 2));
-  ffmpeg([...base, ...silent, '-filter_complex', graph, '-map', '[v]', '-map', '1:a', ...enc, join(OUT, `${name}-9x16.mp4`)]);
+  if (json) writeFileSync(json, JSON.stringify({ seconds: +dur.toFixed(1), studio: !!t.studio, notes: t.notes, captions: timeline }, null, 2));
+  ffmpeg([...base, ...silent, '-filter_complex', graph, '-map', '[v]', '-map', '1:a', ...enc, file]);
   return dur;
+}
+
+// ---------------------------------------------------------------- composite clips (devlog)
+
+/**
+ * A clip made of segments (`clip.segments`, each recorded like a clip of its own and kept at its best take), cut
+ * together hard with an end card. Writes <name>-9x16.mp4 (under 30 MB), <name>-9x16-small.mp4 (under 10 MB, for
+ * uploading from a browser), <name>-contact.jpg (a frame every 2 s with its time) and <name>.beats.json.
+ * VIDEO_ONLY=v1,v2 renders just those segments, each to its own <name>-<id>-9x16.mp4, to check a driver quickly.
+ */
+async function composite(browser, name, clip) {
+  const only = process.env.VIDEO_ONLY?.split(',').filter(Boolean);
+  const parts = [];
+  const failed = [];
+  for (const seg of clip.segments) {
+    if (only && !only.includes(seg.id)) continue;
+    console.log(`  segment ${seg.id} (${seg.title})...`);
+    let rec;
+    try {
+      rec = await record(browser, `${name}-${seg.id}`, seg);
+    } catch (e) {
+      failed.push(`${seg.id}: ${e.message}`); // keep going, so one run shows every segment's state
+      continue;
+    }
+    const file = only ? join(OUT, `${name}-${seg.id}-9x16.mp4`) : join(WORK, `${name}-${seg.id}.mp4`);
+    const dur = encode(`${name}-${seg.id}`, rec, { file, fadeOut: false, json: null });
+    parts.push({ id: seg.id, title: seg.title, file, dur, notes: rec.t.notes });
+  }
+  if (failed.length) throw new Error(`${name}: ${failed.join('; ')}`);
+  if (only) {
+    writeFileSync(join(OUT, `${name}.segments.json`), JSON.stringify(parts.map(({ file, ...p }) => p), null, 2));
+    return parts.reduce((s, p) => s + p.dur, 0);
+  }
+  const end = { id: 'end', title: 'End card: Next: public playtest, then the App Store', file: join(WORK, `${name}-end.mp4`), dur: clip.endSeconds ?? 3.2, notes: ['a still card'] };
+  await endCard(browser, end.file, end.dur);
+  parts.push(end);
+
+  // Hard cuts, one encode. The full file is capped at 4 Mbit/s so it stays under 30 MB.
+  const out = join(OUT, `${name}-9x16.mp4`);
+  const inputs = parts.flatMap((p) => ['-i', p.file]);
+  const join_ = `${parts.map((_, i) => `[${i}:v]setsar=1,fps=60[v${i}];`).join('')}${parts.map((_, i) => `[v${i}][${i}:a]`).join('')}concat=n=${parts.length}:v=1:a=1[v][a]`;
+  ffmpeg([...inputs, '-filter_complex', join_, '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-maxrate', '4M', '-bufsize', '8M', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', '60', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', out]);
+  const total = parts.reduce((s, p) => s + p.dur, 0);
+
+  // The small copy: 30 fps, two passes at the bit rate that lands about 9 MB.
+  const small = join(OUT, `${name}-9x16-small.mp4`);
+  const kbps = Math.floor((9.0 * 8 * 1024 * 1024) / total / 1000) - 64;
+  const pass = join(WORK, `${name}-pass`);
+  const common = ['-i', out, '-vf', 'fps=30', '-c:v', 'libx264', '-preset', 'slow', '-b:v', `${kbps}k`, '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-passlogfile', pass];
+  ffmpeg([...common, '-pass', '1', '-an', '-f', 'null', '/dev/null']);
+  ffmpeg([...common, '-pass', '2', '-c:a', 'aac', '-b:a', '64k', '-movflags', '+faststart', small]);
+
+  // Contact sheet: one frame every 2 s, each with its time.
+  const n = Math.ceil(total / 2);
+  const cols = 6;
+  ffmpeg(['-i', out, '-vf', `fps=1/2,scale=270:-2,drawtext=fontfile='${FONT}':text='%{pts\\:hms}':fontsize=22:fontcolor=white:box=1:boxcolor=black@0.7:boxborderw=6:x=8:y=8,tile=${cols}x${Math.ceil(n / cols)}:padding=6:margin=6:color=0x101820`, '-frames:v', '1', '-q:v', '3', join(OUT, `${name}-contact.jpg`)]);
+
+  let at = 0;
+  const beats = parts.map((p) => {
+    const b = { beat: p.title, from: +at.toFixed(2), to: +(at + p.dur).toFixed(2), notes: p.notes };
+    at += p.dur;
+    return b;
+  });
+  writeFileSync(join(OUT, `${name}.beats.json`), JSON.stringify({ seconds: +total.toFixed(2), beats }, null, 2));
+  for (const b of beats) console.log(`  ${b.from.toFixed(1).padStart(5)}-${b.to.toFixed(1).padStart(5)} s  ${b.beat}`);
+  return total;
 }
 
 // -------------------------------------------------------------------- main
@@ -1046,6 +1490,11 @@ const browser = await chromium.launch({ executablePath: findChromium(), args: ['
 try {
   for (const name of names) {
     console.log(`recording ${name}...`);
+    if (CLIPS[name].segments) {
+      const dur = await composite(browser, name, CLIPS[name]);
+      console.log(`  -> ${name}-9x16.mp4, ${name}-9x16-small.mp4, ${name}-contact.jpg (${dur.toFixed(1)}s)`);
+      continue;
+    }
     const rec = await record(browser, name, CLIPS[name]);
     const dur = encode(name, rec);
     console.log(`  -> ${CLIPS[name].vertical ? '' : name + '-16x9.mp4, '}${name}-9x16.mp4 (${dur.toFixed(1)}s)`);

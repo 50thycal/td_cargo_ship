@@ -1,0 +1,48 @@
+name: Video
+
+# Renders promo clips (video/make-clips.mjs) on a machine with Playwright's
+# chromium headless shell and ffmpeg, and uploads video/out/ as an artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      clips:
+        description: Clip names, space separated
+        default: devlog1
+      only:
+        description: 'Segments only (VIDEO_ONLY), e.g. v1,v2'
+        default: ''
+  push:
+    branches: ['claude/*video*']
+    paths:
+      - 'video/**'
+      - 'src/ui/transitView.ts'
+      - '.github/workflows/video.yml'
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /opt/pw-browsers
+      CLIPS: ${{ github.event.inputs.clips || 'devlog1' }}
+      VIDEO_ONLY: ${{ github.event.inputs.only }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-inter fonts-dejavu-core
+      - run: npm ci
+      - name: Playwright chromium and its headless shell
+        run: |
+          sudo mkdir -p "$PLAYWRIGHT_BROWSERS_PATH" && sudo chown "$USER" "$PLAYWRIGHT_BROWSERS_PATH"
+          npx playwright-core install chromium chromium-headless-shell
+      - run: npm run build
+      - run: npm run video -- $CLIPS
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-out
+          path: video/out/
+          retention-days: 14
