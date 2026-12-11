@@ -35,6 +35,7 @@ import { layBeat, paradeCalls, paradeSpacing, paradeSpawns, type ParadeCall } fr
 import { makeRng } from '../../sim/rng';
 import type { AbilityId } from '../data/abilities';
 import type { Point } from '../data/maps';
+import { popupPath } from './roadShape';
 import { laneAt, laneLength } from './lanes';
 import { crossingSpot, foeData, launchFoe, spotterLife, offMapGun, onLand, seesLane, siegeSpotAt, subRooms, subSite, subSpot, wetRun } from './foes';
 import { CARRIER_TARGET, launchBoss, addFx, branchMouth, raiseShield, callCargoPlane, clamp, cue, dist, launchPlane, pathLength, pickBase, raiseRig, rigAt, rigStations, rulesFrom, shipAhead, sowMines, sowOut, sowVee, spawnThreat, targetable, type Game, type Ship, type Threat } from './game';
@@ -1898,8 +1899,7 @@ function openWater(g: Game, n: number, apart: number, subs = false): Point[] {
 function roadFor(g: Game, col: number): Point[] {
   const runners = g.map.roads.runners;
   if (!runners.length) {
-    const r = g.map.roads.popups[col % g.map.roads.popups.length];
-    return [r.from, r.to];
+    return popupPath(g.map.roads.popups[col % g.map.roads.popups.length]);
   }
   const path = runners[col % runners.length];
   return runners.length === 1 && col % 2 === 1 ? [...path].reverse() : path;

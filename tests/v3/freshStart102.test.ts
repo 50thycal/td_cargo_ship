@@ -40,7 +40,7 @@ function fresh(): Progress {
 
 describe('log v102', () => {
   it('this build writes v103 logs (v102 under it) and replays 81-101 as well', () => {
-    expect(LOG_VERSION).toBe(103);
+    expect(LOG_VERSION).toBe(104);
     expect(BONUS_LOG).toBe(102);
     expect(FRESH_LOG).toBe(102);
     for (let v = 81; v <= 102; v++) expect(LOG_REPLAYS).toContain(v);

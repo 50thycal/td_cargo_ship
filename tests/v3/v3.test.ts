@@ -13,6 +13,7 @@ import { ECONOMY_VERSION } from '../../src/v3/platform/economy';
 import { Bot, runBot, SKILLS } from '../../src/v3/sim/bot';
 import { playMimic } from '../../src/v3/sim/mimic';
 import { replay } from '../../src/v3/sim/playlog';
+import { popupPath } from '../../src/v3/sim/roadShape';
 import {
   CARRIER_TARGET,
   createGame,
@@ -1252,7 +1253,7 @@ describe('V2 round 13 in V3: a fresh start each wave, strikes, roads, the Island
     };
     for (const map of ['strait', 'gauntlet', 'island', 'harbor', 'archipelago'] as const) {
       const m = createGame(map, 1).map;
-      const routes = [...m.roads.runners, ...m.roads.popups.map((p) => [p.from, p.to])];
+      const routes = [...m.roads.runners, ...m.roads.popups.map(popupPath)];
       for (const path of routes)
         for (const b of m.bases)
           for (let i = 1; i < path.length; i++) expect(segDist(b, path[i - 1], path[i]), `${map} road near base ${b.x},${b.y}`).toBeGreaterThan(36);

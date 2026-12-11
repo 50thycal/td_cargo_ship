@@ -17,7 +17,8 @@ import { passPath, planeEntry, routePose, type Ally, type Game, type Launch, typ
 import { laneAt, laneLength } from '../sim/lanes';
 import { poly, stamp } from './art';
 import { LAUNCH_SUB_BOX, LAUNCH_SUB_HATCHES, MTRUCK_BOX, paintLaunchSub, paintMissileTruck } from './art3';
-import { H6_BOX, H6_NOZZLES, HORNET_BOX, J20_BOX, J20_NOZZLES, paintH6, paintHornet, paintJ20 } from './planes';
+import { popupPath } from '../sim/roadShape';
+import { H6_BOX, H6_NOZZLES, HORNET_BOX, STRIKE_JET_BOX, STRIKE_JET_NOZZLES, paintH6, paintHornet, paintStrikeJet } from './planes';
 
 const TRUCK_SCALE = 1.3;
 const ROAD = '#6e5845';
@@ -72,7 +73,7 @@ const onScreen = (p: { x: number; y: number }): boolean => p.x > 0 && p.x < VIEW
 /** The truck roads (round 13): a dirt track under every route a truck can
  *  drive, so it is clear where they will come from. Drawn with the land. */
 export function drawRoads(ctx: CanvasRenderingContext2D, g: Game): void {
-  const routes = [...g.map.roads.runners, ...g.map.roads.popups.map((p) => [p.from, p.to])];
+  const routes = [...g.map.roads.runners, ...g.map.roads.popups.map(popupPath)];
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   for (const [width, color] of [
@@ -143,7 +144,7 @@ function tunnelMouths(g: Game): { x: number; y: number; facing: number }[] {
     if (onScreen(a)) out.push({ ...a, facing: face(a, path[1]) });
     if (onScreen(z)) out.push({ ...z, facing: face(z, path[path.length - 2]) });
   }
-  for (const p of g.map.roads.popups) if (onScreen(p.from)) out.push({ ...p.from, facing: face(p.from, p.to) });
+  for (const p of g.map.roads.popups) if (onScreen(p.from)) out.push({ ...p.from, facing: face(p.from, popupPath(p)[1]) });
   return out;
 }
 
@@ -468,7 +469,7 @@ export function drawPlane(ctx: CanvasRenderingContext2D, g: Game, th: Threat): v
   const glow = 0.6 + 0.4 * Math.sin(g.t * 40 + th.id);
   ctx.fillStyle = `rgba(255,170,80,${glow})`;
   ctx.beginPath();
-  for (const [nx, ny] of big ? H6_NOZZLES : J20_NOZZLES) {
+  for (const [nx, ny] of big ? H6_NOZZLES : STRIKE_JET_NOZZLES) {
     ctx.moveTo(nx + (big ? 2.6 : 2.1), ny);
     ctx.arc(nx, ny, big ? 2.6 : 2.1, 0, Math.PI * 2);
   }
@@ -485,14 +486,15 @@ export function drawPlane(ctx: CanvasRenderingContext2D, g: Game, th: Threat): v
   ctx.restore();
 }
 
-/** Art round 2 (the player: the strike jet "go for a modern looking fighter
- *  jet", a J-20; the bomber "needs update just like enemy jet", an H-6):
- *  the enemy airframes from the sprite cache, in the old shapes' footprint;
- *  `shadow` stamps the bare silhouette. */
+/** The enemy airframes from the sprite cache, in the old shapes' footprint:
+ *  the bomber an H-6 (art round 2: "needs update just like enemy jet"), the
+ *  Strike Jet the original jet sharpened (concept 'jet-sharp', the player's
+ *  pick of 2026-12-11, in place of round 2's J-20); `shadow` stamps the bare
+ *  silhouette. */
 function enemyAirframe(ctx: CanvasRenderingContext2D, big: boolean, shadow: boolean): void {
-  const b = big ? H6_BOX : J20_BOX;
-  const key = (big ? 'h6' : 'j20') + (shadow ? ':s' : '');
-  stamp(ctx, key, b.w, b.h, b.ox, b.oy, (c) => (big ? paintH6 : paintJ20)(c, shadow));
+  const b = big ? H6_BOX : STRIKE_JET_BOX;
+  const key = (big ? 'h6' : 'jet-sharp') + (shadow ? ':s' : '');
+  stamp(ctx, key, b.w, b.h, b.ox, b.oy, (c) => (big ? paintH6 : paintStrikeJet)(c, shadow));
 }
 
 /** A friendly Air Strike jet: pale blue with blue roundels, low over the

@@ -16,7 +16,7 @@
 //   npx vite build && npx vite preview --port 4174 &
 //   node tools/v3/art-review/render.mjs [id ...]
 //   ROUND=2 node tools/v3/art-review/render.mjs [id ...]
-// Env: ROUND (the asset list: 1, the default, 2, 3, r3fix, 4 or carrier; see ROUNDS at the end
+// Env: ROUND (the asset list: 1, the default, 2, 3, r3fix, 4, carrier or jet; see ROUNDS at the end
 //   of the list), BASE_URL (default http://localhost:4174), OUT_DIR (default
 //   tools/v3/art-review/round<ROUND>), CHROMIUM_PATH (default
 //   /opt/pw-browsers/chromium), DEBUG (also save each full phone frame),
@@ -43,7 +43,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const ROUND = process.env.ROUND ?? '1';
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:4174';
-const OUT_DIR = process.env.OUT_DIR ?? (ROUND === 'carrier' ? 'tools/v3/art-review/redraw5' : `tools/v3/art-review/round${ROUND}`);
+const OUT_DIR = process.env.OUT_DIR ?? (ROUND === 'carrier' ? 'tools/v3/art-review/redraw5' : ROUND === 'jet' ? 'tools/v3/art-review/redraw6' : `tools/v3/art-review/round${ROUND}`);
 const CHROMIUM = process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium';
 const PHONE = { width: 874, height: 402 };
 const DPR = 2;
@@ -2579,7 +2579,135 @@ const CARRIER5 = [
   },
 ];
 
-const ROUNDS = { 1: ASSETS, 2: ASSETS2, 3: ASSETS3, truck: TRUCK_STAGES, r3fix: R3FIX, 4: ASSETS4, carrier: CARRIER5 };
+// --- The Strike Jet redraw (ROUND=jet, into redraw6/) ------------------------
+// The player's pick of the 2026-12-10 concept round (marked 2026-12-11):
+// 'jet-sharp', "B · Sharpened" (tools/v3/concepts/dec10/jets.js `sharp`),
+// the original jet's layout sharpened, in place of art round 2's J-20. The
+// jet on its strafing run (guns firing), on its last hit (the red hit ring),
+// banked into the Kesh Hook's turn, and the game's jet beside the concept.
+// Run it once on the old drawing with OUT_DIR=<scratch> for the "before"
+// shots and copy their close-ups to redraw6/before/.
+const CONCEPT_JET = 'tools/v3/concepts/dec10/close/jet-sharp.png';
+const JET_WHAT = 'Your pick from the Dec 10 concept round, "B · Sharpened", in place of the J-20: the original jet\'s layout with its lines tightened. A needle nose, a framed glass canopy, wings swept a touch more with a dogtooth, twin fins, a two-tone grey splinter scheme, red wingtips with a missile on each rail, twin burners glowing, panel lines and a shaded far half, red roundels, and the original\'s white outline so it reads on any water. Same size, speed and hit area; the guns, contrails and shadow fly as before.';
+/** A strafing run on The Strait, caught with its guns on the convoy: the
+ *  convoy is let well onto the screen first (a jet launched at once flies
+ *  over empty water), then the jet is sent and stepped on until it fires.
+ *  `then`: page code run on the jet `t` before the shot. */
+const JET_RUN = (then = '') => `(g, v, until) => {
+  until((g) => g.ships.some((s) => s.x > 640), 40);
+  g.queue.unshift({ at: g.waveT, kind: 'strafer', base: 1 });
+  const jet = (g) => g.threats.find((t) => t.kind === 'strafer' && !t.dead);
+  // The moment its guns open on a ship further along (the spray of the
+  // last pass is behind it, gone from the close-up).
+  let was = true;
+  until((g) => {
+    const t = jet(g);
+    const ok = !!t && t.firing && !was && t.x > 400 && t.x < 1340 && t.y > 100 && t.y < 800;
+    was = !!t?.firing;
+    return ok;
+  }, 30);
+  for (let i = 0; i < 14; i++) v.advance(1 / 60);
+  const t = jet(g);
+  if (!t || !t.firing) return null;
+  ${then}
+  return { x: t.x, y: t.y, size: 90 };
+}`;
+const JET6 = [
+  {
+    ...byId(ASSETS2, 'strike-jet'),
+    group: 'Redraw: Enemies',
+    where: 'Every map, from its aircraft wave (shown: The Strait)',
+    what: JET_WHAT,
+    source: 'src/v3/ui/planes.ts:paintStrikeJet + vectors.ts:drawPlane',
+    zoom: 1.7,
+    setup: JET_RUN(),
+  },
+  {
+    id: 'strike-jet-hit',
+    name: 'Strike Jet, Last Hit',
+    group: 'Redraw: Enemies',
+    where: 'Every map, from its aircraft wave',
+    when: 'After two of its three hits: the hit ring round it turns red and pulses until it is shot down or leaves.',
+    what: 'The new jet inside its hit ring on its last hit: the ring still sits round the airframe, clear of the wingtips and the nose.',
+    source: 'src/v3/ui/planes.ts:paintStrikeJet + hitRing.ts:drawHitRing',
+    zoom: 2.4,
+    setup: JET_RUN('t.hp = 1;'),
+  },
+  {
+    id: 'strike-jet-banked',
+    name: 'Strike Jet, Banking',
+    group: 'Redraw: Enemies',
+    where: 'The Kesh Hook (chapter 1), where the lanes bend',
+    when: 'On a curved lane the jet follows the convoy round the turn and banks into it.',
+    what: 'The new jet banked into the Kesh Hook\'s turn: its wings foreshorten and the low wing goes into shade, as the old one did.',
+    source: 'src/v3/ui/vectors.ts:drawPlane (bank) + planes.ts:paintStrikeJet',
+    start: 'lab=map-kesh&plays=slice',
+    zoom: 2.4,
+    setup: (g, v, until) => {
+      g.queue.unshift({ at: g.waveT, kind: 'strafer', base: 1 });
+      const find = (g) => g.threats.find((t) => t.kind === 'strafer' && !t.dead && Math.abs(t.bank ?? 0) > 0.45 && t.x > 140 && t.x < 1460 && t.y > 120 && t.y < 780);
+      until((g) => !!find(g), 45);
+      const t = find(g);
+      return t ? { x: t.x, y: t.y, size: 90 } : null;
+    },
+  },
+  {
+    id: 'strike-jet-vs-concept',
+    name: 'Strike Jet Beside the Concept',
+    group: 'Redraw: Enemies',
+    where: 'The concept round of Dec 10 (concepts/dec10/close/jet-sharp.png)',
+    when: 'For comparison: the concept you picked beside the jet as the game now draws it.',
+    what: 'Left, the concept "B · Sharpened" as you picked it; right, the same frame in the game: the strafing run on The Strait.',
+    source: 'tools/v3/concepts/dec10/close/jet-sharp.png + close/strike-jet.png',
+    wide: true,
+    still: async (tool) => {
+      const out = await tool.evaluate(
+        async ({ ref, jet, W, H }) => {
+          const load = async (b) => { const i = new Image(); i.src = `data:image/png;base64,${b}`; await i.decode(); return i; };
+          const [r, d] = await Promise.all([load(ref), load(jet)]);
+          const shot = (w, h) => {
+            const c = document.createElement('canvas');
+            c.width = w;
+            c.height = h;
+            const x = c.getContext('2d');
+            x.fillStyle = '#04080b';
+            x.fillRect(0, 0, w, h);
+            x.imageSmoothingQuality = 'high';
+            x.fillStyle = '#e8f4f8';
+            x.font = `600 ${Math.round(h * 0.035)}px Inter, system-ui, sans-serif`;
+            return [c, x];
+          };
+          // The concept's close-up is 960 x 600: its square middle.
+          const rs = Math.min(r.width, r.height);
+          const rsx = (r.width - rs) / 2;
+          const [c, x] = shot(W, H);
+          const side = Math.min((W - 60) / 2, H - 80);
+          x.drawImage(r, rsx, 0, rs, rs, 20, 60, side, side);
+          x.drawImage(d, 0, 0, d.width, d.height, 40 + side, 60, side, side);
+          x.fillText('Concept (your pick)', 20, 44);
+          x.fillText('In game', 40 + side, 44);
+          const S = 640;
+          const [cc, cx] = shot(S, S);
+          const h = (S - 30) / 2;
+          const top = (S - h) / 2 + 12;
+          cx.drawImage(r, rsx, 0, rs, rs, 10, top, h, h);
+          cx.drawImage(d, 0, 0, d.width, d.height, S / 2 + 5, top, h, h);
+          cx.font = `600 22px Inter, system-ui, sans-serif`;
+          cx.fillStyle = '#e8f4f8';
+          cx.fillText('Concept', 12, top - 14);
+          cx.fillText('In game', S / 2 + 7, top - 14);
+          return [cc.toDataURL('image/png'), c.toDataURL('image/jpeg', 0.9)];
+        },
+        { ref: b64(CONCEPT_JET), jet: b64(`${OUT_DIR}/close/strike-jet.png`), W: CTX_W, H: CTX_H },
+      );
+      writeFileSync(`${OUT_DIR}/close/strike-jet-vs-concept.png`, Buffer.from(out[0].split(',')[1], 'base64'));
+      writeFileSync(`${OUT_DIR}/context/strike-jet-vs-concept.jpg`, Buffer.from(out[1].split(',')[1], 'base64'));
+      return null;
+    },
+  },
+];
+
+const ROUNDS = { 1: ASSETS, 2: ASSETS2, 3: ASSETS3, truck: TRUCK_STAGES, r3fix: R3FIX, 4: ASSETS4, carrier: CARRIER5, jet: JET6 };
 
 // --- Browser -----------------------------------------------------------------
 
@@ -2634,7 +2762,7 @@ async function startRun(page, a = {}) {
       for (const c of v.game().enc?.calls ?? []) c.at += 10000;
     }
     const st = document.createElement('style');
-    st.textContent = '.v2-alert { display: none !important; }';
+    st.textContent = '.v2-alert, .v3-tip { display: none !important; }';
     document.head.append(st);
   }, !!a.keepQueue);
 }

@@ -153,7 +153,9 @@ export function halfWidthAt(ch: Channel, x: number): number {
  *  `to` at the shore, fires, and reverses back out. */
 export interface Roads {
   runners: Point[][];
-  popups: { from: Point; to: Point }[];
+  /** `via`: the road's bends, from `from` to `to` (log v104,
+   *  sim/roadShape.ts); absent, the road runs straight. */
+  popups: { from: Point; to: Point; via?: Point[] }[];
 }
 
 /** An allied structure (the plan's maps 3 and 11). A radar tower's sweep

@@ -89,6 +89,8 @@ import { OLD_THREATS, enemyPair, isOldThreat, memberKind, type LabPair, type Pai
 import { labBusy, labCame, labFoes, labHarm, labKilled, labOpener, labShotAt, labWave, labWaveCleared, newSet, setUpLab, type LabSet, type LabSetup, type LabState } from './lab';
 import { absorbs, burstCloud, crossingPair, foeEta, foeWorthShooting, guardFor, lureIn, lured, paintTarget, pickupLocked, foeCount, foeDown, foesBusy, fromBase, isFoe, launchFoe, movesItself, newFoeState, nukeFoes, planFoes, updateFoe, updateParadeTruck, updateFoeMarks, updateFoeShots, type FoeData, type FoeState, foeData, onLand } from './foes';
 import { TRUCK_RETRY, driveStep, roadPose, startClear } from './trucks';
+import { naturalRoads, popupPath } from './roadShape';
+import { ICE, ICE_MAPS, pushByIce } from './ice';
 import { RAIDER_SCALE } from './overlap';
 import type { Cue, CueId } from '../audio/cues';
 import { bonusDue, endEvent, eventBusy, eventCargo, eventDropWeights, eventFoeDown, isEventWave, lastWave, nextRunDue, rerunEvent, restoreConvoy, startBonus, startEvent, updateEvent, type EventRecord, type EventRun } from './events';
@@ -1225,7 +1227,8 @@ export function createGame(mapId: MapId, seed: number, firstWave = 1, tempo: Tem
   const root = makeRng(seed);
   const s = armoryStats(armory);
   const g: Game = {
-    map: MAPS[mapId],
+    // Log v104: the roads bend (sim/roadShape.ts); an older log keeps them straight.
+    map: (logV ?? Infinity) >= 104 ? naturalRoads(MAPS[mapId]) : MAPS[mapId],
     seed,
     tempo,
     draftsLeft: 0,
@@ -2173,8 +2176,9 @@ function planVectors(g: Game, raids: Raid[], raidUnits: Unit[][], rng: RNG): Rai
     } else {
       const road = rng.pick(roads.popups);
       const load = take(r, truckKind, 2);
-      const drive = dist(road.from.x, road.from.y, road.to.x, road.to.y) / TRUCK.speed;
-      out.push({ at: Math.max(0.2, raids[r].at - drive - TRUCK.raise), kind: 'popup', path: [road.from, road.to], units: load });
+      const path = popupPath(road);
+      const drive = pathLength(path) / TRUCK.speed;
+      out.push({ at: Math.max(0.2, raids[r].at - drive - TRUCK.raise), kind: 'popup', path, units: load });
     }
   }
   return out.sort((a, b) => a.at - b.at);
@@ -2771,10 +2775,11 @@ function updateSets(g: Game, sets: LabSet[], P: LabPair): LabSet[] {
         const road = g.map.roads.popups[s.road];
         const th = g.threats.find((o) => o.kind === 'rocketTruck' && o.id >= id0);
         if (th?.foe && road) {
-          th.foe.path = [road.from, road.to];
+          const path = popupPath(road);
+          th.foe.path = path;
           th.x = road.from.x;
           th.y = road.from.y;
-          th.heading = Math.atan2(road.to.y - road.from.y, road.to.x - road.from.x);
+          th.heading = Math.atan2(path[1].y - road.from.y, path[1].x - road.from.x);
         }
       }
     });
@@ -5619,14 +5624,14 @@ function stepSim(g: Game, dt: number): void {
     // comes in by another road if its own is taken at the start, and any
     // truck waits for the road to clear.
     if (sp.kind !== 'sub' && sp.kind !== 'parade' && !startClear(g, sp.path, false, sp.kind === 'popup')) {
-      const other = sp.enc || sp.kind !== 'popup' ? undefined : g.map.roads.popups.find((r) => startClear(g, [r.from, r.to], false, true));
+      const other = sp.enc || sp.kind !== 'popup' ? undefined : g.map.roads.popups.find((r) => startClear(g, popupPath(r), false, true));
       if (!other) {
         sp.at = g.waveT + TRUCK_RETRY;
         g.raiderQueue.push(sp);
         g.raiderQueue.sort((a, b) => a.at - b.at);
         continue;
       }
-      sp.path = [other.from, other.to];
+      sp.path = popupPath(other);
     }
     spawnRaider(g, sp);
   }
@@ -5640,6 +5645,10 @@ function stepSim(g: Game, dt: number): void {
   // Time Warp slows every threat (not the convoy, not your interceptors).
   const tdt = dt * warpScale(g);
   for (const th of g.threats) if (!th.dead) updateThreat(g, th, tdt);
+  // Log v104: pack ice shoves a mine or a torpedo sub aside (sim/ice.ts).
+  if (rulesFrom(g, 104) && ICE_MAPS.has(g.map.id)) {
+    for (const th of g.threats) if (!th.dead && (th.kind === 'mine' || th.kind === 'torpedoSub')) pushByIce(g.map, g.t, th, th.kind === 'mine' ? ICE.minePad : ICE.subPad);
+  }
   updateTimers(g, dt);
   updateBoost(g, dt, real);
   // Your own weapons' work over time (the Air Strike's jets, the
