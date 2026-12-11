@@ -405,7 +405,7 @@ function drawWater(ctx: CanvasRenderingContext2D, g: Game): void {
   const drift = (g.t * 12) % 120;
   ctx.beginPath();
   for (let y = 40; y < VIEW.height; y += 46) {
-    for (let x = -120 + drift + (y % 92 === 40 ? 60 : 0); x < VIEW.width; x += 120) {
+    for (let x = -120 + drift + (y % 92 ? 60 : 0); x < VIEW.width; x += 120) {
       ctx.moveTo(x, y);
       ctx.quadraticCurveTo(x + 15, y - 5, x + 30, y);
     }
@@ -1433,25 +1433,13 @@ function drawShip(ctx: CanvasRenderingContext2D, x: number, y: number, hp: numbe
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(heading);
-  // Split wake and bow foam. Both crests share a path. Offset the
-  // oscillation by hull so a formation doesn't pulse in unison.
-  const swell = Math.sin(t * 4 + id * 1.7);
-  ctx.fillStyle = 'rgba(174,238,248,0.14)';
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
   ctx.beginPath();
-  ctx.moveTo(-L - 48 - swell * 6, 0);
-  ctx.lineTo(-L, -B * 0.78);
-  ctx.lineTo(-L, B * 0.78);
+  ctx.moveTo(-L - 26, 0);
+  ctx.lineTo(-L, -B);
+  ctx.lineTo(-L, B);
+  ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = 'rgba(206,248,255,0.35)';
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  for (const side of [-1, 1]) {
-    ctx.moveTo(L - 3, 0);
-    ctx.quadraticCurveTo(L - 7, side * B, L - 25, side * (B + 3 + swell));
-    ctx.moveTo(-L, side * (B - 2));
-    ctx.quadraticCurveTo(-L - 10, side * (B + 1), -L - 32, side * (B + 5 + swell));
-  }
-  ctx.stroke();
   if (!vip) {
     // Art round 1: the freighter's detail, from the sprite cache (one look
     // per id mod SHIP_LOOKS).
@@ -3253,36 +3241,6 @@ function drawPickup(ctx: CanvasRenderingContext2D, kind: PickupKind, x: number, 
   }
 }
 
-// One premultiplied flare for every impact. Scale and fade it as a single
-// image, even when many hits land in a frame. No per-hit gradients or blur.
-let flashCanvas: HTMLCanvasElement | null = null;
-function flashSprite(): HTMLCanvasElement | null {
-  if (flashCanvas || !makeCanvas) return flashCanvas;
-  const canvas = makeCanvas(96, 96);
-  const c = canvas.getContext('2d');
-  if (!c) return null;
-  const halo = c.createRadialGradient(48, 48, 0, 48, 48, 48);
-  halo.addColorStop(0, '#fffff1');
-  halo.addColorStop(0.19, '#fff2b6');
-  halo.addColorStop(0.36, '#ffb036ec');
-  halo.addColorStop(0.55, '#fd60128a');
-  halo.addColorStop(1, '#ff400000');
-  c.fillStyle = halo;
-  c.fillRect(0, 0, 96, 96);
-  c.translate(48, 48);
-  c.fillStyle = '#fff9cbde';
-  for (let i = 0; i < 13; i++) {
-    c.rotate(2.4);
-    c.beginPath();
-    c.moveTo(5, -2);
-    c.lineTo(25 + (i * 17) % 22, 0);
-    c.lineTo(5, 2);
-    c.fill();
-  }
-  flashCanvas = canvas;
-  return canvas;
-}
-
 function drawFx(ctx: CanvasRenderingContext2D, g: Game): void {
   for (const f of g.fx) {
     const u = f.age / f.life;
@@ -3321,15 +3279,12 @@ function drawFx(ctx: CanvasRenderingContext2D, g: Game): void {
         ctx.fill();
         break;
       }
-      case 'boom': {
-        const r = f.r * (0.5 + u * (1.8 - u));
-        ctx.globalAlpha = 1 - u;
-        const flash = flashSprite();
-        if (flash) ctx.drawImage(flash, f.x - r, f.y - r, 2 * r, 2 * r);
-        else dot(ctx, f.x, f.y, r, '#ffa03c');
-        ctx.globalAlpha = 1;
+      case 'boom':
+        ctx.fillStyle = `rgba(255,160,60,${0.8 * (1 - u)})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r * (0.4 + u), 0, Math.PI * 2);
+        ctx.fill();
         break;
-      }
       case 'burst':
         ctx.strokeStyle = `rgba(127,233,255,${0.8 * (1 - u)})`;
         ctx.lineWidth = f.size ? 2.5 + f.size * 1.6 : 2.5;

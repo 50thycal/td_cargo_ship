@@ -182,6 +182,18 @@ function trail(c: CanvasRenderingContext2D, at: (u: number) => { x: number; y: n
   }
 }
 
+/** A ship's wake, astern of it. */
+function wake(c: CanvasRenderingContext2D, x: number, y: number): void {
+  c.fillStyle = 'rgba(235,248,255,0.06)';
+  c.beginPath();
+  c.moveTo(x - 34, y - 7);
+  c.lineTo(x - 110, y - 12);
+  c.lineTo(x - 110, y + 12);
+  c.lineTo(x - 34, y + 7);
+  c.closePath();
+  c.fill();
+}
+
 // --- Lost: the convoy going down ---------------------------------------------
 
 function drawLost(c: CanvasRenderingContext2D, L: Layout, t: number): void {
@@ -222,6 +234,7 @@ function drawLost(c: CanvasRenderingContext2D, L: Layout, t: number): void {
       if (ph < hitAt) {
         // Hurt already, then on its last hit point.
         c.globalAlpha = clamp01(ph / 0.5);
+        wake(c, x, y);
         drawFreighter(c, x, y, id, t, head, ph < 1.8 ? 2 : 1);
         c.globalAlpha = 1;
         // The missile that sinks it, off the north shore.
@@ -330,6 +343,7 @@ function convoy(c: CanvasRenderingContext2D, L: Layout, t: number, speed: number
     for (let i = 0; i < per; i++) {
       const x = (((i / per) * span + t * speed + l * 85) % span) - 120;
       const y = ly + Math.sin(t * 0.8 + i * 1.7 + l) * 1.4;
+      wake(c, x, y);
       drawFreighter(c, x, y, i * 5 + l * 11 + 2, t, 0);
     }
   });

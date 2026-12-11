@@ -2089,7 +2089,7 @@ export class App {
         this.hold.next = g.t + g.stats.holdRepeat;
       }
     }
-    else if (!g && this.backdrop && this.overlay.dataset.screen !== 'menu' && !this.portrait && !this.stillMotion && this.overlay.classList.contains('open')) this.stepBackdrop(real);
+    else if (!g && this.backdrop && !this.portrait && !this.stillMotion && this.overlay.classList.contains('open')) this.stepBackdrop(real);
     if (g && this.beat) this.runBeat(now, real);
     if (g) {
       if (this.rec?.game === g) this.rec.observe();
@@ -2137,9 +2137,7 @@ export class App {
     this.syncTimers(g);
     this.renderFocus(g);
     this.syncSound(g);
-    // The campaign artwork fully covers the canvas. Keep the chosen
-    // backdrop ready for the briefing, but don't paint it under the menu.
-    if (g || this.overlay.dataset.screen !== 'menu') this.draw();
+    this.draw();
   }
 
   /** Play the cues the sim has asked for since the last drain. `fromStep`:
@@ -3273,7 +3271,7 @@ export class App {
         status.classList.toggle('cleared', cleared);
       }
       const name = el('span', 'v3-map-name');
-      name.append(el('span', 'v2-map-num', String(i + 1).padStart(2, '0')), el('strong', '', m.name));
+      name.append(el('span', 'v2-map-num', `${i + 1}`), el('strong', '', m.name));
       card.append(pic, name, status);
       return card;
     });
@@ -3288,10 +3286,12 @@ export class App {
     // The top bar: the Armory, Free Play, Settings (and the note button
     // while playtest notes are on), all one style.
     const bar = el('div', 'v3-menu-bar');
+    // The command room's status line (UI overhaul): the sector on the
+    // screen and how much of the strait is secured.
     const status = el('div', 'v3-cic-status');
-    status.innerHTML = MARK_SVG;
-    const total = MAP_ORDER.filter((m) => !chapterComingSoon(chapterOf(m))).length;
-    status.append(el('b', '', 'Campaign'), el('span', '', `${p.cleared.length}/${total} secured`));
+    status.setAttribute('aria-hidden', 'true');
+    const sector = CHAPTERS.find((c) => c.n === this.menuChapter);
+    status.append(el('i', 'v3-led live'), el('b', '', 'CIC'), el('span', '', `SECTOR ${this.menuChapter} · ${sector?.name ?? ''}`), el('span', 'v3-cic-dim', `${p.cleared.length}/${MAP_ORDER.filter((m) => !chapterComingSoon(chapterOf(m))).length} SECURED`));
     bar.append(status);
     const armory = button('', 'v3-top-btn v3-armory-btn', () => this.showArmory());
     armory.innerHTML = `${chromeSvg('anchor')}<span>Armory</span>`;
@@ -3334,8 +3334,9 @@ export class App {
     // The older builds (the classic game, V2) are off the menu: Settings'
     // Developer card links them, on the developer route only (UI overhaul).
     const title = el('div', 'v3-title');
+    title.innerHTML = MARK_SVG;
     const words = el('div', 'v3-title-words');
-    const sub = el('span', 'v3-title-sub', 'Naval convoy defence');
+    const sub = el('span', 'v3-title-sub', 'Convoy defence · combat information centre');
     const tag = el('i', 'v3-campaign-tag', CAMPAIGN_LABEL);
     tag.dataset.campaign = CAMPAIGN_LABEL;
     tag.setAttribute('aria-label', `Campaign playthrough ${CAMPAIGN_LABEL}`);
@@ -3346,7 +3347,7 @@ export class App {
       skipTag.setAttribute('aria-label', 'Campaign tools on: Skip wave and Skip map in a run');
       sub.append(skipTag);
     }
-    words.append(sub, el('h1', '', 'STRAITWATCH'));
+    words.append(el('h1', '', 'STRAITWATCH'), sub);
     title.append(words);
     const maps = el('div', 'v3-menu-maps');
     // The locked-map line shows just above the tabs, under the title, where
@@ -3357,15 +3358,6 @@ export class App {
     if (saved && (!STORE || saved.kind !== 'lab')) {
       title.classList.add('with-continue');
       title.append(this.continueEntry(saved));
-    } else {
-      // Open the same briefing as the map card, including its unlock checks.
-      const target = here.find((id) => open(id) && !p.cleared.includes(id)) ?? [...here].reverse().find(open);
-      if (target) {
-        const launch = button('', 'v2-btn primary v3-deploy', () => this.prepare(target));
-        launch.append(el('span', '', 'Briefing'), el('b', '', MAPS[target].name));
-        launch.insertAdjacentHTML('beforeend', chromeSvg('arrow', 19));
-        title.append(launch);
-      }
     }
     this.showOverlay('v2-menu', [bar, title, ...(this.dev ? [this.devPanel()] : []), maps]);
   }
