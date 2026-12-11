@@ -46,6 +46,7 @@ import {
 } from './game';
 import { ROCKET_SCALE } from './overlap';
 import { TRUCK_RETRY, driveStep, roadPose, startClear } from './trucks';
+import { popupPath, roadsOf } from './roadShape';
 
 /** Something a foe fires that no interceptor can stop (en-unstoppable: the
  *  source always has a tell and can always be shot). It flies from (sx, sy)
@@ -388,15 +389,15 @@ export function launchFoe(g: Game, l: Launch, at?: Point): void {
       return;
     }
     case 'rocketTruck': {
-      const roads = g.map.roads.popups;
+      const roads = roadsOf(g).popups;
       if (!roads.length) return;
       // Log v42 (Saltgate Canal): an encounter's truck takes its own road,
       // its own salvos and its aim.
       let road = l.road !== undefined ? roads[l.road % roads.length] : rng.pick(roads);
       // Log v76: not on top of another truck: by another road if a wave's
       // truck finds its own taken at the start, or a moment later.
-      if (!startClear(g, [road.from, road.to], true, true)) {
-        const other = l.road !== undefined || l.enc ? undefined : roads.find((r) => startClear(g, [r.from, r.to], true, true));
+      if (!startClear(g, popupPath(road), true, true)) {
+        const other = l.road !== undefined || l.enc ? undefined : roads.find((r) => startClear(g, popupPath(r), true, true));
         if (!other) {
           g.queue.push({ ...l, at: g.waveT + TRUCK_RETRY });
           g.queue.sort((a, b) => a.at - b.at);
@@ -404,12 +405,13 @@ export function launchFoe(g: Game, l: Launch, at?: Point): void {
         }
         road = other;
       }
+      const path = popupPath(road);
       const th = spawnThreat(g, 'rocketTruck', road.from.x, road.from.y, 'truck');
       th.target = CARRIER_TARGET;
       if (l.enc) th.enc = l.enc;
       const n = l.salvos ?? FOE.rocketTruck.salvos;
-      th.foe = data({ path: [road.from, road.to], along: 0, n, ...(l.salvos !== undefined ? { full: n } : {}), ...(l.aim ? { aim: l.aim } : {}), ...(l.drive !== undefined ? { drive: l.drive } : {}) });
-      th.heading = Math.atan2(road.to.y - road.from.y, road.to.x - road.from.x);
+      th.foe = data({ path, along: 0, n, ...(l.salvos !== undefined ? { full: n } : {}), ...(l.aim ? { aim: l.aim } : {}), ...(l.drive !== undefined ? { drive: l.drive } : {}) });
+      th.heading = Math.atan2(path[1].y - road.from.y, path[1].x - road.from.x);
       return;
     }
     case 'attackHeli': {

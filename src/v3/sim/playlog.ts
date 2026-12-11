@@ -1019,8 +1019,26 @@ import type { EncounterSetup } from '../data/encounters';
  *      FRESH_V103 (the Island, the Behemoth, the Archipelago: fewer of the
  *      planner's new enemies, a little less fire), waves 6-10 mostly; no
  *      boss round change. Gated on the log's version (liveBeats, freshEase):
- *      81-102 replay unchanged. docs/design/v3-fresh-start.md, "Dec 8b". */
-export const LOG_VERSION = 103;
+ *      81-102 replay unchanged. docs/design/v3-fresh-start.md, "Dec 8b".
+ * 104: the chapter backdrops (2026-12-11, the player's picks on the
+ *      backdrop review page: "the roads ... are just like straight lines",
+ *      and "if there is ice on the water ... a mine or a submarine ...
+ *      should be pushed around and then stay there"). (1) Every map's
+ *      pop-up roads (the straight spurs from a bunker to the shore) take a
+ *      shallow S (sim/roadShape.ts naturalRoads; both ends unchanged, straight
+ *      near a shore road, which keeps its line), and the trucks drive the
+ *      bends. (2) On the pack-ice maps (Sowers' Reach, the Rig
+ *      Field, the Lantern, the Dreadnought) floes drift east along the
+ *      shores outside the lanes and shove a mine or a torpedo sub aside
+ *      (sim/ice.ts, fixed by the map and the clock, no dice; a drifting
+ *      mine slides round a floe). (3) A truck that has waited
+ *      LANES.holdMax s goes on even while it was nudging across (each
+ *      nudge restarted its wait, so two trucks could nudge back and forth
+ *      at a crossing for ever: Saltgate Canal, wave 8, with the bent road;
+ *      sim/trucks.ts). All gated on the log's version
+ *      (roadsOf, rulesFrom(g, 104)): 81-103 replay
+ *      unchanged. The look itself (ui/backdrop.ts) is not in the log. */
+export const LOG_VERSION = 104;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -1070,7 +1088,7 @@ export const LOG_VERSION = 103;
  *  on rulesFrom(g, 102): 81-101 replay unchanged.
  *  103 (chapter 2 eased for a chapter-1 graduate: Beat `until`, FRESH_V103)
  *  is gated on the log's version: 81-102 replay unchanged. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103];
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

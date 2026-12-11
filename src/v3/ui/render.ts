@@ -3,7 +3,7 @@
 
 import { BALLISTIC, CARRIER, MINE, PICKUPS, SHIP, SUPERSONIC, THREATS, VIEW, VIP, type PickupKind, type RaidTheme } from '../data/config';
 import { FORMATIONS } from '../data/formations';
-import { type Landmass, type Point } from '../data/maps';
+import { type Landmass, type MapDef, type Point } from '../data/maps';
 import { CARRIER_TARGET, STASH_TAP, aground, beatClock, domed, boostLevel, focusBank, mineSight, held, highTide, lanceCharge, pickupLife, raidWarning, reticleVisible, supersonicPace, warping, type Blade, type Bomb, type Launchers, type Escort, type Field, type Fx, type Game, type Pickup, type Ship, type Threat } from '../sim/game';
 import { AB, ABILITY_MAX, SHORT_NAME, type AbilityId } from '../data/abilities';
 import { ICON_COLOR, iconImage } from './icons';
@@ -28,6 +28,9 @@ import { drawFoe, drawFoeAir, drawFoeGround, drawFoeShots, drawLockedPickup, dra
 import { pickupLocked } from '../sim/foes';
 import { laneSamples } from '../sim/lanes';
 import { holdable } from '../sim/convoy';
+import { ROAD_STYLE, backdropOf, paintBackdropGround, paintBackdropSea, paintRoads, type BackdropId, type Mk } from './backdrop';
+import { drawIce } from './ice';
+import { popupPath, roadsOf } from '../sim/roadShape';
 
 export const C = {
   waterDeep: '#0b2433',
@@ -80,6 +83,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Rippl
   hpClock(g.t);
   if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
   drawWater(ctx, g);
+  drawIce(ctx, g);
   if (g.map.tide) drawTideSea(ctx, g);
   drawGround(ctx, g);
   drawLanes(ctx, g);
@@ -314,6 +318,55 @@ function drawStatic(ctx: CanvasRenderingContext2D, name: string, owner: unknown,
 
 let seaGradient: CanvasGradient | null = null;
 
+/** The chapter backdrops (2026-12-11, ui/backdrop.ts): each map's sea and
+ *  its land with the roads painted once into a canvas of their own (at the
+ *  screen's scale, up to 2×), then copied, so their detail costs nothing a
+ *  frame. Kept per map and scale; a run on another map paints its own. */
+const makeCanvas: Mk | null =
+  typeof document === 'undefined'
+    ? null
+    : (w, h) => {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        return c;
+      };
+const backdrops = new WeakMap<object, Map<string, HTMLCanvasElement>>();
+
+/** `roads`: the ones this game's trucks drive (roadsOf), painted on the ground. */
+function drawBackdrop(ctx: CanvasRenderingContext2D, map: MapDef, roads: MapDef['roads'], look: BackdropId, part: 'sea' | 'ground'): void {
+  const a = typeof ctx.getTransform === 'function' ? Math.abs(ctx.getTransform()?.a ?? 1) : 1;
+  const scale = a <= 1 ? 1 : a <= 1.5 ? 1.5 : 2;
+  const key = `${part}:${scale}`;
+  const owner = part === 'sea' ? map : roads;
+  let byKey = backdrops.get(owner);
+  if (!byKey) backdrops.set(owner, (byKey = new Map()));
+  let canvas = byKey.get(key);
+  if (!canvas && makeCanvas) {
+    canvas = makeCanvas(Math.ceil(VIEW.width * scale), Math.ceil(VIEW.height * scale));
+    const c = canvas.getContext('2d');
+    if (c) {
+      c.scale(scale, scale);
+      if (part === 'sea') paintBackdropSea(c, map, look, makeCanvas);
+      else {
+        paintBackdropGround(c, map, look, makeCanvas);
+        paintRoads(c, [...roads.runners, ...roads.popups.map(popupPath)], ROAD_STYLE[look]);
+      }
+    }
+    byKey.set(key, canvas);
+  }
+  if (canvas) ctx.drawImage(canvas, 0, 0, VIEW.width, VIEW.height);
+}
+
+/** The drifting wave lines' colour on each backdrop's water. */
+const WAVE_LINE: Record<BackdropId, string> = {
+  'c1-port': 'rgba(200,240,232,0.08)',
+  'c2-isles': 'rgba(198,241,242,0.08)',
+  'c3-pack': 'rgba(207,226,238,0.06)',
+  'c3-fjord': 'rgba(207,226,238,0.07)',
+  'c4-yards': 'rgba(200,220,216,0.08)',
+};
+
 function paintSea(ctx: CanvasRenderingContext2D): void {
   // (One gradient, kept: not one per frame.)
   if (!seaGradient) {
@@ -328,8 +381,10 @@ function paintSea(ctx: CanvasRenderingContext2D): void {
 }
 
 function drawWater(ctx: CanvasRenderingContext2D, g: Game): void {
-  drawStatic(ctx, 'sea', null, paintSea);
-  ctx.strokeStyle = C.waveLine;
+  const look = backdropOf(g.map.id);
+  if (look && makeCanvas) drawStatic(ctx, 'sea', g.map, (c) => drawBackdrop(c, g.map, g.map.roads, look, 'sea'));
+  else drawStatic(ctx, 'sea', null, paintSea);
+  ctx.strokeStyle = look ? WAVE_LINE[look] : C.waveLine;
   ctx.lineWidth = 2;
   const drift = (g.t * 12) % 120;
   for (let y = 40; y < VIEW.height; y += 46) {
@@ -344,7 +399,13 @@ function drawWater(ctx: CanvasRenderingContext2D, g: Game): void {
 
 /** The land and the truck roads: fixed for the map (see drawStatic). */
 function drawGround(ctx: CanvasRenderingContext2D, g: Game): void {
-  drawStatic(ctx, 'ground', g.map, (c) => {
+  const look = backdropOf(g.map.id);
+  const roads = roadsOf(g);
+  drawStatic(ctx, 'ground', roads, (c) => {
+    if (look && makeCanvas) {
+      drawBackdrop(c, g.map, roads, look, 'ground');
+      return;
+    }
     for (const land of g.map.land) drawLand(c, land);
     drawRoads(c, g);
   });
