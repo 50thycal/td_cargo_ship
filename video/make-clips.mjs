@@ -1110,6 +1110,85 @@ const CLIPS = {
     },
   },
 
+  // A short cut built on the Dec 11 video study (three clips that took off): open on the result, something moving every
+  // second, the camera close with a jolt every 2 to 3 s, under 10 s, from the first shot, and no words burned in (the one
+  // line goes in the post's caption). One natural wave 8 on Sowers' Reach's pack ice with the big weapons.
+  short1: {
+    title: 'Short: one wave, from the first shot',
+    vertical: true,
+    takes: 3,
+    viewport: { width: 1080, height: 608 },
+    async play(page, t) {
+      t.maxSeconds = 9.5;
+      t.zoom = 1.45;
+      t.hits = [];
+      await startFreePlay(page, { wave: 8, weapons: ['thermo', 'airstrike', 'railgun'], map: 'sowers' });
+      // No words on screen: the new-player tips and the call-out cards are hidden (the play is the same).
+      await page.addStyleTag({ content: '.v3-tip, .v2-alerts { display: none !important; }' });
+      const tPlay = t.now();
+      let loaded = null;
+      while (!loaded) {
+        if (t.now() - tPlay > 70) throw new Error('no weapon dropped');
+        await playUntil(page, async () => t.now() - tPlay > 3 && !!(await weaponPickup(page)) && (await fieldThreats(page)) >= 3, { limit: 70 });
+        const pk = await weaponPickup(page);
+        if (!pk) continue;
+        await page.mouse.click(pk.x, pk.y);
+        await sleep(120);
+        loaded = (await state(page))?.weapon ?? null;
+      }
+      // The clip opens on the first shot that takes out two or more.
+      let shots = 0;
+      let hits = 0;
+      for (const w0 = nowMs(); !shots && nowMs() - w0 < 6000; ) {
+        const n = await fireAt(page, loaded, 2);
+        if (n) {
+          t.start = t.now() - 0.15;
+          t.hits.push(t.now());
+          shots++;
+          hits += n;
+        } else {
+          await defend(page, 1);
+          await sleep(100);
+        }
+      }
+      if (!shots) throw new Error('the loaded weapon never had a shot worth taking');
+      // Then a shot every 1.5 to 2.5 s (each one a flash and a jolt), the main gun between, and a new weapon taken when one drops.
+      let last = t.now();
+      while (t.now() - t.start < 9.5) {
+        const s = await state(page);
+        if (s?.phase !== 'wave') break;
+        const gap = t.now() - last;
+        if (s?.weapon && s.ammo > 0 && gap > 1.5) {
+          const n = await fireAt(page, s.weapon, gap > 2.5 ? 1 : 2);
+          if (n) {
+            t.hits.push(t.now());
+            shots++;
+            hits += n;
+            last = t.now();
+          }
+        } else if (!s?.weapon) {
+          const pk = await weaponPickup(page);
+          if (pk) {
+            await page.mouse.click(pk.x, pk.y);
+            await sleep(120);
+          } else {
+            const n = await defend(page, 1);
+            if (n && gap > 2.5) {
+              t.hits.push(t.now());
+              last = t.now();
+            }
+          }
+        } else await defend(page, 1);
+        await sleep(90);
+      }
+      t.stopAt = Math.min(t.now(), t.start + 9.5);
+      // Every gap between jolts under 3 s scores best.
+      const gaps = t.hits.slice(1).map((x, i) => x - t.hits[i]);
+      t.score = hits + shots - 4 * gaps.filter((g) => g > 3).length;
+      t.note(`short: natural wave 8 on Sowers' Reach, the game dropped ${loaded}; ${shots} shots at ${hits} threats; jolts at ${t.hits.map((x) => (x - t.start).toFixed(1)).join(', ')} s`);
+    },
+  },
+
   // Devlog #1: the hook, V1, V2 and V3 (each its own recording), then the end card. See DEVLOG1.
   devlog1: {
     title: 'Devlog #1: V1 -> V2 -> V3',
@@ -1426,7 +1505,7 @@ function encode(name, { raw, t, end, fps = 30, offset = 0 }, { file = join(OUT, 
   const graph = [
     `[0:v]${[`fps=${fps}`, ...cutFilter].join(',')},split=2[a][b]`,
     `[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=28:4,eq=brightness=-0.12[bg]`,
-    `[b]scale=1080:-2[fg]`,
+    fgFilter(t, m, mStart),
     `[bg][fg]overlay=0:(H-h)/2[v0]`,
     `[v0]${[...vert, fadeOut].join(',')}[v]`,
   ].join(';');
@@ -1438,6 +1517,24 @@ function encode(name, { raw, t, end, fps = 30, offset = 0 }, { file = join(OUT, 
   if (json) writeFileSync(json, JSON.stringify({ seconds: +dur.toFixed(1), studio: !!t.studio, notes: t.notes, captions: timeline }, null, 2));
   ffmpeg([...base, ...silent, '-filter_complex', graph, '-map', '[v]', '-map', '1:a', ...enc, file]);
   return dur;
+}
+
+/**
+ * The sharp game band of a 9:16 frame. A clip with `t.zoom` (the short cuts) shows the game closer, `zoom` times the
+ * band's width, cropped to the frame; each moment in `t.hits` (director's clock) gets a white flash (0.07 s) and a
+ * camera shake (0.25 s) on top of the game's own, so something jolts every couple of seconds.
+ */
+function fgFilter(t, m, mStart) {
+  const z = t.zoom ?? 1;
+  const at = (t.hits ?? []).map((x) => m(x) - mStart).filter((x) => x >= 0);
+  const within = (d) => (at.length ? at.map((a) => `between(t,${a.toFixed(3)},${(a + d).toFixed(3)})`).join('+') : '0');
+  if (z === 1 && !at.length) return `[b]scale=1080:-2[fg]`;
+  const w = Math.round((1080 * z) / 2) * 2;
+  const shake = at.length ? `+if(${within(0.25)},14*sin(t*95),0)` : '';
+  const shakeY = at.length ? `+if(${within(0.25)},9*cos(t*83),0)` : '';
+  const flash = at.length ? `,eq=brightness=0.32:enable='${within(0.07)}'` : '';
+  // A little height is kept back so the shake has room inside the scaled frame.
+  return `[b]scale=${w}:-2,crop=1080:ih-24:x='(iw-1080)/2${shake}':y='12${shakeY}'${flash}[fg]`;
 }
 
 // ---------------------------------------------------------------- composite clips (devlog)
