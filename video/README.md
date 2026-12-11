@@ -27,6 +27,8 @@ H.264 + AAC (a silent track, because X's uploader wants one), 60 fps, +faststart
 | `convoy` | the launch clip (studio, vertical only): what the game is, the first missile, an upgrade, a new weapon |
 | `railgun` | a natural wave: the game drops a Railgun pickup, tap it, beams through real threats |
 | `arsenal` | a natural wave: Thermobaric Shell, Air Strike and Gravity Well as the game drops them |
+| `devlog1` | devlog #1 (vertical, about 45 s): the hook over V3 on Sowers' Reach (chapter 3's pack ice), then V1, V2 and V3 really playing, then the end card |
+| `short1` | a short (vertical, 9.5 s): one wave 8 on Sowers' Reach from the first shot, the camera close with a flash and a jolt on each big hit, no words burned in (the line goes in the post's caption). Render it by pushing with `[clips: short1]` in the commit message |
 
 ## How it stays smooth: frames mode (the standard)
 
@@ -76,7 +78,33 @@ Add an entry to `CLIPS` in `make-clips.mjs`: an async `play(page, t)` that drive
 
 The bot plays calmly: it taps only with rounds in the rack, one tap at a time, and not while three interceptors are in the air.
 
+## Composite clips (the devlog)
+
+A clip with `segments` is cut together from several recordings: each segment is recorded like a clip of its own (its own
+page, takes and best take), encoded to 9:16 with its label, then all are joined with hard cuts and an end card. `devlog1`
+records the hook (V3), V1 (`index.html?legacy=1`), V2 (`v2.html`) and V3 (`v3.html`). V1 is read through `window.__v1`
+(a read-only hook in `src/ui/transitView.ts`), V2 through `window.__v2`.
+
+It writes `devlog1-9x16.mp4` (60 fps, capped at 4 Mbit/s, under 30 MB), `devlog1-9x16-small.mp4` (30 fps, two-pass, about
+9 MB, for uploading from a browser), `devlog1-contact.jpg` (a frame every 2 s with its time) and `devlog1.beats.json`.
+`VIDEO_ONLY=v1,v2 npm run video -- devlog1` renders just those segments, each to its own file, to check a driver.
+
+A cue with `noFade` shows from its first frame (the hook: the first frame is the X thumbnail), and `atStart` pins a cue to
+the clip's first frame.
+
+GitHub Actions can render a clip too (`.github/workflows/video.yml`): it runs on a push to a `claude/*video*` branch that
+touches the pipeline, or by hand with the clip names, and uploads `video/out/` as an artifact.
+On a push it also commits the review files back to the branch: the contact sheet, the beats, a preview sheet with a frame
+a second, and the first frame (the X thumbnail). A take that fails leaves `debug-<clip>-take<n>.jpg` (a frame every
+4 s), which is committed too. When the pushed commit's message has `[video-final]` in it, the run commits only what
+ships (the MP4s, the contact sheet and the beats) and takes the review files back out.
+
 ## Older real-time modes
 
 `capture: 'cdp'` (Chromium's screen capture, with hole-filling) and Playwright's own `recordVideo` still exist in the code for
 reference. They stutter and are not used by any clip. Do not use them for new work.
+
+**The story captions (devlog1).** `video/devlog1.story.json` holds the on-screen lines that tell the V1 → V2 → V3 story
+(too busy; too much to manage; simplified, and it came together), with their times in the finished cut.
+`node video/overlay-story.mjs <in.mp4> <out.mp4>` lays them over the cut in the band under the game. The committed
+devlog1-9x16.mp4 already has them; run it again on a fresh render if the cut's timing changes.
