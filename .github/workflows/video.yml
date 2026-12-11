@@ -65,7 +65,7 @@ jobs:
             ffmpeg -hide_banner -loglevel error -y -i "$f" -vf "fps=1,scale=300:-2,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='%{pts\\:hms}':fontsize=20:fontcolor=white:box=1:boxcolor=black@0.7:x=6:y=6,tile=10x6:padding=4:color=0x101820" -frames:v 1 -q:v 3 "video/out/preview/$b-every-second.jpg"
           done
           if git log -1 --format=%B | grep -q '\[video-final\]'; then git add -f video/out/*.mp4; fi
-          git add -f video/out/*.jpg video/out/*.json video/out/preview 2>/dev/null || true
+          for f in video/out/*.jpg video/out/*.json video/out/preview; do [ -e "$f" ] && git add -f "$f"; done
           git commit -m "Render of ${CLIPS} (${GITHUB_SHA::7})" || exit 0
           git pull --rebase origin "$GITHUB_REF_NAME"
           git push origin "HEAD:$GITHUB_REF_NAME"

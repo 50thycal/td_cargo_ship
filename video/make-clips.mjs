@@ -772,7 +772,7 @@ const DEVLOG1 = [
     viewport: { width: 1080, height: 608 },
     async play(page, t) {
       t.maxSeconds = 19;
-      await startFreePlay(page, { wave: 9, weapons: ['railgun', 'thermo', 'airstrike'] });
+      await startFreePlay(page, { wave: 8, weapons: ['railgun', 'thermo', 'airstrike'] });
       const tPlay = t.now();
       let tTake = tPlay; // where usable footage begins (after any draft screen)
       const seen = [];
@@ -804,7 +804,7 @@ const DEVLOG1 = [
               hits += n;
             }
           }
-        } else await defend(page, 2);
+        } else await defend(page, 2, 300);
         await grabSupplies(page);
         const pk = (!s.weapon || nowMs() - lastLoad > 6500) && nowMs() - lastLoad > 3000 && t.now() - tTake > 4 && (await fieldThreats(page)) >= 2 ? await weaponPickup(page) : null;
         if (pk && !seen.includes(pk.weapon)) {
