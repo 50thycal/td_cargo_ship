@@ -81,7 +81,15 @@ export const DRY_LIFE = 0.7;
 export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Ripple[], shake: number, mends?: readonly Mend[]): void {
   ctx.save();
   hpClock(g.t);
-  if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+  if (shake > 0) {
+    // Shake in whole device pixels. Terrain and moving units stay aligned
+    // and the fixed layers keep their subpixel origin throughout a hit.
+    const m = ctx.getTransform?.();
+    const dx = (Math.random() - 0.5) * shake;
+    const dy = (Math.random() - 0.5) * shake;
+    if (m && !m.b && !m.c) ctx.setTransform(m.a, 0, 0, m.d, m.e + Math.round(dx * m.a), m.f + Math.round(dy * m.d));
+    else ctx.translate(dx, dy);
+  }
   drawWater(ctx, g);
   drawIce(ctx, g);
   if (g.map.tide) drawTideSea(ctx, g);
@@ -260,8 +268,7 @@ interface StaticLayer {
   canvas: HTMLCanvasElement | null;
   /** The transform it was drawn under. It is built with that transform's
    *  sub-pixel offset and blitted at the whole pixel, so it matches a direct
-   *  paint exactly; any other transform (a shake, a zoom, a resize) paints
-   *  directly. */
+   *  paint exactly. Only scale or fractional translation changes the pixels. */
   lastKey: string;
   stable: number;
 }
@@ -279,8 +286,15 @@ function drawStatic(ctx: CanvasRenderingContext2D, name: string, owner: unknown,
     paint(ctx);
     return;
   }
+  // A one-shot thumbnail must not evict a live, already warm scene.
+  if (ctx.canvas?.dataset?.thumbnail) {
+    paint(ctx);
+    return;
+  }
   const m = ctx.getTransform();
-  const key = `${m.a.toFixed(5)}:${m.d.toFixed(5)}:${m.e.toFixed(4)}:${m.f.toFixed(4)}`;
+  const fx = m.e - Math.floor(m.e);
+  const fy = m.f - Math.floor(m.f);
+  const key = `${m.a.toFixed(5)}:${m.d.toFixed(5)}:${fx.toFixed(4)}:${fy.toFixed(4)}`;
   const L = (staticLayers[name] ??= { owner: null, canvas: null, lastKey: '', stable: 0 });
   if (L.owner !== owner) {
     L.owner = owner;
@@ -302,8 +316,6 @@ function drawStatic(ctx: CanvasRenderingContext2D, name: string, owner: unknown,
     L.canvas = null;
     L.stable = 0;
   } else if (!L.canvas && m.b === 0 && m.c === 0 && ++L.stable >= LAYER_STABLE_FRAMES && m.a > 0 && m.d > 0) {
-    const fx = m.e - Math.floor(m.e);
-    const fy = m.f - Math.floor(m.f);
     const c = document.createElement('canvas');
     c.width = Math.ceil(VIEW.width * m.a + fx) + 1;
     c.height = Math.ceil(VIEW.height * m.d + fy) + 1;
@@ -321,7 +333,10 @@ let seaGradient: CanvasGradient | null = null;
 /** The chapter backdrops (2026-12-11, ui/backdrop.ts): each map's sea and
  *  its land with the roads painted once into a canvas of their own (at the
  *  screen's scale, up to 2×), then copied, so their detail costs nothing a
- *  frame. Kept per map and scale; a run on another map paints its own. */
+ *  frame. Map definitions live forever, so a WeakMap keyed by those
+ *  definitions would also retain every full-size preview indefinitely.
+ *  Reuse a pair of surfaces per scale, with a separate pair for small
+ *  previews so opening a briefing never evicts the active playfield. */
 const makeCanvas: Mk | null =
   typeof document === 'undefined'
     ? null
@@ -331,19 +346,20 @@ const makeCanvas: Mk | null =
         c.height = h;
         return c;
       };
-const backdrops = new WeakMap<object, Map<string, HTMLCanvasElement>>();
+const backdrops = new Map<string, { owner: object; canvas: HTMLCanvasElement }>();
 
 /** `roads`: the ones this game's trucks drive (roadsOf), painted on the ground. */
 function drawBackdrop(ctx: CanvasRenderingContext2D, map: MapDef, roads: MapDef['roads'], look: BackdropId, part: 'sea' | 'ground'): void {
+  if (!makeCanvas) return;
   const a = typeof ctx.getTransform === 'function' ? Math.abs(ctx.getTransform()?.a ?? 1) : 1;
   const scale = a <= 1 ? 1 : a <= 1.5 ? 1.5 : 2;
-  const key = `${part}:${scale}`;
+  const key = `${part}:${scale}:${ctx.canvas?.dataset?.thumbnail ? 'preview' : 'play'}`;
   const owner = part === 'sea' ? map : roads;
-  let byKey = backdrops.get(owner);
-  if (!byKey) backdrops.set(owner, (byKey = new Map()));
-  let canvas = byKey.get(key);
-  if (!canvas && makeCanvas) {
-    canvas = makeCanvas(Math.ceil(VIEW.width * scale), Math.ceil(VIEW.height * scale));
+  const cached = backdrops.get(key);
+  const canvas = cached?.canvas ?? makeCanvas(Math.ceil(VIEW.width * scale), Math.ceil(VIEW.height * scale));
+  if (cached?.owner !== owner) {
+    // Reset the context state as well as clearing transparent ground.
+    if (cached) canvas.width = canvas.width;
     const c = canvas.getContext('2d');
     if (c) {
       c.scale(scale, scale);
@@ -352,10 +368,10 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, map: MapDef, roads: MapDef[
         paintBackdropGround(c, map, look, makeCanvas);
         paintRoads(c, [...roads.runners, ...roads.popups.map(popupPath)], ROAD_STYLE[look]);
       }
+      backdrops.set(key, { owner, canvas });
     }
-    byKey.set(key, canvas);
   }
-  if (canvas) ctx.drawImage(canvas, 0, 0, VIEW.width, VIEW.height);
+  ctx.drawImage(canvas, 0, 0, VIEW.width, VIEW.height);
 }
 
 /** The drifting wave lines' colour on each backdrop's water. */
@@ -387,14 +403,14 @@ function drawWater(ctx: CanvasRenderingContext2D, g: Game): void {
   ctx.strokeStyle = look ? WAVE_LINE[look] : C.waveLine;
   ctx.lineWidth = 2;
   const drift = (g.t * 12) % 120;
+  ctx.beginPath();
   for (let y = 40; y < VIEW.height; y += 46) {
-    ctx.beginPath();
     for (let x = -120 + drift + (y % 92 ? 60 : 0); x < VIEW.width; x += 120) {
       ctx.moveTo(x, y);
       ctx.quadraticCurveTo(x + 15, y - 5, x + 30, y);
     }
-    ctx.stroke();
   }
+  ctx.stroke();
 }
 
 /** The land and the truck roads: fixed for the map (see drawStatic). */
