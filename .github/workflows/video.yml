@@ -73,5 +73,5 @@ jobs:
             for f in video/out/*.jpg video/out/*.json video/out/preview; do [ -e "$f" ] && git add -f "$f"; done
           fi
           git commit -m "Render of ${CLIPS} (${GITHUB_SHA::7})" || exit 0
-          git pull --rebase origin "$GITHUB_REF_NAME"
+          git pull --rebase --autostash origin "$GITHUB_REF_NAME"
           git push origin "HEAD:$GITHUB_REF_NAME"
