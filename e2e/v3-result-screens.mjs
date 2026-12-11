@@ -233,6 +233,17 @@ for (const size of SIZES) {
     if (name === 'boss') check(/Boss rounds beaten/i.test(s.kicker ?? '') && /BOSS CARD/.test(s.text), `${tag}: the boss rounds beaten, the boss card marked (${s.kicker})`);
     if (size.width === 874) check(await sceneMoves(page), `${tag}: the backdrop is animated`);
     await page.screenshot({ path: `${SHOT_DIR}/${name}-${size.width}x${size.height}.png` });
+    // Check both views for each result without re-entering the run.
+    const report = page.locator('.v3-report-toggle');
+    const ledger = page.locator('.v3-res .v3-scrap-ledger');
+    check(await ledger.isHidden(), `${tag}: the summary omits the itemized ledger`);
+    await report.tap();
+    check(await ledger.isVisible() && await page.locator('.v3-res-assess').isVisible(), `${tag}: report shows the breakdown and assessment`);
+    const full = await readScreen();
+    check(!full.overlap && !full.panelScrolls && full.rowBottom <= full.vh, `${tag}: report leaves actions in reach`);
+    await page.screenshot({ path: `${SHOT_DIR}/${name}-report-${size.width}x${size.height}.png` });
+    await report.tap();
+    check(await ledger.isHidden() && await page.locator('.v3-res-stats').isVisible(), `${tag}: back to the same summary`);
     // Frames of the backdrop alone (the panel hidden), at the biggest size.
     if (size.width === 874 && !name.includes('card')) {
       for (const t of [1.2, 4.4]) {

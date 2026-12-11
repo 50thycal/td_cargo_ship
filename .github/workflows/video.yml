@@ -1,0 +1,88 @@
+name: Video
+
+# Renders promo clips (video/make-clips.mjs) on a machine with Playwright's
+# chromium headless shell and ffmpeg, and uploads video/out/ as an artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      clips:
+        description: Clip names, space separated
+        default: devlog1
+      only:
+        description: 'Segments only (VIDEO_ONLY), e.g. v1,v2'
+        default: ''
+  push:
+    branches: ['claude/*video*']
+    paths:
+      - 'video/**'
+      - 'src/ui/transitView.ts'
+      - '.github/workflows/video.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /opt/pw-browsers
+      CLIPS: ${{ github.event.inputs.clips || 'devlog1' }}
+      VIDEO_ONLY: ${{ github.event.inputs.only }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-inter fonts-dejavu-core
+      - run: npm ci
+      - name: Playwright chromium and its headless shell
+        run: |
+          sudo mkdir -p "$PLAYWRIGHT_BROWSERS_PATH" && sudo chown "$USER" "$PLAYWRIGHT_BROWSERS_PATH"
+          npx playwright-core install chromium chromium-headless-shell
+      - run: npm run build
+      # A push renders devlog1 unless its commit message names other clips: "[clips: short1]" (letters, digits, spaces).
+      # "[only: v1]" renders just those segments of a composite clip (VIDEO_ONLY), each to its own MP4.
+      - name: Clips named in the commit message
+        if: github.event_name == 'push'
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          named=$(printf '%s' "$MSG" | sed -n 's/.*\[clips: *\([a-z0-9 ]*\)\].*/\1/p' | head -1)
+          if [ -n "$named" ]; then echo "CLIPS=$named" >> "$GITHUB_ENV"; fi
+          only=$(printf '%s' "$MSG" | sed -n 's/.*\[only: *\([a-z0-9,]*\)\].*/\1/p' | head -1)
+          if [ -n "$only" ]; then echo "VIDEO_ONLY=$only" >> "$GITHUB_ENV"; fi
+      - run: npm run video -- $CLIPS
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-out
+          path: video/out/
+          retention-days: 14
+      # On a claude/*video* branch the render is committed back for review: the contact sheet, the beats, a
+      # preview sheet (a frame a second) and the first frame (the X thumbnail). When the pushed commit's message
+      # says [video-final], it commits only what ships (the MP4s, the contact sheet, the beats) and takes the
+      # review files back out, so drafts do not pile video into the history.
+      - name: Commit the render to the branch
+        if: github.event_name == 'push' && always()
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p video/out/preview
+          for f in $(ls video/out/*-9x16.mp4 2>/dev/null); do
+            b=$(basename "$f" .mp4)
+            ffmpeg -hide_banner -loglevel error -y -i "$f" -frames:v 1 -q:v 2 "video/out/preview/$b-first-frame.jpg"
+            ffmpeg -hide_banner -loglevel error -y -i "$f" -vf "fps=1,scale=300:-2,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='%{pts\\:hms}':fontsize=20:fontcolor=white:box=1:boxcolor=black@0.7:x=6:y=6,tile=10x6:padding=4:color=0x101820" -frames:v 1 -q:v 3 "video/out/preview/$b-every-second.jpg"
+          done
+          if git log -1 --format=%B | grep -q '\[video-final\]'; then
+            # The final render keeps only what ships: the MP4s, the contact sheet and the beats.
+            git rm -r -q --cached --ignore-unmatch video/out/preview 'video/out/debug-*' video/out/index.json
+            for f in video/out/*.mp4 video/out/*-contact.jpg video/out/*.beats.json; do [ -e "$f" ] && git add -f "$f"; done
+          else
+            for f in video/out/*.jpg video/out/*.json video/out/preview; do [ -e "$f" ] && git add -f "$f"; done
+          fi
+          git commit -m "Render of ${CLIPS} (${GITHUB_SHA::7})" || exit 0
+          git pull --rebase --autostash origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
