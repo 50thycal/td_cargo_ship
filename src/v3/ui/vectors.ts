@@ -17,6 +17,7 @@ import { passPath, planeEntry, routePose, type Ally, type Game, type Launch, typ
 import { laneAt, laneLength } from '../sim/lanes';
 import { poly, stamp } from './art';
 import { LAUNCH_SUB_BOX, LAUNCH_SUB_HATCHES, MTRUCK_BOX, paintLaunchSub, paintMissileTruck } from './art3';
+import { popupPath } from '../sim/roadShape';
 import { H6_BOX, H6_NOZZLES, HORNET_BOX, STRIKE_JET_BOX, STRIKE_JET_NOZZLES, paintH6, paintHornet, paintStrikeJet } from './planes';
 
 const TRUCK_SCALE = 1.3;
@@ -72,7 +73,7 @@ const onScreen = (p: { x: number; y: number }): boolean => p.x > 0 && p.x < VIEW
 /** The truck roads (round 13): a dirt track under every route a truck can
  *  drive, so it is clear where they will come from. Drawn with the land. */
 export function drawRoads(ctx: CanvasRenderingContext2D, g: Game): void {
-  const routes = [...g.map.roads.runners, ...g.map.roads.popups.map((p) => [p.from, p.to])];
+  const routes = [...g.map.roads.runners, ...g.map.roads.popups.map(popupPath)];
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   for (const [width, color] of [
@@ -143,7 +144,7 @@ function tunnelMouths(g: Game): { x: number; y: number; facing: number }[] {
     if (onScreen(a)) out.push({ ...a, facing: face(a, path[1]) });
     if (onScreen(z)) out.push({ ...z, facing: face(z, path[path.length - 2]) });
   }
-  for (const p of g.map.roads.popups) if (onScreen(p.from)) out.push({ ...p.from, facing: face(p.from, p.to) });
+  for (const p of g.map.roads.popups) if (onScreen(p.from)) out.push({ ...p.from, facing: face(p.from, popupPath(p)[1]) });
   return out;
 }
 

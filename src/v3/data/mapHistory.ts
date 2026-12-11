@@ -33,6 +33,45 @@ export interface MapNotes {
   history: MapIteration[];
 }
 
+/** The chapter backdrops and the bending roads (log v104): one look a
+ *  chapter (ui/backdrop.ts), every map's roads (sim/roadShape.ts). */
+const LOOK_WHY = 'Your note on the devlog video: “the background of the strait for the maps is all pretty boring … one chapter will be one type of environment”; your pick on the backdrop page (Dec 11), and %s'
+const BACKDROP_C1: MapIteration = {
+  date: '2026-12-11',
+  log: 104,
+  title: 'Gulf port towns, and roads that bend',
+  what: 'The map is painted as a Gulf coast: sandy ground lit as low rises, date-palm oases inland, walled port towns of flat roofs with a domed mosque along the shore (oil tanks on the enemy side), and turquoise shallows. The truck roads bend with the ground and sit into it (a cut on the uphill side, a lit bank on the other), and the trucks drive the bends: a runner’s road swings gently, a pop-up’s takes a shallow S from its bunker to the shore, so a truck takes a moment longer to reach its stop (both ends of every road are where they were). Nothing else in the play changes.',
+  why: LOOK_WHY.replace('%s', 'WHY_The truck roads bend with the ground and sit into it (a cut on the uphill side, a lit bank on the other), and the trucks drive the bends: a runner’s road swings gently, a pop-up’s takes a shallow S from its bunker to the shore, so a truck takes a moment longer to reach its stop (both ends of every road are where they were). Nothing else in the play changes.'),
+};
+const BACKDROP_C2: MapIteration = {
+  date: '2026-12-11',
+  log: 104,
+  title: 'Jungle islands with city pockets, and roads that bend',
+  what: 'The map is painted as Pacific islands round Singapore: ridged jungle under a tree canopy, dense pockets of tower blocks and streets near the shore (a park or two, container stacks on the friendly side), white beaches and reef flats speckled with coral. The truck roads bend with the ground and sit into it (a cut on the uphill side, a lit bank on the other), and the trucks drive the bends: a runner’s road swings gently, a pop-up’s takes a shallow S from its bunker to the shore, so a truck takes a moment longer to reach its stop (both ends of every road are where they were). Nothing else in the play changes.',
+  why: LOOK_WHY.replace('%s', 'a mix of the reef and city looks with “little pockets of cities … a little more dense”; WHY_The truck roads bend with the ground and sit into it (a cut on the uphill side, a lit bank on the other), and the trucks drive the bends: a runner’s road swings gently, a pop-up’s takes a shallow S from its bunker to the shore, so a truck takes a moment longer to reach its stop (both ends of every road are where they were). Nothing else in the play changes.'),
+};
+const BACKDROP_FJORD: MapIteration = {
+  date: '2026-12-11',
+  log: 104,
+  title: 'A northern fjord, and roads that bend',
+  what: 'The map is painted as a northern fjord: granite rising steeply from dark water with snow on the heights, conifers on the friendly slopes, milky meltwater off the shore and a few small bergs near the coast (out of the lanes; they don’t move anything). The truck roads bend with the ground and sit into it (a cut on the uphill side, a lit bank on the other), and the trucks drive the bends: a runner’s road swings gently, a pop-up’s takes a shallow S from its bunker to the shore, so a truck takes a moment longer to reach its stop (both ends of every road are where they were). Nothing else in the play changes.',
+  why: LOOK_WHY.replace('%s', '“do the northern fjord for just the battery map”; WHY_The truck roads bend with the ground and sit into it (a cut on the uphill side, a lit bank on the other), and the trucks drive the bends: a runner’s road swings gently, a pop-up’s takes a shallow S from its bunker to the shore, so a truck takes a moment longer to reach its stop (both ends of every road are where they were). Nothing else in the play changes.'),
+};
+const BACKDROP_ICE: MapIteration = {
+  date: '2026-12-11',
+  log: 104,
+  title: 'Pack ice that pushes mines and subs, and roads that bend',
+  what: 'The map is painted as an Arctic sea: snowfields on both shores with shore-fast ice along the coast, and pack ice drifting slowly east along both shores, outside the shipping lanes and clear of the carrier, the frigate and anything built in the sea. The ice is real: a mine or a torpedo sub that meets a floe is shoved aside (it slides round the floe or is carried in front of it) and stays wherever the ice leaves it (sim/ice.ts; the same floes every run, no dice). The truck roads bend with the ground and sit into it (a cut on the uphill side, a lit bank on the other), and the trucks drive the bends: a runner’s road swings gently, a pop-up’s takes a shallow S from its bunker to the shore, so a truck takes a moment longer to reach its stop (both ends of every road are where they were). Nothing else in the play changes.',
+  why: LOOK_WHY.replace('%s', 'the ice pack for the rest of chapter 3, and “if there is ice on the water … a mine or a submarine … should be pushed around and then stay there”; WHY_The truck roads bend with the ground and sit into it (a cut on the uphill side, a lit bank on the other), and the trucks drive the bends: a runner’s road swings gently, a pop-up’s takes a shallow S from its bunker to the shore, so a truck takes a moment longer to reach its stop (both ends of every road are where they were). Nothing else in the play changes.'),
+};
+const BACKDROP_C4: MapIteration = {
+  date: '2026-12-11',
+  log: 104,
+  title: 'Europort yards, and roads that bend',
+  what: 'The map is painted as a North Sea port: rough brownfield and scrub between separate industrial yards set at their own angles (tank farms, sheds, container stacks, rail sidings) rather than a grid, flare glows on the enemy side, a concrete quay with red gantry cranes on the friendly side, and grey-green water. The truck roads bend with the ground and sit into it (a cut on the uphill side, a lit bank on the other), and the trucks drive the bends: a runner’s road swings gently, a pop-up’s takes a shallow S from its bunker to the shore, so a truck takes a moment longer to reach its stop (both ends of every road are where they were). Nothing else in the play changes.',
+  why: LOOK_WHY.replace('%s', 'Europort, “make it … less dense cause it’s just like showing like a grid right now”; WHY_The truck roads bend with the ground and sit into it (a cut on the uphill side, a lit bank on the other), and the trucks drive the bends: a runner’s road swings gently, a pop-up’s takes a shallow S from its bunker to the shore, so a truck takes a moment longer to reach its stop (both ends of every road are where they were). Nothing else in the play changes.'),
+};
+
 /** The truck rule's reach cut to 150 px (log v98, hub r35-harbor-trucks):
  *  on every map with missile trucks. */
 const TRUCK_RANGE: MapIteration = {
@@ -113,8 +152,9 @@ const ROUND12 = (what: string): MapIteration => ({
 
 export const MAP_HISTORY: Record<MapId, MapNotes> = {
   strait: {
-    look: 'In the campaign now (log v102): you clear The Strait by surviving wave 10, and waves 6-10 are gentler (fewer launches, a little slower). Is a first run with no Armory card now about three times in four through wave 10, and does the Afterburner Rush still feel like a hard boss worth the extra card?',
+    look: 'New look (log v104): the Gulf port-town backdrop, and the truck roads bend. Do the trucks, launchers and shells still stand out on it? In the campaign now (log v102): you clear The Strait by surviving wave 10, and waves 6-10 are gentler (fewer launches, a little slower). Is a first run with no Armory card now about three times in four through wave 10, and does the Afterburner Rush still feel like a hard boss worth the extra card?',
     history: [
+      BACKDROP_C1,
       {
         date: '2026-12-08',
         log: 102,
@@ -155,8 +195,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   kesh: {
-    look: 'In the campaign now (log v102): waves 5-10 are gentler for a player with no Armory card, the Hook’s shells still land at the apex; wave 10 survived clears the map, the Drone Storm after it is the boss round. Is it a step up from The Strait but clearable on a first try or two?',
+    look: 'New look (log v104): the Gulf port-town backdrop, and the truck roads bend. Do the trucks, launchers and shells still stand out on it? In the campaign now (log v102): waves 5-10 are gentler for a player with no Armory card, the Hook’s shells still land at the apex; wave 10 survived clears the map, the Drone Storm after it is the boss round. Is it a step up from The Strait but clearable on a first try or two?',
     history: [
+      BACKDROP_C1,
       {
         date: '2026-12-08',
         log: 102,
@@ -192,8 +233,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   marrow: {
-    look: 'In the campaign now (log v102): waves 6-10 are gentler for a player with no Armory card; wave 10 survived clears the map, the boss rounds after it earn an extra card. Does the radar tower still matter in the late waves, and are the losses still spread rather than a cliff at wave 9?',
+    look: 'New look (log v104): the Gulf port-town backdrop, and the truck roads bend. Do the trucks, launchers and shells still stand out on it? In the campaign now (log v102): waves 6-10 are gentler for a player with no Armory card; wave 10 survived clears the map, the boss rounds after it earn an extra card. Does the radar tower still matter in the late waves, and are the losses still spread rather than a cliff at wave 9?',
     history: [
+      BACKDROP_C1,
       {
         date: '2026-12-08',
         log: 102,
@@ -236,8 +278,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   gauntlet: {
-    look: 'In the campaign now (log v102): waves 4-10 are gentler for a player with no Armory card; the shore you turn from still fires at the ships coming in. Wave 10 survived clears the map, the Rocket Convoy is the boss round. Is it clearable now on a first few tries, and still the crossfire map?',
+    look: 'New look (log v104): the Gulf port-town backdrop, and the truck roads bend. Do the trucks, launchers and shells still stand out on it? In the campaign now (log v102): waves 4-10 are gentler for a player with no Armory card; the shore you turn from still fires at the ships coming in. Wave 10 survived clears the map, the Rocket Convoy is the boss round. Is it clearable now on a first few tries, and still the crossfire map?',
     history: [
+      BACKDROP_C1,
       {
         date: '2026-12-08',
         log: 102,
@@ -257,8 +300,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   harbor: {
-    look: 'In the campaign now (log v102): the chapter’s last map is much gentler for a player with no Armory card (fewer shells at the neck in waves 6-10); wave 10 survived clears the map, the Breakout is the boss round. Is it the hardest of chapter 1 but clearable, and does the neck still feel like the danger?',
+    look: 'New look (log v104): the Gulf port-town backdrop, and the truck roads bend. Do the trucks, launchers and shells still stand out on it? In the campaign now (log v102): the chapter’s last map is much gentler for a player with no Armory card (fewer shells at the neck in waves 6-10); wave 10 survived clears the map, the Breakout is the boss round. Is it the hardest of chapter 1 but clearable, and does the neck still feel like the danger?',
     history: [
+      BACKDROP_C1,
       {
         date: '2026-12-08',
         log: 102,
@@ -286,8 +330,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   island: {
-    look: 'In the campaign now (log v103, eased for a player coming from chapter 1): waves 6-10 draw fewer new enemies (fewer attack helicopters), and from wave 7 a little less fire; waves 1-5 and the Gunship Wall (the boss rounds after wave 10) are as they were. With the Armory you bring from chapter 1, is the chapter’s first map about a clear in three tries at first, and do the helicopters still make it the Island?',
+    look: 'New look (log v104): jungle islands with pockets of city, and the truck roads bend. Do the trucks, launchers and shells still stand out on it? In the campaign now (log v103, eased for a player coming from chapter 1): waves 6-10 draw fewer new enemies (fewer attack helicopters), and from wave 7 a little less fire; waves 1-5 and the Gunship Wall (the boss rounds after wave 10) are as they were. With the Armory you bring from chapter 1, is the chapter’s first map about a clear in three tries at first, and do the helicopters still make it the Island?',
     history: [
+      BACKDROP_C2,
       {
         date: '2026-12-08',
         log: 103,
@@ -338,8 +383,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   behemoth: {
-    look: 'In the campaign now (log v103, eased for a player coming from chapter 1): log v101’s extra fire at the convoy is gone again (the swarms, the headland’s shell and missile, the sub by your own shore), and waves 8-10 draw half the new enemies; the tanker’s strikes and the boss rounds (after wave 10) are as they were. Can you keep the tanker alive with the Armory you bring from chapter 1, and is it still the tanker map?',
+    look: 'New look (log v104): jungle islands with pockets of city, and the truck roads bend. Do the trucks, launchers and shells still stand out on it? In the campaign now (log v103, eased for a player coming from chapter 1): log v101’s extra fire at the convoy is gone again (the swarms, the headland’s shell and missile, the sub by your own shore), and waves 8-10 draw half the new enemies; the tanker’s strikes and the boss rounds (after wave 10) are as they were. Can you keep the tanker alive with the Armory you bring from chapter 1, and is it still the tanker map?',
     history: [
+      BACKDROP_C2,
       {
         date: '2026-12-08',
         log: 103,
@@ -397,8 +443,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   needle: {
-    look: 'In the campaign now (log v103, eased for a player coming from chapter 1): some of log v101’s extra fire is gone again (waves 6, 8 and 9’s, and wave 10’s shells and missile); waves 4, 5 and 7 keep theirs and wave 10 its swarm into the queue. Does the queue at the mouth still feel like the danger, and is it clearable with the Armory you bring from chapter 1?',
+    look: 'New look (log v104): jungle islands with pockets of city, and the truck roads bend. Do the trucks, launchers and shells still stand out on it? In the campaign now (log v103, eased for a player coming from chapter 1): some of log v101’s extra fire is gone again (waves 6, 8 and 9’s, and wave 10’s shells and missile); waves 4, 5 and 7 keep theirs and wave 10 its swarm into the queue. Does the queue at the mouth still feel like the danger, and is it clearable with the Armory you bring from chapter 1?',
     history: [
+      BACKDROP_C2,
       {
         date: '2026-12-08',
         log: 103,
@@ -427,8 +474,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   archipelago: {
-    look: 'In the campaign now (log v103, eased for a player coming from chapter 1): log v101’s extra sub salvos, shells and missiles are gone again, and waves 8-10 draw half the new enemies (fewer motherships, each still with its Scavenger); the Supply Raid (the boss rounds after wave 10) is as it was. Do you still read where each launch comes from, through the gaps and from behind?',
+    look: 'New look (log v104): jungle islands with pockets of city, and the truck roads bend. Do the trucks, launchers and shells still stand out on it? In the campaign now (log v103, eased for a player coming from chapter 1): log v101’s extra sub salvos, shells and missiles are gone again, and waves 8-10 draw half the new enemies (fewer motherships, each still with its Scavenger); the Supply Raid (the boss rounds after wave 10) is as it was. Do you still read where each launch comes from, through the gaps and from behind?',
     history: [
+      BACKDROP_C2,
       {
         date: '2026-12-08',
         log: 103,
@@ -456,8 +504,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   saltgate: {
-    look: 'In the campaign now (log v103, eased for a player coming from chapter 1): log v101’s extra fire on waves 7-9 and wave 10’s sub salvo are gone again; wave 6’s shells and wave 10’s missiles, shells and swarm still go for the ship held in a lock, and the Gatecrashers (the boss rounds after wave 10) are as they were. As the chapter’s last map, is it the hardest of chapter 2 but clearable with the Armory you bring from chapter 1?',
+    look: 'New look (log v104): jungle islands with pockets of city, and the truck roads bend. Do the trucks, launchers and shells still stand out on it? In the campaign now (log v103, eased for a player coming from chapter 1): log v101’s extra fire on waves 7-9 and wave 10’s sub salvo are gone again; wave 6’s shells and wave 10’s missiles, shells and swarm still go for the ship held in a lock, and the Gatecrashers (the boss rounds after wave 10) are as they were. As the chapter’s last map, is it the hardest of chapter 2 but clearable with the Armory you bring from chapter 1?',
     history: [
+      BACKDROP_C2,
       {
         date: '2026-12-08',
         log: 103,
@@ -542,8 +591,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   battery: {
-    look: 'In the campaign now: the enemy goes for your two shore guns first (a gun knocked out leaves the east open for 12 s), wave 3\'s shell cliff is gone, and the Blackout grows each round with stealth jets from the sides, the top and straight down, each warned by an orange path. Is it still "pretty hard" (your r34-battery note), and do the guns earn their place now that they draw the fire?',
+    look: 'New look (log v104): a northern fjord, and the truck roads bend. Do the guns and the jets still stand out against the snow? In the campaign now: the enemy goes for your two shore guns first (a gun knocked out leaves the east open for 12 s), wave 3\'s shell cliff is gone, and the Blackout grows each round with stealth jets from the sides, the top and straight down, each warned by an orange path. Is it still "pretty hard" (your r34-battery note), and do the guns earn their place now that they draw the fire?',
     history: [
+      BACKDROP_FJORD,
       ROLLOUT_234('battery'),
       {
         date: '2026-12-06',
@@ -579,8 +629,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   sowers: {
-    look: 'In the campaign now: stealth bombers fly further up-current and sow 200-300 px ahead of the convoy, so their mines stay hidden until they drift inside the faint ring round a ship (no more popping up as they land); a ship stops by itself for a mine it can see, and the bombers drop missiles on stopped ships (one more each; the lead bomber of a Carpet Run vee carries one too). Do the bombers\' mines now surprise you at the ring, and does it feel as hard as before?',
+    look: 'New look (log v104): pack ice that shoves mines and torpedo subs aside, and the truck roads bend. Can you see where the ice will push a mine, and is it fun rather than confusing? In the campaign now: stealth bombers fly further up-current and sow 200-300 px ahead of the convoy, so their mines stay hidden until they drift inside the faint ring round a ship (no more popping up as they land); a ship stops by itself for a mine it can see, and the bombers drop missiles on stopped ships (one more each; the lead bomber of a Carpet Run vee carries one too). Do the bombers\' mines now surprise you at the ring, and does it feel as hard as before?',
     history: [
+      BACKDROP_ICE,
       {
         date: '2026-12-06',
         log: 99,
@@ -628,8 +679,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   rigs: {
-    look: 'In the campaign now: rigs count your shots (32, with a counter on each), tugs tow relief rigs in from wave 4, more drones early, and a new boss, the Rig Barrage, where downed rigs rise again and fire together. With the tows, is it no longer "way too easy"? Do the rigs feel sturdy but fair?',
+    look: 'New look (log v104): pack ice that shoves mines and torpedo subs aside, and the truck roads bend. Can you see where the ice will push a mine, and is it fun rather than confusing? In the campaign now: rigs count your shots (32, with a counter on each), tugs tow relief rigs in from wave 4, more drones early, and a new boss, the Rig Barrage, where downed rigs rise again and fire together. With the tows, is it no longer "way too easy"? Do the rigs feel sturdy but fair?',
     history: [
+      BACKDROP_ICE,
       ROLLOUT_234('rigs'),
       {
         date: '2026-12-06',
@@ -656,8 +708,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   lantern: {
-    look: 'In the campaign now: siege batteries rise by the dark bank from wave 4, stealth strafers and bombers from wave 6, and the Bombardment grows each round; the enemy shells the lighthouse too. When a shell goes for the lighthouse, do you see the red ring in time, and do the dimmed beam and then the dark (with its countdown) read? Does the dark still feel fair with the stealth aircraft in it?',
+    look: 'New look (log v104): pack ice that shoves mines and torpedo subs aside, and the truck roads bend. Can you see where the ice will push a mine, and is it fun rather than confusing? In the campaign now: siege batteries rise by the dark bank from wave 4, stealth strafers and bombers from wave 6, and the Bombardment grows each round; the enemy shells the lighthouse too. When a shell goes for the lighthouse, do you see the red ring in time, and do the dimmed beam and then the dark (with its countdown) read? Does the dark still feel fair with the stealth aircraft in it?',
     history: [
+      BACKDROP_ICE,
       ROLLOUT_234('lantern'),
       {
         date: '2026-12-06',
@@ -684,8 +737,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   dreadnought: {
-    look: 'In the campaign now: from wave 3 the battleship is on the board every wave, steaming slowly up and down the deep channel and turning at the edges; a wave can end with it afloat, and it comes back next wave with the shots you put in its hull and the turrets you shot out. Sunk, the next one steams in two waves later (a wave without it sends more of its own fire). It counts your shots (80-100 a hull, 8 a turret), spotter planes lay its guns from wave 4, and the boss is the Dreadnought itself. Is it there enough now, and is the 15th map hard enough?',
+    look: 'New look (log v104): pack ice that shoves mines and torpedo subs aside, and the truck roads bend. Can you see where the ice will push a mine, and is it fun rather than confusing? In the campaign now: from wave 3 the battleship is on the board every wave, steaming slowly up and down the deep channel and turning at the edges; a wave can end with it afloat, and it comes back next wave with the shots you put in its hull and the turrets you shot out. Sunk, the next one steams in two waves later (a wave without it sends more of its own fire). It counts your shots (80-100 a hull, 8 a turret), spotter planes lay its guns from wave 4, and the boss is the Dreadnought itself. Is it there enough now, and is the 15th map hard enough?',
     history: [
+      BACKDROP_ICE,
       {
         date: '2026-12-06',
         log: 99,
@@ -719,8 +773,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   coves: {
-    look: 'New to the campaign (you played it in the Test Lab): boats come out of the caves (speedboats, gunboats that shadow a ship, rocket boats that stand off), and the Fire Fleet boss. With your own Armory, does chapter 4 open at the right step up?',
+    look: 'New look (log v104): Europort yards instead of a grid, and the truck roads bend. Do the trucks and launchers still stand out on it? New to the campaign (you played it in the Test Lab): boats come out of the caves (speedboats, gunboats that shadow a ship, rocket boats that stand off), and the Fire Fleet boss. With your own Armory, does chapter 4 open at the right step up?',
     history: [
+      BACKDROP_C4,
       ROLLOUT_234('coves'),
       NO_OVERLAP,
       {
@@ -747,8 +802,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   delta: {
-    look: 'New to the campaign (you played it in the Test Lab): one long river winding back on itself twice, Rocket Trucks on the banks, and the Sharra Bridge boss (cut the spans; a charged Lance cuts one whole). Is the bridge fair without a Lance?',
+    look: 'New look (log v104): Europort yards instead of a grid, and the truck roads bend. Do the trucks and launchers still stand out on it? New to the campaign (you played it in the Test Lab): one long river winding back on itself twice, Rocket Trucks on the banks, and the Sharra Bridge boss (cut the spans; a charged Lance cuts one whole). Is the bridge fair without a Lance?',
     history: [
+      BACKDROP_C4,
       ROLLOUT_234('delta'),
       {
         date: '2026-11-29',
@@ -775,8 +831,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   crossing: {
-    look: 'New to the campaign (you played it in the Test Lab): two convoys pass each other, Lure Beacons rise where they cross (4 taps each), and the Beacon Line boss. Do you have time to tap the beacons down?',
+    look: 'New look (log v104): Europort yards instead of a grid, and the truck roads bend. Do the trucks and launchers still stand out on it? New to the campaign (you played it in the Test Lab): two convoys pass each other, Lure Beacons rise where they cross (4 taps each), and the Beacon Line boss. Do you have time to tap the beacons down?',
     history: [
+      BACKDROP_C4,
       ROLLOUT_234('crossing'),
       NO_OVERLAP,
       {
@@ -789,8 +846,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   tide: {
-    look: 'New to the campaign (you played it in the Test Lab): the whole sea pulls back, ships caught on the flats are stuck until the tide returns (warned 8 s ahead), and the Low Water boss. Does THE TIDE TURNS warn you in time?',
+    look: 'New look (log v104): Europort yards instead of a grid, and the truck roads bend. Do the trucks and launchers still stand out on it? New to the campaign (you played it in the Test Lab): the whole sea pulls back, ships caught on the flats are stuck until the tide returns (warned 8 s ahead), and the Low Water boss. Does THE TIDE TURNS warn you in time?',
     history: [
+      BACKDROP_C4,
       ROLLOUT_234('tide'),
       NO_OVERLAP,
       {
@@ -810,8 +868,9 @@ export const MAP_HISTORY: Record<MapId, MapNotes> = {
     ],
   },
   citadel: {
-    look: 'New to the campaign (you played it in the Test Lab): the Citadel falls once (about 70 shots, its shield rising each wave until then), comes back for the boss, and the Last Stand ends the game. Is it a finale?',
+    look: 'New look (log v104): Europort yards instead of a grid, and the truck roads bend. Do the trucks and launchers still stand out on it? New to the campaign (you played it in the Test Lab): the Citadel falls once (about 70 shots, its shield rising each wave until then), comes back for the boss, and the Last Stand ends the game. Is it a finale?',
     history: [
+      BACKDROP_C4,
       ROLLOUT_234('citadel'),
       NO_OVERLAP,
       {
