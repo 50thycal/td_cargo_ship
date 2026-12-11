@@ -610,19 +610,19 @@ const DEVLOG1 = [
       await page.waitForSelector('#hud-bottom');
       await page.locator('.tutorial-tip').click({ timeout: 1500 }).catch(() => {});
       await page.getByRole('button', { name: '1×' }).click(); // the speed button steps 1× -> 2×
-      // Wait for the first missiles to be out over the water.
+      // Wait (cut out) for a salvo: two or more missiles out over the water at once.
       const w0 = t.now();
-      while ((await v1Targets(page)).length < 1) {
-        if (t.now() - w0 > 90) throw new Error('V1: no missile came');
+      while ((await v1Targets(page)).length < 2) {
+        if (t.now() - w0 > 120) throw new Error('V1: no salvo came');
         await sleep(100);
       }
-      await sleep(600);
+      await sleep(250);
       t.start = t.now();
       label(t, 'V1 · July');
       let taps = 0;
       while (t.now() - t.start < 5.4) {
         const before = v1LastTap;
-        await v1Defend(page);
+        await v1Defend(page, 300);
         if (v1LastTap !== before) taps++;
         await sleep(100);
       }
@@ -757,8 +757,9 @@ const DEVLOG1 = [
     viewport: { width: 1080, height: 608 },
     async play(page, t) {
       t.maxSeconds = 19;
-      await startFreePlay(page, { wave: 7, weapons: ['railgun', 'thermo', 'airstrike'] });
+      await startFreePlay(page, { wave: 9, weapons: ['railgun', 'thermo', 'airstrike'] });
       const tPlay = t.now();
+      let tTake = tPlay; // where usable footage begins (after any draft screen)
       const seen = [];
       let tFirst = null;
       let shots = 0;
@@ -767,8 +768,16 @@ const DEVLOG1 = [
       let lastLoad = nowMs() - 4000;
       for (;;) {
         if (tFirst !== null && t.now() - tFirst > 15.5) break;
-        if (t.now() - tPlay > 90) break;
+        if (t.now() - tPlay > 120) break;
         const s = await state(page);
+        if (s?.phase === 'draft' && tFirst === null) {
+          // The wave ended before a weapon dropped: take a card and carry on (the footage starts in the next wave).
+          await sleep(900);
+          await page.locator('.v2-draft .v2-card').first().click().catch(() => {});
+          await page.waitForFunction(() => window.__v3.game()?.phase === 'wave', null, { timeout: 15000 }).catch(() => {});
+          tTake = t.now();
+          continue;
+        }
         if (s?.phase !== 'wave') break;
         if (s.weapon) {
           if (s.ammo > 0 && nowMs() - lastShot > 900) {
@@ -781,7 +790,7 @@ const DEVLOG1 = [
           }
         } else await defend(page, 2);
         await grabSupplies(page);
-        const pk = (!s.weapon || nowMs() - lastLoad > 6500) && nowMs() - lastLoad > 3000 && t.now() - tPlay > 4 && (await fieldThreats(page)) >= 2 ? await weaponPickup(page) : null;
+        const pk = (!s.weapon || nowMs() - lastLoad > 6500) && nowMs() - lastLoad > 3000 && t.now() - tTake > 4 && (await fieldThreats(page)) >= 2 ? await weaponPickup(page) : null;
         if (pk && !seen.includes(pk.weapon)) {
           // The drop is ringed for a beat (no pause), then tapped.
           await ring(page, pk);
@@ -803,11 +812,11 @@ const DEVLOG1 = [
         await sleep(120);
       }
       if (tFirst === null) throw new Error('V3: no weapon was loaded');
-      t.start = Math.max(tPlay, tFirst - 3);
+      t.start = Math.max(tTake, tFirst - 3);
       t.stopAt = Math.min(t.now(), t.start + 19);
       label(t, 'V3 · now');
       t.score = hits + 10 * seen.length;
-      t.note(`V3: natural wave 7; the game dropped ${seen.join(', ')}; ${shots} shots at ${hits} threats; the ring on each drop is a video overlay`);
+      t.note(`V3: natural wave ${await g(page, () => window.__v3.game()?.wave)}; the game dropped ${seen.join(', ')}; ${shots} shots at ${hits} threats; the ring on each drop is a video overlay`);
     },
   },
 ];
