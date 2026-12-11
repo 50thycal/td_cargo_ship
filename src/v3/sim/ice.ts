@@ -190,10 +190,22 @@ export function floeOpen(f: Floe, x: number): number {
   return Math.min(1, f.open[c] / 3);
 }
 
-/** Shove a mine or a torpedo sub out of any floe it is inside: to the
- *  floe's edge, straight out from its middle, so it slides round the ice or
- *  is carried in front of it, and stays where it is left. */
-export function pushByIce(map: MapDef, t: number, p: { x: number; y: number }, pad: number): void {
+/** Shove a mine or a torpedo sub out of the floe it is inside: to the
+ *  floe's edge, straight out from its middle, so it is carried in front of
+ *  the ice and stays where it is left. `slide` (a mine's drift this step)
+ *  carries it round the edge; `free` says where it may be put (never on
+ *  land). Between two floes it slips through the crack. */
+export function pushByIce(
+  map: MapDef,
+  t: number,
+  p: { x: number; y: number },
+  pad: number,
+  slide?: { x: number; y: number },
+  free: (x: number, y: number) => boolean = () => true,
+): void {
+  // The floe it is in. Where two floes meet it slips through the crack
+  // between them (pushed by both it would only be wedged there).
+  let hit: { f: Floe; x: number; d: number; dx: number; dy: number; reach: number } | null = null;
   for (const f of iceField(map)) {
     const reach = f.rad * ICE.core + pad;
     if (Math.abs(f.y - p.y) >= reach) continue;
@@ -202,10 +214,30 @@ export function pushByIce(map: MapDef, t: number, p: { x: number; y: number }, p
     const dy = p.y - f.y;
     const d = Math.hypot(dx, dy);
     if (d >= reach || floeOpen(f, x) <= 0) continue;
+    if (hit) return;
+    hit = { f, x, d, dx, dy, reach };
+  }
+  if (hit) {
+    const { f, x, d, dx, dy, reach } = hit;
     // Dead centre: out to the east, the way the ice is going.
-    const ux = d > 1e-6 ? dx / d : 1;
-    const uy = d > 1e-6 ? dy / d : 0;
-    p.x = x + ux * reach;
-    p.y = f.y + uy * reach;
+    let a = d > 1e-6 ? Math.atan2(dy, dx) : 0;
+    // Whatever the drift carried into the ice it now carries round the edge
+    // (east where it meets the floe head on), so nothing sits jammed on a floe.
+    if (slide) {
+      const ux = Math.cos(a);
+      const uy = Math.sin(a);
+      const into = -(slide.x * ux + slide.y * uy);
+      if (into > 0) {
+        const along = -slide.x * uy + slide.y * ux;
+        const dir = Math.abs(along) > 1e-9 ? Math.sign(along) : -uy >= 0 ? 1 : -1;
+        a += (dir * into) / reach;
+      }
+    }
+    const nx = x + Math.cos(a) * reach;
+    const ny = f.y + Math.sin(a) * reach;
+    // Never onto land, or where a sub's hull would not fit.
+    if (!free(nx, ny)) return;
+    p.x = nx;
+    p.y = ny;
   }
 }

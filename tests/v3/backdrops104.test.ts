@@ -9,7 +9,7 @@ import { createGame, step } from '../../src/v3/sim/game';
 import { ICE, ICE_MAPS, floeOpen, floeX, iceField, pushByIce } from '../../src/v3/sim/ice';
 import { laneSamples } from '../../src/v3/sim/lanes';
 import { LOG_REPLAYS, LOG_VERSION } from '../../src/v3/sim/playlog';
-import { naturalRoads, popupPath } from '../../src/v3/sim/roadShape';
+import { naturalRoads, popupPath, roadsOf } from '../../src/v3/sim/roadShape';
 import { backdropOf } from '../../src/v3/ui/backdrop';
 
 describe('log v104', () => {
@@ -32,22 +32,25 @@ describe('one backdrop a chapter', () => {
 });
 
 describe('the roads bend (log v104)', () => {
-  it('a v104 run drives bent roads, a v103 run the straight ones, with the same ends', () => {
+  it('a v104 run drives bent roads, an older log the straight ones (even set after the start), with the same ends', () => {
     for (const id of MAP_ORDER) {
-      const now = createGame(id, 1, 1, undefined, undefined, 104).map;
-      const old = createGame(id, 1, 1, undefined, undefined, 103).map;
-      expect(old, id).toBe(MAPS[id]);
-      expect(now, id).toBe(naturalRoads(MAPS[id]));
-      now.roads.runners.forEach((r, k) => {
-        const o = old.roads.runners[k];
+      const g = createGame(id, 1, 1, undefined, undefined, 104);
+      expect(g.map, id).toBe(MAPS[id]);
+      const now = roadsOf(g);
+      expect(now, id).toBe(naturalRoads(MAPS[id]).roads);
+      g.logV = 103;
+      const old = roadsOf(g);
+      expect(old, id).toBe(MAPS[id].roads);
+      now.runners.forEach((r, k) => {
+        const o = old.runners[k];
         expect(r[0], id).toEqual(o[0]);
         expect(r[r.length - 1], id).toEqual(o[o.length - 1]);
       });
-      now.roads.popups.forEach((p, k) => {
+      now.popups.forEach((p, k) => {
         const path = popupPath(p);
-        expect(path[0], id).toEqual(old.roads.popups[k].from);
-        expect(path[path.length - 1], id).toEqual(old.roads.popups[k].to);
-        expect(popupPath(old.roads.popups[k]), id).toEqual([old.roads.popups[k].from, old.roads.popups[k].to]);
+        expect(path[0], id).toEqual(old.popups[k].from);
+        expect(path[path.length - 1], id).toEqual(old.popups[k].to);
+        expect(popupPath(old.popups[k]), id).toEqual([old.popups[k].from, old.popups[k].to]);
       });
     }
   });
@@ -98,6 +101,33 @@ describe('pack ice (log v104)', () => {
     pushByIce(m, t, clear, ICE.minePad);
     expect(clear).toEqual({ x: 800, y: 480 });
     expect(left.x).toBeLessThan(floeX(f, t));
+  });
+
+  it('a mine the current carries into a floe slides round it and drifts on; nothing is pushed onto land', () => {
+    const m = MAPS.sowers;
+    const t = 10;
+    const field = iceField(m);
+    const f = field.find((q) => floeOpen(q, floeX(q, t)) >= 1 && field.every((o) => o === q || Math.hypot(floeX(o, t) - floeX(q, t), o.y - q.y) > (o.rad + q.rad) * ICE.core + 2 * ICE.minePad + 40))!;
+    const cur = m.current ?? { x: 0, y: 1 };
+    const cl = Math.hypot(cur.x, cur.y);
+    const u = { x: cur.x / cl, y: cur.y / cl };
+    const reach = f.rad * ICE.core + ICE.minePad;
+    const cx = floeX(f, t);
+    // Head on: straight upstream of the floe's middle.
+    const p = { x: cx - u.x * (reach + 4), y: f.y - u.y * (reach + 4) };
+    const step = { x: u.x * 0.5, y: u.y * 0.5 };
+    for (let k = 0; k < 4 * reach * 2; k++) {
+      p.x += step.x;
+      p.y += step.y;
+      pushByIce(m, t, p, ICE.minePad, step);
+      expect(Math.hypot(p.x - cx, p.y - f.y)).toBeGreaterThanOrEqual(reach - 1);
+    }
+    // Past the floe, downstream.
+    expect((p.x - cx) * u.x + (p.y - f.y) * u.y).toBeGreaterThan(reach);
+    // A push that would end on land leaves it where it is.
+    const q = { x: cx, y: f.y };
+    pushByIce(m, t, q, ICE.minePad, undefined, () => false);
+    expect(q).toEqual({ x: cx, y: f.y });
   });
 
   it('gated: a v103 run on Sowers’ Reach replays the same, and the field is fixed by the map', () => {

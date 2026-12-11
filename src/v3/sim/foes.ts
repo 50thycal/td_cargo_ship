@@ -46,7 +46,7 @@ import {
 } from './game';
 import { ROCKET_SCALE } from './overlap';
 import { TRUCK_RETRY, driveStep, roadPose, startClear } from './trucks';
-import { popupPath } from './roadShape';
+import { popupPath, roadsOf } from './roadShape';
 
 /** Something a foe fires that no interceptor can stop (en-unstoppable: the
  *  source always has a tell and can always be shot). It flies from (sx, sy)
@@ -389,7 +389,7 @@ export function launchFoe(g: Game, l: Launch, at?: Point): void {
       return;
     }
     case 'rocketTruck': {
-      const roads = g.map.roads.popups;
+      const roads = roadsOf(g).popups;
       if (!roads.length) return;
       // Log v42 (Saltgate Canal): an encounter's truck takes its own road,
       // its own salvos and its aim.
