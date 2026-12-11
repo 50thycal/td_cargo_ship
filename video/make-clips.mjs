@@ -494,17 +494,27 @@ const label = (t, head, sub = null, dur = 30) => t.cues.push({ atStart: true, he
 
 // ---- V1: the classic game
 
-/** Missiles in the air with no interceptor on them yet, nearest the convoy first (client coords). */
+/** Missiles in the air on screen, the ones with no interceptor on them yet first, then nearest the convoy (client coords). */
 const v1Targets = (page) =>
   g(page, () => {
     const s = window.__v1?.state();
     if (!s || s.over) return [];
     const inbound = new Set(s.interceptors.map((i) => i.targetThreatId));
     return s.threats
-      .filter((th) => th.alive && (th.kind === 'missile' || th.kind === 'guidedMissile') && !inbound.has(th.id))
-      .sort((a, b) => b.y - a.y)
+      .filter((th) => th.alive && (th.kind === 'missile' || th.kind === 'guidedMissile'))
+      .sort((a, b) => (inbound.has(a.id) ? 1 : 0) - (inbound.has(b.id) ? 1 : 0) || b.y - a.y)
       .map((th) => window.__v1.toClient(th.x, th.y))
-      .filter((p) => p.x > 20 && p.x < innerWidth - 20 && p.y > 70 && p.y < innerHeight - 90);
+      .filter((p) => p.x > 20 && p.x < innerWidth - 20 && p.y > 60 && p.y < innerHeight - 70);
+  });
+/** What the V1 round has out (for the notes when a take fails): live threats by kind, and how many are on screen. */
+const v1Census = (page) =>
+  g(page, () => {
+    const s = window.__v1?.state();
+    if (!s) return 'no round';
+    const by = {};
+    for (const th of s.threats) if (th.alive) by[th.kind] = (by[th.kind] ?? 0) + 1;
+    const on = s.threats.filter((th) => th.alive).map((th) => window.__v1.toClient(th.x, th.y)).filter((p) => p.x > 0 && p.x < innerWidth && p.y > 0 && p.y < innerHeight).length;
+    return `t=${s.time?.toFixed?.(0)} ${JSON.stringify(by)} on screen ${on}, interceptors ${s.interceptors.length}`;
   });
 
 let v1LastTap = 0;
@@ -533,7 +543,7 @@ const DEVLOG1 = [
   {
     id: 'hook',
     title: 'Hook: V3 play',
-    takes: 2,
+    takes: 3,
     vertical: true,
     viewport: { width: 1080, height: 608 },
     async play(page, t) {
@@ -610,14 +620,19 @@ const DEVLOG1 = [
       await page.waitForSelector('#hud-bottom');
       await page.locator('.tutorial-tip').click({ timeout: 1500 }).catch(() => {});
       await page.getByRole('button', { name: '1×' }).click(); // the speed button steps 1× -> 2×
-      // Wait (cut out) for a salvo: two or more missiles out over the water at once.
+      // Wait (cut out) for missiles out over the water.
       const w0 = t.now();
-      while ((await v1Targets(page)).length < 2) {
-        if (t.now() - w0 > 120) throw new Error('V1: no salvo came');
+      const census = [];
+      let lastCensus = -9;
+      while ((await v1Targets(page)).length < 1) {
+        if (t.now() - lastCensus > 8) {
+          census.push(await v1Census(page));
+          lastCensus = t.now();
+        }
+        if (t.now() - w0 > 120) throw new Error(`V1: no missile came (${census.join(' | ')})`);
         await sleep(100);
       }
-      await sleep(250);
-      t.start = t.now();
+      t.start = t.now() - 0.3;
       label(t, 'V1 · July');
       let taps = 0;
       while (t.now() - t.start < 5.4) {
@@ -770,8 +785,9 @@ const DEVLOG1 = [
         if (tFirst !== null && t.now() - tFirst > 15.5) break;
         if (t.now() - tPlay > 120) break;
         const s = await state(page);
-        if (s?.phase === 'draft' && tFirst === null) {
+        if (s?.phase !== 'wave' && tFirst === null) {
           // The wave ended before a weapon dropped: take a card and carry on (the footage starts in the next wave).
+          if (!(await page.waitForSelector('.v2-draft .v2-card', { timeout: 12000 }).catch(() => null))) throw new Error(`V3: wave ended (${s?.phase}) and no draft came`);
           await sleep(900);
           await page.locator('.v2-draft .v2-card').first().click().catch(() => {});
           await page.waitForFunction(() => window.__v3.game()?.phase === 'wave', null, { timeout: 15000 }).catch(() => {});
@@ -1332,6 +1348,14 @@ async function record(browser, name, clip) {
   for (let i = 1; i <= takes; i++) {
     const r = await recordTake(browser, name, clip, i);
     const tag = r.failed ? `failed: ${r.failed.message}` : `score ${r.t.score}`;
+    // A failed take of a composite segment leaves a sheet of what it saw (a frame every 4 s), to fix its driver from.
+    if (r.failed && clip.id && existsSync(r.raw)) {
+      try {
+        ffmpeg(['-i', r.raw, '-vf', 'fps=1/4,scale=320:-2,tile=6x5:padding=4', '-frames:v', '1', '-q:v', '4', join(OUT, `debug-${name}-take${i}.jpg`)]);
+      } catch {
+        // best effort
+      }
+    }
     console.log(`  take ${i}/${takes}: ${tag}${r.t.notes.length ? ` (${r.t.notes.join('; ')})` : ''}`);
     if (r.errors.length) console.warn(`  page errors: ${r.errors.join(' | ')}`);
     if (!r.failed && (!best || r.t.score > best.t.score)) best = r;

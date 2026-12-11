@@ -53,19 +53,19 @@ jobs:
       # preview sheet (a frame a second) and the first frame (the X thumbnail). The MP4s are committed only
       # when the pushed commit's message says [video-final], so drafts do not pile video into the history.
       - name: Commit the render to the branch
-        if: github.event_name == 'push' && success()
+        if: github.event_name == 'push' && always()
         run: |
           set -e
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           mkdir -p video/out/preview
-          for f in video/out/*-9x16.mp4; do
+          for f in $(ls video/out/*-9x16.mp4 2>/dev/null); do
             b=$(basename "$f" .mp4)
             ffmpeg -hide_banner -loglevel error -y -i "$f" -frames:v 1 -q:v 2 "video/out/preview/$b-first-frame.jpg"
             ffmpeg -hide_banner -loglevel error -y -i "$f" -vf "fps=1,scale=300:-2,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='%{pts\\:hms}':fontsize=20:fontcolor=white:box=1:boxcolor=black@0.7:x=6:y=6,tile=10x6:padding=4:color=0x101820" -frames:v 1 -q:v 3 "video/out/preview/$b-every-second.jpg"
           done
           if git log -1 --format=%B | grep -q '\[video-final\]'; then git add -f video/out/*.mp4; fi
-          git add -f video/out/*.jpg video/out/*.json video/out/preview
+          git add -f video/out/*.jpg video/out/*.json video/out/preview 2>/dev/null || true
           git commit -m "Render of ${CLIPS} (${GITHUB_SHA::7})" || exit 0
           git pull --rebase origin "$GITHUB_REF_NAME"
           git push origin "HEAD:$GITHUB_REF_NAME"
