@@ -1415,7 +1415,8 @@ function encode(name, { raw, t, end, fps = 30, offset = 0 }, { file = join(OUT, 
  * VIDEO_ONLY=v1,v2 renders just those segments, each to its own <name>-<id>-9x16.mp4, to check a driver quickly.
  */
 async function composite(browser, name, clip) {
-  const only = process.env.VIDEO_ONLY?.split(',').filter(Boolean);
+  const list = (process.env.VIDEO_ONLY ?? '').split(',').filter(Boolean);
+  const only = list.length ? list : null;
   const parts = [];
   const failed = [];
   for (const seg of clip.segments) {
