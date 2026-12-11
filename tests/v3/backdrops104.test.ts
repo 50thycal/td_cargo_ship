@@ -10,6 +10,8 @@ import { ICE, ICE_MAPS, floeOpen, floeX, iceField, pushByIce } from '../../src/v
 import { laneSamples } from '../../src/v3/sim/lanes';
 import { LOG_REPLAYS, LOG_VERSION } from '../../src/v3/sim/playlog';
 import { naturalRoads, popupPath, roadsOf } from '../../src/v3/sim/roadShape';
+import { PERSONAS, playMimic } from '../../src/v3/sim/mimic';
+import { ENCOUNTER_REV } from '../../src/v3/data/encounters';
 import { backdropOf } from '../../src/v3/ui/backdrop';
 
 describe('log v104', () => {
@@ -129,6 +131,14 @@ describe('pack ice (log v104)', () => {
     pushByIce(m, t, q, ICE.minePad, undefined, () => false);
     expect(q).toEqual({ x: cx, y: f.y });
   });
+
+  it('two trucks at a crossing never wait each other out for ever: Saltgate Canal plays through wave 8 on the bent road', () => {
+    // Seed 77 met a shore-road truck and a pop-up at the crossing in wave 8;
+    // each nudge across restarted their wait, and the wave never ended.
+    const { game } = playMimic('saltgate', 77, { persona: PERSONAS.tryhard, armory: { warhead: 3 }, firstWave: 4, encounters: { rev: ENCOUNTER_REV, version: 'v1' } });
+    expect(game.wave).toBeGreaterThan(8);
+    expect(game.t).toBeLessThan(1000);
+  }, 60_000);
 
   it('gated: a v103 run on Sowers’ Reach replays the same, and the field is fixed by the map', () => {
     const run = (v: number) => {

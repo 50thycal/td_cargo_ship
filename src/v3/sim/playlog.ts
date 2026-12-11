@@ -1031,7 +1031,11 @@ import type { EncounterSetup } from '../data/encounters';
  *      Field, the Lantern, the Dreadnought) floes drift east along the
  *      shores outside the lanes and shove a mine or a torpedo sub aside
  *      (sim/ice.ts, fixed by the map and the clock, no dice; a drifting
- *      mine slides round a floe). Both gated on the log's version
+ *      mine slides round a floe). (3) A truck that has waited
+ *      LANES.holdMax s goes on even while it was nudging across (each
+ *      nudge restarted its wait, so two trucks could nudge back and forth
+ *      at a crossing for ever: Saltgate Canal, wave 8, with the bent road;
+ *      sim/trucks.ts). All gated on the log's version
  *      (roadsOf, rulesFrom(g, 104)): 81-103 replay
  *      unchanged. The look itself (ui/backdrop.ts) is not in the log. */
 export const LOG_VERSION = 104;
