@@ -364,6 +364,7 @@ export class App {
   private ctx = this.canvas.getContext('2d')!;
   private overlay = el('div', 'v2-overlay');
   private hud = el('div', 'v2-hud');
+  private hudMarkup = '';
   private alerts = new Alerts();
   /** New player tips, across the middle of the field (ui/tips.ts). */
   private tips = new TipCard<Game>();
@@ -2088,7 +2089,7 @@ export class App {
         this.hold.next = g.t + g.stats.holdRepeat;
       }
     }
-    else if (!g && this.backdrop && !this.portrait && !this.stillMotion && this.overlay.classList.contains('open')) this.stepBackdrop(real);
+    else if (!g && this.backdrop && this.overlay.dataset.screen !== 'menu' && !this.portrait && !this.stillMotion && this.overlay.classList.contains('open')) this.stepBackdrop(real);
     if (g && this.beat) this.runBeat(now, real);
     if (g) {
       if (this.rec?.game === g) this.rec.observe();
@@ -2136,7 +2137,9 @@ export class App {
     this.syncTimers(g);
     this.renderFocus(g);
     this.syncSound(g);
-    this.draw();
+    // The campaign artwork fully covers the canvas. Keep the chosen
+    // backdrop ready for the briefing, but don't paint it under the menu.
+    if (g || this.overlay.dataset.screen !== 'menu') this.draw();
   }
 
   /** Play the cues the sim has asked for since the last drain. `fromStep`:
@@ -2876,7 +2879,8 @@ export class App {
       (this.labWatch ? `<span class="v2-hud-dev v3-hud-watch" data-watch-hud="${this.control}">WATCH · ${this.control === 'bot' ? 'BOT' : 'YOU'}</span>` : '') +
       (this.playback ? '<span class="v2-hud-dev v3-hud-replay">▶ REPLAY</span>' : '') +
       (this.dev ? `<span class="v2-hud-dev">DEV ${DEV_PRESETS[this.devSettings.preset].label}${this.bot ? ` · WATCH${this.bot.persona.id === YOU.id ? '' : ` · ${(this.bot.persona.label ?? this.bot.persona.id).toUpperCase()}`}` : ''}</span>` : '');
-    if (this.hud.innerHTML !== html) this.hud.innerHTML = html;
+    // Reading innerHTML serializes the HUD tree even on unchanged frames.
+    if (this.hudMarkup !== html) this.hud.innerHTML = this.hudMarkup = html;
   }
 
   // -------------------------------------------------------------------------
@@ -3269,7 +3273,7 @@ export class App {
         status.classList.toggle('cleared', cleared);
       }
       const name = el('span', 'v3-map-name');
-      name.append(el('span', 'v2-map-num', `${i + 1}`), el('strong', '', m.name));
+      name.append(el('span', 'v2-map-num', String(i + 1).padStart(2, '0')), el('strong', '', m.name));
       card.append(pic, name, status);
       return card;
     });
@@ -3284,12 +3288,10 @@ export class App {
     // The top bar: the Armory, Free Play, Settings (and the note button
     // while playtest notes are on), all one style.
     const bar = el('div', 'v3-menu-bar');
-    // The command room's status line (UI overhaul): the sector on the
-    // screen and how much of the strait is secured.
     const status = el('div', 'v3-cic-status');
-    status.setAttribute('aria-hidden', 'true');
-    const sector = CHAPTERS.find((c) => c.n === this.menuChapter);
-    status.append(el('i', 'v3-led live'), el('b', '', 'CIC'), el('span', '', `SECTOR ${this.menuChapter} · ${sector?.name ?? ''}`), el('span', 'v3-cic-dim', `${p.cleared.length}/${MAP_ORDER.filter((m) => !chapterComingSoon(chapterOf(m))).length} SECURED`));
+    status.innerHTML = MARK_SVG;
+    const total = MAP_ORDER.filter((m) => !chapterComingSoon(chapterOf(m))).length;
+    status.append(el('b', '', 'Campaign'), el('span', '', `${p.cleared.length}/${total} secured`));
     bar.append(status);
     const armory = button('', 'v3-top-btn v3-armory-btn', () => this.showArmory());
     armory.innerHTML = `${chromeSvg('anchor')}<span>Armory</span>`;
@@ -3332,9 +3334,8 @@ export class App {
     // The older builds (the classic game, V2) are off the menu: Settings'
     // Developer card links them, on the developer route only (UI overhaul).
     const title = el('div', 'v3-title');
-    title.innerHTML = MARK_SVG;
     const words = el('div', 'v3-title-words');
-    const sub = el('span', 'v3-title-sub', 'Convoy defence · combat information centre');
+    const sub = el('span', 'v3-title-sub', 'Naval convoy defence');
     const tag = el('i', 'v3-campaign-tag', CAMPAIGN_LABEL);
     tag.dataset.campaign = CAMPAIGN_LABEL;
     tag.setAttribute('aria-label', `Campaign playthrough ${CAMPAIGN_LABEL}`);
@@ -3345,7 +3346,7 @@ export class App {
       skipTag.setAttribute('aria-label', 'Campaign tools on: Skip wave and Skip map in a run');
       sub.append(skipTag);
     }
-    words.append(el('h1', '', 'STRAITWATCH'), sub);
+    words.append(sub, el('h1', '', 'STRAITWATCH'));
     title.append(words);
     const maps = el('div', 'v3-menu-maps');
     // The locked-map line shows just above the tabs, under the title, where
@@ -3356,6 +3357,15 @@ export class App {
     if (saved && (!STORE || saved.kind !== 'lab')) {
       title.classList.add('with-continue');
       title.append(this.continueEntry(saved));
+    } else {
+      // Open the same briefing as the map card, including its unlock checks.
+      const target = here.find((id) => open(id) && !p.cleared.includes(id)) ?? [...here].reverse().find(open);
+      if (target) {
+        const launch = button('', 'v2-btn primary v3-deploy', () => this.prepare(target));
+        launch.append(el('span', '', 'Briefing'), el('b', '', MAPS[target].name));
+        launch.insertAdjacentHTML('beforeend', chromeSvg('arrow', 19));
+        title.append(launch);
+      }
     }
     this.showOverlay('v2-menu', [bar, title, ...(this.dev ? [this.devPanel()] : []), maps]);
   }
@@ -5825,12 +5835,13 @@ export class App {
 
     // ---- The head: what happened, in one line under the title.
     const head = el('div', 'v3-res-head');
-    const kicker = kind === 'lost' ? (g.carrierHp <= 0 ? 'Carrier down' : 'Run over') : kind === 'boss' ? 'Boss rounds beaten' : 'Map cleared';
+    const kicker = kind === 'lost' ? g.map.name : kind === 'boss' ? 'Boss rounds beaten' : CHAPTERS[chapterOf(g.map.id) - 1].name;
     const title = cleared ? `${g.map.name} cleared!` : g.endless ? `Endless run over: wave ${g.wave}` : `${capFirst(waveName(g.wave))} failed`;
-    const unlocked = next ? `${MAPS[next].name} unlocked.` : 'Every map cleared.';
-    const reason = g.carrierHp <= 0 ? 'The carrier went down.' : `${g.lost} ${g.lost === 1 ? 'ship' : 'ships'} sunk.`;
+    const unlocked = next ? `Next map · ${MAPS[next].name}` : 'Every map cleared.';
+    const reason = g.carrierHp <= 0 ? 'Carrier down' : 'Convoy lost';
     const sub = free ? `Free Play · ${cleared ? 'cleared' : reason}` : this.tools ? `Lab tools · ${cleared ? 'cleared, nothing banked' : reason}` : cleared ? unlocked : reason;
     head.append(el('span', 'v3-res-kicker', kicker), el('h2', '', title), el('p', 'v2-sub', sub));
+    if (bossAt) head.append(el('span', 'v3-res-round', `Lost in boss round ${bossAt} of ${bossRuns}`));
 
     // ---- Stats: a compact grid.
     const stats = el('div', 'v2-stats v3-res-stats');
@@ -5839,17 +5850,17 @@ export class App {
     const inBoss = !g.endless && g.wave > RULES.wavesToClear;
     const reached = g.endless ? `${g.wave}` : inBoss ? `${g.wave - RULES.wavesToClear}/${bossRuns}` : `${g.wave}/${RULES.wavesToClear}`;
     stats.innerHTML =
-      stat(String(g.lost), `ships sunk${g.extraLives ? ` · ${g.extraLives} extra ${g.extraLives === 1 ? 'life' : 'lives'}` : ''}`) +
+      stat(g.score.toLocaleString(), best ? 'new best' : 'score', best ? 'best' : '') +
+      stat(reached, g.endless ? 'wave reached' : inBoss ? 'boss rounds' : 'waves') +
       stat(String(g.delivered), 'ships through') +
+      stat(String(g.lost), 'ships sunk') +
       stat(String(kills), 'shot down') +
-      stat(g.score.toLocaleString(), best ? 'score · new best!' : 'score', best ? 'best' : '') +
-      // The run's Scrap (the Armory overhaul), banked win or lose.
-      (res ? `<span class="v3-scrap-stat" data-scrap="${res.scrap.total}"><b>+${res.scrap.total.toLocaleString()}</b>scrap</span>` : '') +
-      stat(reached, g.endless ? 'wave reached' : inBoss ? 'boss rounds' : 'waves');
+      (res ? `<span class="v3-scrap-stat" data-scrap="${res.scrap.total}"><b>+${res.scrap.total.toLocaleString()}</b>scrap</span>` : '');
     const statsSec = resultSection('stats', 'Stats', [stats]);
 
     // ---- Debrief: what did it, and how the run went.
     const debrief: HTMLElement[] = [];
+    if (g.extraLives) debrief.push(resultLine('Extra lives', String(g.extraLives)));
     const top = topThreat(g);
     if (top) {
       const line = resultLine('Most losses', `${threatPlural(top.kind)} (${top.n} ${top.n === 1 ? 'ship' : 'ships'})`);
@@ -5938,7 +5949,7 @@ export class App {
     const found = res?.cards.length ?? 0;
     const rewards = res ? this.wonCards(res.cards, res.firstClear, res.scrap, res.bonus) : null;
     const rewardSec = rewards ? resultSection('reward', found ? (found > 1 ? 'Cards found' : 'Card found') : 'Scrap', [rewards]) : null;
-    // No card: one slim strip under the sections (the sea stays open below).
+    // No card: keep the Scrap breakdown in the full report.
     rewardSec?.classList.toggle('slim', !found);
     // Why more than one card, beside the heading.
     const why = rewardSec?.querySelector('.v3-won-why');
@@ -5967,10 +5978,14 @@ export class App {
       if (retry) buttons.push(button(`Retry wave ${g.wave}`, 'v2-btn primary v2-dev-retry', () => this.retryWave(rec!)));
       buttons.push(button(this.bot ? 'Watch a new run' : 'Try again', `v2-btn${retry ? '' : ' primary'}`, () => this.prepare(g.map.id, false)));
     }
-    if (res) buttons.push(button('⚓ Armory', `v2-btn${res.cards.some((c) => !c.dup) || this.canLevel() ? ' v3-can-buy' : ''}`, () => this.showArmory(undefined, false, g.map.id)));
+    if (res) {
+      const armory = button('Armory', `v2-btn${res.cards.some((c) => !c.dup) || this.canLevel() ? ' v3-can-buy' : ''}`, () => this.showArmory(undefined, false, g.map.id));
+      armory.insertAdjacentHTML('afterbegin', chromeSvg('anchor', 16));
+      buttons.push(armory);
+    }
     if (this.notesOn && log) {
       const rated = !!log.rating;
-      buttons.push(button(rated ? '📝 Review ✓' : '📝 Review', `v2-btn v3-review-btn${rated ? '' : ' fresh'}`, () => this.showReview()));
+      buttons.push(button(rated ? 'Review ✓' : 'Review', `v2-btn v3-review-btn${rated ? '' : ' fresh'}`, () => this.showReview()));
     }
     if (BETA) buttons.push(button('Send feedback', 'v2-btn v3-beta-feedback', () => openFeedback(this.root, { where: 'result', map: g.map.id, wave: g.wave, runId: log?.id })));
     buttons.push(button('Menu', 'v2-btn', () => this.showMenu()));
@@ -5982,13 +5997,23 @@ export class App {
     const ghost = !view.ghosted && this.dev && !free && log && !g.endless && !(log.dev?.watch && !log.commands.some((c) => c[1] === 'c'));
     const ghostLine = el('div', 'v2-ghost');
 
-    // No card: the three sections side by side, the Scrap on a strip under
-    // them. Cards found: Stats and Debrief down the left, the cards and Next
-    // run down the right (style.css: the grid's areas).
+    // Keep one set of cards, event details and log controls. Switching
+    // views must never re-bank a run, replay the deal or restart the scene.
     const body = el('div', `v3-res-body${found ? ' with-cards' : ''}`);
+    body.id = 'run-report';
     body.append(statsSec, debriefSec, nextSec, ...(rewardSec ? [rewardSec] : []), ...(ghost ? [ghostLine] : []));
+    if (!STORE) body.append(el('p', 'v2-log-status', 'Saving playtest log…'));
+    const report = button('Full report', 'v2-btn v3-report-toggle', () => {
+      const expanded = body.classList.toggle('expanded');
+      report.setAttribute('aria-expanded', String(expanded));
+      report.textContent = expanded ? 'Summary' : 'Full report';
+      body.scrollTop = 0;
+    });
+    report.setAttribute('aria-controls', body.id);
+    report.setAttribute('aria-expanded', 'false');
+    head.append(report);
     const foot = el('div', 'v3-res-foot');
-    foot.append(row, ...(STORE ? [] : [el('p', 'v2-log-status', 'Saving playtest log…')]));
+    foot.append(row);
     this.showOverlay('v2-result', [head, body, foot]);
     this.overlay.querySelector('.v2-result')?.classList.add('v3-res', `res-${kind}`);
     // The backdrop: the run's own sprites at work, behind the panel; the
