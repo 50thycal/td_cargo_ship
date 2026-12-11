@@ -548,7 +548,8 @@ const DEVLOG1 = [
     viewport: { width: 1080, height: 608 },
     async play(page, t) {
       t.maxSeconds = 3.1;
-      await startFreePlay(page, { wave: 8, weapons: ['thermo', 'airstrike', 'railgun'] });
+      // The hook (and the X thumbnail) opens on chapter 3's pack ice, so the new chapter looks show from the first frame.
+      await startFreePlay(page, { wave: 8, weapons: ['thermo', 'airstrike', 'railgun'], map: 'sowers' });
       const tPlay = t.now();
       // Normal gun until the game drops a weapon over a busy sea, then load it.
       let loaded = null;
