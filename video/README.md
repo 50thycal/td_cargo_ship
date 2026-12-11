@@ -103,3 +103,8 @@ ships (the MP4s, the contact sheet and the beats) and takes the review files bac
 
 `capture: 'cdp'` (Chromium's screen capture, with hole-filling) and Playwright's own `recordVideo` still exist in the code for
 reference. They stutter and are not used by any clip. Do not use them for new work.
+
+**The story captions (devlog1).** `video/devlog1.story.json` holds the on-screen lines that tell the V1 → V2 → V3 story
+(too busy; too much to manage; simplified, and it came together), with their times in the finished cut.
+`node video/overlay-story.mjs <in.mp4> <out.mp4>` lays them over the cut in the band under the game. The committed
+devlog1-9x16.mp4 already has them; run it again on a fresh render if the cut's timing changes.
