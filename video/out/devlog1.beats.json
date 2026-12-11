@@ -1,0 +1,49 @@
+{
+  "seconds": 45.3,
+  "beats": [
+    {
+      "beat": "Hook: V3 play",
+      "from": 0,
+      "to": 3.1,
+      "notes": [
+        "hook: natural wave 8, the game dropped railgun; 4 shots at 8 threats",
+        "frames mode: 2238 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+      ]
+    },
+    {
+      "beat": "V1 · July",
+      "from": 3.1,
+      "to": 13.1,
+      "notes": [
+        "V1: 8 taps on real missiles at 2×, then the technology draft and the prep loadout (after the round played out, cut)",
+        "frames mode: 6092 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+      ]
+    },
+    {
+      "beat": "V2 · October",
+      "from": 13.1,
+      "to": 23.1,
+      "notes": [
+        "V2: 18 taps, 18 interceptors fired; side rail used: speed, formation (spread), ships flow (step 3)",
+        "frames mode: 1360 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+      ]
+    },
+    {
+      "beat": "V3 · now",
+      "from": 23.1,
+      "to": 42.1,
+      "notes": [
+        "V3: natural wave 8; the game dropped thermo; 4 shots at 9 threats; the ring on each drop is a video overlay",
+        "frames mode: 3166 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+      ]
+    },
+    {
+      "beat": "End card: Next: public playtest, then the App Store",
+      "from": 42.1,
+      "to": 45.3,
+      "notes": [
+        "a still card"
+      ]
+    }
+  ]
+}
