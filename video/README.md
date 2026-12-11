@@ -94,8 +94,9 @@ the clip's first frame.
 GitHub Actions can render a clip too (`.github/workflows/video.yml`): it runs on a push to a `claude/*video*` branch that
 touches the pipeline, or by hand with the clip names, and uploads `video/out/` as an artifact.
 On a push it also commits the review files back to the branch: the contact sheet, the beats, a preview sheet with a frame
-a second, and the first frame (the X thumbnail). It commits the MP4s only when the pushed commit's message has
-`[video-final]` in it. A take that fails leaves `debug-<clip>-take<n>.jpg` (a frame every 4 s), which is committed too.
+a second, and the first frame (the X thumbnail). A take that fails leaves `debug-<clip>-take<n>.jpg` (a frame every
+4 s), which is committed too. When the pushed commit's message has `[video-final]` in it, the run commits only what
+ships (the MP4s, the contact sheet and the beats) and takes the review files back out.
 
 ## Older real-time modes
 

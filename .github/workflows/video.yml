@@ -50,8 +50,9 @@ jobs:
           path: video/out/
           retention-days: 14
       # On a claude/*video* branch the render is committed back for review: the contact sheet, the beats, a
-      # preview sheet (a frame a second) and the first frame (the X thumbnail). The MP4s are committed only
-      # when the pushed commit's message says [video-final], so drafts do not pile video into the history.
+      # preview sheet (a frame a second) and the first frame (the X thumbnail). When the pushed commit's message
+      # says [video-final], it commits only what ships (the MP4s, the contact sheet, the beats) and takes the
+      # review files back out, so drafts do not pile video into the history.
       - name: Commit the render to the branch
         if: github.event_name == 'push' && always()
         run: |
@@ -64,8 +65,13 @@ jobs:
             ffmpeg -hide_banner -loglevel error -y -i "$f" -frames:v 1 -q:v 2 "video/out/preview/$b-first-frame.jpg"
             ffmpeg -hide_banner -loglevel error -y -i "$f" -vf "fps=1,scale=300:-2,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='%{pts\\:hms}':fontsize=20:fontcolor=white:box=1:boxcolor=black@0.7:x=6:y=6,tile=10x6:padding=4:color=0x101820" -frames:v 1 -q:v 3 "video/out/preview/$b-every-second.jpg"
           done
-          if git log -1 --format=%B | grep -q '\[video-final\]'; then git add -f video/out/*.mp4; fi
-          for f in video/out/*.jpg video/out/*.json video/out/preview; do [ -e "$f" ] && git add -f "$f"; done
+          if git log -1 --format=%B | grep -q '\[video-final\]'; then
+            # The final render keeps only what ships: the MP4s, the contact sheet and the beats.
+            git rm -r -q --cached --ignore-unmatch video/out/preview 'video/out/debug-*' video/out/index.json
+            for f in video/out/*.mp4 video/out/*-contact.jpg video/out/*.beats.json; do [ -e "$f" ] && git add -f "$f"; done
+          else
+            for f in video/out/*.jpg video/out/*.json video/out/preview; do [ -e "$f" ] && git add -f "$f"; done
+          fi
           git commit -m "Render of ${CLIPS} (${GITHUB_SHA::7})" || exit 0
           git pull --rebase origin "$GITHUB_REF_NAME"
           git push origin "HEAD:$GITHUB_REF_NAME"

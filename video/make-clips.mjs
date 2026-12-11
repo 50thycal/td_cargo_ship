@@ -16,7 +16,7 @@
 
 import { chromium } from 'playwright-core';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -1482,9 +1482,10 @@ async function composite(browser, name, clip) {
   ffmpeg([...inputs, '-filter_complex', join_, '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-maxrate', '4M', '-bufsize', '8M', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', '60', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', out]);
   const total = parts.reduce((s, p) => s + p.dur, 0);
 
-  // The small copy: 30 fps, two passes at the bit rate that lands about 9 MB.
+  // The small copy: 30 fps, two passes, at about half the full copy's bit rate, and never past about 9 MB.
   const small = join(OUT, `${name}-9x16-small.mp4`);
-  const kbps = Math.floor((9.0 * 8 * 1024 * 1024) / total / 1000) - 64;
+  const fullKbps = (statSync(out).size * 8) / total / 1000;
+  const kbps = Math.floor(Math.min((9.0 * 8 * 1024 * 1024) / total / 1000, fullKbps * 0.55)) - 64;
   const pass = join(WORK, `${name}-pass`);
   const common = ['-i', out, '-vf', 'fps=30', '-c:v', 'libx264', '-preset', 'slow', '-b:v', `${kbps}k`, '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-passlogfile', pass];
   ffmpeg([...common, '-pass', '1', '-an', '-f', 'null', '/dev/null']);
