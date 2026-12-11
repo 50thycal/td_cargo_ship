@@ -57,6 +57,34 @@ export const CARRIER = {
   halfBeam: 22,
 } as const;
 
+/** The player's ship since the missile cruiser (2026-12-11, the player's
+ *  pick c10-ship of the Dec 10 concept round): where its mounts sit, as
+ *  offsets from the carrier's spot (world units, bow +x, port -y), inside
+ *  the same hit ellipse (CARRIER.halfLength by halfBeam, unchanged). From
+ *  log v105 a shot leaves from a mount (sim/game.ts gunAt): the guns take
+ *  turns, fore then aft, counted by Game.gun; a missile weapon (Seeker Pod)
+ *  leaves from the missile cells (VLS) of the end whose turn it is. Before
+ *  105 every shot left from the ship's centre. The renderer draws the mounts
+ *  at the same spots (ui/cruiser.ts). */
+export const CRUISER_MOUNTS = {
+  /** The 5-inch guns: fore, aft. */
+  guns: [
+    { x: 64, y: 0 },
+    { x: -70, y: 0 },
+  ],
+  /** The missile cell blocks (VLS): fore, aft. */
+  cells: [
+    { x: 46, y: 0 },
+    { x: -54, y: 0 },
+  ],
+} as const;
+
+/** The mount the `n`th shot leaves from (n counts from 1: Game.gun after
+ *  the shot is paid for): 0 fore, 1 aft, in turn. */
+export function mountTurn(n: number): 0 | 1 {
+  return (((n - 1) % 2) + 2) % 2 ? 1 : 0;
+}
+
 export const INTERCEPTOR = {
   speed: 520,
   rack: 6,

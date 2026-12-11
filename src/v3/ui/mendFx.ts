@@ -1,7 +1,7 @@
 // The heal and ammo animations (concept round dec10, heal-weld picked; ammo
 // "like the heal animation ... but make it ammo instead"), drawn over the
 // field from the watch's list (mend.ts). Each is anchored to a hull: its
-// position, heading, and outline (deck.ts: the carrier's CARRIER_DECK, a
+// position, heading, and outline (deck.ts: the cruiser's CRUISER_HULL, a
 // cargo ship's plan), so a different player ship only needs its own outline.
 //
 // Heal (about 1.7 s): welding sparks and a white glint on each damaged spot
@@ -21,7 +21,14 @@ import { CARRIER } from '../data/config';
 import type { Game } from '../sim/game';
 import { poly, stamp } from './art';
 import { CARRIER_HITS, paintCarrierDamage, paintShipDamage, rnd, shipHitSpots } from './art3';
-import { CARRIER_DECK, SHIP_LOOKS, carrierHits, shipHull, shipOutline, shipStage } from './deck';
+import { CARRIER_DECK, CRUISER_HULL, SHIP_LOOKS, carrierHits, shipHull, shipOutline, shipStage } from './deck';
+import { LOOKS } from './looks';
+
+/** The player's ship's outline (the missile cruiser's since 2026-12-11; the
+ *  carrier's with the playtest build's ?hull=carrier) and the damage sprite
+ *  render.ts stamps on it. */
+const PLAYER_OUTLINE = LOOKS.hull === 'carrier' ? CARRIER_DECK : CRUISER_HULL;
+const PLAYER_DMG = LOOKS.hull === 'carrier' ? 'carrierdmg' : 'cruiserdmg';
 import { mendLabel, type Mend } from './mend';
 
 const TAU = Math.PI * 2;
@@ -69,7 +76,7 @@ function anchor(g: Game, m: Mend): Anchor {
     const sy = CARRIER.halfBeam / 22;
     const n = Math.max(2, carrierHits(m.from, m.max, CARRIER_HITS.length));
     const spots = CARRIER_HITS.slice(0, n).map((h) => ({ x: x + h.x * sx, y: y + h.y * sy }));
-    return { x, y, heading: 0, L: CARRIER.halfLength, B: CARRIER.halfBeam, outline: CARRIER_DECK, sx, sy, spots, big: 1, hp: g.carrierHp };
+    return { x, y, heading: 0, L: CARRIER.halfLength, B: CARRIER.halfBeam, outline: PLAYER_OUTLINE, sx, sy, spots, big: 1, hp: g.carrierHp };
   }
   const s = g.ships.find((o) => o.id === m.id);
   if (s) {
@@ -137,9 +144,9 @@ function oldDamage(ctx: CanvasRenderingContext2D, m: Mend, a: Anchor, alpha: num
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(a.x, a.y);
-    stamp(ctx, `carrierdmg:${was}`, 2 * L + 20, 2 * B + 6, L + 6, B + 3, (c) => {
+    stamp(ctx, `${PLAYER_DMG}:${was}`, 2 * L + 20, 2 * B + 6, L + 6, B + 3, (c) => {
       c.scale(a.sx, a.sy);
-      paintCarrierDamage(c, was, (p) => poly(p, CARRIER_DECK));
+      paintCarrierDamage(c, was, (p) => poly(p, PLAYER_OUTLINE));
     });
     ctx.restore();
     return;

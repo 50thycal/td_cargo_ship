@@ -120,7 +120,7 @@ describe('log v91: the Air Strike jet is slower and shoots', () => {
   });
 
   it('this build writes v103 logs (log v92-v103 on top of it) and still replays the older ones, v91 among them', () => {
-    expect(LOG_VERSION).toBe(104);
+    expect(LOG_VERSION).toBe(105);
     expect(LOG_REPLAYS).toContain(91);
     expect(LOG_REPLAYS).toContain(88);
   });

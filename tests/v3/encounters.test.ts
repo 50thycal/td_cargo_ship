@@ -1033,12 +1033,14 @@ describe('the ten-wave arc, and what it leaves alone', () => {
 
   it('Harbor Mouth (rev 4): the Breakout comes to the neck, round 3 a salvo short of round 2 (log v27); a rev 3 log and the campaign play it as it was', () => {
     const opts = { persona: PERSONAS.tryhard, armory: { warhead: 3 }, firstWave: 11 };
-    const off = playMimic('harbor', 207, opts);
-    const old = playMimic('harbor', 207, { ...opts, encounters: { rev: 3, version: 'v1' } });
+    // (Seed 213: log v105, the shots off the cruiser's mounts: on 207 the
+    // tryhard bot's second round ran past 30 s.)
+    const off = playMimic('harbor', 213, opts);
+    const old = playMimic('harbor', 213, { ...opts, encounters: { rev: 3, version: 'v1' } });
     expect(old.game.eventLog).toEqual(off.game.eventLog);
     expect(old.log.commands).toEqual(off.log.commands);
     expect(off.game.eventLog.map((e) => e.sent.ballistic ?? 0)).toEqual([0, 0, 0]);
-    const on = playMimic('harbor', 207, { ...opts, encounters: VER('v1') });
+    const on = playMimic('harbor', 213, { ...opts, encounters: VER('v1') });
     const tune = MAP_BOSS.harbor!;
     expect(on.game.eventLog.map((e) => [e.id, e.run])).toEqual([['breakout', 1], ['breakout', 2], ['breakout', 3]]);
     // Its salvos into the neck: one salvo, then two, then (log v27, the
@@ -1119,14 +1121,15 @@ describe('chapter 2\'s boss rounds (rev 4, MAP_BOSS): the Island and the Behemot
   /** What a round adds, by kind (MAP_BOSS `fire`). */
   const fired = (r: { fire?: { kind: string; count?: number }[] }, kind: string) => (r.fire ?? []).filter((f) => f.kind === kind).reduce((a, f) => a + (f.count ?? 1), 0);
   it('The Island\'s Gunship Wall: helicopters, swarms, and shells and missiles off the island, building up', () => {
-    // Seed 207 (log v98: on 201 the tryhard bot now clears a round of the
-    // rows in under 15 s, or does not reach the third).
-    const off = playMimic('island', 207, opts);
-    const old = playMimic('island', 207, { ...opts, encounters: { rev: 3, version: 'v1' } });
+    // Seed 210 (log v98: on 201 the tryhard bot now clears a round of the
+    // rows in under 15 s, or does not reach the third; 207 from v98 to v104,
+    // whose run ends in round 2 with log v105's shots off the cruiser's mounts).
+    const off = playMimic('island', 210, opts);
+    const old = playMimic('island', 210, { ...opts, encounters: { rev: 3, version: 'v1' } });
     expect(old.game.eventLog).toEqual(off.game.eventLog);
     expect(old.log.commands).toEqual(off.log.commands);
     expect(off.game.eventLog.map((e) => e.sent.attackHeli)).toEqual([4, 4, 4]);
-    const on = playMimic('island', 207, { ...opts, encounters: VER('v1') });
+    const on = playMimic('island', 210, { ...opts, encounters: VER('v1') });
     const rounds = MAP_BOSS.island!.rounds!;
     expect(on.game.eventLog.map((e) => [e.id, e.run])).toEqual([['gunship-wall', 1], ['gunship-wall', 2], ['gunship-wall', 3]]);
     expect(on.game.eventLog.map((e) => e.sent.attackHeli)).toEqual(rounds.map((r) => r.helis));
@@ -1583,9 +1586,10 @@ describe('Sowers\' Reach\'s boss rounds (log v48, MAP_BOSS): the Carpet Run sows
   it('more vees of stealth bombers each round, closer together, each sowing mines ahead of the convoy, with mines off the chutes and fire at the lead ship', () => {
     // (Seed 226: the tryhard bot plays all three rounds there; tools/v3/sowers/probe-boss.ts.
     // Log v93's harder rounds moved it from 220, which now ends in round 2;
-    // log v99's bombers sowing further out from 226 to 228.)
-    const off = playMimic('sowers', 228, opts);
-    const old = playMimic('sowers', 228, { ...opts, encounters: { rev: 3, version: 'v1' } });
+    // log v99's bombers sowing further out from 226 to 228; log v105's shots
+    // off the cruiser's mounts from 228 to 235.)
+    const off = playMimic('sowers', 235, opts);
+    const old = playMimic('sowers', 235, { ...opts, encounters: { rev: 3, version: 'v1' } });
     // Before the layer: the event's own two vees of three, and nothing else.
     expect(old.game.eventLog).toEqual(off.game.eventLog);
     expect(old.log.commands).toEqual(off.log.commands);
@@ -1594,7 +1598,7 @@ describe('Sowers\' Reach\'s boss rounds (log v48, MAP_BOSS): the Carpet Run sows
       expect(e.sent.stealthBomber).toBe(6);
       expect((e.sent.mine ?? 0) + (e.sent.ballistic ?? 0) + (e.sent.guided ?? 0)).toBe(0);
     }
-    const on = playMimic('sowers', 228, { ...opts, encounters: VER('v1') });
+    const on = playMimic('sowers', 235, { ...opts, encounters: VER('v1') });
     const rounds = MAP_BOSS.sowers!.rounds!;
     expect(on.game.eventLog.map((e) => [e.id, e.run])).toEqual([['carpet-run', 1], ['carpet-run', 2], ['carpet-run', 3]]);
     const done = on.game.eventLog.filter((e) => e.outcome !== 'broken' || e.run! < 3);
@@ -1629,9 +1633,10 @@ describe('the Rig Field\'s boss rounds (log v49, MAP_BOSS): the Rig Barrage rise
   it('the downed rigs rise again each round, more of them, and every rig standing fires its volley together at the ship halfway along', () => {
     // (Seed 220: the tryhard bot plays all three rounds there, every rig
     // still standing from the start; tools/v3/rigs/probe-boss.ts. Since log
-    // v55 the rigs count shots, and seed 219's run ends in round 2.)
-    const off = playMimic('rigs', 220, opts);
-    const old = playMimic('rigs', 220, { ...opts, encounters: { rev: 3, version: 'v1' } });
+    // v55 the rigs count shots, and seed 219's run ends in round 2; 233
+    // since log v105's shots off the cruiser's mounts, 220 ending in round 2.)
+    const off = playMimic('rigs', 233, opts);
+    const old = playMimic('rigs', 233, { ...opts, encounters: { rev: 3, version: 'v1' } });
     // Before the layer: the event's own dive bombers and missile pairs.
     expect(old.game.eventLog).toEqual(off.game.eventLog);
     expect(old.log.commands).toEqual(off.log.commands);
@@ -1640,7 +1645,7 @@ describe('the Rig Field\'s boss rounds (log v49, MAP_BOSS): the Rig Barrage rise
       expect(e.sent.diveBomber).toBe(8);
       expect(e.sent.rig ?? 0).toBe(0);
     }
-    const on = playMimic('rigs', 220, { ...opts, encounters: VER('v1') });
+    const on = playMimic('rigs', 233, { ...opts, encounters: VER('v1') });
     const rounds = MAP_BOSS.rigs!.rounds!;
     expect(on.game.eventLog.map((e) => [e.id, e.run])).toEqual([['dive-circus', 1], ['dive-circus', 2], ['dive-circus', 3]]);
     const done = on.game.eventLog.filter((e) => e.outcome !== 'broken' || e.run! < 3);

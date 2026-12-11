@@ -143,6 +143,7 @@ import { SOUNDS } from '../audio/manifest';
 import { activeLoops, battleMusic } from '../audio/state';
 import { chromeSvg, MARK_SVG } from './chrome';
 import { calm, mapThumb, quietGame, thumbNow } from './thumbs';
+import { noteTap } from './cruiser';
 import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RIPPLE_LIFE, carrierSkinPreview, drawFrame, drawStorePress, loadedFill, setCarrierSkin, setStaticLayers, type Ripple } from './render';
 import { MendWatch } from './mend';
 import { setMendStill } from './mendFx';
@@ -1852,6 +1853,8 @@ export class App {
   private fire(x: number, y: number, quiet = false): void {
     if (!this.game) return;
     if (!this.rec) return;
+    // The cruiser's guns turn to the finger (ui/cruiser.ts; draw-only).
+    noteTap(x, y);
     // A tap on a red shot (nothing there it could shoot): say so, small,
     // under the finger (Test Lab round 1).
     const red = !quiet && tappedRedShot(this.game, x, y, TAP_RADIUS_PX / this.scale);

@@ -59,6 +59,8 @@ import {
   FIRESHIP,
   POST,
   VIP,
+  CRUISER_MOUNTS,
+  mountTurn,
   isStructure,
 } from '../data/config';
 import { FORMATIONS, type FormationId } from '../data/formations';
@@ -1073,6 +1075,11 @@ export interface Game {
   /** Carrier damage taken, by what dealt it. */
   carrierDamageBy: Record<ThreatKind, number>;
   shots: number;
+  /** Shots paid for (spend), counting the free ones: which of the missile
+   *  cruiser's mounts the latest left from (data/config.ts mountTurn: fore,
+   *  aft, in turn). Read by the sim from log v105 on (gunAt) and by the
+   *  renderer (the mount that fires, ui/cruiser.ts). */
+  gun: number;
   seen: Set<ThreatKind>;
   /** The map is cleared (it unlocks the next and counts as its clear).
    *  Since log v102 (bonusRule): once its last regular wave
@@ -1307,6 +1314,7 @@ export function createGame(mapId: MapId, seed: number, firstWave = 1, tempo: Tem
     sunkBy: zeroCounts(),
     carrierDamageBy: zeroCounts(),
     shots: 0,
+    gun: 0,
     seen: new Set(),
     cleared: false,
     endless: false,
@@ -2405,11 +2413,23 @@ export function hyper(g: Game): boolean {
   return boostLevel(g, 'overdrive') >= ABILITY_MAX;
 }
 
-/** Where a shot at (x, y) leaves the gun: the carrier, or for Hyper
+/** Where the latest shot leaves from. Log v105 on (the missile cruiser):
+ *  the mount whose turn it is (Game.gun: the fore gun, then the aft one, in
+ *  turn), or with `cells` (a missile weapon) the missile cells at that end;
+ *  data/config.ts CRUISER_MOUNTS. Before 105: the ship's centre, as the
+ *  carrier fired. */
+export function gunAt(g: Game, cells = false): Point {
+  const c = g.map.carrier;
+  if (!rulesFrom(g, 105)) return { x: c.x, y: c.y };
+  const m = (cells ? CRUISER_MOUNTS.cells : CRUISER_MOUNTS.guns)[mountTurn(g.gun)];
+  return { x: c.x + m.x, y: c.y + m.y };
+}
+
+/** Where a shot at (x, y) leaves the gun: its mount (gunAt), or for Hyper
  *  Overdrive's second shot a muzzle `twinSide` px to its side, square to the
  *  line of fire (a beam from it still crosses the first at the target). */
-function muzzle(g: Game, x: number, y: number): Point {
-  const c = g.map.carrier;
+function muzzle(g: Game, x: number, y: number, cells = false): Point {
+  const c = gunAt(g, cells);
   const side = twinSide || firstSide;
   if (!side) return { x: c.x, y: c.y };
   const d = dist(c.x, c.y, x, y) || 1;
@@ -3047,10 +3067,12 @@ function fireWeapon(g: Game, w: Weapon, x: number, y: number, threat: Threat | n
       if (!spend(g)) return 'dry';
       {
         // Hyper Overdrive's second shell lands as far aside as it left.
+        // (Its mount, not the ship's centre: the plain shell lands on the tap.)
         const m = muzzle(g, x, y);
         const c = g.map.carrier;
+        const o = gunAt(g);
         const fast = focusFast(g);
-        g.interceptors.push({ id: g.nextId++, x: m.x, y: m.y - 6, target: null, tx: x + m.x - c.x, ty: y + m.y - c.y, life: 0, src: 'gun', tap: true, weapon: { ...w }, ...(fast !== 1 ? { fast } : {}), ...(twinSide ? { twin: true } : {}) });
+        g.interceptors.push({ id: g.nextId++, x: m.x, y: m.y - 6, target: null, tx: x + m.x - o.x, ty: y + m.y - o.y, life: 0, src: 'gun', tap: true, weapon: { ...w }, ...(fast !== 1 ? { fast } : {}), ...(twinSide ? { twin: true } : {}) });
         if (!twinSide) cue(g, 'gun.fire', c.x, c.y);
       }
       return 'fire';
@@ -3112,6 +3134,7 @@ function spend(g: Game, n = 1): boolean {
   if (freeShots > 0) {
     freeShots -= 1;
     g.shots += 1;
+    g.gun += 1;
     return true;
   }
   const free = g.overdriveT > 0 || boostLevel(g, 'overdrive') > 0;
@@ -3122,6 +3145,7 @@ function spend(g: Game, n = 1): boolean {
   }
   if (!free) g.ammo -= n;
   g.shots += 1;
+  g.gun += 1;
   return true;
 }
 
@@ -4114,7 +4138,7 @@ function fireSeekers(g: Game, level: number, x: number, y: number, radius: numbe
     .sort((a, b) => dist(a.x, a.y, x, y) - dist(b.x, b.y, x, y));
   if (!near.length) return 'empty';
   if (!spend(g)) return 'dry';
-  const c = muzzle(g, x, y);
+  const c = muzzle(g, x, y, true);
   const n = AB.seeker.missiles[k];
   const dmg = g.stats.hitDamage * AB.seeker.damage;
   const targets: Threat[] = [];
@@ -4652,6 +4676,8 @@ function cadenceTap(g: Game, w: Weapon, x: number, y: number): TapResult | null 
   const b = beatClock(g, w);
   if (b.n < 1 || b.off > AB.cadence.window[w.level - 1]) return null;
   if (!AB.cadence.free && !spend(g)) return 'dry';
+  // A free beat shot still takes the next gun's turn (log v105's mounts).
+  if (AB.cadence.free) g.gun += 1;
   // On the beat: a piercing shot through everything on the line.
   const c = muzzle(g, x, y);
   const len0 = dist(c.x, c.y, x, y) || 1;

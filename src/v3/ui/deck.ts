@@ -1,7 +1,8 @@
 // The player's ship's and the cargo ships' outlines, kept apart from the
 // renderer so anything drawn on a hull (render.ts, the heal and ammo
-// animations in mendFx.ts) anchors to the same shape. The ship type is not
-// settled (concept round dec10): swapping the hull means swapping these.
+// animations in mendFx.ts) anchors to the same shape. The player's ship is
+// the missile cruiser (CRUISER_HULL) since 2026-12-11; the carrier's deck is
+// kept for a later "armed carrier" look (data/skins.ts PLAYER_HULLS).
 
 /** The flight deck's outline, bow to the right (+x), port up (-y), drawn
  *  after overhead photos of a US supercarrier (the player, 2026-12-09: "I do
@@ -17,6 +18,28 @@ export const CARRIER_DECK: readonly number[] = [
   89, 8.5, 56, 11, 40, 17, 36, 17, 36, 21, 26, 21, 26, 17, 20, 17, 20, 21, 10, 21, 10, 17, -28, 17, -28, 21, -40, 21, -40, 17,
   -80, 17, -86, 13,
 ];
+
+/** A plan outline from its port side (bow first, y < 0), closed down the
+ *  starboard side as its mirror image. */
+function mirrored(port: readonly number[]): number[] {
+  const out = [...port];
+  for (let i = port.length - 2; i >= 2; i -= 2) if (port[i + 1] !== 0) out.push(port[i], -port[i + 1]);
+  return out;
+}
+
+/** The missile cruiser's hull (the player's ship since 2026-12-11, the
+ *  player's pick c10-ship of the Dec 10 concept round: SHIPS.cg in
+ *  tools/v3/concepts/dec10/ships.js), bow to the right (+x), port up (-y):
+ *  a fine bow flaring out to straight sides from a little forward of
+ *  midships, a rounded transom. In the same frame as CARRIER_DECK (the
+ *  carrier's half length and beam, 86 by 22): 15 abeam at its widest, bow
+ *  to stern 91 to -85, so it sits inside the old deck's footprint. The hit
+ *  area (CARRIER's ellipse) is the same. Damage, fires, Overdrive's glow
+ *  and the heal and ammo animations anchor to it. */
+export const CRUISER_HULL: readonly number[] = mirrored([
+  91, 0, 86, -2.5, 80, -4.9, 72, -7.6, 62, -10.2, 50, -12.5, 38, -14, 26, -14.8, 14, -15, -66, -15, -74, -14.6, -80, -13.4, -83.6, -11.4,
+  -85, -8.5,
+]);
 
 /** A hull's half length and half beam as drawn: the supertanker twice the
  *  length of a freighter. */
