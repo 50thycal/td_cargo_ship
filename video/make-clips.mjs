@@ -1217,6 +1217,73 @@ const CLIPS = {
     },
   },
 
+  // The CrazyGames preview video (docs/CRAZYGAMES.md): 1080p landscape, about 17 s of real play from the first big shot,
+  // no words, no cursor, no sound (the portrait 2:3 copy and the cover frame at the start are cut from this one).
+  // Natural wave 8 on the island map with the big weapons; a shot every couple of seconds so the frame keeps moving.
+  cgpreview: {
+    title: 'CrazyGames preview: 17 s of play, no words',
+    takes: 3,
+    viewport: { width: 1920, height: 1080 },
+    async play(page, t) {
+      t.maxSeconds = 17.5;
+      t.hits = [];
+      await startFreePlay(page, { wave: 8, weapons: ['thermo', 'airstrike', 'railgun'], map: 'island' });
+      await page.addStyleTag({ content: '.v3-tip, .v2-alerts { display: none !important; }' });
+      const tPlay = t.now();
+      let loaded = null;
+      while (!loaded) {
+        if (t.now() - tPlay > 70) throw new Error('no weapon dropped');
+        await playUntil(page, async () => t.now() - tPlay > 3 && !!(await weaponPickup(page)) && (await fieldThreats(page)) >= 3, { limit: 70 });
+        const pk = await weaponPickup(page);
+        if (!pk) continue;
+        await page.mouse.click(pk.x, pk.y);
+        await sleep(120);
+        loaded = (await state(page))?.weapon ?? null;
+      }
+      let shots = 0;
+      let hits = 0;
+      for (const w0 = nowMs(); !shots && nowMs() - w0 < 6000; ) {
+        const n = await fireAt(page, loaded, 2);
+        if (n) {
+          t.start = t.now() - 0.4;
+          t.hits.push(t.now());
+          shots++;
+          hits += n;
+        } else {
+          await defend(page, 1);
+          await sleep(100);
+        }
+      }
+      if (!shots) throw new Error('the loaded weapon never had a shot worth taking');
+      let last = t.now();
+      while (t.now() - t.start < 17.5) {
+        const s = await state(page);
+        if (s?.phase !== 'wave') break;
+        const gap = t.now() - last;
+        if (s?.weapon && s.ammo > 0 && gap > 1.6) {
+          const n = await fireAt(page, s.weapon, gap > 2.8 ? 1 : 2);
+          if (n) {
+            t.hits.push(t.now());
+            shots++;
+            hits += n;
+            last = t.now();
+          }
+        } else if (!s?.weapon) {
+          const pk = await weaponPickup(page);
+          if (pk) {
+            await page.mouse.click(pk.x, pk.y);
+            await sleep(120);
+          } else await defend(page, 1);
+        } else await defend(page, 1);
+        await sleep(90);
+      }
+      t.stopAt = Math.min(t.now(), t.start + 17.5);
+      const secs = t.stopAt - t.start;
+      t.score = hits + shots + (secs >= 15 ? 20 : 0);
+      t.note(`cgpreview: wave 8 on the island, ${secs.toFixed(1)} s, ${shots} shots at ${hits} threats`);
+    },
+  },
+
   // Devlog #1: the hook, V1, V2 and V3 (each its own recording), then the end card. See DEVLOG1.
   devlog1: {
     title: 'Devlog #1: V1 -> V2 -> V3',
