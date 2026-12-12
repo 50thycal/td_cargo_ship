@@ -44,6 +44,11 @@ export interface TipSpec<G = unknown> {
   done?: (g: G) => boolean;
   /** Slow the game while its target is first up (a tap it asks for). */
   slow?: boolean;
+  /** Stop the game while its target is up, until the tip is done or closed
+   *  (CrazyGames resubmission: the first map's first threat waits for the
+   *  first shot, so no ship is lost before the player has fired). No time
+   *  limit while it holds. */
+  hold?: boolean;
   /** Real seconds up, at the most. */
   ttl?: number;
 }
@@ -67,6 +72,13 @@ export function tipTimeScale(t: number): number {
   if (t < TIP_SLOW_EASE) return 1 - (1 - TIP_SLOW) * k(t / TIP_SLOW_EASE);
   if (t < TIP_SLOW_EASE + TIP_SLOW_HOLD) return TIP_SLOW;
   return TIP_SLOW + (1 - TIP_SLOW) * k((t - TIP_SLOW_EASE - TIP_SLOW_HOLD) / TIP_SLOW_EASE);
+}
+
+/** A tip that holds the game: eased down to a stop over TIP_SLOW_EASE real
+ *  seconds once its target is up, then stopped until it is done. */
+export function tipHoldScale(t: number): number {
+  if (t < 0) return 1;
+  return Math.max(0, 1 - t / TIP_SLOW_EASE);
 }
 
 /** Why a tip went. */
@@ -101,12 +113,15 @@ export class TipQueue<G = unknown> {
     this.mark = c.target?.(g) ?? null;
     if (this.mark && this.slowT < 0) this.slowT = 0;
     else if (this.slowT >= 0) this.slowT += real;
+    if (c.hold && this.mark) return;
     if (this.age >= (c.ttl ?? (c.done ? TIP_ACTION_TTL : TIP_TTL))) this.end('timeout');
   }
 
   /** The game's speed now (1: not slowed). */
   get timeScale(): number {
-    return this.current?.slow && this.slowT >= 0 ? tipTimeScale(this.slowT) : 1;
+    const c = this.current;
+    if (c?.hold && this.slowT >= 0) return this.mark ? tipHoldScale(this.slowT) : 1;
+    return c?.slow && this.slowT >= 0 ? tipTimeScale(this.slowT) : 1;
   }
 
   /** The X. */

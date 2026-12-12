@@ -85,7 +85,8 @@ export default defineConfig(({ mode }) => {
       target: 'es2022',
       outDir: crazygames ? 'dist-crazygames' : beta ? 'dist-beta' : 'dist',
       rollupOptions: {
-        input: (store ? { v3: 'v3.html' } : { main: 'index.html', v2: 'v2.html', v3: 'v3.html' }) as Record<string, string>,
+        // sizes.html: the game at CrazyGames' frame sizes, test builds only.
+        input: (store ? { v3: 'v3.html' } : { main: 'index.html', v2: 'v2.html', v3: 'v3.html', sizes: 'sizes.html' }) as Record<string, string>,
       },
     },
     server: {
