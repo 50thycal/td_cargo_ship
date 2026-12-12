@@ -47,7 +47,10 @@
     "video": "node video/make-clips.mjs",
     "build:beta": "tsc --noEmit && vite build --mode beta",
     "check:beta": "node deploy/web-beta/check.mjs",
-    "e2e:beta": "node --experimental-strip-types --no-warnings e2e/web-beta.mjs"
+    "e2e:beta": "node --experimental-strip-types --no-warnings e2e/web-beta.mjs",
+    "build:crazygames": "tsc --noEmit && vite build --mode crazygames",
+    "check:crazygames": "node deploy/crazygames/check.mjs",
+    "pack:crazygames": "npm run build:crazygames && npm run check:crazygames && node deploy/crazygames/pack.mjs"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.0",

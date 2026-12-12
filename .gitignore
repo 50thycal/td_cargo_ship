@@ -15,3 +15,5 @@ video/out/
 dist-beta/
 deploy/web-beta/public/
 tools/v3/art-review/video/out/
+dist-crazygames/
+straitwatch-crazygames-*.zip

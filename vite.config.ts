@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { betaPage, betaRollout, betaStrip } from './deploy/web-beta/plugin';
+import { crazyGamesPage } from './deploy/crazygames/plugin';
 
 // base './' keeps asset paths relative so the built bundle works when wrapped
 // in a Capacitor iOS shell (capacitor://localhost) as well as any static host.
@@ -17,6 +18,10 @@ import { betaPage, betaRollout, betaStrip } from './deploy/web-beta/plugin';
 //   or Game Center, chapters 1-2 open and 3-4 "coming soon", no Free Play,
 //   the dev and Test Lab code cut out of the bundle (deploy/web-beta/plugin.ts),
 //   and the share card (Open Graph / Twitter) in the page.
+// - crazygames (`vite build --mode crazygames`, `npm run build:crazygames`):
+//   the CrazyGames portal upload (docs/CRAZYGAMES.md), built to
+//   dist-crazygames/. The beta, minus its play-log and feedback sending,
+//   consent card, privacy page and share card, plus the CrazyGames SDK.
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
 /** Store build: v3.html becomes the bundle's only page, index.html, and is
@@ -41,7 +46,10 @@ function storePage(): Plugin {
 }
 
 export default defineConfig(({ mode }) => {
-  const beta = mode === 'beta';
+  const crazygames = mode === 'crazygames';
+  // The CrazyGames build is a beta build: everything the beta strips, it
+  // strips too.
+  const beta = mode === 'beta' || crazygames;
   // The beta is a store-flavour build: everything the store build strips,
   // it strips too.
   const store = mode === 'store' || beta;
@@ -52,17 +60,18 @@ export default defineConfig(({ mode }) => {
       __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16)),
       __STORE__: JSON.stringify(store),
       __BETA__: JSON.stringify(beta),
+      __CRAZYGAMES__: JSON.stringify(crazygames),
       __BETA_ROLLOUT__: JSON.stringify(beta ? betaRollout() : []),
       __VERSION__: JSON.stringify(pkg.version),
     },
-    plugins: beta ? [storePage(), betaPage(), betaStrip()] : store ? [storePage()] : [],
+    plugins: crazygames ? [storePage(), crazyGamesPage(), betaStrip()] : beta ? [storePage(), betaPage(), betaStrip()] : store ? [storePage()] : [],
     resolve: {
       alias: [
         // The store bundle keeps playtest logs nowhere and sends them nowhere:
         // the upload module is swapped for one that does nothing.
         // The web beta sends anonymized logs to its own endpoint instead
         // (platform/playlogStore.beta.ts, deploy/web-beta/api/beta-log.ts).
-        ...(store ? [{ find: /^(\.\.?\/)+(.*\/)?platform\/playlogStore$/, replacement: new URL(beta ? './src/v3/platform/playlogStore.beta.ts' : './src/v3/platform/playlogStore.store.ts', import.meta.url).pathname }] : []),
+        ...(store ? [{ find: /^(\.\.?\/)+(.*\/)?platform\/playlogStore$/, replacement: new URL(beta && !crazygames ? './src/v3/platform/playlogStore.beta.ts' : './src/v3/platform/playlogStore.store.ts', import.meta.url).pathname }] : []),
         // The web beta is never native: no Capacitor runtime in its bundle.
         ...(beta ? [{ find: /^@capacitor\/core$/, replacement: new URL('./deploy/web-beta/capacitor-core.stub.ts', import.meta.url).pathname }] : []),
         // No in-game keyboard in the store build: nothing of palate-keys ships.
@@ -74,7 +83,7 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       target: 'es2022',
-      outDir: beta ? 'dist-beta' : 'dist',
+      outDir: crazygames ? 'dist-crazygames' : beta ? 'dist-beta' : 'dist',
       rollupOptions: {
         input: (store ? { v3: 'v3.html' } : { main: 'index.html', v2: 'v2.html', v3: 'v3.html' }) as Record<string, string>,
       },
