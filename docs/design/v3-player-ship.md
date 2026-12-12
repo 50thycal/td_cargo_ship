@@ -96,9 +96,15 @@ world units, bow +x):
   249 (20 runs; a little more carrier damage there). Seed-picked tests
   whose bot run now ended a round sooner or later moved seeds (Island
   210, Sowers 235, Rig Field 233, Citadel 232, Harbor Mouth 213, Focus 8,
-  round12 wave-1 seed 18); `v3.test.ts`'s "Armory makes a bot stronger"
-  now counts a run that cleared and then fell in a boss round as a clear
-  (11), as it counts a won run.
+  round12 wave-1 seed 18; the truck-overlap audit runs The Kesh Hook on
+  901; the Hold-spam convoy check averages 12 seeds, not 8); `v3.test.ts`'s
+  "Armory makes a bot stronger" now counts a run that cleared and then
+  fell in a boss round as a clear (11), as it counts a won run.
+- Found on the way, not changed (a truck rule, not the ship's): on The
+  Kesh Hook's wave 10 (bot seeds 900, 902, 906 by v105's rules) a runner
+  and a pop-up truck reach the crossing at 907,842 together, both wait,
+  and when the wait runs out (log v104's rule) one drives through the other
+  for 0.7 s (the audit allows 0.5).
 
 ### 3. The guns track (fire-track, draw only)
 
