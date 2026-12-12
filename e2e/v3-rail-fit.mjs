@@ -71,8 +71,7 @@ for (const [w, h, bar] of SIZES) {
         `<iframe id="g" src="${BASE_URL}/v3.html" style="display:block;border:0;width:${w}px;height:${h - bar}px"></iframe></body>`,
       { waitUntil: 'load' },
     );
-    page = top.frame({ url: /v3\.html/ });
-    page.on?.('pageerror', (e) => errors.push(e.message));
+    page = await (await top.$('#g')).contentFrame();
   } else {
     await top.goto(`${BASE_URL}/v3.html`, { waitUntil: 'networkidle' });
   }
@@ -91,6 +90,8 @@ for (const [w, h, bar] of SIZES) {
     g.pickups = [];
   });
   await page.waitForTimeout(300);
+  // Let the battlefield's art finish drawing before it freezes.
+  await page.waitForTimeout(700);
   await page.evaluate(() => window.__v3.freeze(true));
   await page.waitForTimeout(100);
   const m = await page.evaluate(() => {
