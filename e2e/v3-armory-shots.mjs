@@ -44,6 +44,7 @@ const SAVE = {
   equipped: { gun: 'reload', hull: 'repair', supply: 'stockpile' },
   cleared: ['strait', 'kesh', 'marrow', 'gauntlet'],
   armoryV: 3,
+  economyV: 2,
   scrap: 420,
   scrapEarned: 3870,
   open: [],
@@ -54,7 +55,7 @@ const browser = await chromium.launch({ executablePath: findChromium(), args: ['
 const errors = [];
 const fits = (page) => page.evaluate(() => {
   const o = document.querySelector('.v2-overlay.open');
-  const els = [...(o?.querySelectorAll('.v3-armory-bar, .v3-armory-card, .v3-bay-tab') ?? [])];
+  const els = [...(o?.querySelectorAll('.v3-armory-bar, .v3-armory-cards, .v3-bay-tab') ?? [])];
   return els.every((e) => { const b = e.getBoundingClientRect(); return b.right <= innerWidth + 1 && b.left >= -1; }) && document.documentElement.scrollWidth <= innerWidth;
 });
 
@@ -69,12 +70,12 @@ for (const [w, h, tag] of [[844, 390, 'phone'], [667, 375, 'small'], [1280, 720,
   await page.locator('.v3-armory-btn').tap();
   await page.waitForSelector('[data-screen="armory"]');
   await page.waitForTimeout(500);
-  // Gun: Quick Reload 5 equipped (maxed); pick Wide Warhead (300 to level, 420 banked).
+  // Gun: Quick Reload 5 equipped (maxed); pick Wide Warhead (1200 to level, 420 banked).
   await page.locator('.v3-armory-card[data-armory="warhead"]').tap();
   await page.waitForTimeout(300);
   if (!(await fits(page))) errors.push(`${tag}: the Armory overflows`);
   await page.screenshot({ path: `${SHOT_DIR}/${tag}-gun-ready.png` });
-  // Hull (five cards with Boilers and Lifeboats): Armor Plating 3 → 4 costs 500: short.
+  // Hull (five cards with Boilers and Lifeboats): Armor Plating 3 → 4 costs 2000: short.
   await page.locator('[data-bay="hull"]').tap();
   await page.locator('.v3-armory-card[data-armory="plating"]').tap();
   await page.waitForTimeout(300);

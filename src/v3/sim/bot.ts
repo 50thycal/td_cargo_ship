@@ -27,6 +27,10 @@ import {
   freeLevelUp,
   goldBomb,
   goldBombWorth,
+  fireStash,
+  stashDrop,
+  stashFireDue,
+  stashWorth,
   lifeCardWorth,
   rerollWorth,
   step,
@@ -109,6 +113,10 @@ export class Bot {
     if (g.phase === 'wave') {
       // Quartermaster 3+: the golden bomb, into a crowd near the ships.
       if (goldBombWorth(g)) goldBomb(g);
+      // Supply Tanker (log v100): a tanker's drop on a surge, or before it
+      // is lost.
+      const tk = stashFireDue(g);
+      if (tk) fireStash(g, tk.id);
       const rush = g.boost?.id === 'focus' && g.boost.bank > 0 && g.threats.filter((t) => !t.dead && timeToImpact(g, t) < 3).length >= 2;
       if (rush !== g.finger) focusHold(g, rush);
     }
@@ -122,7 +130,8 @@ export class Bot {
     // (Not one a Scavenger's ring locks, round 8: the drone is shot first.)
     const pickup = g.pickups.find((p) => !(this.skill.noAbilities && p.kind === 'weapon') && !pickupLocked(g, p));
     if (pickup && pickup.age > this.skill.reaction) {
-      tap(g, pickup.x, pickup.y, 4);
+      // Supply Tanker (log v100): one already loaded, this one is stored.
+      if (!(stashWorth(g, pickup) && stashDrop(g, pickup.x, pickup.y, 4))) tap(g, pickup.x, pickup.y, 4);
       this.lastTap = g.realT;
       return;
     }
@@ -298,7 +307,11 @@ function held(g: Game, id: CardId): number {
 export interface BotRun {
   map: MapId;
   seed: number;
+  /** Every wave and boss round survived. */
   won: boolean;
+  /** The map cleared (log v102: wave 10 survived, the boss rounds a bonus;
+   *  before it, the same as `won`). */
+  cleared: boolean;
   wave: number;
   score: number;
   lost: number;
@@ -349,7 +362,10 @@ export function runBot(
   return {
     map,
     seed,
-    won: g.cleared,
+    // (Log v102: `cleared` once wave 10 is survived; a win is every boss
+    // round too. A cleared map played on into endless had won.)
+    won: g.cleared && (g.phase === 'won' || g.endless),
+    cleared: g.cleared,
     wave: g.wave,
     score: g.score,
     lost: g.lost,

@@ -96,7 +96,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Flak Curtain',
     answers: 'Swarms',
     levels: [
-      'Each shell leaves a flak cloud for 1.5 s; anything in it takes 1 hit every 0.35 s',
+      'Each shell leaves a flak cloud for 1.5 s; anything in it takes 1 hit every 0.7 s',
       'Cloud 21% wider; lasts 2 s',
       'Clouds last 4 s and are 17% wider: a wall the swarm must fly through',
     ],
@@ -108,7 +108,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Swarm Pod',
     answers: 'Raids',
     levels: [
-      'Each tap launches 3 seekers at the threats nearest your finger, 1/3 hit each',
+      'Each shot launches 3 seekers at the threats nearest your finger, a third of a hit each',
       '4 seekers a tap',
       '5 seekers a tap; one whose target dies finds another',
     ],
@@ -122,7 +122,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Point Defense Grid',
     answers: 'Missiles',
     levels: [
-      'Every ship carries 1 interceptor that fires on its own at a missile, bomb or drone about to hit it (never at the aircraft)',
+      'Every ship carries 1 interceptor that fires automatically at incoming attacks (not at enemy aircraft)',
       '2 interceptors a ship; they fire from 33% further out',
       'Spent interceptors reload every 3 s; the carrier gets 3 of its own',
     ],
@@ -158,7 +158,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Mass Driver',
     answers: 'Heavies',
     levels: [
-      'Each shot is a beam that pierces everything in line, 1 hit each',
+      'Each shot fires a powerful beam that pierces everything in one line',
       'Beam hits for 2 and is 29% wider',
       'Beam hits for 4 and is 44% wider: two bring down a heavy missile',
     ],
@@ -170,7 +170,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Storm Coil',
     answers: 'Crowds',
     levels: [
-      'Every hit arcs to 3 threats nearby, 1 hit each',
+      'Every hit arcs on to 3 threats nearby',
       '4 arcs a hit, and every arc arcs again',
       'Each tap also fires a free second shot at a threat nearby',
     ],
@@ -182,7 +182,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Fragstorm',
     answers: 'Swarms',
     levels: [
-      'Each shell bursts into 10 fragments in every direction, 1 hit each',
+      'Each shell bursts into 10 fragments that fly out in every direction',
       '14 fragments, reaching 23% further',
       '18 fragments that pierce everything in their path',
     ],
@@ -206,7 +206,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Daisy Cutter',
     answers: 'Packs',
     levels: [
-      'Each shell bursts in a huge blast: 1 hit on everything in it',
+      'Each shell bursts in a huge blast that hits everything in it',
       'Blast 27% wider; hits for 2',
       'Blast 26% wider again; hits for 3',
     ],
@@ -218,7 +218,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: "Dragon's Breath",
     answers: 'Rushers',
     levels: [
-      'Each tap fires 8 pellets in a short cone toward your finger, 1 hit each',
+      'Each shot fires 8 pellets in a short cone toward your finger',
       '11 pellets, reaching 17% further',
       '15 pellets that pierce everything in their path',
     ],
@@ -230,7 +230,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Twin Blades',
     answers: 'Lines',
     levels: [
-      'Each tap throws a blade to the threat and back: 1 hit on everything it passes, both ways',
+      'Each shot throws a blade to the threat and back, hitting everything it passes both ways',
       'Blade 29% wider; hits for 2',
       'Two blades a tap',
     ],
@@ -254,7 +254,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Searing Edge',
     answers: 'Swarms',
     levels: [
-      'Swipe across threats: 1 hit on everything under your finger. Keep it down to keep cutting, 1 round per 320 px',
+      'Swipe to cut everything under your finger, 1 round per 320 px of cut',
       'Each round cuts 31% further (420 px)',
       'The cut stays lit for 1 s and burns what flies into it',
     ],
@@ -266,7 +266,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Wrecking Ball',
     answers: 'Packs',
     levels: [
-      'Hold a threat to hook it, drag to smash it into others (2 hits each), let go to throw it: it bursts for 2 on the first threat it hits',
+      'Hook a threat and drag it to smash others for 2 hits each. Let go to throw it: it bursts for 2 on the first threat it hits',
       'Swings 36% faster; smashes hit for 3',
       'The burst hits for 3 and is 86% wider',
     ],
@@ -290,7 +290,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Hornet Nest',
     answers: 'Drones',
     levels: [
-      'A drone lifts off the carrier every 1.2 s and rams the threat closest to your ships, 1 hit',
+      'A drone lifts off the carrier every 1.2 s and rams the threat closest to your ships',
       'Launch rate +33% (a drone every 0.9 s)',
       'Launch rate +29% (every 0.7 s); each ram bursts, hitting everything around it',
     ],
@@ -302,7 +302,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Hellfire Wing',
     answers: 'Packs',
     levels: [
-      'Two helicopters hover over the convoy, each firing a rocket at the thickest cluster every 1.25 s, 1 hit in a blast',
+      'Two helicopters guard the convoy, each firing a rocket at the thickest cluster every 1.25 s',
       'Fire rate +39%',
       'A third helicopter joins; rockets hit for 2',
     ],
@@ -326,7 +326,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Sky Spear',
     answers: 'Heavies',
     levels: [
-      'Every 2.5 s a beam from orbit hits the toughest threat on screen for 3 (1 to what is around it)',
+      'Every 2.5 s a beam from orbit hits the toughest threat on screen for 3, and what is around it for 1',
       'A strike every 1.8 s',
       'A strike every 1.2 s; each beam strikes the next toughest too',
     ],
@@ -343,9 +343,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Airdrop',
     answers: 'Running dry',
     levels: [
-      'A cargo plane drops 3 crates: ammo, a repair and one of your weapons or boosts; kills drop 2× as much. Tap the crates you want',
-      '5 crates (2 of them gear); kills drop 3× as much',
-      'Every 6 s another plane drops a crate of gear, now and then a Nuke',
+      'A cargo plane drops 3 crates: one ammo, one repair kit and one weapon from your loadout. Kills drop pickups 2× as often while it lasts',
+      '5 crates, 2 of them weapons. Kills drop pickups 3× as often',
+      'Every 6 s another plane drops a weapon crate, now and then a Nuke',
     ],
     how: 'Tap the crates you want',
   },
@@ -355,8 +355,8 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Arsenal Drop',
     answers: 'Combos',
     levels: [
-      'The next weapon you pick up joins the loaded one: every tap fires both, for 1 round. Lasts 15 s; another Dual Wield restarts it',
-      'Lasts 20 s',
+      'Hold two weapons at once: every shot fires both, for 1 round. Lasts 15 s; another Dual Wield restarts it',
+      'Each weapon you pick up during it adds 2 s, to it and both weapons',
       'Weapons drop 2× as often while it lasts',
     ],
     how: 'Pick up a second weapon: both fire',
@@ -370,9 +370,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Jackpot',
     answers: 'Anything, by luck',
     levels: [
-      'Takes over the gun: each tap fires a random weapon\'s level 1 shot',
-      'Each pickup also brings 1 random passive (frigates, gunships, drones…) for 8 s; shots at level 2',
-      'Shots at MAX; the passive at level 2',
+      'Every shot is a random weapon\'s level 1 shot',
+      'Each pickup also brings 1 random Auto weapon (frigates, gunships, drones…) for 8 s; shots at level 2',
+      'Shots at MAX; the Auto weapon at level 2',
     ],
     how: 'Each tap is a random weapon',
   },
@@ -382,9 +382,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Deadeye',
     answers: 'Everything at once',
     levels: [
-      'Hold the button on the left for slow motion (35% speed), up to 10 s in all; tap anywhere to shoot. The rack reloads at full speed',
-      '15 s of slow motion, at 25% speed',
-      'Shots fired in slow motion hit for 3×',
+      'Hold the button on the left for up to 10 s of slow motion at 35% speed. The rack reloads at full speed',
+      'Slow motion at 25% speed; shots fired in it fly 3× as fast',
+      'Shots fired in slow motion hit for 3× too',
     ],
     how: 'Hold the left button to slow time; tap to shoot',
   },
@@ -394,9 +394,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     evolved: 'Hyper Overdrive',
     answers: 'Running dry',
     levels: [
-      'Shots cost no rounds for 18 s',
-      'Lasts 21 s',
-      'Every shot fires twice: two shells, two beams, two blades, side by side',
+      'Shots cost no rounds for 8 s',
+      'Lasts 11 s',
+      'Lasts 15 s, and every shot fires twice: two shells, two beams, two blades, side by side',
     ],
     how: 'Free rounds: keep firing',
   },
@@ -489,8 +489,9 @@ export const WEAPON = {
  *  indexed by level − 1. */
 export const AB = {
   /** Flak: a cloud of radius `radius` for `time` s, hitting each threat in
-   *  it for 1 every `tick` s. */
-  flak: { radius: [95, 115, 135], time: [1.5, 2, 4], tick: 0.35 },
+   *  it for 1 every `tick` s. Log v84: `tick` 0.35 -> 0.7 (the player: one
+   *  cloud parked on a lane "would just really shut down the lane"). */
+  flak: { radius: [95, 115, 135], time: [1.5, 2, 4], tick: 0.7 },
   /** Seekers: `missiles` per tap at the threats nearest the tap (within
    *  `reach`), each hitting for 1 with a small blast. */
   seeker: { missiles: [3, 4, 5], reach: 360, speed: 900, blast: 14, damage: 1 / 3 },
@@ -513,7 +514,13 @@ export const AB = {
   /** A jet costs `cost` rounds (playtest: one round a jet was too strong). */
   // Carpet Strike's napalm (round 8): a canister every dropGap, falling for
   // `fall` s while drifting on at `drift` of the jet's speed.
-  airstrike: { speed: 1800, band: [80, 95, 110], damage: [2, 3, 4], burnTime: 2, burnTick: 0.5, cost: 2, dropGap: 130, fall: 0.35, drift: 0.12 },
+  // Log v91 (the player: "should be shooting out ammo like the strafing run
+  // ... slowing down the planes a bit too, it's a little too fast"): the jet
+  // flies at `pace` of `speed` and fires a burst at each threat in its row
+  // as it comes within `guns` px ahead; the rounds fly at `round` px/s and
+  // hit when they get there (game.ts updateAllies). Before v91 it hit what
+  // was within 40 px of it, at full speed.
+  airstrike: { speed: 1800, pace: 0.78, guns: 240, round: 2600, band: [80, 95, 110], damage: [2, 3, 4], burnTime: 2, burnTick: 0.5, cost: 2, dropGap: 130, fall: 0.35, drift: 0.12 },
   railgun: { damage: [1, 2, 4], width: [14, 18, 26] },
   tesla: { arcs: [3, 4, 4], range: 200, depth: [1, 2, 2], twin: 260 },
   /** Shrapnel: `frags` fragments out from the burst, each reaching `range`
@@ -576,7 +583,7 @@ export const AB = {
   // truck or sub up within `raider` px of it. Level 3, on the beat, only.
   cadence: {
     period: 0.9, window: [0.16, 0.24, 0.24], damage: 4, width: 40, run: 3, broadside: 8, free: true as boolean,
-    wrecks: ['rocketTruck', 'missileTruck', 'siege', 'attackHeli', 'torpedoSub', 'tender', 'stealthBomber', 'stealthJet', 'diveBomber', 'mothership'] as ThreatKind[],
+    wrecks: ['rocketTruck', 'siege', 'attackHeli', 'torpedoSub', 'tender', 'stealthBomber', 'stealthJet', 'diveBomber', 'mothership'] as ThreatKind[],
     raider: 50,
   },
   /** Drone Screen (the player's idea): a drone lifts off the carrier deck
@@ -642,8 +649,13 @@ export const AB = {
   supplyRun: { mult: [2, 3, 3], crate: 6, crates: [3, 5, 5], planeSpeed: 460, chute: 0.9, nuke: 0.15, load: ['ammo', 'gear', 'repair', 'gear', 'ammo'] as ('ammo' | 'repair' | 'gear')[] },
   /** Dual Wield: it lasts `time`× the weapon time, and both hands last as
    *  long as it does, then both end (the player: "the weapons last as long
-   *  as the boost"); Arsenal Drop: weapons drop `drops`× as often. */
-  dualWield: { time: [1, 4 / 3, 4 / 3], drops: [1, 1, 2] },
+   *  as the boost"); Arsenal Drop: weapons drop `drops`× as often.
+   *  Log v95 (the player, Rig Field, 2026-12-06: "level two, the dual wield
+   *  will last an extra two seconds longer for each weapon pick up grabbed
+   *  during the duration of dual wield"): 15 s at every level (`timeOld`,
+   *  20 s from level 2, for a log before 95), and from level 2 each weapon
+   *  picked up while it runs adds `extend` s to it, and so to both hands. */
+  dualWield: { time: [1, 1, 1], timeOld: [1, 4 / 3, 4 / 3], extend: [0, 2, 2], drops: [1, 1, 2] },
   /** Wild Card: from level 2 its pickup brings one random passive (Test Lab
    *  round 8), working beside the gun for `time`× the weapon time (8 s) at
    *  `passive`'s level. The sweep: at level 2 and 15 s it won 45% at level 2
@@ -662,7 +674,15 @@ export const AB = {
   // Test Lab round 8 (the player: "the slow motion should just be a button
   // you hold on the left side of the screen with your left thumb"): time
   // slows while the Focus button is held; no long-press any more.
-  focus: { bank: [10, 15, 15], scale: [0.35, 0.25, 0.25], damage: 3 },
+  // Log v93 (the player, 2026-12-06: "the second level ... should keep the
+  // same amount of time, but the player shot speed up a triple during the
+  // dead eye ... any shot that['s] shot during that will speed up even after
+  // you're done on the focus"): level 2 no longer adds time (`bank` 10 s at
+  // every level); instead every shot fired in slow motion from level 2 flies
+  // at `shotSpeed`x, and keeps it after slow motion ends. Deadeye keeps both.
+  // A log before 93 keeps `bankOld` (game.ts `focusBank`). `scale` is as it
+  // was: the slower time at level 2 still pairs with the faster shots.
+  focus: { bank: [10, 10, 10], bankOld: [10, 15, 15], scale: [0.35, 0.25, 0.25], damage: 3, shotSpeed: 3 },
   /** Shield: it lasts `time`× the weapon time; from level 2 every hit it
    *  blocks puts `refund` rounds back in the rack; Reflect bounces a blocked
    *  missile `bounce` px back to burst (`burst` px). */
@@ -691,7 +711,13 @@ export const AB = {
   // Round 9 (the player, r9-overdrive-buff: it was 12th of 15 alone on the
   // combo sweep): level 1 lasts 18 s, as level 2 did; level 2 and MAX 21 s,
   // so each level still adds something (docs/design/v3-combo-diversity.md).
-  overdrive: { twin: 34, time: [1.2, 1.4, 1.4] },
+  // The Overdrive rework (the player, a Behemoth run, 2026-12-04: "overdrive
+  // is too overpowered and starting with 18 is way too high ... start at
+  // eight seconds and then you work your way up to the normal 15 seconds";
+  // log v89): 8 s at level 1, 11 s at level 2, the plain 15 s at MAX (which
+  // keeps its twin fire). Still a share of the weapon time, so Long Loads
+  // lengthens it as it does every weapon.
+  overdrive: { twin: 34, time: [8 / 15, 11 / 15, 1] },
   /** Full Steam: the convoy's speed ×; Ramming Speed rams within `ram` px. */
   fullSteam: { mult: [1.6, 2, 2], ram: 38 },
 } as const;

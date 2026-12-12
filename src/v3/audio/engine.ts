@@ -4,7 +4,9 @@
 // only turns those decisions into sound.
 //
 // - The AudioContext starts on the first pointerdown (iOS only allows audio
-//   to begin from a user gesture), and every file is decoded then.
+//   to begin from a user gesture). The menu's few files (its music and the
+//   UI sounds) are fetched and decoded then; the battle's ~220 follow once a
+//   run asks for a sound, or a few seconds later, a few at a time (loadAll).
 // - Buses: sfx (ducked under alerts), ui, alert, music → master.
 // - Loops (burning row, spinning blade, gravity well, supersonic lock,
 //   carrier critical) follow the game state each frame.
@@ -66,6 +68,11 @@ interface LoopVoice {
 
 const BASE = `${import.meta.env.BASE_URL ?? './'}v3/audio/`;
 const MUSIC_FADE = 1.2;
+/** The battle's sounds start loading this long after the menu's, if no run
+ *  has asked for one sooner. */
+const REST_DELAY_MS = 6000;
+/** Files fetched at once for the battle's sounds. */
+const REST_WIDTH = 6;
 
 export class AudioEngine {
   settings = loadAudioSettings();
@@ -78,6 +85,9 @@ export class AudioEngine {
   private loopDuck = 1;
   private buffers = new Map<string, AudioBuffer>();
   private loading: Promise<void> | null = null;
+  /** Opens the gate to the battle's sounds (loadAll); safe to call often. */
+  private wantRest: () => void = () => undefined;
+  private restGate = new Promise<void>((go) => (this.wantRest = go));
   private policy = new MixPolicy((f) => this.buffers.get(f)?.duration ?? 0, (Date.now() & 0xffff) + 1);
   private director = new MusicDirector();
   private loops = new Map<LoopCue, LoopVoice>();
@@ -134,13 +144,41 @@ export class AudioEngine {
     if (this.ctx.state === 'suspended' && !this.settings.muted && document.visibilityState !== 'hidden') void this.ctx.resume();
   }
 
+  /** In two steps, so a first visit downloads the least before its first
+   *  run (CrazyGames counts every byte and second until gameplay starts):
+   *  1. the menu's music and the UI sounds, all at once;
+   *  2. the rest (battle music first, then the manifest's order: the gun and
+   *     the commonest sounds), REST_WIDTH at a time, once a run asks for a
+   *     sound or the battle music, or REST_DELAY_MS after step 1. */
   private async loadAll(): Promise<void> {
-    const files = new Set<string>();
-    // Music and the commonest sounds first, so the first seconds are covered.
-    for (const def of Object.values(SOUNDS)) for (const f of def.files) files.add(f);
-    const order = [...files].sort((a, b) => Number(b.includes('music')) - Number(a.includes('music')));
-    await Promise.all(
-      order.map(async (f) => {
+    const first = new Set<string>();
+    const rest = new Set<string>();
+    const music = new Set<string>();
+    for (const [id, def] of Object.entries(SOUNDS)) {
+      for (const f of def.files) {
+        (def.bus === 'ui' || id === 'menu.music' ? first : rest).add(f);
+        if (def.bus === 'music') music.add(f);
+      }
+    }
+    for (const f of first) rest.delete(f);
+    await this.fetchAll([...first], first.size);
+    this.syncMusic();
+    const timer = window.setTimeout(() => this.wantRest(), REST_DELAY_MS);
+    await this.restGate;
+    window.clearTimeout(timer);
+    const order = [...rest].sort((a, b) => Number(music.has(b)) - Number(music.has(a)));
+    await this.fetchAll(order, REST_WIDTH, (f) => {
+      if (music.has(f)) this.syncMusic();
+    });
+    this.syncMusic();
+  }
+
+  /** Fetches and decodes `files`, `width` at a time, in order. */
+  private async fetchAll(files: string[], width: number, done?: (f: string) => void): Promise<void> {
+    let next = 0;
+    const worker = async (): Promise<void> => {
+      while (next < files.length) {
+        const f = files[next++];
         try {
           const res = await fetch(BASE + f);
           const buf = await res.arrayBuffer();
@@ -148,9 +186,10 @@ export class AudioEngine {
         } catch {
           /* a missing file plays as silence; the asset tests catch it */
         }
-      }),
-    );
-    this.syncMusic();
+        done?.(f);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.max(1, Math.min(width, files.length)) }, worker));
   }
 
   /** Resolves once every file has decoded (tests). */
@@ -179,6 +218,7 @@ export class AudioEngine {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const def = SOUNDS[cue.id];
+    if (def && def.bus !== 'ui') this.wantRest();
     if (!def || !this.buffers.has(def.files[0])) return;
     const now = performance.now();
     const v = this.policy.decide(cue, now, warp);
@@ -229,6 +269,7 @@ export class AudioEngine {
 
   /** Per frame: the loops the game state calls for. */
   setLoops(want: LoopState[]): void {
+    if (want.length) this.wantRest();
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const t = ctx.currentTime;
@@ -274,6 +315,7 @@ export class AudioEngine {
 
   /** The music bed the screen wants (null: silence). */
   setMusic(id: MusicCue | null): void {
+    if (id && id !== 'menu.music') this.wantRest();
     this.wantMusic = id;
     this.syncMusic();
   }

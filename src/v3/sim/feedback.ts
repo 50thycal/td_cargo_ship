@@ -47,7 +47,8 @@ export const RATING_AXES: RatingAxis[] = [
 ];
 /** How hard the player tried (the player, round 11: "a rating for me to
  *  rate how hard I tried, so we know if it was a fluke or if it truly is
- *  hard"). Asked of the whole run only, never of a volley or a wave. */
+ *  hard"). Asked of the whole run and (log v92) of a wave on the draft,
+ *  never of a volley. */
 export const EFFORT_AXIS: RatingAxis = { id: 'effort', label: 'Effort', low: 'casual / not really trying', high: 'full focus, all-out' };
 /** The whole run's rows on the review screen: the three axes and Effort. */
 export const RUN_RATING_AXES: RatingAxis[] = [...RATING_AXES, EFFORT_AXIS];
@@ -178,7 +179,10 @@ export function volleyPlan(g: Game): { theme: RaidTheme; raids: number; start: n
 const hostile = (kind: ThreatKind) => !STRUCTURE_KINDS.includes(kind);
 
 /** Threats that come out of another (counted under the one that sent them). */
-const PARENT: Partial<Record<ThreatKind, ThreatKind[]>> = { bomblet: ['cluster'], minidrone: ['mothership'], guided: ['bomber', 'stealthBomber'], dart: ['hydra'], heliRocket: ['attackHeli'] };
+// (A ship a torpedo sinks is filed as sunk by its sub, 'torpedoSub': the
+// volley that sent the torpedo owns it. Log v92's lane shots, a sub's
+// torpedo with no ship in sight, can sink one after the sub's own volley.)
+const PARENT: Partial<Record<ThreatKind, ThreatKind[]>> = { bomblet: ['cluster'], minidrone: ['mothership'], guided: ['bomber', 'stealthBomber'], dart: ['hydra'], heliRocket: ['attackHeli'], torpedoSub: ['torpedo'] };
 
 export function noteContext(g: Game): NoteContext {
   const threats: Partial<Record<ThreatKind, number>> = {};
@@ -341,7 +345,13 @@ export class Watch {
       // bomber). Playtest logs: two ships sunk by strafers were filed under
       // an empty missile volley that opened the frame the run was lost.
       const sent = (vol: Volley) => by.some((k) => (vol.threats[k] ?? 0) > 0 || PARENT[k]?.some((p) => (vol.threats[p] ?? 0) > 0));
-      const owner = [...was].reverse().map((l) => this.volleys[l.index]).find(sent) ?? v;
+      // (Log v92: a killer that outlives its volley's close, an attack
+      // helicopter still on station, stays with the volley that sent it,
+      // the latest of this wave's, not an empty one just opened.)
+      const owner =
+        [...was].reverse().map((l) => this.volleys[l.index]).find(sent) ??
+        [...this.volleys].reverse().find((vol) => vol.wave === g.wave && sent(vol)) ??
+        v;
       if (owner) owner.sunk += n;
       this.mark(g, 'sunk', `${n > 1 ? `${n} ships` : 'Ship'} sunk${by.length ? ` by ${by.join(', ')}` : ''} (${g.lost} lost)`);
       for (let i = 0; i < n; i++) this.sinks.push(g.t);

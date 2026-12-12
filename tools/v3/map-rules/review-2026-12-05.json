@@ -1,0 +1,25 @@
+{
+  "read": "2026-12-05",
+  "hub": "No new answers or reviews since 2026-12-04 04:51 UTC (answers 46 docs, reviews 47 docs re-read). Still open: r29-play-dec4-builds, r30-skipped-map-clear, r30-armory-costs-more, r30-torpedo-count, r31-fuse-redesign, r32-heavy-strength, r32-play-rebase-pierce-heavy.",
+  "runs": [
+    { "log": "v3-20261204040022-72092", "map": "behemoth", "version": "83 (resumed on builds 07:04 and 20:32)", "result": "won, first clear, 4 ships lost (W4 strafer, W8 ballistic, W10 ballistic + guided)", "armory": "reload 5, plating 4, magazine 5", "weapons": "scatter 3, airstrike 3, overdrive 3, resupply", "ratings": "W1-3 1/4, W5-7 2/4, W8-10 3/5; boss rounds unrated, all three clean",
+      "notes": [
+        "The air strike weapon pickup should be shooting out ammo like the starting run. Right now it looks like the plan just hits the enemy.muntiom to destroy it als try slowing down the planes a bit too its a little to fast",
+        "those cluster munitions that just shocked the one that breaks into like the orange red balls they really like swinging around they take like big loops. It should be our direct path you know.",
+        "i'm also thinking overdrive is too overpowered and starting with 18 is way too high. ... maybe I haven't started at eight seconds and then you work your way up to the normal 15 seconds maybe even start at five and then slowly just add on a few seconds each level then, but I think that should be the new rework for overdrive.",
+        "I think the boss round was a little too easy ... make them look slightly different for the boss level and maybe have one like larger attack submarine that shoots a lot of them but maybe the torque could be a little faster just for the boss round ... it still says back to six ships. It should just say like lives fully restored all ship lies, restored"
+      ] },
+    { "log": "v3-journal-V1-20261205", "kind": "journal", "economy_rebased": { "at": "2026-12-05T01:28:42Z", "budget": 8790, "focus": "reload", "before": "reload 5, warhead 5, fuse 3, plating 4, pointdef 1, repair 2, boilers 1, magazine 5, longload 3, drops 1, stockpile 1, quartermaster 1, salvage 1; scrap 1440; 23 cards", "after": "reload 5, warhead 1, fuse 1, plating 1, magazine 2; scrap 1190; 16 cards" } },
+    { "log": "v3-20261205024415-93249", "map": "needle", "result": "lost wave 9, 6 lost (W5 2 torpedoSub, W6 heavy, W7 drone, W8 ballistic, W9 ballistic)", "armory": "reload 5, plating 1, magazine 2", "weapons": "shield 3, gunships 3, scatter 1", "ratings": "W8 4/5/3", "dry": 40, "scrap": "+320, salvage new" },
+    { "log": "v3-20261205025530-93250", "map": "needle", "result": "lost wave 9, 6 lost (W5 torpedoSub, W7 drone, W8 cluster x2, W9 drone + ballistic)", "armory": "reload 5, plating 2, magazine 2", "weapons": "thermo 3, overdrive 3, railgun 2", "ratings": "W2 1/3/1, W3 2/4/1, W4 2/4/2, W5 3/5/2, W6 3/5/2, W7 3/5/3, W8 5/5/4", "dry": 27, "scrap": "+320, boilers new" },
+    { "log": "v3-20261205030503-93251", "map": "needle", "result": "lost wave 10, 6 lost (W5 ballistic + cluster, W7 cluster, W8 strafer, W9 ballistic, W10 sprinter)", "armory": "reload 5, plating 3, magazine 2", "weapons": "supply run 2, overdrive, gunships; resupply W7, W8", "dry": 13, "scrap": "+360, reload repeat +100" },
+    { "log": "v3-20261205031833-93252", "map": "needle", "result": "Skip tools: waves 1-2 skipped, Skip map; no pay, Archipelago opened" },
+    { "log": "v3-20261205031850-93253", "map": "archipelago", "result": "quit after 2 s" }
+  ],
+  "bot_needle_48": { "pre-rebase reload5/plating4/magazine5": "96%, 2.40 lost W1-10", "reload5/plating1/magazine2": "44%, 4.17", "reload5/plating3/magazine2": "79%, 3.00", "player": "54%, 2.98", "latest": "90%, 2.65" },
+  "triage": {
+    "build": ["overdrive 8/11/15 s (v89)", "behemoth boss subs + boss intro text (v90)", "cluster bomblets straight + air strike look (v91)"],
+    "needs": ["r33-rebase-spread", "r33-needle"],
+    "noted": ["one card a bay: warhead and fuse are Gun cards, unequipped by design", "torpedo subs sink ships on the Needle debut (r30-torpedo-count open)", "skip tools behave as planned", "Behemoth log predates the journal build: no scrap/cards"]
+  }
+}

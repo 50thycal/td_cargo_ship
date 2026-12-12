@@ -1,5 +1,7 @@
 # V3 call-outs: the corner stack, the lab bar at the bottom, and a setting
 
+> Superseded in part (2026-12-09) by [v3-notifications.md](v3-notifications.md): call-outs are now sorted into categories, tips cross the middle of the field, and the raid warnings and encounter call-outs are gone.
+
 The player, after a Test Lab session:
 
 > "The bar that says like done, note, and everything, put that on the bottom

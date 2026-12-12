@@ -1,0 +1,642 @@
+[
+  {
+    "id": "night-ops-carrier",
+    "name": "Night Ops Carrier",
+    "group": "Your fleet",
+    "where": "Any map, once you pick the Night Ops paint in the Armory (unlocked by clearing chapter 1)",
+    "when": "All run long, holding station near the bottom of the map, the same as the grey carrier.",
+    "what": "Your carrier in the new Night Ops paint: dark charcoal deck, blue deck marks, red safety lines.",
+    "source": "src/v3/ui/render.ts:paintCarrierDeck (CARRIER_SKINS.night)",
+    "close": "close/night-ops-carrier.png",
+    "context": "context/night-ops-carrier.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.779,
+      "r": 0.089
+    }
+  },
+  {
+    "id": "carrier-low-hull",
+    "name": "Carrier, Hull Low",
+    "group": "Your fleet",
+    "where": "Any map",
+    "when": "After enemies have hit the carrier a few times: the hull bar under it drops from green to yellow to red.",
+    "what": "The carrier badly hurt: its hull bar nearly empty and red. If it runs out, the run is lost.",
+    "source": "src/v3/ui/render.ts:drawCarrier (the hull bar)",
+    "close": "close/carrier-low-hull.png",
+    "context": "context/carrier-low-hull.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.788,
+      "r": 0.089
+    }
+  },
+  {
+    "id": "carrier-loaded-ring",
+    "name": "Carrier, Weapon Loaded",
+    "group": "Your fleet",
+    "where": "Any map, from the first weapon drop",
+    "when": "While a weapon is loaded: a ring in the weapon's colour circles the carrier and drains as its time runs out.",
+    "what": "The carrier with a weapon loaded (shown: Railgun, part used): the coloured timer ring and the ammo rack over the deck.",
+    "source": "src/v3/ui/render.ts:drawLoadedRing + drawRack",
+    "close": "close/carrier-loaded-ring.png",
+    "context": "context/carrier-loaded-ring.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.783,
+      "r": 0.117
+    }
+  },
+  {
+    "id": "cargo-ship-damaged",
+    "name": "Cargo Ship, Damaged",
+    "group": "Your fleet",
+    "where": "Any map",
+    "when": "A ship that has been hit sails on trailing smoke: grey when hurt, orange fire when one more hit will sink it.",
+    "what": "A cargo ship on its last hit point, trailing orange smoke and fire.",
+    "source": "src/v3/ui/render.ts:drawShip (the smoke)",
+    "close": "close/cargo-ship-damaged.png",
+    "context": "context/cargo-ship-damaged.jpg",
+    "mark": {
+      "x": 0.37,
+      "y": 0.462,
+      "r": 0.045
+    }
+  },
+  {
+    "id": "shrapnel-shell",
+    "name": "Shrapnel Shell",
+    "group": "Your weapons",
+    "where": "Any map, once Shrapnel Shell is drafted",
+    "when": "Loaded from a weapon drop: each tap fires a shell that bursts where you tapped and throws fragments out in every direction.",
+    "what": "The burst: fragments fly out all round at once, each hitting the first enemy in its path.",
+    "source": "src/v3/ui/render.ts:drawFx (frag)",
+    "close": "close/shrapnel-shell.png",
+    "context": "context/shrapnel-shell.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.356,
+      "r": 0.178
+    }
+  },
+  {
+    "id": "thermobaric-shell",
+    "name": "Thermobaric Shell",
+    "group": "Your weapons",
+    "where": "Any map, once Thermobaric Shell is drafted",
+    "when": "Loaded from a weapon drop: each tap fires a shell that goes off in one huge blast where you tapped.",
+    "what": "One big blast that hits everything inside it.",
+    "source": "src/v3/ui/render.ts:drawFx (thermo)",
+    "close": "close/thermobaric-shell.png",
+    "context": "context/thermobaric-shell.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.367,
+      "r": 0.187
+    }
+  },
+  {
+    "id": "scattergun",
+    "name": "Scattergun",
+    "group": "Your weapons",
+    "where": "Any map, once Scattergun is drafted",
+    "when": "Loaded from a weapon drop: each tap fires a short cone of pellets from the carrier toward your finger.",
+    "what": "A shotgun blast from the carrier: a spray of pellets, short range, each hitting the first enemy it meets.",
+    "source": "src/v3/ui/render.ts:drawFx (frag, burst)",
+    "close": "close/scattergun.png",
+    "context": "context/scattergun.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.506,
+      "r": 0.159
+    }
+  },
+  {
+    "id": "seeker-pod",
+    "name": "Seeker Pod",
+    "group": "Your weapons",
+    "where": "Any map, once Seeker Pod is drafted",
+    "when": "Loaded from a weapon drop: tap near enemies and a pod of small missiles leaves the carrier, each homing on its own target.",
+    "what": "Seeker missiles in flight: green darts with long trails, each one chasing an enemy.",
+    "source": "src/v3/ui/render.ts:drawFrame (seeker interceptors)",
+    "close": "close/seeker-pod.png",
+    "context": "context/seeker-pod.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.501,
+      "r": 0.089
+    }
+  },
+  {
+    "id": "point-defense",
+    "name": "Point Defense",
+    "group": "Your weapons",
+    "where": "Any map, once Point Defense is drafted",
+    "when": "Loaded from a weapon drop: small launchers sit over every ship and fire on their own at anything that comes close.",
+    "what": "The launchers over a ship: one small blue missile for each shot it has ready.",
+    "source": "src/v3/ui/render.ts:drawAegis",
+    "close": "close/point-defense.png",
+    "context": "context/point-defense.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.413,
+      "r": 0.07
+    }
+  },
+  {
+    "id": "gravity-well",
+    "name": "Gravity Well",
+    "group": "Your weapons",
+    "where": "Any map, once Gravity Well is drafted",
+    "when": "Loaded from a weapon drop: each tap fires a shell that opens a vortex where you tapped, pulling enemies into its crushing core.",
+    "what": "The vortex: a swirl that drags everything nearby to its middle, where they take hits.",
+    "source": "src/v3/ui/render.ts:drawFields (well)",
+    "close": "close/gravity-well.png",
+    "context": "context/gravity-well.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.367,
+      "r": 0.197
+    }
+  },
+  {
+    "id": "railgun",
+    "name": "Railgun",
+    "group": "Your weapons",
+    "where": "Any map, once Railgun is drafted",
+    "when": "Loaded from a weapon drop: each tap fires a straight beam from the carrier through your finger and on to the edge of the screen.",
+    "what": "The beam: it pierces every enemy on its line.",
+    "source": "src/v3/ui/render.ts:drawFx (beam)",
+    "close": "close/railgun.png",
+    "context": "context/railgun.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.506,
+      "r": 0.206
+    }
+  },
+  {
+    "id": "tesla-coil",
+    "name": "Tesla Coil",
+    "group": "Your weapons",
+    "where": "Any map, once Tesla Coil is drafted",
+    "when": "Loaded from a weapon drop: tap an enemy; when the shot hits, lightning jumps from it to the enemies near it.",
+    "what": "Chain lightning: arcs leap from the enemy hit to its neighbours.",
+    "source": "src/v3/ui/render.ts:drawFx (arc)",
+    "close": "close/tesla-coil.png",
+    "context": "context/tesla-coil.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.367,
+      "r": 0.117
+    }
+  },
+  {
+    "id": "grapnel",
+    "name": "Grapnel",
+    "group": "Your weapons",
+    "where": "Any map, once Grapnel is drafted (chapter 3 on)",
+    "when": "Loaded from a weapon drop: hold a finger on an enemy to hook it, drag it into others to smash them, let go to fling it.",
+    "what": "The hook: a cable from the carrier to the enemy you are holding, swung across the screen by your finger.",
+    "source": "src/v3/ui/render.ts:drawPlanWeapons (grapnel)",
+    "close": "close/grapnel.png",
+    "context": "context/grapnel.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.52,
+      "r": 0.141
+    }
+  },
+  {
+    "id": "cadence-gun",
+    "name": "Cadence Gun",
+    "group": "Your weapons",
+    "where": "Any map, once Cadence Gun is drafted (chapter 4)",
+    "when": "Loaded from a weapon drop: the carrier pulses to a beat; a tap on the beat fires a heavy shot through everything on the line.",
+    "what": "The beat pulse round the carrier and an on-beat shot leaving it.",
+    "source": "src/v3/ui/render.ts:drawPlanWeapons (cadence) + drawFx (beam)",
+    "close": "close/cadence-gun.png",
+    "context": "context/cadence-gun.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.65,
+      "r": 0.141
+    }
+  },
+  {
+    "id": "drone-screen",
+    "name": "Drone Screen",
+    "group": "Your weapons",
+    "where": "Any map, once Drone Screen is drafted",
+    "when": "Loaded from a weapon drop: small drones lift off the carrier deck one after another and ram the enemy closest to a ship.",
+    "what": "One of your screening drones in flight: a cyan chevron with a short trail.",
+    "source": "src/v3/ui/render.ts:drawPassives (wings)",
+    "close": "close/drone-screen.png",
+    "context": "context/drone-screen.jpg",
+    "mark": {
+      "x": 0.47,
+      "y": 0.564,
+      "r": 0.033
+    }
+  },
+  {
+    "id": "bomber-wing",
+    "name": "Bomber Wing",
+    "group": "Your weapons",
+    "where": "Any map, once Bomber Wing is drafted (chapter 3 on)",
+    "when": "Loaded from a weapon drop: your heavy bombers cross the map on their own and bomb the enemies under them.",
+    "what": "One of your bombers on its run, its shadow on the water below.",
+    "source": "src/v3/ui/render.ts:drawPassives (sorties)",
+    "close": "close/bomber-wing.png",
+    "context": "context/bomber-wing.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.122,
+      "r": 0.07
+    }
+  },
+  {
+    "id": "orbital-strike",
+    "name": "Orbital Strike",
+    "group": "Your weapons",
+    "where": "Any map, once Orbital Strike is drafted (chapter 3 on)",
+    "when": "Loaded from a weapon drop: every few seconds it locks on to the most dangerous enemy (three red laser dots closing in), then a beam from space hits it.",
+    "what": "The lock-on: three laser dots and dashed lines closing on an enemy, just before the strike.",
+    "source": "src/v3/ui/render.ts:drawPassives (orbital lock) + drawFx (orbital)",
+    "close": "close/orbital-strike.png",
+    "context": "context/orbital-strike.jpg",
+    "mark": {
+      "x": 0.494,
+      "y": 0.477,
+      "r": 0.122
+    }
+  },
+  {
+    "id": "overdrive",
+    "name": "Overdrive",
+    "group": "Your weapons",
+    "where": "Every map (a common drop)",
+    "when": "Tap the Overdrive drop: for a few seconds the carrier glows and fires without spending ammo.",
+    "what": "The carrier in Overdrive: a blue glow round the hull and a timer ring that drains as it runs out.",
+    "source": "src/v3/ui/render.ts:drawCarrier (overdrive)",
+    "close": "close/overdrive.png",
+    "context": "context/overdrive.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.783,
+      "r": 0.108
+    }
+  },
+  {
+    "id": "full-steam",
+    "name": "Full Steam",
+    "group": "Your weapons",
+    "where": "Any map, once the Full Steam boost is drafted (chapter 2 on)",
+    "when": "A boost from a weapon drop: the whole convoy runs for it, faster, for a few seconds.",
+    "what": "A cargo ship at full steam: a white bow wave, churned wake and speed streaks behind it.",
+    "source": "src/v3/ui/render.ts:drawSteam",
+    "close": "close/full-steam.png",
+    "context": "context/full-steam.jpg",
+    "mark": {
+      "x": 0.363,
+      "y": 0.469,
+      "r": 0.056
+    }
+  },
+  {
+    "id": "hydra-darts",
+    "name": "Hydra Darts",
+    "group": "Enemies",
+    "where": "Every map with Hydra Missiles (from Lee of Marrow, chapter 1)",
+    "when": "Shoot a Hydra Missile down and it splits into two fast darts that carry on at the ship.",
+    "what": "The two darts a Hydra splits into: small, fast, one hit each.",
+    "source": "src/v3/ui/render.ts:drawThreat (dart)",
+    "close": "close/hydra-darts.png",
+    "context": "context/hydra-darts.jpg",
+    "mark": {
+      "x": 0.354,
+      "y": 0.429,
+      "r": 0.042
+    }
+  },
+  {
+    "id": "cluster-bomblets",
+    "name": "Cluster Bomblets",
+    "group": "Enemies",
+    "where": "Maps with a cluster base (chapter 1 on)",
+    "when": "A cluster missile that is not shot in time splits close to its target into a spray of bomblets.",
+    "what": "The bomblets of a split cluster missile raining down on the convoy.",
+    "source": "src/v3/ui/render.ts:drawThreat (bomblet)",
+    "close": "close/cluster-bomblets.png",
+    "context": "context/cluster-bomblets.jpg",
+    "mark": {
+      "x": 0.322,
+      "y": 0.436,
+      "r": 0.061
+    }
+  },
+  {
+    "id": "mini-drones",
+    "name": "Mini-Drone",
+    "group": "Enemies",
+    "where": "Maps with a mothership base (chapter 1 on)",
+    "when": "Dropped off a Drone Mothership's pylons as it drifts across; each flies at a ship on its own.",
+    "what": "A mini-drone (a small tube with two pairs of wings): one hit downs it.",
+    "source": "src/v3/ui/drones.ts:drawMiniDrone",
+    "close": "close/mini-drones.png",
+    "context": "context/mini-drones.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.474,
+      "r": 0.019
+    }
+  },
+  {
+    "id": "heli-missiles",
+    "name": "Helicopter Missiles",
+    "group": "Enemies",
+    "where": "Maps with Attack Helicopters (from The Island, chapter 2)",
+    "when": "An Attack Helicopter fires them in pairs at a ship in range; they can be shot down.",
+    "what": "A pair of the helicopter's missiles in flight, trailing smoke.",
+    "source": "src/v3/ui/render.ts:drawThreat (heliRocket)",
+    "close": "close/heli-missiles.png",
+    "context": "context/heli-missiles.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.323,
+      "r": 0.033
+    }
+  },
+  {
+    "id": "torpedo",
+    "name": "Torpedo",
+    "group": "Enemies",
+    "where": "Maps with Torpedo Subs (from The Behemoth Run, chapter 2)",
+    "when": "A Torpedo Sub fires two down a line at a ship; they run under the water and can be shot.",
+    "what": "A torpedo running at a ship, its wake behind it.",
+    "source": "src/v3/ui/render.ts:drawThreat (torpedo)",
+    "close": "close/torpedo.png",
+    "context": "context/torpedo.jpg",
+    "mark": {
+      "x": 0.288,
+      "y": 0.773,
+      "r": 0.033
+    }
+  },
+  {
+    "id": "gunboat",
+    "name": "Gunboat",
+    "group": "Enemies",
+    "where": "Smugglers' Coves (Open War, chapter 4)",
+    "when": "Out of a cove, it runs alongside a ship, locks on (a red line) and shells it with its deck gun. Three hits sink it.",
+    "what": "A grey patrol boat, its gun turret turned on its ship and the red lock line to it.",
+    "source": "src/v3/ui/boats.ts:drawAttackBoat (gunboat)",
+    "close": "close/gunboat.png",
+    "context": "context/gunboat.jpg",
+    "mark": {
+      "x": 0.179,
+      "y": 0.313,
+      "r": 0.047
+    }
+  },
+  {
+    "id": "rocket-boat",
+    "name": "Rocket Boat",
+    "group": "Enemies",
+    "where": "Smugglers' Coves (Open War, chapter 4)",
+    "when": "Out of a cove it stands off from the convoy, raises its rocket rack and fires salvos at a marked ship. Six hits sink it.",
+    "what": "A broad olive boat with its rack of red-tipped rockets raised.",
+    "source": "src/v3/ui/boats.ts:drawAttackBoat (rocket boat)",
+    "close": "close/rocket-boat.png",
+    "context": "context/rocket-boat.jpg",
+    "mark": {
+      "x": 0.462,
+      "y": 0.315,
+      "r": 0.047
+    }
+  },
+  {
+    "id": "launch-sub",
+    "name": "Launch Submarine",
+    "group": "Enemies",
+    "where": "Maps with sub spots (The Strait on), from mid-run waves",
+    "when": "A periscope and wake first, then it surfaces in open water and fires missiles out of its deck, then dives.",
+    "what": "An enemy missile submarine surfaced, its hatches open to launch.",
+    "source": "src/v3/ui/vectors.ts:drawSub",
+    "close": "close/launch-sub.png",
+    "context": "context/launch-sub.jpg",
+    "mark": {
+      "x": 0.515,
+      "y": 0.272,
+      "r": 0.052
+    }
+  },
+  {
+    "id": "missile-truck",
+    "name": "Missile Truck",
+    "group": "Enemies",
+    "where": "Maps with roads on the enemy shore (The Strait on), from mid-run waves",
+    "when": "Comes out of a tunnel on the enemy shore road, stops, swings its launcher up and fires a missile, then drives off.",
+    "what": "An enemy missile truck on the shore road, its launcher raised.",
+    "source": "src/v3/ui/vectors.ts:drawTruck",
+    "close": "close/missile-truck.png",
+    "context": "context/missile-truck.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.144,
+      "r": 0.037
+    }
+  },
+  {
+    "id": "ammo-crate",
+    "name": "Ammo Pickup",
+    "group": "Pickups",
+    "where": "Every map (the most common drop)",
+    "when": "Dropped on the water where an enemy is shot down; tap it before it fades.",
+    "what": "An ammo drop: tapped, it refills the carrier's ammo rack.",
+    "source": "src/v3/ui/render.ts:drawPickup (ammo)",
+    "close": "close/ammo-crate.png",
+    "context": "context/ammo-crate.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.367,
+      "r": 0.033
+    }
+  },
+  {
+    "id": "hit-ring-mid",
+    "name": "Hit Ring",
+    "group": "Effects",
+    "where": "Every map (new in log v103)",
+    "when": "Hit an enemy that takes more than one hit: a ring of segments pops up round it, one per hit left, and fades about 2 s later.",
+    "what": "The new hit ring on a Heavy Cruise Missile after three hits: five of eight segments left.",
+    "source": "src/v3/ui/hitRing.ts:drawHitRing",
+    "close": "close/hit-ring-mid.png",
+    "context": "context/hit-ring-mid.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.364,
+      "r": 0.042
+    }
+  },
+  {
+    "id": "hit-ring-last",
+    "name": "Hit Ring, Last Hit",
+    "group": "Effects",
+    "where": "Every map (new in log v103)",
+    "when": "An enemy down to its last hit keeps a pulsing red ring round it, so you can pick it out at a glance.",
+    "what": "The last-hit ring on an Attack Helicopter: the whole ring red, its one segment lit.",
+    "source": "src/v3/ui/hitRing.ts:drawHitRing (last)",
+    "close": "close/hit-ring-last.png",
+    "context": "context/hit-ring-last.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.255,
+      "r": 0.037
+    }
+  },
+  {
+    "id": "enemy-kill-blast",
+    "name": "Enemy Shot Down",
+    "group": "Effects",
+    "where": "Every map",
+    "when": "The moment your shot finishes an enemy: it goes up in an orange blast.",
+    "what": "A Heavy Cruise Missile blown up by your interceptor (the big blast; smaller enemies get a smaller one).",
+    "source": "src/v3/ui/render.ts:drawFx (boom)",
+    "close": "close/enemy-kill-blast.png",
+    "context": "context/enemy-kill-blast.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.394,
+      "r": 0.056
+    }
+  },
+  {
+    "id": "cargo-ship-sinking",
+    "name": "Cargo Ship Sinking",
+    "group": "Effects",
+    "where": "Every map",
+    "when": "A cargo ship that takes its last hit goes down: a burst of fire and a dark slick where it was.",
+    "what": "A cargo ship going down (each one sunk counts toward losing the run).",
+    "source": "src/v3/ui/render.ts:drawFx (sink)",
+    "close": "close/cargo-ship-sinking.png",
+    "context": "context/cargo-ship-sinking.jpg",
+    "mark": {
+      "x": 0.208,
+      "y": 0.576,
+      "r": 0.047
+    }
+  },
+  {
+    "id": "night-lighthouse",
+    "name": "Night Map and Lighthouse",
+    "group": "Maps",
+    "where": "The Black Strait (Dark Water, chapter 3)",
+    "when": "The whole map: it is always night; enemies are a faint glow until the lighthouse beam sweeps over them.",
+    "what": "The lighthouse on its headland, its beam sweeping the dark water.",
+    "source": "src/v3/ui/night.ts:drawNight",
+    "close": "close/night-lighthouse.png",
+    "context": "context/night-lighthouse.jpg",
+    "mark": {
+      "x": 0.407,
+      "y": 0.72,
+      "r": 0.103
+    }
+  },
+  {
+    "id": "radar-post",
+    "name": "Radar Post",
+    "group": "Maps",
+    "where": "Lee of Marrow (Home Waters, chapter 1)",
+    "when": "Stands on your shore all run; enemies inside its blue circle are slowed and tracked. Enemies can knock it out for a while.",
+    "what": "Your radar tower and the edge of its slowing field.",
+    "source": "src/v3/ui/features.ts:drawPosts (radar)",
+    "close": "close/radar-post.png",
+    "context": "context/radar-post.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.353,
+      "r": 0.061
+    }
+  },
+  {
+    "id": "shore-battery",
+    "name": "Shore Battery",
+    "group": "Maps",
+    "where": "Battery Point (The Narrows, chapter 2)",
+    "when": "Your guns on the shore: they fire on their own at enemies in range until knocked out.",
+    "what": "One of your shore gun batteries.",
+    "source": "src/v3/ui/features.ts:drawPosts (battery)",
+    "close": "close/shore-battery.png",
+    "context": "context/shore-battery.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.724,
+      "r": 0.047
+    }
+  },
+  {
+    "id": "island-hill",
+    "name": "Enemy Island",
+    "group": "Maps",
+    "where": "The Island (The Narrows, chapter 2)",
+    "when": "The whole map: an enemy-held island in the middle of the water, its bases on top and lanes either side.",
+    "what": "The island drawn as high ground: brown contour rings rising to a ridge, the enemy bases on it.",
+    "source": "src/v3/ui/render.ts:drawLand + drawHill",
+    "close": "close/island-hill.png",
+    "context": "context/island-hill.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.399,
+      "r": 0.3
+    }
+  },
+  {
+    "id": "weapon-rail-chip",
+    "name": "Loaded Weapon Chip",
+    "group": "Interface",
+    "where": "The right-hand rail, every map",
+    "when": "While a weapon is loaded: its chip on the rail shows its icon, name, level and the seconds left, ringed in its colour.",
+    "what": "The rail chip for a loaded weapon (shown: Flak Cannon, level 2).",
+    "source": "src/v3/ui/app.ts (the .v3-weapon chip) + icons.ts",
+    "close": "close/weapon-rail-chip.png",
+    "context": "context/weapon-rail-chip.jpg",
+    "mark": {
+      "x": 0.889,
+      "y": 0.595,
+      "r": 0.043
+    }
+  },
+  {
+    "id": "sunk-pips",
+    "name": "Ships Sunk Counter",
+    "group": "Interface",
+    "where": "The right-hand rail, every map",
+    "when": "All run: one circle per ship you can lose; each sinking fills one in red. Fill them all and the run is lost.",
+    "what": "The SUNK counter with two ships lost.",
+    "source": "src/v3/ui/app.ts:renderHud (.v2-hud-lost)",
+    "close": "close/sunk-pips.png",
+    "context": "context/sunk-pips.jpg",
+    "mark": {
+      "x": 0.889,
+      "y": 0.223,
+      "r": 0.052
+    }
+  },
+  {
+    "id": "draft-card",
+    "name": "Weapon Draft Card",
+    "group": "Interface",
+    "where": "Between waves, every map",
+    "when": "After each wave you pick one of three weapon cards; each has a picture of what the weapon does.",
+    "what": "A draft card: the weapon's picture, name, level and what it is good against.",
+    "source": "src/v3/ui/app.ts:showDraft + cardArt.ts:cardArtSvg",
+    "close": "close/draft-card.png",
+    "context": "context/draft-card.jpg",
+    "mark": {
+      "x": 0.213,
+      "y": 0.526,
+      "r": 0.236
+    }
+  }
+]

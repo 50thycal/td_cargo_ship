@@ -64,6 +64,11 @@ export interface BaseDef {
   /** A cove (Smugglers' Coves): fast boats come out of it; drawn as an inlet,
    *  not a silo. */
   cove?: boolean;
+  /** Log v72 (a cove's boats come out of it, on water all the way): where in
+   *  the inlet a boat surfaces (its inner end), and the open water at its
+   *  mouth it sails out to before it turns for its ship. */
+  inner?: { x: number; y: number };
+  mouth?: { x: number; y: number };
   /** A mine chute (Sowers' Reach): drawn as a ramp on the shore. */
   chute?: boolean;
 }
@@ -148,15 +153,20 @@ export function halfWidthAt(ch: Channel, x: number): number {
  *  `to` at the shore, fires, and reverses back out. */
 export interface Roads {
   runners: Point[][];
-  popups: { from: Point; to: Point }[];
+  /** `via`: the road's bends, from `from` to `to` (log v104,
+   *  sim/roadShape.ts); absent, the road runs straight. */
+  popups: { from: Point; to: Point; via?: Point[] }[];
 }
 
 /** An allied structure (the plan's maps 3 and 11). A radar tower's sweep
  *  tracks threats inside `reach` (shots fly faster at them) until the enemy
  *  brings it down for good; a shore battery fires on its own at threats in
- *  reach, and a hit knocks it out for a while. */
+ *  reach, and a hit knocks it out for a while. Log v96: the Black Strait's
+ *  lighthouse (`lighthouse`, its lamp at the map's `night.light`): the
+ *  enemy shells it, a hit dims its beam and a second puts it out for
+ *  LIGHTHOUSE.dark s, then it is relit whole (it fires nothing; `reach` 0). */
 export interface PostDef {
-  kind: 'radar' | 'battery';
+  kind: 'radar' | 'battery' | 'lighthouse';
   x: number;
   y: number;
   hp: number;

@@ -1,0 +1,114 @@
+{
+ "date": "2026-12-06",
+ "source": "hub answers 15:13-16:27 UTC and chat",
+ "marks": {
+  "r35-harbor-trucks": {
+   "at": "2026-12-06T16:26:16.004Z",
+   "choice": 0,
+   "note": ""
+  },
+  "r35-nuke-structures": {
+   "at": "2026-12-06T16:26:22.203Z",
+   "choice": 0,
+   "note": ""
+  },
+  "r35-battery-edge": {
+   "at": "2026-12-06T16:26:47.850Z",
+   "note": "I’ll add the screenshot"
+  },
+  "r36-bomber-mines": {
+   "at": "2026-12-06T16:25:52.306Z",
+   "choice": 0,
+   "note": ""
+  },
+  "r39-beta-live": {
+   "at": "2026-12-06T15:13:23.120Z",
+   "choice": 0,
+   "note": ""
+  },
+  "r35-play-dec5b": {
+   "at": "2026-12-06T16:26:54.487Z",
+   "note": "",
+   "verdict": "approve"
+  },
+  "r36-play-dec6": {
+   "at": "2026-12-06T16:26:02.745Z",
+   "note": "",
+   "verdict": "approve"
+  },
+  "r37-rc-rollout": {
+   "at": "2026-12-06T16:23:24.032Z",
+   "note": "",
+   "verdict": "approve"
+  },
+  "r37-rc-fresh-eyes": {
+   "at": "2026-12-06T16:23:36.801Z",
+   "note": "",
+   "verdict": "approve"
+  },
+  "r37-rc-store-build": {
+   "at": "2026-12-06T16:23:43.555Z",
+   "note": "",
+   "verdict": "approve"
+  },
+  "r37-rc-privacy": {
+   "at": "2026-12-06T16:24:13.106Z",
+   "note": "",
+   "verdict": "approve"
+  },
+  "r37-rc-iap": {
+   "at": "2026-12-06T16:24:31.122Z",
+   "note": "right now we’re doing just a web web version release so we don’t need to worry about the App Store stuff yet",
+   "verdict": "approve"
+  },
+  "r37-rc-gamecenter": {
+   "at": "2026-12-06T16:24:44.303Z",
+   "note": "yeah, keep this but we don’t need to build this for the release. We’re just doing a Web app.",
+   "verdict": "approve"
+  },
+  "r37-rc-devices": {
+   "at": "2026-12-06T16:25:10.349Z",
+   "note": "",
+   "verdict": "approve"
+  },
+  "r37-rc-saves": {
+   "at": "2026-12-06T16:24:59.912Z",
+   "note": "",
+   "verdict": "approve"
+  },
+  "r37-rc-settings": {
+   "at": "2026-12-06T16:25:13.931Z",
+   "note": "",
+   "verdict": "approve"
+  },
+  "r37-rc-tutorial": {
+   "at": "2026-12-06T16:25:17.781Z",
+   "note": "",
+   "verdict": "approve"
+  },
+  "r37-rc-listing": {
+   "at": "2026-12-06T16:25:19.831Z",
+   "note": "",
+   "verdict": "approve"
+  },
+  "r37-rc-crashes": {
+   "at": "2026-12-06T16:25:23.867Z",
+   "note": "",
+   "verdict": "approve"
+  },
+  "r37-rc-legal": {
+   "at": "2026-12-06T16:25:25.485Z",
+   "note": "",
+   "verdict": "approve"
+  },
+  "r37-rc-testflight": {
+   "at": "2026-12-06T16:25:44.587Z",
+   "note": "yes, but we won’t do that for the beta testing. I’ll just be on for now but yes, we will need to eventually do this",
+   "verdict": "approve"
+  }
+ },
+ "chat": {
+  "battery-edge": "screenshot IMG_8485: white lane marks on both edges at the convoy lanes; shore guns still the old icon",
+  "release": "beta is a web app, not TestFlight"
+ }
+}

@@ -84,9 +84,13 @@ describe('the campaign', () => {
 
   it('wave 1 has none; a later wave has its count, each in place of a drone swarm', () => {
     expect(queued(createGame('strait', 5, 1)).size).toBe(0);
-    const g = createGame('strait', 5, 7);
+    // (Log 101's wave: log v102 halves The Strait's new enemies in waves
+    // 6-10 for a fresh player, FRESH_V102.)
+    const g = createGame('strait', 5, 7, undefined, undefined, 101);
     const n = g.queue.filter((l) => FOE_ORDER.some((f) => FOES[f].kind === l.kind)).length;
     expect(n).toBe(foeCount(7));
+    const eased = createGame('strait', 5, 7);
+    expect(eased.queue.filter((l) => FOE_ORDER.some((f) => FOES[f].kind === l.kind)).length).toBe(Math.floor(foeCount(7) * 0.5));
   });
 });
 

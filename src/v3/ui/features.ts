@@ -4,11 +4,16 @@
 // lock gates, the Delta's switch buoy, the tide, night and words on the map.
 // Like render.ts it reads the game and mutates nothing.
 
-import { THREATS } from '../data/config';
-import { FOE } from '../data/foes';
-import { FORK_RADIUS, tideGauge, lockCountdown, reticleVisible, shieldUp, shotRigs, tracked, type Game, type Threat } from '../sim/game';
+import { drawSpan } from './bridge';
+import { POST, THREATS, VIEW } from '../data/config';
+import { FORK_RADIUS, tideGauge, lockCountdown, shotRigs, tracked, type Game, type Threat } from '../sim/game';
 import { laneSamples } from '../sim/lanes';
-import { flatsBand, sandEdge } from '../sim/tide';
+import { drawCitadelUnder, drawGenerator as drawCitadelGenerator, drawKeep } from './citadel';
+import { drawDreadnought, drawTurret } from './dread';
+import { drawAttackBoat } from './boats';
+import { flatsBand, seaEdges } from '../sim/tide';
+import { stamp } from './art';
+import { RADAR_ARRAY, RADAR_BOX, paintRadarPost, radarArray } from './art3';
 
 const RED = '#ff5a3d';
 const RIM = '#d94a3a';
@@ -44,67 +49,130 @@ export function drawMapUnder(ctx: CanvasRenderingContext2D, g: Game): void {
   m.bases.forEach((b, i) => {
     if (b.cove) drawCove(ctx, b.x, b.y);
     else if (b.chute) drawChute(ctx, b.x, b.y);
+    else if (b.core && m.shield) return;
     else if ((b.rig || b.core) && g.baseDown[i]) drawWreck(ctx, b.x, b.y, b.core ? 1.6 : 1, g.t);
     else if (b.generator && g.baseDown[i]) drawWreck(ctx, b.x, b.y, 0.8, g.t);
   });
-  if (m.shield && shieldUp(g)) {
-    const pulse = 0.5 + 0.5 * Math.sin(g.t * 3);
-    ctx.fillStyle = `rgba(127,232,255,${0.06 + 0.05 * pulse})`;
-    ctx.strokeStyle = `rgba(127,232,255,${0.5 + 0.35 * pulse})`;
-    ctx.lineWidth = 4;
-    ctx.setLineDash([16, 10]);
-    ctx.beginPath();
-    ctx.arc(m.shield.x, m.shield.y, m.shield.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
+  // The Citadel's dome, its generators' tethers and its ruin (ui/citadel.ts).
+  if (m.shield) drawCitadelUnder(ctx, g);
   if (m.fork) drawFork(ctx, g);
 }
 
-function drawTide(ctx: CanvasRenderingContext2D, g: Game): void {
-  const lane = g.map.channels.find((c) => c.tide);
-  if (!lane) return;
-  // Log v59 (sim/tide.ts): the tide falls and rises over a few seconds
-  // instead of snapping; the water leaves the flats from the shore side up
-  // to the deep channel, so the sand grows from the bottom of the band and
-  // its edge, a line of surf, moves as the water does. Under the encounter
-  // layer the tide keeps each wave's clock: one ebb a wave.
-  const tide = tideGauge(g);
-  const { phase, left, frac, level } = tide;
-  const { top, bottom } = flatsBand(lane);
-  // The shallows: a wet sheen over the whole band, whatever the tide.
-  ctx.fillStyle = 'rgba(201,183,138,0.08)';
-  ctx.fillRect(0, top, 1600, bottom - top);
-  const edge = sandEdge(lane, level);
-  if (edge < bottom - 0.5) {
-    // The exposed flats read as land: sand, ribbed by the ebb.
-    ctx.fillStyle = 'rgba(206,186,136,0.72)';
-    ctx.fillRect(0, edge, 1600, bottom - edge);
+/** Tidewater Flats' sea (log v68; drawn over the water, under the shores
+ *  and the lanes): the whole sea pulls back from both shores towards the
+ *  deep channel's bed as the tide falls, and floods back in as it rises
+ *  (sim/tide.ts seaEdges). What it leaves is wet sand, drying as it goes
+ *  from the water's edge, ribbed by the ebb, with a line of foam that
+ *  swashes a little on the sea's own slow beat. The carrier's berth dries
+ *  with the rest. */
+export function drawTideSea(ctx: CanvasRenderingContext2D, g: Game): void {
+  const deep = g.map.channels.find((c) => !c.tide && !c.vip);
+  if (!deep || !g.map.tide) return;
+  const H = VIEW.height;
+  const W = VIEW.width;
+  const { level } = tideGauge(g);
+  if (level >= 0.999) return;
+  const { top, bottom } = seaEdges(deep, level, H);
+  // The swash breathes in and out a little, slowly, and fades as the
+  // tide reaches either end (it is the water's own motion, not the tide).
+  const swash = 7 * Math.sin(g.t * 0.9) * Math.sin(Math.PI * Math.min(1, Math.max(0, level)));
+  const wet = 70;
+  // One dry stretch of seabed from `y0` (its far edge) to `y1` (the water's
+  // edge); `dir` is 1 when the water is below it, -1 when above.
+  const bed = (y0: number, y1: number, dir: 1 | -1) => {
+    const lo = Math.min(y0, y1);
+    const hi = Math.max(y0, y1);
+    if (hi - lo < 0.5) return;
+    const grad = ctx.createLinearGradient(0, y1, 0, y1 - dir * wet);
+    // The wet strip by the water, then the dry sand beyond it.
+    grad.addColorStop(0, 'rgb(112,102,82)');
+    grad.addColorStop(0.55, 'rgb(158,143,105)');
+    grad.addColorStop(1, 'rgb(190,171,126)');
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, edge, 1600, bottom - edge);
+    ctx.rect(0, lo, W, hi - lo);
     ctx.clip();
-    ctx.strokeStyle = 'rgba(120,96,60,0.4)';
+    ctx.fillStyle = 'rgb(190,171,126)';
+    ctx.fillRect(0, lo, W, hi - lo);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, y1 - wet, W, wet * 2);
+    // Ribs the ebb left: long soft ripples along the shore.
+    ctx.strokeStyle = 'rgba(96,78,48,0.22)';
     ctx.lineWidth = 2;
-    for (let x = -60; x < 1660; x += 46) {
+    for (let y = Math.floor(lo / 30) * 30 + 15; y < hi; y += 30) {
       ctx.beginPath();
-      ctx.moveTo(x, top + 10);
-      ctx.lineTo(x + 30, bottom - 10);
+      for (let x = 0; x <= W; x += 40) {
+        const yy = y + 3 * Math.sin(x / 70 + y / 9);
+        if (x === 0) ctx.moveTo(x, yy);
+        else ctx.lineTo(x, yy);
+      }
       ctx.stroke();
     }
     ctx.restore();
-    // The water's edge: a line of surf that moves with the tide.
-    ctx.strokeStyle = 'rgba(235,245,250,0.85)';
+  };
+  bed(0, top + swash, -1);
+  bed(H, bottom + swash, 1);
+  // The shallows beyond the edge and the foam on it.
+  for (const [edge, dir] of [[top + swash, 1], [bottom + swash, -1]] as const) {
+    if (edge < -10 || edge > H + 10) continue;
+    const sh = ctx.createLinearGradient(0, edge, 0, edge + dir * 34);
+    sh.addColorStop(0, 'rgba(176,232,226,0.5)');
+    sh.addColorStop(1, 'rgba(176,232,226,0)');
+    ctx.fillStyle = sh;
+    ctx.fillRect(0, Math.min(edge, edge + dir * 34), W, 34);
+    ctx.strokeStyle = 'rgba(240,248,250,0.85)';
     ctx.lineWidth = 4;
     ctx.beginPath();
-    for (let x = 0; x <= 1600; x += 20) {
-      const y = edge + 4 * Math.sin(x / 55 + g.t * 2.2);
+    for (let x = 0; x <= W; x += 20) {
+      const y = edge + 3.5 * Math.sin(x / 55 + g.t * 1.3 + (dir > 0 ? 0 : 2));
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(240,248,250,0.35)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 20) {
+      const y = edge + dir * 12 + 3 * Math.sin(x / 40 - g.t * 1.1);
       if (x === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
   }
+}
+
+/** A hull aground on the flats (log v68): a bank of wet sand about it, so
+ *  it reads as stuck until the tide is back. `k` is how afloat it is. */
+export function drawAground(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, seed: number): void {
+  if (k > 0.98) return;
+  const a = 1 - k;
+  ctx.save();
+  ctx.translate(x, y + 6);
+  ctx.fillStyle = `rgba(120,106,80,${0.75 * a})`;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 56, 17, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = `rgba(176,158,116,${0.7 * a})`;
+  ctx.beginPath();
+  ctx.ellipse(-4, -2, 44, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = `rgba(238,246,250,${0.55 * a})`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 56 + 2 * Math.sin(seed), 17, 0, 0.2, Math.PI - 0.2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawTide(ctx: CanvasRenderingContext2D, g: Game): void {
+  const lane = g.map.channels.find((c) => c.tide);
+  if (!lane) return;
+  // The sea itself is drawn under the shores (drawTideSea); this is the
+  // gauge between the lanes. Under the encounter layer the tide keeps each
+  // wave's clock: one ebb a wave.
+  const tide = tideGauge(g);
+  const { phase, left, frac } = tide;
+  const { top } = flatsBand(lane);
   // The gauge between the lanes, mid-map and large enough to read on a
   // phone held sideways (log v61: at the right edge, at 18 px, it was
   // clipped and about 8 px tall on an iPhone). Gold while the tide is about
@@ -112,11 +180,77 @@ function drawTide(ctx: CanvasRenderingContext2D, g: Game): void {
   const gx = 800;
   const gy = top - 16;
   const secs = Number.isFinite(left) ? ` · ${Math.ceil(left)} s` : '';
-  const warn = (phase === 'high' && left <= 5) || phase === 'falling';
+  const warn = (phase === 'high' && left <= 8) || phase === 'falling';
   const col = warn ? GOLD : phase === 'high' ? CYAN : '#ead7a4';
   bar(ctx, gx, gy, 260, frac, col);
-  const text = phase === 'falling' ? `TIDE GOING OUT${secs}` : phase === 'low' ? `LOW TIDE · flats dry${secs}` : phase === 'rising' ? `TIDE COMING IN${secs}` : warn ? `THE TIDE TURNS${secs}` : `HIGH TIDE${secs}`;
+  const text = phase === 'falling' ? `TIDE GOING OUT${secs}` : phase === 'low' ? `LOW TIDE · ships aground${secs}` : phase === 'rising' ? `TIDE COMING IN${secs}` : warn ? `THE TIDE TURNS${secs}` : `HIGH TIDE${secs}`;
   label(ctx, text, gx, gy - 10, col, warn ? 36 : 28);
+}
+
+// ---------------------------------------------------------------------------
+// Saltgate's locks as a flight (r38-saltgate-lock, drawing only: the sim's
+// lock phases and 6 s waits are unchanged). The first lock lifts ships from
+// the sea up to the lake, the next lowers them again, and so on: the water
+// in the chamber rises or falls over the wait, lighter when high, darker
+// when low, with a wet band of wall that the water uncovers or drowns. A
+// pair of mitre gates at each end swings shut behind the ships and opens
+// ahead of them when the wait ends.
+
+/** How long a gate takes to swing, and the chamber to settle back to the
+ *  next ships' level after the last ones leave (seconds, drawing only). */
+const LOCK_SWING = 0.9;
+/** How much bigger (or smaller) a hull looks at the head of a lift than at
+ *  its foot. */
+const LOCK_LIFT = 0.08;
+
+const ease = (k: number): number => {
+  const c = Math.max(0, Math.min(1, k));
+  return c * c * (3 - 2 * c);
+};
+
+/** Does lock i lift ships (true) or lower them? They alternate: a flight. */
+const lockRises = (i: number): boolean => i % 2 === 0;
+
+/** The water in lock i's chamber, 0 (level with its foot) to 1 (its head). */
+export function lockLevel(g: Game, i: number): number {
+  const st = g.lockState[i];
+  const lock = g.map.locks?.[i];
+  if (!st || !lock) return 0;
+  const entry = lockRises(i) ? 0 : 1;
+  const exit = 1 - entry;
+  if (st.phase === 'fill') return entry + (exit - entry) * ease(st.t / (lock.wait || 1));
+  if (st.phase === 'out') return exit;
+  // Back to the entry's level for the next ships, as the entry gate opens.
+  return exit + (entry - exit) * ease(st.t / LOCK_SWING);
+}
+
+/** How open lock i's gates are, 0 shut to 1 open. */
+function lockGates(g: Game, i: number): { entry: number; exit: number } {
+  const st = g.lockState[i];
+  const k = ease(st.t / LOCK_SWING);
+  if (st.phase === 'in') return { entry: k, exit: 1 - k };
+  if (st.phase === 'fill') return { entry: 1 - k, exit: 0 };
+  return { entry: 0, exit: k };
+}
+
+/** A hull in a lock's chamber (or just out of it): the scale it is drawn
+ *  at as it rises or falls, how low it sits (0 high .. 1 low, its shadow),
+ *  and how much of that shows (1 in the chamber, fading over 80 px past
+ *  the exit gate). null: in no lock. */
+export function lockLift(g: Game, x: number, y: number): { scale: number; low: number; w: number } | null {
+  const locks = g.map.locks;
+  const ch = g.map.channels[0];
+  if (!locks || !ch || Math.abs(y - ch.y) > 90) return null;
+  for (let i = 0; i < locks.length; i++) {
+    const { x0, x1 } = locks[i];
+    if (x < x0 || x > x1 + 80) continue;
+    const entry = lockRises(i) ? 0 : 1;
+    const past = x > x1;
+    const level = past ? 1 - entry : lockLevel(g, i);
+    const w = past ? 1 - (x - x1) / 80 : 1;
+    return { scale: 1 + LOCK_LIFT * (level - entry) * w, low: 1 - level, w };
+  }
+  return null;
 }
 
 function drawLock(ctx: CanvasRenderingContext2D, g: Game, i: number, x0: number, x1: number): void {
@@ -124,29 +258,113 @@ function drawLock(ctx: CanvasRenderingContext2D, g: Game, i: number, x0: number,
   const ch = g.map.channels[0];
   const hw = 66;
   const y = ch.y;
+  const top = y - hw;
+  const bot = y + hw;
+  const W = x1 - x0;
   const filling = st.phase === 'fill';
-  // The chamber's water rises while it fills.
-  const k = filling ? st.t / (g.map.locks![i].wait || 1) : st.phase === 'out' ? 1 : 0;
-  ctx.fillStyle = `rgba(127,200,255,${0.06 + 0.12 * k})`;
-  ctx.fillRect(x0, y - hw - 10, x1 - x0, hw * 2 + 20);
-  ctx.strokeStyle = 'rgba(255,209,102,0.55)';
-  ctx.lineWidth = 3;
-  ctx.setLineDash([12, 8]);
-  ctx.strokeRect(x0, y - hw - 10, x1 - x0, hw * 2 + 20);
-  ctx.setLineDash([]);
-  const gate = (x: number, open: boolean) => {
-    ctx.fillStyle = open ? 'rgba(255,209,102,0.25)' : GOLD;
-    ctx.fillRect(x - 6, y - hw - 16, 12, open ? 22 : hw * 2 + 32);
-    if (open) ctx.fillRect(x - 6, y + hw - 6, 12, 22);
-    ctx.fillStyle = open ? '#4ade80' : '#ff5a5a';
+  const level = lockLevel(g, i);
+  const low = 1 - level;
+  const rises = lockRises(i);
+  // The water's tone: deep and dark at the foot, bright at the head.
+  ctx.fillStyle = `rgba(2,10,20,${0.6 * low})`;
+  ctx.fillRect(x0, top, W, hw * 2);
+  ctx.fillStyle = `rgba(150,215,255,${0.28 * level})`;
+  ctx.fillRect(x0, top, W, hw * 2);
+  // While it moves: water boiling up from the culverts by the head gate as
+  // it fills, drawn down towards the foot gate as it empties.
+  if (filling) {
+    const gx = rises ? x1 - 22 : x0 + 22;
+    for (let k = 0; k < 5; k++) {
+      const p = (g.t * 0.9 + k / 5) % 1;
+      ctx.strokeStyle = `rgba(220,240,255,${0.45 * (1 - p)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(gx + (rises ? -1 : 1) * p * 26, y + (k - 2) * 24, 6 + p * 16, 3 + p * 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  // The walls' wet band: the stone the water has left, slick and dark, a
+  // green stain at the high-water mark, the waterline foaming at its foot,
+  // and the wall's shadow on the water while it is low.
+  const band = 3 + 19 * low;
+  const wall = (edge: number, dir: 1 | -1) => {
+    const shade = 10 * low;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(x0, dir > 0 ? edge : edge - band - shade, W, band + shade);
+    ctx.fillStyle = '#24312f';
+    ctx.fillRect(x0, dir > 0 ? edge : edge - band, W, band);
+    ctx.fillStyle = '#4f6b3a';
+    ctx.fillRect(x0, dir > 0 ? edge : edge - 3, W, 3);
+    ctx.strokeStyle = 'rgba(225,245,255,0.75)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(x, y - hw - 30, 9, 0, Math.PI * 2);
+    const wl = edge + dir * band;
+    for (let x = x0; x <= x1; x += 8) {
+      const yy = wl + dir * (1 + Math.sin(g.t * 3 + x * 0.15));
+      if (x === x0) ctx.moveTo(x, yy);
+      else ctx.lineTo(x, yy);
+    }
+    ctx.stroke();
+  };
+  wall(top, 1);
+  wall(bot, -1);
+  // The copings: pale stone along both walls, out past the gate recesses.
+  ctx.fillStyle = '#a7a296';
+  ctx.fillRect(x0 - 14, top - 9, W + 28, 9);
+  ctx.fillRect(x0 - 14, bot, W + 28, 9);
+  ctx.fillStyle = 'rgba(30,22,16,0.5)';
+  ctx.fillRect(x0 - 14, top - 2, W + 28, 2);
+  ctx.fillRect(x0 - 14, bot, W + 28, 2);
+  // Hulls in the chamber cast a longer shadow the lower they sit.
+  for (const s of g.ships) {
+    if (s.x < x0 || s.x > x1 + 80) continue;
+    const lift = lockLift(g, s.x, s.y);
+    if (!lift) continue;
+    const off = (2 + 9 * lift.low) * lift.w;
+    ctx.fillStyle = `rgba(0,6,12,${0.4 * lift.w})`;
+    ctx.beginPath();
+    ctx.ellipse(s.x + off * 0.5, s.y + off, (s.vip ? 70 : 34) + off * 0.6, 10 + off * 0.4, s.heading, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // The mitre gates: two leaves hinged on the walls that meet in a vee
+  // pointing at the higher water, and fold back against the walls to open.
+  const up = rises ? 1 : -1;
+  const M = 24;
+  const len = Math.hypot(M, hw);
+  const shut = Math.atan2(hw, up * M);
+  const open = up > 0 ? 0 : Math.PI;
+  const gates = lockGates(g, i);
+  const gate = (x: number, k: number, go: boolean) => {
+    const a = shut + (open - shut) * k;
+    ctx.lineCap = 'round';
+    for (const side of [1, -1] as const) {
+      const hy = side > 0 ? top : bot;
+      const ex = x + Math.cos(a) * len;
+      const ey = hy + side * Math.sin(a) * len;
+      ctx.strokeStyle = '#2a1d08';
+      ctx.lineWidth = 13;
+      ctx.beginPath();
+      ctx.moveTo(x, hy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      ctx.strokeStyle = k < 0.5 ? GOLD : '#b58f3e';
+      ctx.lineWidth = 7;
+      ctx.stroke();
+      ctx.fillStyle = '#2a1d08';
+      ctx.beginPath();
+      ctx.arc(x, hy, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.lineCap = 'butt';
+    ctx.fillStyle = go ? '#4ade80' : '#ff5a5a';
+    ctx.beginPath();
+    ctx.arc(x, top - 24, 9, 0, Math.PI * 2);
     ctx.fill();
   };
-  gate(x0, st.phase === 'in');
-  gate(x1, st.phase === 'out');
+  gate(x0, gates.entry, st.phase === 'in');
+  gate(x1, gates.exit, st.phase === 'out');
   const secs = Math.ceil(lockCountdown(g, i));
-  const word = st.phase === 'in' ? `ENTER · ${secs}` : st.phase === 'fill' ? `FILLING · ${secs}` : `LEAVE`;
+  const word = st.phase === 'in' ? `ENTER · ${secs}` : filling ? `${rises ? '▲ RISING' : '▼ LOWERING'} · ${secs}` : `LEAVE`;
   label(ctx, word, (x0 + x1) / 2, y + hw + 40, filling ? GOLD : '#dfeef7', 20);
   if (filling) bar(ctx, (x0 + x1) / 2, y + hw + 48, x1 - x0 - 30, st.t / (g.map.locks![i].wait || 1), GOLD);
 }
@@ -225,6 +443,154 @@ function drawWreck(ctx: CanvasRenderingContext2D, x: number, y: number, k: numbe
   }
 }
 
+/** Battery Point's allied shore gun (the player, Dec 5: "make the guns a
+ *  little more detailed, more interesting; they're too simple right now;
+ *  fit the theme a little better"). Render-only. A coastal gun on a fixed
+ *  concrete emplacement (an eight-sided pad, its sandbag lip and holding-down
+ *  bolts), and on its turning ring the gun: a breech block behind, a curved
+ *  shield plate, a banded barrel with a muzzle brake. For a moment after a
+ *  shot (`since`, seconds) the barrel kicks back and the muzzle flashes.
+ *  Down (`up` false), the gun is dark and its barrel droops, the wreck's
+ *  smoke over it. */
+function drawCoastGun(ctx: CanvasRenderingContext2D, x: number, y: number, aim: number, up: boolean, since: number): void {
+  const line = up ? MINT : '#6b5a50';
+  const steel = up ? '#3f5f4b' : '#3a3330';
+  const dark = up ? '#1b3324' : '#241f1c';
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.lineJoin = 'round';
+  // The emplacement: sandbags round the lip, then the concrete pad.
+  ctx.fillStyle = up ? '#5d5a44' : '#3b3530';
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.ellipse(Math.cos(a) * 31, Math.sin(a) * 31, 7, 4.5, a + Math.PI / 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = up ? '#26332c' : '#2a2421';
+  ctx.strokeStyle = up ? 'rgba(143,224,162,0.55)' : '#5a4c44';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
+    const px = Math.cos(a) * 27;
+    const py = Math.sin(a) * 27;
+    if (k) ctx.lineTo(px, py);
+    else ctx.moveTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Holding-down bolts on a ring.
+  ctx.fillStyle = up ? 'rgba(143,224,162,0.7)' : '#5a4c44';
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(Math.cos(a) * 21, Math.sin(a) * 21, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // The turning ring.
+  ctx.fillStyle = dark;
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  // The gun, turned to where it last fired (a down gun's barrel droops:
+  // drawn short and grey).
+  ctx.rotate(aim);
+  const kick = up && since < 0.16 ? 7 * (1 - since / 0.16) : 0;
+  const len = up ? 54 : 34;
+  ctx.translate(-kick, 0);
+  // Barrel: tapered, two reinforcing bands, a muzzle brake.
+  ctx.fillStyle = steel;
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(6, -5);
+  ctx.lineTo(len - 6, -3.5);
+  ctx.lineTo(len - 6, 3.5);
+  ctx.lineTo(6, 5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  if (up) {
+    ctx.fillStyle = dark;
+    for (const bx of [22, 36]) {
+      ctx.fillRect(bx - 2, -5, 4, 10);
+      ctx.strokeRect(bx - 2, -5, 4, 10);
+    }
+    ctx.fillStyle = steel;
+    ctx.fillRect(len - 7, -6, 9, 12);
+    ctx.strokeRect(len - 7, -6, 9, 12);
+    ctx.fillStyle = dark;
+    ctx.fillRect(len - 4, -6, 2, 12);
+  }
+  // Breech block behind the ring.
+  ctx.fillStyle = dark;
+  ctx.fillRect(-24, -7, 14, 14);
+  ctx.strokeRect(-24, -7, 14, 14);
+  ctx.beginPath();
+  ctx.moveTo(-21, -4);
+  ctx.lineTo(-13, 4);
+  ctx.moveTo(-21, 4);
+  ctx.lineTo(-13, -4);
+  ctx.stroke();
+  // The shield plate: a curved armoured face round the front of the ring,
+  // with a slot for the barrel and rivets along it.
+  ctx.fillStyle = up ? '#4d7559' : '#3f3733';
+  ctx.beginPath();
+  ctx.arc(0, 0, 19, -1.25, 1.25);
+  ctx.arc(0, 0, 11, 1.25, -1.25, true);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = dark;
+  ctx.fillRect(9, -4, 11, 8);
+  if (up) {
+    ctx.fillStyle = 'rgba(220,255,230,0.75)';
+    for (const a of [-0.95, -0.55, 0.55, 0.95]) {
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 15, Math.sin(a) * 15, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // The shot: a muzzle flash out of the brake (a bright core and a star of
+  // flame, plus the side blasts a brake throws), and a puff of smoke.
+  if (up && since < 0.22) {
+    const f = 1 - since / 0.22;
+    const mx = len + 2;
+    ctx.globalAlpha = f;
+    ctx.fillStyle = '#ffb347';
+    ctx.beginPath();
+    ctx.moveTo(mx, -7);
+    ctx.lineTo(mx + 26 * f + 8, 0);
+    ctx.lineTo(mx, 7);
+    ctx.closePath();
+    ctx.fill();
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(mx - 4, s * 4);
+      ctx.lineTo(mx - 2, s * (14 * f + 6));
+      ctx.lineTo(mx + 3, s * 4);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = '#fff6c8';
+    ctx.beginPath();
+    ctx.arc(mx + 4, 0, 6 * f + 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.35 * f;
+    ctx.fillStyle = '#c9d2cf';
+    ctx.beginPath();
+    ctx.arc(mx + 10 + 16 * (1 - f), 0, 8 + 10 * (1 - f), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
 // ---------------------------------------------------------------------------
 // Allied posts: the radar tower and its sweep, the shore batteries
 
@@ -232,6 +598,8 @@ export function drawPosts(ctx: CanvasRenderingContext2D, g: Game): void {
   g.map.posts?.forEach((p, i) => {
     const st = g.posts[i];
     const up = !st.lost && st.downT <= 0;
+    // Log v96: the Black Strait's lighthouse draws with the night (night.ts).
+    if (p.kind === 'lighthouse') return;
     if (p.kind === 'radar') {
       if (up) {
         // The slowing field (log v29): an icy wash over the covered circle,
@@ -264,22 +632,33 @@ export function drawPosts(ctx: CanvasRenderingContext2D, g: Game): void {
           ctx.fill();
         }
       }
-      // The tower: a mast and a dish.
-      ctx.fillStyle = up ? '#15391f' : '#2a2421';
-      ctx.strokeStyle = up ? MINT : '#6b5a50';
-      ctx.lineWidth = 3;
-      ctx.fillRect(p.x - 8, p.y - 40, 16, 40);
-      ctx.strokeRect(p.x - 8, p.y - 40, 16, 40);
+      // Art round 3 (marked "needs detail"): the station from above in the
+      // shore battery's look, from the sprite cache (art3.ts): sandbags and
+      // a concrete pad, the equipment shelter, a generator, a lattice mast
+      // with its warning light, and the radar's array turning with the sweep.
+      const sx = p.x;
+      const sy = p.y - 28;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.scale(1.15, 1.15);
+      const rb = RADAR_BOX;
+      stamp(ctx, `radar:${up ? 1 : 0}`, rb.w, rb.h, rb.ox, rb.oy, (c) => paintRadarPost(c, up));
       if (up) {
-        ctx.save();
-        ctx.translate(p.x, p.y - 44);
-        ctx.rotate(Math.sin(st.aim) * 0.6);
-        ctx.lineWidth = 5;
+        radarArray(ctx, RADAR_ARRAY.x, RADAR_ARRAY.y, st.aim);
+        const blink = Math.floor(g.t * 1.6) % 2 === 0;
+        ctx.fillStyle = blink ? '#ff4d3d' : '#6b1f19';
         ctx.beginPath();
-        ctx.moveTo(-26, -6);
-        ctx.quadraticCurveTo(0, 14, 26, -6);
-        ctx.stroke();
-        ctx.restore();
+        ctx.arc(-15.5, -15.5, 2, 0, Math.PI * 2);
+        ctx.fill();
+        if (blink) {
+          ctx.fillStyle = 'rgba(255,77,61,0.25)';
+          ctx.beginPath();
+          ctx.arc(-15.5, -15.5, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+      if (up) {
         bar(ctx, p.x, p.y + 12, 60, st.hp / p.hp, MINT);
       } else {
         drawWreck(ctx, p.x, p.y - 18, 0.7, g.t);
@@ -295,21 +674,11 @@ export function drawPosts(ctx: CanvasRenderingContext2D, g: Game): void {
     ctx.arc(p.x, p.y, p.reach, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = up ? '#15391f' : '#2a2421';
-    ctx.strokeStyle = up ? MINT : '#6b5a50';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, 20, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.lineWidth = 8;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y);
-    ctx.lineTo(p.x + Math.cos(st.aim) * 34, p.y + Math.sin(st.aim) * 34);
-    ctx.stroke();
-    ctx.lineCap = 'butt';
-    if (up) bar(ctx, p.x, p.y + 28, 44, st.hp / p.hp, MINT);
+    // Since its last shot (the sim sets fireT to POST.batteryGap on a shot):
+    // a muzzle flash and the barrel's recoil for the first moment.
+    const since = up ? POST.batteryGap - st.fireT : 99;
+    drawCoastGun(ctx, p.x, p.y, st.aim, up, since);
+    if (up) bar(ctx, p.x, p.y + 38, 44, st.hp / p.hp, MINT);
     else {
       drawWreck(ctx, p.x, p.y, 0.6, g.t);
       label(ctx, `BACK IN ${Math.ceil(st.downT)}`, p.x, p.y + 44, '#ff8a7a', 16);
@@ -374,19 +743,25 @@ export function drawNewThreat(ctx: CanvasRenderingContext2D, g: Game, th: Threat
       return true;
     }
     case 'fastboat':
-      drawBoat(ctx, th);
+      drawAttackBoat(ctx, g, th);
       return true;
     case 'rig':
       drawRig(ctx, g, th, g.t);
       return true;
     case 'generator':
-      drawGenerator(ctx, g, th, g.t);
+      drawGenerator(ctx, g, th);
       return true;
     case 'citadel':
       drawCitadel(ctx, g, th);
       return true;
     case 'dreadnought':
-      drawDreadnought(ctx, th, g.t);
+      drawDreadnought(ctx, g, th);
+      return true;
+    case 'turret':
+      drawTurret(ctx, g, th);
+      return true;
+    case 'span':
+      drawSpan(ctx, g, th);
       return true;
     default:
       return false;
@@ -413,69 +788,6 @@ function drawMineShape(ctx: CanvasRenderingContext2D, x: number, y: number, k: n
   ctx.beginPath();
   ctx.arc(x, y, 4 * k, 0, Math.PI * 2);
   ctx.fill();
-}
-
-function drawBoat(ctx: CanvasRenderingContext2D, th: Threat): void {
-  const h = Math.atan2(th.vy, th.vx) || th.heading;
-  ctx.save();
-  ctx.translate(th.x, th.y);
-  ctx.rotate(h);
-  // The white wake: the warning.
-  ctx.fillStyle = 'rgba(255,255,255,0.45)';
-  ctx.beginPath();
-  ctx.moveTo(-14, -6);
-  ctx.lineTo(-64, -18);
-  ctx.lineTo(-64, 18);
-  ctx.lineTo(-14, 6);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#3a3f46';
-  ctx.strokeStyle = '#ff8a7a';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(-16, -8);
-  ctx.lineTo(10, -8);
-  ctx.lineTo(22, 0);
-  ctx.lineTo(10, 8);
-  ctx.lineTo(-16, 8);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#c9d2db';
-  ctx.fillRect(-8, -4, 8, 8);
-  // Log v53 (The Coves): a fire ship burns, its deck in flames and a ring
-  // of fire round it the size of the fireball it leaves where it goes
-  // down, so it reads as "sink it far out" on a phone.
-  if (th.fire) {
-    const t = th.age * 9;
-    ctx.fillStyle = '#ff7a1a';
-    for (let k = 0; k < 3; k++) {
-      const fx = -10 + k * 9;
-      const h = 14 + 5 * Math.sin(t + k * 2.1);
-      ctx.beginPath();
-      ctx.moveTo(fx - 5, 0);
-      ctx.quadraticCurveTo(fx - 3, -h * 0.6, fx - 6, -h);
-      ctx.quadraticCurveTo(fx + 4, -h * 0.5, fx + 5, 0);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.fillStyle = '#ffd34a';
-    ctx.beginPath();
-    ctx.arc(-2, -2, 5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-  if (th.fire) {
-    ctx.strokeStyle = 'rgba(255,122,26,0.55)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([7, 6]);
-    ctx.beginPath();
-    ctx.arc(th.x, th.y, FOE.cloud.radius, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-  const full = th.maxHp ?? THREATS.fastboat.hp;
-  if (th.hp < full) bar(ctx, th.x, th.y - 26, 30, th.hp / full, th.fire ? '#ff9a3a' : '#ff8a7a');
 }
 
 /** A tug for a relief rig's tow (round 15): a squat red hull with a white
@@ -764,210 +1076,13 @@ function drawRig(ctx: CanvasRenderingContext2D, g: Game, th: Threat, t: number):
   rigCount(ctx, g, th, x, y - 66);
 }
 
-function drawGenerator(ctx: CanvasRenderingContext2D, g: Game, th: Threat, t: number): void {
-  const pulse = 0.5 + 0.5 * Math.sin(t * 4);
-  ctx.fillStyle = '#203a46';
-  ctx.strokeStyle = `rgba(127,232,255,${0.6 + 0.4 * pulse})`;
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI) / 3;
-    const px = th.x + Math.cos(a) * 30;
-    const py = th.y + Math.sin(a) * 30;
-    if (i) ctx.lineTo(px, py);
-    else ctx.moveTo(px, py);
-  }
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  label(ctx, '⚡', th.x, th.y + 9, CYAN, 26);
-  // Log v60 (The Citadel, counting shots): the shots left in a pill.
-  if (shotRigs(g)) rigCount(ctx, g, th, th.x, th.y - 52);
-  else bar(ctx, th.x, th.y - 50, 60, th.hp / THREATS.generator.hp, CYAN);
+function drawGenerator(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
+  drawCitadelGenerator(ctx, g, th, (x, y) => rigCount(ctx, g, th, x, y), (x, y, w, frac, col) => bar(ctx, x, y, w, frac, col), shotRigs(g));
 }
 
 function drawCitadel(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
-  const { x, y } = th;
-  const shield = shieldUp(g);
-  // A star fort: walls, bastions and a keep with its battery.
-  ctx.fillStyle = '#4a3a33';
-  ctx.strokeStyle = RIM;
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const a = (i * Math.PI) / 5 - Math.PI / 2;
-    const r = i % 2 ? 46 : 74;
-    if (i) ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-    else ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-  }
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#2d221d';
-  ctx.beginPath();
-  ctx.arc(x, y, 30, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = RED;
-  ctx.beginPath();
-  ctx.arc(x, y, 12, 0, Math.PI * 2);
-  ctx.fill();
-  if (shotRigs(g) && !shield) rigCount(ctx, g, th, x, y - 100);
-  else bar(ctx, x, y - 96, 120, th.hp / (th.maxHp ?? THREATS.citadel.hp), shield ? 'rgba(255,138,122,0.4)' : '#ff8a7a');
-  label(ctx, shield ? 'SHIELDED · destroy the generators' : 'SHIELD DOWN', x, y - (shotRigs(g) && !shield ? 134 : 104), shield ? CYAN : GOLD, 18);
+  drawKeep(ctx, g, th, (x, y) => rigCount(ctx, g, th, x, y), (x, y, w, frac, col) => bar(ctx, x, y, w, frac, col), (text, x, y, col, size) => label(ctx, text, x, y, col, size), shotRigs(g));
 }
 
-function drawDreadnought(ctx: CanvasRenderingContext2D, th: Threat, t: number): void {
-  ctx.save();
-  ctx.translate(th.x, th.y);
-  ctx.rotate(th.heading);
-  ctx.fillStyle = 'rgba(255,255,255,0.1)';
-  ctx.beginPath();
-  ctx.moveTo(-120, -20);
-  ctx.lineTo(-210, -40);
-  ctx.lineTo(-210, 40);
-  ctx.lineTo(-120, 20);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = '#4a2e28';
-  ctx.strokeStyle = '#ff7d62';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(-124, -26);
-  ctx.lineTo(96, -26);
-  ctx.lineTo(136, 0);
-  ctx.lineTo(96, 26);
-  ctx.lineTo(-124, 26);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#6b4a40';
-  ctx.fillRect(-30, -14, 44, 28);
-  for (const dx of [-80, -10, 60]) {
-    ctx.fillStyle = '#2d1c18';
-    ctx.beginPath();
-    ctx.arc(dx, 0, 14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#ff7d62';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(dx, 0);
-    ctx.lineTo(dx + 6, 30 + Math.sin(t * 2 + dx) * 2);
-    ctx.stroke();
-  }
-  ctx.restore();
-  bar(ctx, th.x, th.y - 52, 160, th.hp / (th.maxHp ?? THREATS.dreadnought.hp), '#ff8a7a');
-  label(ctx, 'DREADNOUGHT', th.x, th.y - 60, '#ffb2a3', 18);
-}
-
-// ---------------------------------------------------------------------------
-// Night
-
-/** The Black Strait: darkness over the sea, cut by the lighthouse beam, the
- *  carrier's lamp, launch flashes and a Star Shell's light. Threats outside
- *  the light are redrawn on top as a faint glow (still tappable), and a
- *  ballistic's landing circle always shows: every threat keeps a warning. */
-let dark: HTMLCanvasElement | null = null;
-
-export function drawNight(ctx: CanvasRenderingContext2D, g: Game, drawReticle: (th: Threat) => void, drawMarks?: () => void): void {
-  const n = g.map.night;
-  // Blackout (a special event): night for its length, with no lighthouse.
-  if (!n && !nightEvent(g)) return;
-  const flare = g.flareT > 0 ? Math.min(1, g.flareT / 1) : 0;
-  const alpha = 0.78 * (1 - flare);
-  if (alpha <= 0.02) return;
-  if (!dark) dark = document.createElement('canvas');
-  if (dark.width !== 1600) {
-    dark.width = 1600;
-    dark.height = 900;
-  }
-  const d = dark.getContext('2d')!;
-  d.globalCompositeOperation = 'source-over';
-  d.clearRect(0, 0, 1600, 900);
-  d.fillStyle = `rgba(2,8,16,${alpha})`;
-  d.fillRect(0, 0, 1600, 900);
-  d.globalCompositeOperation = 'destination-out';
-  const hole = (x: number, y: number, r: number, k = 1) => {
-    const grad = d.createRadialGradient(x, y, r * 0.2, x, y, r);
-    grad.addColorStop(0, `rgba(0,0,0,${k})`);
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    d.fillStyle = grad;
-    d.beginPath();
-    d.arc(x, y, r, 0, Math.PI * 2);
-    d.fill();
-  };
-  // The lighthouse beam.
-  const beam = n ? beamAngle(g) : 0;
-  const w = n ? (n.width * Math.PI) / 180 : 0;
-  if (n) {
-    const grad = d.createRadialGradient(n.light.x, n.light.y, 10, n.light.x, n.light.y, n.reach);
-    grad.addColorStop(0, 'rgba(0,0,0,1)');
-    grad.addColorStop(1, 'rgba(0,0,0,0.6)');
-    d.fillStyle = grad;
-    d.beginPath();
-    d.moveTo(n.light.x, n.light.y);
-    d.arc(n.light.x, n.light.y, n.reach, beam - w / 2, beam + w / 2);
-    d.closePath();
-    d.fill();
-    hole(n.light.x, n.light.y, 70);
-  }
-  hole(g.map.carrier.x, g.map.carrier.y, 230);
-  for (const f of g.fx) if (f.kind === 'launch' || f.kind === 'boom' || f.kind === 'burst') hole(f.x, f.y, 90 + f.r * 2, 1 - f.age / f.life);
-  for (const s of g.ships) hole(s.x, s.y, 46, 0.5);
-  ctx.drawImage(dark, 0, 0);
-  // The beam itself, a pale cone.
-  if (n) {
-    ctx.fillStyle = 'rgba(255,243,196,0.07)';
-    ctx.beginPath();
-    ctx.moveTo(n.light.x, n.light.y);
-    ctx.arc(n.light.x, n.light.y, n.reach, beam - w / 2, beam + w / 2);
-    ctx.closePath();
-    ctx.fill();
-  }
-  // Threats in the dark: a faint glow where their engine is.
-  for (const th of g.threats) {
-    if (th.dead || lit(g, th.x, th.y)) continue;
-    ctx.fillStyle = 'rgba(255,170,90,0.45)';
-    ctx.beginPath();
-    ctx.arc(th.x, th.y, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,170,90,0.12)';
-    ctx.beginPath();
-    ctx.arc(th.x, th.y, 14, 0, Math.PI * 2);
-    ctx.fill();
-    if (th.kind === 'ballistic' && reticleVisible(g, th)) drawReticle(th);
-  }
-  // Log v52: a siege battery's and a dive bomber's circles on top of the
-  // dark too (their shells and bombs can't be shot down: the circle is the
-  // whole warning).
-  drawMarks?.();
-}
-
-/** A special event's night (Blackout). */
-export function nightEvent(g: Game): boolean {
-  return !!g.event?.rules.includes('night');
-}
-
-/** Where the lighthouse beam points now (radians). */
-export function beamAngle(g: Game): number {
-  const n = g.map.night!;
-  const k = (g.t % n.period) / n.period;
-  // Sweeps one way and back.
-  const u = k < 0.5 ? k * 2 : 2 - k * 2;
-  return ((n.a0 + (n.a1 - n.a0) * u) * Math.PI) / 180;
-}
-
-/** Is (x, y) in light right now? */
-export function lit(g: Game, x: number, y: number): boolean {
-  const n = g.map.night;
-  if ((!n && !nightEvent(g)) || g.flareT > 0) return true;
-  const c = g.map.carrier;
-  if (Math.hypot(x - c.x, y - c.y) < 200) return true;
-  if (!n) return false;
-  const a = Math.atan2(y - n.light.y, x - n.light.x);
-  let diff = a - beamAngle(g);
-  while (diff > Math.PI) diff -= Math.PI * 2;
-  while (diff < -Math.PI) diff += Math.PI * 2;
-  return Math.abs(diff) < ((n.width / 2) * Math.PI) / 180 && Math.hypot(x - n.light.x, y - n.light.y) < n.reach;
-}
-
+// Night (the Black Strait, Blackout) draws in ./night.ts.
+export { beamAngle, drawNight, lit, nightEvent } from './night';

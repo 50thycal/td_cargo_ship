@@ -2,6 +2,39 @@
 
 **Date:** 2026-11-20. Saltgate Canal (`saltgate`, chapter 2 "The Narrows", the 10th map and the chapter's last) brought to the map and wave rules (`docs/design/v3-map-wave-rules.md`), after the Island, the Behemoth Run, the Needle of Bosk and the Archipelago (`docs/design/v3-ch2-island.md`, `v3-ch2-behemoth.md`, `v3-ch2-needle.md`, `v3-ch2-archipelago.md`). Encounter rev 4; play log v38, reworked at log v42 after the player's play (below: "Log v42: the trucks"), its boss again at **log v46** after the player's review (below: "Log v46: the missile parade"), and again at **log v62** after the player played it (below: "Log v62: the Missile Truck parade"; 2026-11-23).
 
+## Log v78: the boss raised a little (2026-11-29)
+
+The player, on the hub, after v71 left the boss too easy (boss rounds 0.46 / 1.04 / 1.38 ships lost, map won 80% by the bot against a 50-70% band): **"Raise the boss a little"**, toward 0.7 / 1.3 / 2.0 ships lost a boss round (about 58% map win).
+
+**Levers tried** (`tools/v3/saltgate/boss.ts --parade=<json>`, which merges ParadeRound fields over each round for one read): strays (lone launches at seeded moments), the beat spacing `every`, `missiles` a truck. Used: the strays and more missiles a truck (strays draw on a truck's missiles and trucks, so without the extra missiles the ripples shrank, and round 3 keeps its strays to 4 so the rolling barrage still finds four trucks). Strays are the cheapest ordinary extra missile in the air (a truck with a missile left, one lob). The trucks stay the ordinary Missile Truck: no new enemy.
+
+**Now:** strays 6 / 9 / 4 a round (was 3 / 3 / 1); missiles a truck 4 / 5 / 6 (was 3 / 4 / 4). Everything else as v71. (Denser beats were tried for round 3 and left: a truck needs 3.4 s between launches, so beats every 2.2 s find few free trucks and the volleys shrink; `every` 2.5 cut round 3 to 1.3 ships.)
+
+**Bot, "you" persona, 96 seeds from 900** (boss rounds: ships lost a round, missiles fired / shot down, runs that reached it):
+
+| Armory | Map win | B1 | B2 | B3 |
+| --- | --- | --- | --- | --- |
+| usual (the player's), v71 | 78% | 0.52 | 0.99 | 1.21 |
+| usual (the player's), v78 | **59%** | 0.76 | 1.39 | 1.88 |
+| latest (Wide Warhead 5, Point Defense 4, Supply Lines 3), v78 | 57% | 0.47 | 1.36 | 1.33 |
+| plating, v78 | 86% | 0.27 | 0.78 | 1.27 |
+
+Round 3's loss is read over fewer runs (82 of 96 reach it) so the harder rounds 1-2 thin it. Runs of 48 seeds moved a round by 0.1-0.2 ships; the numbers above are the final 96.
+
+**The plating Armory** (`PLATING_ARMORY`, the Plating-led kit) wins 86% here: the hull upgrades absorb the missiles the bot lets through. Saltgate was above the band for it before and still is; not tuned for.
+
+**Proposal, not built: something for the player to do besides shoot missiles.** The player asked whether the boss gives too little to do when only the missiles can be shot. A cheap, ordinary idea: a **spotter or radar-jammer pad** on the bank (an ordinary shore pad, the kind other maps have) that the parade's trucks wake as they drive past, which the player can knock out with a few shots to slow the next beat's raise (`lift` +0.6 s). It needs no custom enemy, only a pad with a hit count (the Rig Field's `SHOT_RIGS` logic) and a one-line beat modifier. Open for the player to say yes or no.
+
+## Log v71: the parade with the normal truck, and easier (2026-11-26)
+
+The player, after playing the v62 parade: *"I played it and it is a bit too hard. I think we should also use the normal truck that you cannot attack and not these custom vehicles you made."*
+
+**The trucks.** The game's ordinary Missile Truck is a *raider* (`Raider`, `sim/game.ts`; drawn by `ui/vectors.ts` `drawTruck`): a launch platform that is not a target. No shot, blast or helper hits it, only the Air Strike family (and the Nuke) knock one out. The v46-v62 parade used a custom enemy of its own (`missileTruck`: a threat with 4 hits and its own long olive drawing). Log v71 drops that enemy and plays the parade with the ordinary truck: a new raider kind `parade` (`updateParadeTruck`, `sim/foes.ts`) that drives the road without stopping, raises its missile as it goes (the red ring and the dashed mark line to its ship, drawn on the ordinary truck's body) and lobs an ordinary ballistic missile. Its launches, the patterns and the road are exactly v62's. A parade truck can't be bombed either (it is not `raiderUp`), so the one counter is the missile in the air.
+
+**What the player shoots.** The missiles: the red landing circle shows where each is going, and the ships held at the locks can't move. With nothing to kill, the round is a pure shoot-the-missiles round; the ring and the dashed line still say which ship a truck is about to fire at and when, so the player can aim at the missile as it rises. If that reads as too little to do, the open question is whether a truck should take a hit or two (it was the player's "cannot attack" that asked for none).
+
+**Tuning (the bot, usual Armory, 96 seeds from 900, `tools/v3/saltgate/boss.ts`).** With the trucks unkillable the bot's rounds (0.7 / 0.6 / 1.6 on the same data) are eased where they were hardest and made denser where they were light: round 1 ripples of 5, 0.4 s apart (was 6, 0.3 s); round 2 a denser parade (gap 1-1.65 s, 4 missiles a truck); round 3 one stray (was 3). Boss rounds lose 0.46 / 1.04 / 1.38 ships (0.9 / 1.4 / 2.0 at v62), the rounds near 26-32 s, and the card's bot win rate is 80% (58% at v62): the asked-for losses are lighter than v62's by a third, and the waves 1-10 lose about 1.6 ships between them.
+
 ## Log v62: the Missile Truck parade (the player's play of the v46 boss)
 
 The player played the v46 Gatecrashers in the Test Lab, died in boss rounds 2-3 (6 of 7 ships to the trucks' missiles) and ran out of ammo: *"Alright this boss is really bad. What I was thinking was a row of trucks going in a "parade" from the left to the right across the road. It would be a truck every 1 to 3 seconds randomly and it would just randomly fire out a missile without stopping, it would just keep going, and all the trucks going [would] do that and it can have them fire off in an elaborate pattern. So redo this"*.

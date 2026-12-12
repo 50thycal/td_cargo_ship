@@ -1,0 +1,46 @@
+{
+  "fps": 30,
+  "duration": 33,
+  "beats": [
+    {
+      "start": 0,
+      "end": 3,
+      "what": "Hook: today’s carrier"
+    },
+    {
+      "start": 3,
+      "end": 7.6,
+      "what": "A · Carrier, armed: Twin turrets on the deck edge"
+    },
+    {
+      "start": 7.6,
+      "end": 12.2,
+      "what": "B · Battleship: Three triple turrets, fired in turn"
+    },
+    {
+      "start": 12.2,
+      "end": 16.8,
+      "what": "C · Missile cruiser: A shell, then a missile, then a shell"
+    },
+    {
+      "start": 16.8,
+      "end": 21.4,
+      "what": "D · Battlecarrier: Guns forward, flight deck aft"
+    },
+    {
+      "start": 21.4,
+      "end": 26,
+      "what": "E · Arcade flagship: Chunky guns, cyan trim"
+    },
+    {
+      "start": 26,
+      "end": 29.6,
+      "what": "Line-up"
+    },
+    {
+      "start": 29.6,
+      "end": 33,
+      "what": "End card: vote"
+    }
+  ]
+}

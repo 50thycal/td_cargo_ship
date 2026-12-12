@@ -1,0 +1,21 @@
+diff --git a/src/v3/ui/render.ts b/src/v3/ui/render.ts
+index d86a3ed3..fbc0225f 100644
+--- a/src/v3/ui/render.ts
++++ b/src/v3/ui/render.ts
+@@ -184,6 +184,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Rippl
+   drawBoosts(ctx, g);
+   drawPlaneWarnings(ctx, g);
+   drawTimedPickups(ctx, g);
++  (globalThis as { __conceptOverlay?: (c: CanvasRenderingContext2D, g: Game) => void }).__conceptOverlay?.(ctx, g);
+   for (const r of ripples) {
+     if (r.impact) {
+       const k = r.age / IMPACT_LIFE;
+@@ -973,6 +974,8 @@ function paintCarrierDeck(c: CanvasRenderingContext2D, S: CarrierSkin): void {
+ }
+ 
+ function drawCarrier(ctx: CanvasRenderingContext2D, g: Game): void {
++  const shipConcept = (globalThis as { __shipConcept?: (c: CanvasRenderingContext2D, g: Game) => void }).__shipConcept;
++  if (shipConcept) return shipConcept(ctx, g);
+   const { x, y } = g.map.carrier;
+   const L = CARRIER.halfLength;
+   const B = CARRIER.halfBeam;

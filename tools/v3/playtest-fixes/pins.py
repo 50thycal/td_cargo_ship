@@ -12,6 +12,8 @@ FILES = {
     'e2e/v3-map-lab.mjs': [r'done\.log\.v === OLD', r'version OLD'],
     'e2e/v3.mjs': [r'logged\.v === OLD', r'saved\.v === OLD'],
     'e2e/v3-map-cards.mjs': [r'saved\.v === OLD'],
+    'e2e/v3-watch.mjs': [r'log\.v === OLD'],
+    'e2e/v3-rollout.mjs': [r'log0\.v === OLD', r'ch2\.v === OLD', r'its vOLD(?= log)'],
 }
 for path, pats in FILES.items():
     s = open(path).read()

@@ -1,3 +1,4 @@
+@import "@fontsource/barlow-condensed/latin-700.css";
 :root {
   /* The command room (UI overhaul, docs/design/v3-ui-overhaul.md): dark
      navy and steel, crisp cyan for what you can act on, amber for what
@@ -36,6 +37,14 @@
   --sa-r: env(safe-area-inset-right, 0px);
   --sa-b: env(safe-area-inset-bottom, 0px);
   --sa-l: env(safe-area-inset-left, 0px);
+}
+
+/* Log v66: sized by the browser to the visible viewport; read, never seen. */
+.v2-size-probe {
+  position: fixed;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 /* Measures the safe-area insets for the layout code (never visible). */
@@ -81,6 +90,8 @@ body {
   position: absolute;
   inset: 0;
   touch-action: none;
+  /* A long press stores a weapon drop (Supply Tanker): no iOS callout. */
+  -webkit-touch-callout: none;
   display: block;
 }
 
@@ -245,7 +256,9 @@ body {
    left of the right rail and above the Test Lab's bar when it shows. At most
    a third of the field wide: every map's carrier but The Delta's ends left
    of 65% of the field, so the stack never covers it (on The Delta it keeps
-   to one card: Alerts.place). */
+   to one card: Alerts.place). Where a launcher (a shore pad, a rig, a truck,
+   a siege gun) stands under it, it rises in steps until no card is over one
+   (Alerts.dodge, log v76). */
 .v2-alerts {
   position: absolute;
   z-index: 3;
@@ -257,6 +270,8 @@ body {
   align-items: flex-end;
   gap: 4px;
   pointer-events: none;
+  /* Log v76: raised off an enemy launcher it would cover (Alerts.dodge). */
+  transition: transform 0.18s ease-out;
 }
 
 /* One fixed column for the icon, one for the words: they never meet. A tap
@@ -372,18 +387,16 @@ body {
   margin-top: 0;
 }
 
-/* Teaching reads quieter than a warning. */
-.v2-alert.hint {
-  --alert: rgb(159 179 189 / 0.6);
+/* The notifications round (docs/design/v3-notifications.md): each category
+   has its own colour (alerts.ts CATEGORY, set on the card as --alert) and
+   icon. A New enemy, the boss and the alarm say their title in it. */
+.v2-alert.status {
   background: rgb(7 13 18 / 0.62);
 }
 
-.v2-alert.hint strong {
-  font-size: 11px;
-}
-
-.v2-alert.ack {
-  --alert: var(--gold);
+.v2-alert.enemy strong,
+.v2-alert.boss strong {
+  color: var(--alert);
 }
 
 /* Essential: the answer to the player's own tap, as one short line. */
@@ -395,19 +408,148 @@ body {
   font-size: 11px;
 }
 
-/* A raid on its way: its own colour, the same as the rings on its bases. */
-.v2-alert.raid strong {
-  color: var(--alert);
-}
-
-.v2-alert.danger {
-  --alert: var(--danger);
+.v2-alert.alert {
   background: rgb(46 10 8 / 0.8);
 }
 
-.v2-alert.danger strong {
-  color: var(--danger);
+.v2-alert.alert strong {
+  color: var(--alert);
   font-size: 13px;
+}
+
+/* New player tips (ui/tips.ts): one card across the middle of the
+   battlefield, in the tip's gold, with an X. Taps go through it to the
+   water (only the X takes one), so the player can do what it says with the
+   card still up; its target on the field has a gold ring. */
+.v3-tip {
+  --tip: rgb(255 209 102);
+  position: absolute;
+  z-index: 3;
+  left: calc(var(--map-left, 0px) + var(--map-width, 100%) / 2);
+  top: 50%;
+  width: min(calc(var(--map-width, 100vw) * 0.62), 460px);
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 36px;
+  column-gap: 10px;
+  align-items: center;
+  padding: 10px 6px 11px 14px;
+  border: 1px solid rgb(255 209 102 / 0.55);
+  border-radius: 12px;
+  background: rgb(7 13 18 / 0.78);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.35),
+    0 0 28px rgb(255 209 102 / 0.22);
+  color: var(--ink);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -50%) scale(0.92);
+  transition:
+    opacity 0.2s ease-out,
+    transform 0.25s cubic-bezier(0.2, 1.3, 0.4, 1),
+    top 0.25s ease-out,
+    visibility 0s 0.2s;
+}
+
+.v3-tip.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, -50%);
+  transition:
+    opacity 0.2s ease-out,
+    transform 0.25s cubic-bezier(0.2, 1.3, 0.4, 1),
+    top 0.25s ease-out;
+}
+
+.v3-tip-icon {
+  width: 30px;
+  height: 30px;
+  color: var(--tip);
+}
+
+.v3-tip-icon svg,
+.v3-tip-close svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.v3-tip-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.v3-tip-eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--tip);
+}
+
+.v3-tip strong {
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+.v3-tip-sub {
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+/* The X: 44 px to tap, the only part of the card that takes a tap. */
+.v3-tip-close {
+  position: relative;
+  justify-self: end;
+  width: 36px;
+  height: 36px;
+  margin: -4px 0;
+  padding: 9px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.08);
+  color: var(--ink);
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.v3-tip-close::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+@media (max-height: 380px) {
+  .v3-tip {
+    padding: 8px 6px 9px 12px;
+    grid-template-columns: 26px minmax(0, 1fr) 36px;
+  }
+  .v3-tip-icon {
+    width: 26px;
+    height: 26px;
+  }
+  .v3-tip strong {
+    font-size: 15px;
+  }
+  .v3-tip-sub {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v3-tip,
+  .v3-tip.show {
+    transition: none;
+  }
 }
 
 /* A tablet or a desktop window: room for bigger words. */
@@ -648,6 +790,44 @@ body {
 
 .v2-pause-panel {
   max-width: 280px;
+}
+
+/* Art round 4: Settings on the pause menu (the sound rows, mid-run). */
+.v3-pause-settings-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.v2-pause-panel.v3-pause-settings {
+  max-width: 400px;
+  width: 100%;
+}
+
+.v3-pause-settings .v3-set-card {
+  width: 100%;
+  padding-bottom: 2px;
+}
+
+.v3-pause-settings .v2-setting {
+  padding: 7px 0;
+}
+
+/* A slider row on one line: its name, then the slider. */
+.v3-pause-settings .v3-slider-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.v3-pause-settings .v3-slider-row .v3-range {
+  margin-top: 0;
+}
+
+.v3-pause-settings > .v2-btn {
+  min-width: 140px;
 }
 
 @media (max-height: 430px) {
@@ -1749,6 +1929,10 @@ body {
  * bottom under the right thumb. */
 .v2-rail-right {
   justify-content: flex-start;
+  /* A loadout ring's own size (50 px on a short phone, below). On a short
+     screen the app sets --weapon-fit and --weapon-gap to what fits under
+     the controls (App.fitWeapons), so the third ring is never cut off. */
+  --weapon-max: 58px;
 }
 
 .v3-speed {
@@ -1782,7 +1966,7 @@ body {
   margin-top: auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--weapon-gap, 12px);
   align-items: center;
   padding-bottom: 6px;
 }
@@ -1796,8 +1980,9 @@ body {
 .v3-weapon {
   --left: 0;
   position: relative;
-  width: 58px;
-  height: 58px;
+  flex: none;
+  width: min(var(--weapon-max), var(--weapon-fit, 58px));
+  height: min(var(--weapon-max), var(--weapon-fit, 58px));
   border-radius: 50%;
   padding: 0 0 6px;
   color: var(--ink);
@@ -1920,20 +2105,35 @@ body {
 
 /* Short phones: smaller chips so three fit under the controls. */
 @media (max-height: 420px) {
-  .v3-weapon {
-    width: 50px;
-    height: 50px;
+  .v2-rail-right {
+    --weapon-max: 50px;
   }
   .v3-weapon .v2-icon {
     width: 20px;
     height: 20px;
   }
-  .v3-weapons {
-    gap: 12px;
-  }
   .v3-speed {
     min-height: 36px;
   }
+}
+
+/* A ring shrunk under ~42 px to fit (App.fitWeapons): the icon and the
+   level only, no name. */
+.v2-rail-right.tight .v3-weapon {
+  padding-bottom: 0;
+}
+.v2-rail-right.tight .v3-weapon-name {
+  display: none;
+}
+.v2-rail-right.tight .v3-weapon .v2-icon {
+  width: 18px;
+  height: 18px;
+}
+.v2-rail-right.tight .v3-weapon-lv {
+  right: -8px;
+  min-width: 0;
+  padding: 0 3px;
+  font-size: 7px;
 }
 
 .v2-badge.max {
@@ -2140,24 +2340,54 @@ body {
 
 /* ---- Round 7: Armory cards and Free Play ------------------------------- */
 
-/* The Armory: a bay's cards in a row (five for the Gun bay, three for the
- * others), drawn like the draft's weapon cards. Tap one you hold to equip
- * it; one not found yet is greyed. */
+/* The Armory: a bay's cards in ONE row of cards all the same size (4 in
+ * Gun, 5 in Hull, 6 in Supply), drawn like the draft's weapon cards; the row
+ * scrolls sideways (the Armory card round, 2026-12-02: the player, "all the
+ * same size cards and you should just scroll to the side to see more").
+ * The card is wide enough to read and narrow enough that the next one peeks
+ * in on a phone. Tap one you hold to pick it; one not found yet is greyed. */
 .v3-armory-cards {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  --ac-w: clamp(150px, calc((100vw - 48px) / 3.6), 170px);
+  --ac-h: 262px;
+  display: flex;
   gap: 8px;
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 3px 3px 5px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  position: relative;
+  scroll-snap-type: x proximity;
+  scroll-padding: 0 12px;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
 }
 
-.v3-armory-cards.n3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: min(100%, 640px);
-  margin: 0 auto;
+.v3-armory-cards::-webkit-scrollbar {
+  display: none;
+}
+
+.v3-armory-cards > .v3-armory-card {
+  flex: 0 0 var(--ac-w);
+  width: var(--ac-w);
+  height: var(--ac-h);
+  min-height: 0;
+  scroll-snap-align: start;
+  overflow: hidden;
+}
+
+/* A short phone held sideways (667×375 and up to 430 high): the card is
+ * lower, its art smaller, so the row and the bar both fit. */
+@media (max-height: 460px) {
+  .v3-armory-cards {
+    --ac-h: 176px;
+  }
 }
 
 .v3-armory-card .v2-card-art {
-  height: clamp(42px, 17vh, 110px);
+  height: clamp(42px, 17vh, 88px);
 }
 
 .v3-armory-card .v2-card-text {
@@ -2165,12 +2395,27 @@ body {
   line-height: 1.3;
 }
 
+/* Statement 1, what the card is: at most two lines. */
+.v3-armory-card .v2-card-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Statement 2, what its level does now: "Now: " and the fact. */
 .v3-card-stat {
   font-size: 11px;
   font-weight: 700;
   line-height: 1.3;
   color: var(--card-color, var(--accent));
   text-align: left;
+}
+
+.v3-card-now i {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--muted);
 }
 
 .v3-armory-card.locked .v3-card-stat {
@@ -3110,6 +3355,67 @@ body {
   color: var(--gold);
 }
 
+/* Art round 4: the furthest wave, then the boss rounds' skull at the end
+   of the line (dim until they are beaten). */
+.v2-menu .v3-map-reach {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  /* The sans face: "Wave 10 cleared" and the skull fit a card at 667 px. */
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+
+.v3-boss-mark {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  opacity: 0.45;
+}
+
+.v3-boss-mark.won {
+  color: var(--danger);
+  opacity: 1;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--danger) 60%, transparent));
+}
+
+/* On a map card: a badge in the picture's top right corner. */
+.v3-map-boss {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  padding: 3px;
+  border-radius: 50%;
+  background: rgb(6 12 16 / 0.72);
+  opacity: 1;
+  color: rgb(141 162 176 / 0.55);
+}
+
+.v3-map-boss.won {
+  color: #ff6a55;
+  box-shadow: 0 0 0 1px rgb(255 106 85 / 0.7);
+}
+
+.v3-brief-best .v3-boss-mark {
+  display: inline;
+  margin-right: 3px;
+}
+
+.v3-brief-best .v3-ic {
+  display: inline-block;
+  vertical-align: -2px;
+}
+
+.v3-brief-best > .v3-ic {
+  margin-right: 4px;
+}
+
 .v2-map-card.shake {
   animation: v3-shake 0.36s;
 }
@@ -3148,6 +3454,18 @@ body {
 
 .v3-menu-toast.show {
   animation: v3-toast 2.2s ease both;
+}
+
+/* The one-time Armory rebase line: longer, so it can be read. */
+.v3-menu-toast.long {
+  white-space: normal;
+  width: max-content;
+  max-width: 90vw;
+  text-align: center;
+}
+
+.v3-menu-toast.show.long {
+  animation-duration: 7s;
 }
 
 @keyframes v3-toast {
@@ -3330,9 +3648,9 @@ body {
 }
 
 .v3-brief-best {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+  /* Text round 1: plain flow, so the boss rounds note wraps as words. */
+  display: block;
+  line-height: 1.4;
   margin: -4px 0 10px;
   font-size: 12px;
   font-weight: 700;
@@ -3383,6 +3701,67 @@ body {
   gap: 6px;
 }
 
+/* Text round 1: the player's side of the briefing, a short line a fact. */
+.v3-yours-list {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+.v3-yours-list dt {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.v3-yours-list dd {
+  margin: 0;
+  color: var(--ink);
+  opacity: 0.88;
+}
+
+.v3-yours-list .v3-yours-new {
+  display: block;
+  margin: 6px 0 5px;
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+@media (max-height: 430px) {
+  .v3-yours-list {
+    font-size: 12px;
+    gap: 3px 10px;
+  }
+  /* With the player's side added, the right column keeps to a phone's
+     height: tighter boxes and chips (two to a row at 667 px). */
+  .v3-brief .v3-brief-side {
+    gap: 8px;
+  }
+  .v3-brief .v3-brief-new {
+    gap: 6px;
+    padding: 8px 10px 9px;
+  }
+  .v3-brief .v3-new-chip {
+    gap: 5px;
+    font-size: 12px;
+    padding: 3px 8px 3px 5px;
+  }
+  .v3-brief .v3-new-chip i {
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
+  }
+  .v3-brief .v3-foe-chip {
+    padding-left: 8px;
+  }
+  .v3-brief .v3-kit-empty {
+    padding: 0 2px;
+  }
+}
+
 .v3-new-chip {
   display: inline-flex;
   align-items: center;
@@ -3413,6 +3792,23 @@ body {
 .v3-foe-chip {
   --card-color: #ff7a63;
   padding-left: 9px;
+}
+
+.v3-hidden-chip {
+  --card-color: #8da2b0;
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.v3-hidden-chip .v3-hidden-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--card-color) 30%, transparent);
+  color: var(--ink);
+  font-size: 11px;
 }
 
 .v3-foe-chip.first {
@@ -3711,24 +4107,51 @@ body {
   font-size: 12px;
 }
 
-.v3-card-next {
-  color: var(--muted);
-  font-weight: 600;
-}
-
 .v3-hint {
   margin: 0;
   font-size: 12px;
   color: var(--muted);
 }
 
+/* Text round 1: the Armory's rules as a short list, two columns so five
+   lines fit under the cards on a phone held sideways. */
+.v3-armory-rules {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  /* Down the first column how cards come, down the second what Scrap does. */
+  grid-template-rows: repeat(3, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, max-content);
+  justify-content: center;
+  gap: 2px 22px;
+  line-height: 1.3;
+}
+
+.v3-armory-rules li {
+  position: relative;
+  text-align: left;
+  padding-left: 11px;
+}
+
+.v3-armory-rules li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.5em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 @media (max-height: 430px) {
   .v2-panel.v3-armory {
     gap: 7px;
   }
-  /* The header and one-line hint left room: the art can be seen. */
+  /* The cards are a fixed size (--ac-h): a small picture leaves the words room. */
   .v3-armory .v3-armory-card .v2-card-art {
-    height: 58px;
+    height: 40px;
   }
   .v3-armory .v3-bay-tab {
     padding: 4px 10px;
@@ -4904,7 +5327,8 @@ a.v3-lab-page {
   height: var(--vv-h, 100%);
   align-items: stretch;
   justify-content: stretch;
-  padding: 6px max(6px, var(--safe-r, 0px)) 6px max(6px, var(--safe-l, 0px));
+  /* Held upright, the top is the island: the box starts below it. */
+  padding: max(6px, var(--sa-t)) max(6px, var(--safe-r, 0px)) 6px max(6px, var(--safe-l, 0px));
   background: #03070a;
 }
 
@@ -5169,10 +5593,42 @@ a.v3-lab-page {
   font-variant-numeric: tabular-nums;
 }
 
+/* Log v95: a Siren Field survived restores the convoy. */
+.v3-event-restored {
+  font-size: 13px;
+  font-weight: 800;
+  color: #5fd38a;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .v3-event-card {
     transition: none;
   }
+}
+
+/* The rollout, chapters 2-4: once, a caption over the foot of the map's
+   picture, what is new on a map the player knew ("Rebuilt: ..."). */
+.v3-map-pic.has-rebuilt {
+  position: relative;
+}
+
+.v3-brief-rebuilt {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 6px 9px 7px;
+  background: rgba(4, 12, 22, 0.86);
+  border-top: 1px solid var(--panel-edge);
+  color: var(--ink);
+  font-size: 11.5px;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.v3-brief-rebuilt b {
+  color: var(--gold);
+  font-weight: 800;
 }
 
 /* The briefing names the map's event (its name and wave only). */
@@ -6087,7 +6543,7 @@ a.v3-lab-page {
 }
 
 /* Log v30: the boss intro, the event card as a sequence of cards (BOSS
-   ROUND, Convoy restored, the boss's name, Round 1 of 3), each popping in. */
+   ROUND, Ship lives reset, the boss's name, Round 1 of 3), each popping in. */
 .v3-event-card.boss-intro.pop {
   animation: v3-card-pop 0.42s cubic-bezier(0.2, 1.5, 0.4, 1);
 }
@@ -6128,6 +6584,58 @@ a.v3-lab-page {
 
 .v3-event-card.boss-intro.restore .v3-event-boss {
   color: var(--ink);
+}
+
+/* Log v102: wave 10 survived clears the map; the boss rounds are a bonus.
+   "Map cleared" in green, "Lives restored" under it, "Win for a bonus
+   card" in gold under that. */
+.v3-event-card.boss-intro.cleared {
+  border-color: #5fd38a;
+  box-shadow: 0 0 34px rgb(95 211 138 / 0.25);
+}
+
+.v3-event-card.boss-intro.cleared .v3-event-name {
+  color: #5fd38a;
+}
+
+.v3-event-card.boss-intro.cleared .v3-event-boss {
+  color: var(--ink);
+}
+
+.v3-event-note {
+  font-size: clamp(12px, 2vw, 15px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--gold);
+}
+
+/* Log v102: the result screen's bonus line, and the bonus card's tag. */
+.v3-result-bonus {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.v3-result-bonus.won {
+  color: var(--gold);
+}
+
+.v3-result-bonus.lost {
+  color: var(--muted);
+}
+
+.v3-bonus-tag {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--gold);
+  color: #1a1406;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  z-index: 2;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -6880,6 +7388,17 @@ a.v3-lab-page {
   opacity: 0.8;
 }
 
+.v3-campaign-tag {
+  font-style: normal;
+  margin-left: 1.1em;
+  padding: 1px 5px 0 calc(5px + 0.2em);
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 0.85em;
+  letter-spacing: 0.16em;
+  opacity: 0.75;
+}
+
 .v3-title.with-continue .v3-title-sub {
   font-size: 9px;
   letter-spacing: 0.24em;
@@ -7275,13 +7794,6 @@ a.v3-lab-page {
 
 /* ---- The Armory overhaul: Scrap (docs/design/v3-armory-overhaul.md) ---- */
 
-/* Four cards a bay (Gun and Supply), three for Hull. */
-.v3-armory-cards.n4 {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  width: min(100%, 820px);
-  margin: 0 auto;
-}
-
 /* The card whose bar is open: a cyan frame (gold is EQUIPPED). */
 .v3-armory .v2-card.picked:not(.chosen) {
   --edge: var(--accent);
@@ -7300,30 +7812,10 @@ a.v3-lab-page {
   color: var(--amber);
 }
 
-.v3-scrap-count .v3-cards-n {
-  color: var(--ink);
-  font-size: 13px;
-}
-
 .v3-scrap-count i {
   font-style: normal;
   margin: 0 6px;
   opacity: 0.5;
-}
-
-/* A card's next level in the Armory: what it costs (amber when banked). */
-.v3-card-cost {
-  display: block;
-  margin-top: 2px;
-  font-family: var(--mono);
-  font-style: normal;
-  font-size: 10.5px;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-}
-
-.v3-card-cost.ok {
-  color: var(--amber);
 }
 
 /* The bar under the cards: the picked card, Equip and Level up. */
@@ -7483,30 +7975,6 @@ a.v3-lab-page {
 }
 
 /* ---- The four new Armory upgrades (docs/design/v3-armory-overhaul.md) --- */
-
-/* Five cards in the Hull bay, six in Supply: one row, a little tighter. */
-.v3-armory-cards.n5 {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 7px;
-}
-
-.v3-armory-cards.n6 {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.v3-armory-cards.n6 .v3-armory-card {
-  padding: 7px 7px 8px;
-}
-
-.v3-armory-cards.n6 .v2-card-name {
-  font-size: 13px;
-}
-
-.v3-armory-cards.n6 .v2-card-text,
-.v3-armory-cards.n6 .v3-card-stat {
-  font-size: 10.5px;
-}
 
 /* Quartermaster 5 deals four cards (five with Resupply). */
 .v2-card-row:has(> :nth-child(4)) {
@@ -7691,33 +8159,6 @@ a.v3-lab-page {
   margin-left: 4px;
   font-weight: 800;
   color: #fde68a;
-}
-
-/* A short phone (≤ 430 px high) with five or six cards a row: smaller art
-   and a two-line blurb, so the bar under the row stays on screen. */
-@media (max-height: 430px) {
-  .v3-armory .v3-armory-cards.n5 .v3-armory-card .v2-card-art,
-  .v3-armory .v3-armory-cards.n6 .v3-armory-card .v2-card-art {
-    height: 38px;
-  }
-  .v3-armory .v3-armory-cards.n5 .v2-card-text,
-  .v3-armory .v3-armory-cards.n6 .v2-card-text {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    font-size: 10px;
-  }
-  .v3-armory .v3-armory-cards.n5 .v3-armory-card .v2-card-name,
-  .v3-armory .v3-armory-cards.n6 .v3-armory-card .v2-card-name {
-    font-size: 12px;
-  }
-  .v3-armory .v3-armory-cards.n5 .v3-card-stat,
-  .v3-armory .v3-armory-cards.n6 .v3-card-stat,
-  .v3-armory .v3-armory-cards.n5 .v3-card-stat b,
-  .v3-armory .v3-armory-cards.n6 .v3-card-stat b {
-    font-size: 10px;
-  }
 }
 
 /* ---- Round 15: the convoy command is one big button, bottom left -------
@@ -8321,6 +8762,11 @@ html:root[data-theme='dark'] {
   border-top: 1px solid var(--panel-edge);
   font-family: var(--mono);
 }
+/* The game's monospace font is wider than the package's: upright, eight hotkeys
+   across ~400px need a smaller label (the longest, "Overlap", is seven wide). */
+@media (max-width: 520px) {
+  .pk .pk-key-custom { font-size: 10.5px; letter-spacing: 0; }
+}
 
 /* ======================================================================
  * Test Lab Watch (log v65): the bot plays a map card on screen; Take over
@@ -8405,4 +8851,1047 @@ html:root[data-theme='dark'] {
   color: var(--gold);
   font-size: 12.5px;
   font-weight: 700;
+}
+
+/* Log v74 (the player: "When I abandon the map it shows it as complete in
+   the test lab"): a Ready to test card is new, played (won, lost or
+   abandoned) but not done, or done (Done checked, or a verdict saved). */
+.v3-ready.st-played {
+  border-color: rgb(245 197 66 / 0.4);
+}
+
+.v3-ready-flag {
+  margin: 0;
+  color: var(--gold);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.v3-ready-tick {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--gold);
+  border-radius: 3px;
+  background: rgb(245 197 66 / 0.12);
+  color: var(--gold);
+  font: inherit;
+  font-size: 17px;
+  cursor: pointer;
+}
+
+.v3-ready-foot .v2-btn.v3-ready-play {
+  min-height: 44px;
+}
+
+/* Done testing this map: on the pause menu and the end screen, a 44px key. */
+.v2-btn.v3-lab-markdone {
+  min-height: 44px;
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.v3-lab-markdone-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+/* ---- Log v79: the campaign with the Test Lab's tools ----------------------
+   Its switch in Tools, its mark in the HUD, and the two skips on the pause
+   menu (44 px keys). */
+.v3-tool-row.v3-tool-switch {
+  cursor: pointer;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.v3-tool-switch .v2-switch {
+  flex: none;
+}
+
+.v2-hud-dev.v3-hud-tools {
+  color: var(--accent);
+}
+
+.v3-tools-line {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+  text-align: center;
+}
+
+.v3-tools-pause {
+  max-width: min(640px, 100%);
+  gap: 8px;
+}
+
+.v3-tools-pause .v3-pause-row .v2-btn {
+  padding: 0 14px;
+}
+
+.v3-tools-act {
+  min-height: 44px;
+  min-width: 44px;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.v3-tools-act:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---- The Armory's confirm sheet (the Armory card round, 2026-12-02) ------
+   Level up opens it over the Armory: the card, LV n → LV n+1, what the level
+   does now and what the next one does, the cost against the bank, and two
+   44 px keys. A tap on the scrim, Cancel or Escape closes it without spending. */
+
+.v3-armory-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(10px, var(--sa-t)) max(12px, var(--safe-r, 0px)) max(10px, var(--sa-b)) max(12px, var(--safe-l, 0px));
+}
+
+.v3-armory-sheet-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgb(2 6 9 / 0.78);
+}
+
+.v3-armory-sheet-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(100%, 460px);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 14px 16px;
+  text-align: left;
+  border: 1px solid var(--cic-line);
+  border-top: 3px solid var(--card-color, var(--accent));
+  border-radius: 6px;
+  background: var(--brackets), rgb(6 14 20 / 0.98);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.6);
+}
+
+.v3-armory-sheet-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.v3-armory-sheet-art {
+  flex: none;
+  display: block;
+  width: 56px;
+  height: 56px;
+}
+
+.v3-armory-sheet-art svg {
+  width: 100%;
+  height: 100%;
+}
+
+.v3-armory-sheet-head h2 {
+  margin: 0;
+  font-size: 19px;
+  color: var(--card-color, var(--ink));
+}
+
+.v3-armory-sheet-lv {
+  margin: 2px 0 0;
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.v3-armory-sheet-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.v3-armory-sheet-line {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 10px;
+  border-left: 3px solid var(--panel-edge);
+  background: rgb(255 255 255 / 0.03);
+}
+
+.v3-armory-sheet-line.new {
+  border-left-color: var(--card-color, var(--accent));
+  background: color-mix(in srgb, var(--card-color, var(--accent)) 12%, transparent);
+}
+
+.v3-armory-sheet-tag {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.v3-armory-sheet-line b {
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.v3-armory-sheet-line.new b {
+  color: var(--card-color, var(--accent));
+}
+
+.v3-armory-sheet-line small {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+.v3-armory-sheet-cost {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.v3-armory-sheet-cost b {
+  font-family: var(--mono);
+  font-size: 16px;
+  color: var(--amber);
+}
+
+.v3-armory-sheet-acts {
+  display: flex;
+  gap: 10px;
+}
+
+.v3-armory-sheet-acts .v2-btn {
+  flex: 1;
+  min-height: 44px;
+  padding: 4px 14px;
+}
+
+.v3-armory-sheet-acts .primary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
+}
+
+.v3-armory-sheet-acts .primary span {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+/* A short phone held sideways: now and new side by side, the cost beside the
+   keys, so the sheet stays on a 375 px screen. */
+@media (max-height: 460px) {
+  .v3-armory-sheet-panel {
+    width: min(100%, 640px);
+    gap: 6px;
+    padding: 8px 12px;
+  }
+  .v3-armory-sheet-art {
+    width: 36px;
+    height: 36px;
+  }
+  .v3-armory-sheet-top {
+    gap: 10px;
+  }
+  .v3-armory-sheet-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .v3-armory-sheet-head h2 {
+    font-size: 17px;
+  }
+  .v3-armory-sheet-lines {
+    flex-direction: row;
+  }
+  .v3-armory-sheet-line {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 8px;
+  }
+  .v3-armory-sheet-line b {
+    font-size: 13px;
+  }
+  .v3-armory-sheet-line small {
+    font-size: 11px;
+  }
+}
+
+/* A card found again flips over (the player, 2026-12-04) and shows the Scrap
+   it turned into: the card turns edge-on, the Scrap face is uncovered at the
+   turn, and it turns back. About half a second, after the card is dealt in. */
+.v3-won-cards .v2-card.dup {
+  animation:
+    v2-deal 0.45s cubic-bezier(0.2, 0.8, 0.25, 1) backwards,
+    v3-flip 0.5s cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation-delay: var(--deal, 0ms), var(--flip, 700ms);
+}
+.v3-flip-back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px;
+  text-align: center;
+  background: #14100a;
+  border: 2px solid var(--amber);
+  clip-path: inherit;
+  animation: v3-flip-show 0.5s step-end both;
+  animation-delay: var(--flip, 700ms);
+}
+.v3-flip-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.v3-flip-amt {
+  font-size: 34px;
+  line-height: 1;
+  color: var(--amber);
+}
+.v3-flip-unit {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  color: var(--amber);
+}
+.v3-flip-note {
+  font-size: 11px;
+  color: var(--ink-dim, #9fb3c0);
+}
+@keyframes v3-flip {
+  0% { transform: perspective(600px) rotateY(0); }
+  50% { transform: perspective(600px) rotateY(90deg); }
+  100% { transform: perspective(600px) rotateY(0); }
+}
+@keyframes v3-flip-show {
+  0% { opacity: 0; }
+  50%, 100% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v3-won-cards .v2-card.dup { animation: v2-deal 0.2s ease-out backwards; animation-delay: var(--deal, 0ms); }
+  .v3-flip-back { animation: none; opacity: 1; }
+}
+
+.v3-campaign-tag.v3-campaign-tag-tools {
+  margin-left: 0.5em;
+  color: var(--accent);
+}
+
+/* -- The Armory's Recommended switch (data/armoryHints.ts, 2026-12-05) -- */
+
+.v3-armory-head-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.v3-rec-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 3px 4px 3px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--steel-hi);
+  background: #0a1720;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.v3-rec-knob {
+  position: relative;
+  width: 30px;
+  height: 18px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.06);
+  border: 1px solid var(--steel-hi);
+}
+
+.v3-rec-knob::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #8aa1ad;
+  transition: transform 0.15s, background 0.15s;
+}
+
+.v3-rec-switch.on {
+  color: var(--gold);
+  border-color: var(--gold);
+  background: rgb(251 191 36 / 0.1);
+}
+
+.v3-rec-switch.on .v3-rec-knob::after {
+  transform: translateX(12px);
+  background: var(--gold);
+}
+
+.v3-rec-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  margin: -4px 0 -4px;
+  padding: 0 4px;
+  font-size: 11.5px;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.v3-rec-bay {
+  display: inline-flex;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v3-rec-bay b {
+  color: var(--card-color);
+  font-weight: 700;
+}
+
+.v3-rec-card.held {
+  color: #e6f1f5;
+}
+
+.v3-rec-chip {
+  position: absolute;
+  left: 14px;
+  top: 12px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgb(251 191 36 / 0.16);
+  border: 1px solid var(--gold);
+  color: var(--gold);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+.v3-rec-tip {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--gold);
+  text-align: center;
+}
+
+/* A small phone held sideways: the line keeps each bay's top card (the
+   second still wears its chip in the row). */
+@media (max-width: 760px) {
+  .v3-rec-strip .v3-rec-card + .v3-rec-card {
+    display: none;
+  }
+}
+
+/* The Recommended switch in a map's briefing (Dec 6): beside the Loadout
+   eyebrow, and a star on the held cards it recommends for the map. */
+.v3-kit-head .v3-rec-switch {
+  margin-left: auto;
+  margin-right: 10px;
+  min-height: 26px;
+  padding: 2px 3px 2px 8px;
+  font-size: 11px;
+}
+
+.v3-kit-head .v3-rec-knob {
+  width: 26px;
+  height: 16px;
+}
+
+.v3-kit-head .v3-rec-knob::after {
+  width: 10px;
+  height: 10px;
+}
+
+.v3-loadout .v3-gun.v3-rec {
+  position: relative;
+  outline: 1.5px dashed var(--gold);
+  outline-offset: 2px;
+}
+
+.v3-loadout .v3-gun.v3-rec strong {
+  padding-right: 16px;
+}
+
+.v3-loadout .v3-gun .v3-rec-star {
+  left: auto;
+  right: 5px;
+  top: 4px;
+  padding: 0 4px;
+  font-size: 10px;
+  line-height: 14px;
+  color: var(--gold);
+}
+
+/* -- The Armory's Paint tab (carrier skins, data/skins.ts) -- */
+
+.v3-skin-art {
+  align-items: center;
+  justify-content: center;
+  /* Open water under the deck, as in a run. */
+  background: radial-gradient(ellipse at 50% 50%, #1d4a66 0%, #0f2c40 75%);
+}
+
+.v3-skin-art canvas {
+  display: block;
+  max-width: 92%;
+  max-height: 86%;
+  width: auto !important;
+  height: auto !important;
+  object-fit: contain;
+}
+
+/* A locked skin still shows its colours (what it unlocks), only dimmer. */
+.v3-armory .v3-skin-card.locked .v2-card-art {
+  opacity: 0.7;
+  filter: saturate(0.8);
+}
+
+/* (Locked skin cards can be picked, to read what unlocks them.) */
+.v3-armory .v3-skin-card.locked {
+  cursor: pointer;
+}
+
+.v3-result-skin {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #c4a1ff;
+}
+
+/* The Armory's tabs: the three bays and Paint, one row (Paint a little
+ * narrower: its line is only a skin's name). */
+.v3-armory .v3-bay-tabs {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 0.78fr);
+}
+
+/* A skin card is mostly its picture: the deck, big. */
+.v3-armory .v3-armory-cards .v3-skin-card .v2-card-art {
+  height: clamp(50px, 18vh, 110px);
+}
+
+/* Settings on the shortest phones held sideways (667×375, 844×390): the
+ * rows tighter and Reset progress's line left to its confirm sheet, so both
+ * columns fit with no scroll (they ran ~25-75 px over). */
+@media (max-height: 400px) {
+  .v2-settings .v3-set-card .v2-setting {
+    padding: 5px 0;
+  }
+  .v2-settings .v2-setting-text {
+    gap: 2px;
+  }
+  .v2-settings .v2-setting-text span,
+  .v2-settings .v3-choice-row > span {
+    font-size: 11px;
+    line-height: 1.28;
+  }
+  .v2-settings .v3-set-card .v2-setting:has([data-reset]) .v2-setting-text span {
+    display: none;
+  }
+  .v2-settings .v3-set-card .v3-slider-row {
+    padding: 3px 0;
+  }
+}
+
+/* Art review round 3 (the player: "label somewhere that says if this is a
+   auto active or boost weapon"): the card's kind, a pill in the art window's
+   lower-left corner, clear of the top row ("vs ...", the badge) and of the
+   TESTING chip (top-left). Its colour is the kind's, not the weapon's. */
+.v3-card-kind {
+  --kind: #ff9a6b;
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 5px;
+  border: 1px solid color-mix(in srgb, var(--kind) 75%, transparent);
+  border-radius: 999px;
+  background: rgb(4 12 18 / 0.86);
+  color: var(--kind);
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.v3-card-kind svg {
+  flex: none;
+}
+.v3-card-kind b {
+  font-weight: 800;
+}
+.v3-card-kind[data-cat='passive'] {
+  --kind: #5eea9a;
+}
+.v3-card-kind[data-cat='boost'] {
+  --kind: #fcd34d;
+}
+.v3-card-kind[data-cat='upgrade'] {
+  --kind: var(--card-color, #9fb3c8);
+}
+@media (min-height: 600px) and (min-width: 1000px) {
+  .v3-card-kind {
+    font-size: 11px;
+    line-height: 14px;
+    padding: 3px 9px 3px 7px;
+  }
+}
+/* The Armory on a phone held sideways: its art window is 40 px tall, so the
+   pill is a size smaller and tucked into the corner. */
+@media (max-height: 430px) {
+  .v3-armory .v3-card-kind {
+    left: 4px;
+    bottom: 3px;
+    gap: 3px;
+    padding: 1px 5px 1px 4px;
+    font-size: 8px;
+    line-height: 10px;
+  }
+  .v3-armory .v3-card-kind svg {
+    width: 8px;
+    height: 8px;
+  }
+}
+
+/* ==== The result screens (text review round 1, art review round 4) =======
+   Three screens (lost, the map cleared, the boss rounds beaten), each over
+   its own animated backdrop (resultScene.ts). The text in sections (Stats,
+   Debrief, Next run, the cards found) on see-through cards, the scene
+   showing round and between them; the buttons always in view, under a body
+   that only scrolls if a screen truly can't fit. */
+.v2-overlay.open:has(> .v3-res) {
+  background: #061520;
+  /* The panel at the top: the open sea gathers under it, where the
+     backdrop's convoy sails. */
+  align-items: flex-start;
+}
+.v3-result-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+.v2-panel.v3-res {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: stretch;
+  align-items: stretch;
+  gap: 8px;
+  max-width: 900px;
+  overflow: hidden;
+  text-align: left;
+}
+.v3-res-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px 12px;
+  text-align: center;
+  text-shadow: 0 2px 8px rgb(0 0 0 / 0.9), 0 0 2px rgb(0 0 0 / 0.9);
+}
+.v3-res-head h2 {
+  font-size: clamp(22px, 4vw, 32px);
+}
+.v3-res-head .v2-sub {
+  color: var(--ink);
+  opacity: 0.85;
+}
+.v3-res-kicker {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.res-lost .v3-res-kicker {
+  color: #ff7a6b;
+}
+.res-boss .v3-res-kicker {
+  color: var(--gold);
+}
+.res-boss .v3-res-head h2 {
+  color: #ffe08a;
+}
+.v3-res-body {
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  /* No cards: the three sections side by side, the Scrap under them. */
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.05fr) minmax(0, 1.05fr);
+  grid-template-areas: 'stats debrief next' 'reward reward reward';
+  align-content: start;
+  gap: 8px;
+}
+.v3-res-sec.stats {
+  grid-area: stats;
+}
+.v3-res-sec.debrief {
+  grid-area: debrief;
+}
+.v3-res-sec.next {
+  grid-area: next;
+}
+.v3-res-sec.reward {
+  grid-area: reward;
+}
+/* Cards found: Stats and Debrief down the left, the cards and Next run down
+   the right, so the two sides come out about level. */
+.v3-res-body.with-cards {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  grid-template-areas: 'stats reward' 'debrief reward' 'debrief next';
+  gap: 6px 8px;
+}
+.v3-res-sec {
+  min-width: 0;
+  padding: 7px 11px 8px;
+  border-radius: 9px;
+  border: 1px solid rgb(111 230 255 / 0.2);
+  background: rgb(5 15 22 / 0.78);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.res-lost .v3-res-sec {
+  border-color: rgb(255 122 107 / 0.25);
+}
+.res-boss .v3-res-sec {
+  border-color: rgb(245 197 66 / 0.45);
+  box-shadow: 0 0 18px rgb(245 197 66 / 0.12);
+}
+.v3-res-h {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.res-lost .v3-res-h {
+  color: #ff9a8c;
+}
+.res-boss .v3-res-h {
+  color: var(--gold);
+}
+.v3-res-line,
+.v3-res-assess {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.32;
+  color: var(--ink);
+}
+.v3-res-line > i {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-right: 6px;
+}
+.v3-res-assess {
+  color: var(--muted);
+  font-style: italic;
+}
+.v3-res .v3-rec-tip {
+  text-align: left;
+  font-size: 13px;
+  color: var(--ink);
+}
+.v3-res .v3-rec-tip small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.v3-res .v3-result-bonus {
+  font-size: 13px;
+}
+.v3-res .v3-result-skin {
+  font-size: 13px;
+}
+/* The boss rounds on one line: the boss's name and a pill a round. */
+.v3-res .v3-result-event {
+  display: block;
+  margin: 0;
+}
+.v3-res .v3-result-event > b {
+  margin-right: 6px;
+}
+.v3-res .v3-result-event-chip {
+  gap: 4px;
+  padding: 0 6px;
+  margin: 1px 4px 1px 0;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 17px;
+}
+.v3-res-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px 8px;
+}
+.v3-res-stats span {
+  font-size: 10.5px;
+  line-height: 1.2;
+  min-width: 0;
+}
+.v3-res-stats b {
+  font-size: 19px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.v3-res-stats .best b {
+  color: var(--gold);
+}
+.v3-res .v3-won {
+  gap: 5px;
+}
+.v3-res .v3-won > .v2-sub {
+  font-size: 12.5px;
+}
+.v3-res .v3-won-why {
+  margin-left: 10px;
+  font-size: inherit;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+.v3-res .v3-won-cards {
+  gap: 8px;
+}
+.v3-res .v3-won-cards .v2-card {
+  width: auto;
+  flex: 1 1 0;
+  max-width: 180px;
+  min-width: 0;
+}
+.v3-res .v3-scrap-ledger {
+  gap: 2px 10px;
+}
+/* No card found: the Scrap on one slim strip, its heading at the left. */
+.v3-res-sec.reward.slim {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+.v3-res-sec.reward.slim .v3-won {
+  flex: 1 1 auto;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  width: auto;
+  gap: 2px 14px;
+}
+.v3-res-sec.reward.slim .v3-won > .v2-sub {
+  margin: 0;
+}
+.v3-res-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 12px;
+}
+.v3-res-foot .v2-log-status {
+  margin: 0;
+  font-size: 11px;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.9);
+}
+.v3-res .v2-ghost:empty {
+  display: none;
+}
+.v3-res-body > .v2-ghost {
+  grid-column: 1 / -1;
+}
+/* Art review round 4: a card found again shows its Scrap face over the
+   whole card: the kind pill ("+ UPGRADE") no longer shows through it. */
+.v3-won-cards .v3-flip-back {
+  z-index: 3;
+}
+/* The boss rounds' card: a gold strip along its foot, clear of its name,
+   its badge and the Scrap face. */
+.v3-won-cards .v2-card[data-bonus-card] {
+  border-color: var(--gold);
+  padding-bottom: 20px;
+}
+.v3-won-cards .v2-card[data-bonus-card] .v3-flip-back {
+  padding-bottom: 18px;
+}
+.v3-won-cards .v2-card[data-bonus-card] .v3-bonus-tag {
+  top: auto;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  border-radius: 0;
+  text-align: center;
+  font-size: 9.5px;
+  line-height: 15px;
+}
+/* Phones held sideways (874×402, 844×390, 667×375): smaller type, the cards'
+   own text off (their numbers stay), one row of buttons. */
+@media (max-height: 460px) {
+  .v2-overlay.open:has(> .v3-res) {
+    padding-top: max(8px, var(--sa-t));
+    padding-bottom: max(6px, var(--sa-b));
+  }
+  .v2-panel.v3-res {
+    gap: 6px;
+  }
+  .v3-res-head {
+    gap: 0 10px;
+  }
+  .v3-res-head h2 {
+    font-size: 22px;
+  }
+  .v3-res-head .v2-sub {
+    font-size: 12.5px;
+  }
+  .v3-res-kicker {
+    font-size: 10px;
+  }
+  .v3-res-sec {
+    padding: 5px 9px 6px;
+    gap: 2px;
+  }
+  .v3-res-h {
+    font-size: 9.5px;
+  }
+  .v3-res-line,
+  .v3-res-assess,
+  .v3-res .v3-rec-tip,
+  .v3-res .v3-result-bonus,
+  .v3-res .v3-result-skin {
+    font-size: 11.5px;
+    line-height: 1.28;
+  }
+  .v3-res-stats b {
+    font-size: 16px;
+  }
+  .v3-res-stats span {
+    font-size: 9.5px;
+  }
+  .v3-res .v3-won-cards .v2-card-art {
+    height: 32px;
+  }
+  .v3-res .v3-won-cards .v2-card-name {
+    font-size: 12.5px;
+  }
+  .v3-res .v3-flip-amt {
+    font-size: 26px;
+  }
+  .v3-res .v3-scrap-ledger {
+    font-size: 10.5px;
+  }
+  .v3-res .v3-scrap-ledger b {
+    font-size: 12.5px;
+  }
+  .v3-res .v2-btn-row {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .v3-res .v2-btn {
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+}
+/* A narrow phone (667 wide): the no-card sections keep three across, a
+   touch tighter. */
+@media (max-width: 700px) {
+  .v3-res-body {
+    gap: 6px;
+  }
+  .v3-res .v3-scrap-ledger {
+    font-size: 9.5px;
+    gap: 1px 8px;
+  }
+  .v3-res .v3-won-cards {
+    gap: 6px;
+  }
+  .v3-res .v3-won-cards .v2-card {
+    padding: 5px 6px 6px;
+  }
+  .v3-res .v3-won-cards .v2-card[data-bonus-card] {
+    padding-bottom: 18px;
+  }
+  .v3-res .v3-won-cards .v2-card-name {
+    font-size: 11.5px;
+  }
+  .v3-res .v3-won-cards .v3-card-stat {
+    font-size: 10px;
+  }
+  .v3-res .v2-btn {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+}
+/* Held upright, or a narrow screen: one column. */
+@media (max-width: 560px) {
+  .v3-res-body,
+  .v3-res-body.with-cards {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'stats' 'debrief' 'next' 'reward';
+  }
+  .v3-res .v2-btn-row {
+    flex-wrap: wrap;
+  }
 }

@@ -97,7 +97,7 @@ const ENEMIES: LabCard[] = [
   enemy('siege', 'It rises out of a hatch and hides between salvos: can you catch it while it is up?', ['railgun', 'lance', 'fullSteam']),
   enemy('rocketTruck', 'Salvos of five red rockets: does red read as "can\'t stop it, hit the truck"?', ['railgun', 'lance', 'bomberWing']),
   enemy('cloud', 'New fire on the water, and only the fire hurts: does it read, and do you kill the missile far out?', ['flak', 'railgun', 'lance']),
-  enemy('lure', 'It rises out of the water: do your helpers all turn on it inside its yellow ring?', ['droneScreen', 'gunships', 'cutter']),
+  enemy('lure', 'It rises out of the water: do your Auto weapons all lock on to it inside its yellow ring?', ['droneScreen', 'gunships', 'cutter']),
   enemy('armored', 'Can you see the bank (the yellow ring) and time your shots?', ['thermo', 'well', 'boomerang']),
   enemy('torpedoSub', 'Its torpedoes now go one by one, each at a ship: can you read the lines in time? Sub, torpedoes or move?', ['airstrike', 'bomberWing', 'fullSteam']),
   enemy('spotter', 'It comes and goes now, hits kept, and calls shells in from off the map: do you see them coming?', ['railgun', 'aegis', 'shield']),
@@ -114,10 +114,11 @@ const ENEMIES: LabCard[] = [
 /** Weapons changed since they were last played: first (Test Lab round 8:
  *  the player's round-7 weapon notes; then round 5's, from round 4). */
 const REWORKED: Partial<Record<AbilityId, string>> = {
-  focus: 'Hold the left button to slow time; its dial is now your slow motion left, not the boost\'s time. Clear?',
-  wildCard: 'From level 2 each pickup also brings one random passive (frigates, gunships, drones...) for 8 s. Fun?',
+  dualWield: 'New levels: 15 s, and a weapon you pick up lasts as long as it does; level 2: each weapon picked up adds 2 s; MAX: weapons drop 2× as often. Does picking up count now?',
+  focus: 'Level 2 no longer adds time (10 s at every level): shots fired in slow motion fly 3× as fast, even after it ends. Better?',
+  wildCard: 'From level 2 each pickup also brings one random Auto weapon (frigates, gunships, drones...) for 8 s. Fun?',
   grapnel: 'A thrown threat now bursts on the first threat it hits; a tough one keeps its health and flies on. Right?',
-  overdrive: 'Free rounds now last 18 s from level 1 (was 15), and 21 s from level 2. Worth a slot now?',
+  overdrive: 'Shorter now: free rounds last 8 s at level 1, 11 s at level 2 and 15 s at MAX (were 18 / 21 / 21). Still worth a slot?',
   frigate: 'A new drop while they sail off: they keep going and a fresh pair sails in. Smoother?',
   droneScreen: 'Out of targets, the drones fly home and land on the deck. Better?',
   aegis: 'It now fires only at missiles, bombs and drones about to hit a ship, never at the planes: right?',
@@ -264,7 +265,8 @@ export function productionText(map: MapId, version: EncounterVersion = VERSION_D
   const p = mapProduction(map);
   if (p.convoy !== 'tactical') return "Today's convoy controls (no commands or encounters for this map yet)";
   const cmds = mapConvoy(map).commands.map((c) => COMMANDS[c].name).join(' and ');
-  return `${cmds ? `Commands: ${cmds}` : "The map's own convoy (no commands)"}${p.encounters ? ` · encounters ${versionLabel(map, version)}` : ''}`;
+  const own = mapConvoy(map).autoHold ? "The map's own convoy (no commands; a ship stops by itself for a mine)" : "The map's own convoy (no commands)";
+  return `${cmds ? `Commands: ${cmds}` : own}${p.encounters ? ` · encounters ${versionLabel(map, version)}` : ''}`;
 }
 
 /** What a map card plays, as its hub card and the review page say it.
@@ -369,7 +371,7 @@ export const LAB_CHANGES: Record<string, { round: number; what: string }[]> = {
     { round: 3, what: 'Leads its ship and comes in on the bow' },
     { round: 5, what: 'New fire on the water; the burst does no damage, only the fire; a little faster' },
   ],
-  lure: [{ round: 2, what: 'Rises out of the water; wide ring; every helper fires at it' }],
+  lure: [{ round: 2, what: 'Rises out of the water; wide ring; every Auto weapon locks on to it' }],
   tender: [
     { round: 2, what: 'Sails in from the edge and keeps clear of other boats' },
     { round: 5, what: 'Now called the Repair Ship' },
@@ -440,7 +442,7 @@ export const LAB_CHANGES: Record<string, { round: number; what: string }[]> = {
   ],
   'w-wildCard': [
     { round: 5, what: 'Now a weapon that takes over the gun, not a boost' },
-    { round: 8, what: 'From level 2 each pickup also brings one random passive for 8 s; taps fire actives only' },
+    { round: 8, what: 'From level 2 each pickup also brings one random Auto weapon for 8 s; taps fire actives only' },
   ],
   'w-shield': [{ round: 5, what: 'New levels: no strafe block; a round back per block, then 18 s and Reflect' }],
   // Round 8 (docs/design/v3-lab-round8-weapons.md): the player's round-7
@@ -466,7 +468,7 @@ export const LAB_CHANGES: Record<string, { round: number; what: string }[]> = {
   'combo-armored-hydra': [{ round: 8, what: 'New pair: a Hydra arrives with two armored drones' }],
   'combo-spotter-dive': [{ round: 8, what: 'New pair: dive bombers put their circles on the painted ship' }],
   'combo-tender-truck': [{ round: 8, what: 'New pair: the Repair Ship moors off the truck\'s road and mends it' }],
-  'combo-lure-stealth': [{ round: 8, what: 'New pair: stealth strafers come in while the beacon draws your helpers' }],
+  'combo-lure-stealth': [{ round: 8, what: 'New pair: stealth strafers come in while the beacon draws your Auto weapons\' lock-on' }],
   'combo-guard-spotter': [{ round: 8, what: 'New pair: a ring of guards flies in round the Spotter' }],
   // Round 5 (docs/design/v3-special-events-build.md): the special events;
   // round 6 (docs/design/v3-events-round6.md): the player's notes on them.
@@ -523,7 +525,7 @@ export const LAB_CHANGES: Record<string, { round: number; what: string }[]> = {
   'ev-escort-run': [{ round: 5, what: 'New event: one heavy in three rings of guards' }],
   'ev-siren-field': [
     { round: 5, what: 'New event: five lure beacons and six swarms' },
-    { round: 7, what: 'Now a bonus event: a bonus wave after wave 6 on any map, when you hold two passives' },
+    { round: 7, what: 'Now a bonus event: a bonus wave after wave 6 on any map, when you hold two Auto weapons' },
   ],
   // Round 7 (docs/design/v3-events-round7.md): every map has its own event.
   'ev-breakout': [
@@ -591,7 +593,7 @@ const ROUND11_B: Record<string, string> = {
   'w-aegis': 'Fires only at what is about to hit a hull (missiles, bombs, drones), never at the aircraft',
   'w-cutter': 'Only cuts: a tap fires no shell (it says SWIPE TO CUT), and its cut now hits beacons',
   'w-focus': 'The dial on the left button shows your slow motion left, not the boost\'s own time',
-  lure: 'Every weapon you fire now hurts it: cuts, seekers, jets, blades, clouds and burning lines (your helpers still can\'t)',
+  lure: 'Every weapon you fire now hurts it: cuts, seekers, jets, blades, clouds and burning lines (your Auto weapons still can\'t)',
   'ev-beacon-strike': 'Every weapon you fire now hurts the beacons, the Laser Cutter too',
 };
 for (const [id, what] of Object.entries(ROUND11_B)) LAB_CHANGES[id] = [...(LAB_CHANGES[id] ?? []), { round: 11, what }];
@@ -650,7 +652,7 @@ const ROUND13: Record<string, string[]> = {
   'map-kesh': ['Frigates round the Hook only through a gap in the convoy, and the south frigate holds station further west, in open water'],
   'map-island': ['The north lane\'s frigate holds station further west, where there is room beside the convoy'],
   'map-needle': ['Frigates keep to the open water before the Needle: they back out the way they came instead of going through the narrows with the convoy'],
-  'map-delta': ['Frigates keep to the open water before the fork and south of the middle channel: the river branches have no room beside the convoy'],
+  'map-delta': ['Frigates keep to the carrier\'s bay, the open water between the middle and south legs: the legs have no room beside the convoy'],
 };
 for (const id of MAP_ORDER) {
   const card = mapCardId(id);
@@ -712,21 +714,24 @@ export interface ReadyToTest {
 }
 
 export const READY_TO_TEST: ReadyToTest[] = [
-  { map: 'saltgate', log: 62, tag: 'Polished', note: 'New boss: missile trucks parade along the road, firing on the move in patterns. Better?' },
-  { map: 'tide', log: 61, tag: 'New', note: 'Once a wave the tide goes out: ships crowd the deep channel, the shore fires at the crowd.' },
-  { map: 'citadel', log: 60, tag: 'New', note: 'The finale: the shield rises every wave; fire under the dome can\'t be shot. Break it?' },
+  { map: 'sowers', log: 93, tag: 'Polished', note: 'Mines hide until inside a ship\'s ring; jets and more bombers in the boss. Fair?' },
+  { map: 'island', log: 86, tag: 'Polished', note: 'Torpedoes now explode on the carrier (3 hp); subs aim at it. Shoot them. Fair?' },
+  { map: 'behemoth', log: 86, tag: 'Polished', note: 'Subs may send a torpedo at the carrier, and it now hits (3 hp). Shootable in time?' },
+  { map: 'marrow', log: 86, tag: 'Polished', note: 'Napalm (Air Strike level 3) burns only the ground and sea, not missiles or drones.' },
+  { map: 'strait', log: 83, tag: 'Polished', note: 'Wave 7 now has a sub salvo, wave 8 a little less: do waves 7-10 climb steadily?' },
+  { map: 'delta', log: 80, tag: 'Polished', note: 'Boss: spans drop across the river and hold the ships. Any gun cuts them, a Lance in one.' },
+  { map: 'saltgate', log: 78, tag: 'Polished', note: 'Boss raised a little: more stray missiles, a denser last round. Shoot the missiles. Right?' },
+  { map: 'harbor', log: 76, tag: 'Polished', note: 'Trucks never pile up now (another road or lane); call-outs rise off the silos. Clean?' },
+  { map: 'gauntlet', log: 76, tag: 'Polished', note: 'The Rocket Convoy backs out in its own lane, not through the column. Any overlaps left?' },
+  { map: 'coves', log: 75, tag: 'Polished', note: 'Boats surface from the caves, keep off the ships and fire from afar. Longer boss. Better?' },
+  { map: 'dreadnought', log: 74, tag: 'Polished', note: 'Takes shots like the rigs (count on it), tougher turrets, and a long sinking. Hard enough?' },
+  { map: 'tide', log: 68, tag: 'Polished', note: 'The whole sea pulls back, slowly; ships left on the flats stay stuck till high tide.' },
+  { map: 'citadel', log: 67, tag: 'Polished', note: 'Destroyed once (~70 shots), a ruin till the boss rebuilds it; new look. Better?' },
+  { map: 'lantern', log: 67, tag: 'Polished', note: 'Always dark, no star shells; a new lighthouse, beam and lamp. Readable on a phone?' },
+  { map: 'battery', log: 67, tag: 'Polished', note: 'The Blackout boss is always dark now (no star shell). Can you still read it?' },
   { map: 'crossing', log: 58, tag: 'New', note: 'Two convoys pass; beacons rise between the lanes and call shells on both. Tap them first?' },
-  { map: 'delta', log: 57, tag: 'New', note: 'The enemy fires where the switch sends your ships; firebombs burn the branch. Throw it?' },
-  { map: 'coves', log: 56, tag: 'New', note: 'Open War: boats from four coves; fire ships burn where sunk. Stop them at the cove mouth?' },
-  { map: 'sowers', log: 55, tag: 'Polished', note: 'Mines stay hidden till a ship is close; the big Hold button glows when to press it. Fair?' },
   { map: 'rigs', log: 55, tag: 'Polished', note: 'Rigs now take shots, not damage (the count is on each); a better tow. Sturdy enough?' },
-  { map: 'lantern', log: 52, tag: 'New', note: 'Night: fire from the dark bank behind your ships; siege guns rise there. Readable?' },
-  { map: 'dreadnought', log: 51, tag: 'New', note: 'Sink the battleship or ride out its broadsides; the boss is the Dreadnought. Big enough?' },
-  { map: 'battery', log: 45, tag: 'New', note: 'Shells and heavies go for your shore guns; wave 3 smoothed; jets dark from wave 4. Fair?' },
   { map: 'archipelago', log: 37, tag: 'New', note: 'Fire from the islets, the gaps and behind; drone motherships from wave 4. Fair?' },
   { map: 'needle', log: 35, tag: 'New', note: 'The convoy queues single file at the mouth; armored drone walls from wave 4. Fair?' },
-  { map: 'behemoth', log: 34, tag: 'Polished', note: 'Jets and heavies go for the tanker from wave 4; the boss is a jet strike. Shield no help?' },
-  { map: 'island', log: 34, tag: 'Polished', note: 'Attack helicopters off the island from wave 6, as in the boss. Does the map feel its own?' },
-  { map: 'marrow', log: 32, tag: 'Polished', note: 'The radar tower takes 3 hits now, not 2, and waves 7–10 send more. Does it last?' },
   { map: 'kesh', log: 30, tag: 'Polished', note: 'Shells hit the ship in the turn from wave 3; wave 10 is lighter. Does it climb now?' },
 ];

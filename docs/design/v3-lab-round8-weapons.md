@@ -156,7 +156,7 @@ The player: "it needs to be more clear and direct what the upgrade does, like 'i
 
 | Weapon | Line | Old | New |
 |---|---|---|---|
-| Flak Cannon | 1 | Each shell leaves a flak cloud for 1.5 s that hits whatever flies through | Each shell leaves a flak cloud for 1.5 s; anything in it takes 1 hit every 0.35 s |
+| Flak Cannon | 1 | Each shell leaves a flak cloud for 1.5 s that hits whatever flies through | Each shell leaves a flak cloud for 1.5 s; anything in it takes 1 hit every 0.35 s (log v84: 0.7 s) |
 |  | 2 | A bigger cloud that hangs for 2 s | Cloud 21% wider; lasts 2 s |
 |  | 3 (MAX: Flak Curtain) | Clouds hang for 4 s, a wall the swarm has to fly through | Clouds last 4 s and are 17% wider: a wall the swarm must fly through |
 | | how | Tap a swarm, or the water in its path | (same) |

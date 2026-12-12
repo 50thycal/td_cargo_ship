@@ -230,10 +230,13 @@ export interface WaveScore {
   difficulty?: number;
   fun?: number;
   intensity?: number;
+  /** Log v92: how hard the player tried on that wave (1-5). */
+  effort?: number;
   note?: string;
 }
 
-const AXES = ['difficulty', 'fun', 'intensity'] as const;
+// (Log v92: effort too, as the draft's row asks it.)
+const AXES = ['difficulty', 'fun', 'intensity', 'effort'] as const;
 
 /** Per-wave ratings (the log's `waveRatings`, or a score's `waves`) as a
  *  score's `waves`: valid ones only, one a wave (the last given), in wave
@@ -278,9 +281,9 @@ export function suggestWaves(waves: readonly WaveScore[]): { best?: number; weak
   return { best: hi.n, weakest: lo.n };
 }
 
-/** A wave's rating in a few characters: "F4 D2 I5" (the axes given). */
+/** A wave's rating in a few characters: "F4 D2 I5 E3" (the axes given). */
 export function waveScoreText(w: WaveScore): string {
-  return [w.fun !== undefined ? `F${w.fun}` : '', w.difficulty !== undefined ? `D${w.difficulty}` : '', w.intensity !== undefined ? `I${w.intensity}` : ''].filter(Boolean).join(' ');
+  return [w.fun !== undefined ? `F${w.fun}` : '', w.difficulty !== undefined ? `D${w.difficulty}` : '', w.intensity !== undefined ? `I${w.intensity}` : '', w.effort !== undefined ? `E${w.effort}` : ''].filter(Boolean).join(' ');
 }
 
 export function scoreCategory(id: string): ScoreCategory | undefined {

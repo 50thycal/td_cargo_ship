@@ -368,7 +368,7 @@ a.play:focus-visible, .docline a:focus-visible { outline: 2px solid var(--signal
 
   // ---- A map card's scorecard (round 11): the latest full run's numbers
   // and scores, then the averages per category, by encounter version.
-  const ENDS = { won: 'Map cleared', lost: 'Lost', quit: 'Stopped with Done' };
+  const ENDS = { won: 'Map cleared', lost: 'Lost', quit: 'Stopped early' };
   function autoWords(end, a) {
     const parts = [ENDS[end] || ''];
     if (a) {

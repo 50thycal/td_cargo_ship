@@ -162,6 +162,10 @@ export interface Beat {
    *  (data/config.ts FIRESHIP): more hits, and where one is sunk or rams,
    *  its fireball burns on the water. */
   fire?: boolean;
+  /** The Coves (log v69): a fast boat that comes as a gunboat (a cannon, it
+   *  locks a ship and sails with it) or a rocket boat (slow, sturdy, long
+   *  range, salvos of red rockets): data/config.ts BOATS. */
+  boat?: 'gun' | 'rocket';
   /** Dunmar Crossing (log v58): aimed only at ships in this lane (its
    *  index: 0 the outbound north lane, 1 the inbound south lane), when it
    *  has any. */
@@ -173,6 +177,15 @@ export interface Beat {
    *  SIGNATURE `dome`): it can't be shot while it is inside the dome and
    *  the shield stands. */
   dome?: boolean;
+  /** The first log version that plays it (absent: every one). Log v101
+   *  (TUNE_V101, the player's r40-ch2-bands): chapter 2's tuning beats on
+   *  top of waves 4-10; an older log replays its waves without them. */
+  since?: number;
+  /** The first log version that no longer plays it (absent: every one
+   *  since `since`). Log v103 (the player's r42-ch2-fresh): some of log
+   *  v101's chapter 2 tuning beats, added against a mid-game Armory, left
+   *  out for a player coming from chapter 1; logs 101-102 still play them. */
+  until?: number;
 }
 
 /** What one filler launch counts for in a wave's budget (Beat `filler`,
@@ -506,6 +519,19 @@ const V1_CALLOUT: Record<string, string> = {
 //   of the wave with no encounter, wave 10 a tenth under.
 // - Wave 10's climax comes after the wave's own fire is spent (`at: 1`),
 //   so a calm of about 6-10 s falls before it.
+// - Log 82 (2026-12-02, the player: "Hard for a new player might need to
+//   tone down wave 9 and 10"): wave 9's two guided missiles come one at a
+//   time (the second late in the wave) instead of a pair, and it takes a
+//   little more of the wave's own fire; wave 10 sends one guided missile
+//   instead of two, a shell fewer and a small west swarm in place of part
+//   of the east one. About a quarter off the ships lost on both
+//   (docs/design/v3-p4-strait.md, "Log 82"). Waves 1-8 and the boss rounds
+//   are as they were.
+// - Log 83 (2026-12-02, the player said yes to smoothing the step from wave
+//   7 to 8): the far-east sub's salvo of three shells moves from wave 8 to
+//   late in wave 7; wave 8 keeps two shells from that sub and sends one
+//   shell fewer from the middle silo. Waves 7 to 10 then climb in steps
+//   about as big as each other (docs/design/v3-p4-strait.md, "Log 83").
 // Wave 1 keeps rev 3's opener (strait-ranging-opener). Rev 3's three
 // (ranging shots, the screen, the rolling push) end at rev 3 (`until`).
 const STRAIT_R4: Omit<Encounter, 'version'>[] = [
@@ -637,14 +663,14 @@ const STRAIT_R4: Omit<Encounter, 'version'>[] = [
     waves: [7],
     role: 'escalate',
     name: 'Down the lane',
-    callout: 'A strafer and two missiles',
-    premise: 'A strafer comes in from the east edge up the convoy\'s lane while the east silo fires a guided pair at the lead ship, the middle silo a swarm and a shell; swarms from the east and middle silos before and after.',
+    callout: 'A strafer, two missiles and a sub',
+    premise: 'A strafer comes in from the east edge up the convoy\'s lane while the east silo fires a guided pair at the lead ship, the middle silo a swarm and a shell; swarms from the east and middle silos before and after, and late in the wave a sub off the east end fires three shells at the lead ship.',
     decision: 'The strafer has the shortest fuse; the missiles have further to fly. Which first?',
     counters: 'The strafer as it lines up; then a tap each on the missiles.',
     succeeds: 'The strafer is shot down before its run ends in most runs; the missiles are shot at.',
     notes: {
-      sites: 'A strafer in from the east edge, the east silo on the north shore for two guided missiles and a swarm, the middle silo for a swarm, a shell and a last swarm.',
-      target: 'The strafer up the lane from the delivery end, the missiles and the shell at the lead ship, the swarms at any ship.',
+      sites: 'A strafer in from the east edge, the east silo on the north shore for two guided missiles and a swarm, the middle silo for a swarm, a shell and a last swarm; late in the wave the sub spot in the far east water (1520, 250).',
+      target: 'The strafer up the lane from the delivery end, the missiles, the shell and the sub\'s three shells at the lead ship, the swarms at any ship.',
       usesMap: 'The open water gives the strafer a clear run the length of the lane; coming from the east, it meets the lead ships first, where the east silo\'s missiles land.',
     },
     beats: [
@@ -654,6 +680,9 @@ const STRAIT_R4: Omit<Encounter, 'version'>[] = [
       { at: 0.4, plus: 3.5, kind: 'ballistic', count: 1, from: base(1), aim: 'lead' },
       { at: 0.15, kind: 'drone', count: 5, gap: 0.35, from: base(2) },
       { at: 0.75, kind: 'drone', count: 4, gap: 0.35, from: base(1) },
+      // Log 83: the far-east sub's salvo moved here from wave 8 (which keeps
+      // two shells from it and one fewer from the middle silo).
+      { at: 0.7, kind: 'ballistic', count: 3, from: sub(2), aim: 'lead' },
     ],
     replaces: { drones: 7, guided: 2, ballistic: 5 },
   },
@@ -665,7 +694,7 @@ const STRAIT_R4: Omit<Encounter, 'version'>[] = [
     role: 'escalate',
     name: 'Sweep east',
     callout: 'West to east, two seconds apart',
-    premise: 'The three silos fire in turn, west to east, two seconds apart: drones, then shells, then a guided missile, all at the ship furthest along. Earlier, a sub off the east end fires three shells at it.',
+    premise: 'The three silos fire in turn, west to east, two seconds apart: drones, then shells, then a guided missile, all at the ship furthest along. Earlier, a sub off the east end fires two shells at it.',
     decision: 'Three answers in four seconds, each with its own warning: take them in order or get ahead of the last?',
     counters: 'Follow the lit silo; the shells need a tap each; the missile needs the last.',
     succeeds: 'Launches overlap on screen more than in the shared wave, with fewer of them: harder by timing, not by count.',
@@ -676,9 +705,9 @@ const STRAIT_R4: Omit<Encounter, 'version'>[] = [
     },
     beats: [
       { at: 0.55, kind: 'drone', count: 5, gap: 0.35, from: base(0), aim: 'lead' },
-      { at: 0.55, plus: 2, kind: 'ballistic', count: 3, gap: 0.8, from: base(1), aim: 'lead' },
+      { at: 0.55, plus: 2, kind: 'ballistic', count: 2, gap: 0.8, from: base(1), aim: 'lead' },
       { at: 0.55, plus: 4, kind: 'guided', count: 1, from: base(2), aim: 'lead' },
-      { at: 0.25, kind: 'ballistic', count: 3, from: sub(2), aim: 'lead' },
+      { at: 0.25, kind: 'ballistic', count: 2, from: sub(2), aim: 'lead' },
       { at: 0.1, kind: 'drone', count: 4, gap: 0.35, from: base(2) },
       { at: 0.8, kind: 'drone', count: 4, gap: 0.35, from: base(1) },
     ],
@@ -693,13 +722,13 @@ const STRAIT_R4: Omit<Encounter, 'version'>[] = [
     role: 'escalate',
     name: 'Ambush ahead',
     callout: 'Two subs ahead of the ships',
-    premise: 'Two periscopes in the north-east water, ahead of the convoy; the subs fire four and three shells at the lead ship as a swarm comes off the middle silo and a guided pair off the east one.',
+    premise: 'Two periscopes in the north-east water, ahead of the convoy; the subs fire four and three shells at the lead ship as a swarm comes off the middle silo and a guided missile off the east one, and a second missile follows late in the wave.',
     decision: 'Two salvos from the water and a swarm from the shore: which sub is first, and is the swarm a feint?',
     counters: 'The salvos as they climb, nearest sub first; the swarm with a blast weapon.',
     succeeds: 'Both salvos are shot at; the lead ship lives in most runs for the player.',
     notes: {
       sites: 'The sub spots in the north-east water (1180, 245) and the far east (1520, 250), then the middle silo and the east silo on the north shore (an east swarm opens the wave).',
-      target: 'The salvos and the guided pair at the lead ship, in the middle and last thirds; the swarms at any ship.',
+      target: 'The salvos and the two guided missiles at the lead ship, in the middle and last thirds; the swarms at any ship.',
       usesMap: 'Two subs just north of the delivery end give the shortest warning on the map before the climax.',
     },
     beats: [
@@ -707,9 +736,10 @@ const STRAIT_R4: Omit<Encounter, 'version'>[] = [
       { at: 0.5, plus: 1.5, kind: 'ballistic', count: 3, from: sub(2), aim: 'lead' },
       { at: 0.5, plus: 2.5, kind: 'drone', count: 6, gap: 0.35, from: base(1) },
       { at: 0.2, kind: 'drone', count: 6, gap: 0.35, from: base(2) },
-      { at: 0.5, plus: 4, kind: 'guided', count: 2, gap: 0.9, from: base(2), aim: 'lead' },
+      { at: 0.5, plus: 4, kind: 'guided', count: 1, from: base(2), aim: 'lead' },
+      { at: 0.8, kind: 'guided', count: 1, from: base(2), aim: 'lead' },
     ],
-    replaces: { ballistic: 6, drones: 8, guided: 2 },
+    replaces: { ballistic: 7, drones: 10, guided: 2 },
   },
   {
     id: 'strait-final-approach',
@@ -719,22 +749,23 @@ const STRAIT_R4: Omit<Encounter, 'version'>[] = [
     role: 'climax',
     name: 'Final approach',
     callout: 'Everything at the leading ships',
-    premise: 'After the wave\'s own fire is spent and a few quiet seconds, all three silos and a sub off the east end open together on the ships nearest delivery.',
+    premise: 'After the wave\'s own fire is spent and a few quiet seconds, all three silos and a sub off the east end open together on the ships nearest delivery: a guided missile, the sub\'s shells and swarms.',
     decision: 'Everything is warned of at once: what can wait two seconds, and what cannot?',
-    counters: 'The sub\'s shells and the guided pair have the shortest fuses; the swarms are slow.',
+    counters: 'The sub\'s shells and the guided missile have the shortest fuses; the swarms are slow.',
     succeeds: 'The most threats on screen at once is the map\'s highest; a person can say afterwards what hit them.',
     notes: {
-      sites: 'The west and middle silos\' swarms, the east silo\'s guided pair, the sub spot in the far east water (1520, 250) and the middle silo\'s shells; an east swarm early in the wave.',
-      target: 'The west swarm, the guided pair and the sub\'s shells at the lead ship; the rest at any ship.',
+      sites: 'The west and middle silos\' swarms, the east silo\'s guided missile, the sub spot in the far east water (1520, 250) and the middle silo\'s shells; an east swarm early in the wave.',
+      target: 'The west swarm, the guided missile and the sub\'s shells at the lead ship; the rest at any ship.',
       usesMap: 'The whole shore and the water off the delivery end at once, on the stretch with the shortest warning: the map\'s problem at its largest.',
     },
     beats: [
       { at: 1, plus: 2.5, kind: 'drone', count: 5, gap: 0.35, from: base(0), aim: 'lead' },
       { at: 1, plus: 3.3, kind: 'drone', count: 5, gap: 0.35, from: base(1) },
-      { at: 1, plus: 4, kind: 'guided', count: 2, gap: 0.8, from: base(2), aim: 'lead' },
+      { at: 1, plus: 4, kind: 'guided', count: 1, from: base(2), aim: 'lead' },
       { at: 1, plus: 4.5, kind: 'ballistic', count: 2, from: sub(2), aim: 'lead' },
-      { at: 1, plus: 5, kind: 'ballistic', count: 2, gap: 0.8, from: base(1) },
-      { at: 0.2, kind: 'drone', count: 6, gap: 0.35, from: base(2) },
+      { at: 1, plus: 5, kind: 'ballistic', count: 1, from: base(1) },
+      { at: 0.2, kind: 'drone', count: 5, gap: 0.35, from: base(2) },
+      { at: 0.35, kind: 'drone', count: 2, gap: 0.35, from: base(0) },
     ],
     // The climax gives up more than it sends: it was the hardest wave by
     // far for every kit. It starts after the wave's own fire (`at: 1`): a
@@ -3198,7 +3229,7 @@ const BEHEMOTH_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     counters: 'Start on the heavy as it leaves (it needs several hits), take the swarms between.',
     succeeds: 'The heavy is shot down in most runs; the wave hurts but does not end the run.',
     notes: {
-      sites: 'The north shore\'s middle silo (760, 88; the heavy), its east and west silos (swarms).',
+      sites: 'The north shore\'s middle silo (760, 88; the heavy), its east and west silos (swarms); from log v101 a submarine by your own shore in the west (300, 735; shells).',
       target: 'The heavy at the supertanker, the swarms at any ship.',
       usesMap: 'The tanker is worth three ships and two heavies sink it, so this heavy stands in for the wave\'s own two (and a cluster) and comes straight at it.',
     },
@@ -3658,7 +3689,7 @@ const ARCHIPELAGO_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     counters: 'The jet as it comes in, the shell as it climbs, the swarms last.',
     succeeds: 'The jet is shot down or passes with a hit or two; a close call at the west end.',
     notes: {
-      sites: 'A strafer from the west edge, the north-west shore silo (a shell), the west, east and middle islets (swarms).',
+      sites: 'A strafer from the west edge, the north-west shore silo (a shell), the west, east and middle islets (swarms); from log v101 a submarine in the east gap (shells) and the east islet\'s silo (guided).',
       target: 'The jet along the lane, the shell at the ship least far along, the west swarm at the ship nearest the islet, the others at any ship.',
       usesMap: 'A fourth direction, the west edge, down the long reach, in place of the wave\'s shells and one jet.',
     },
@@ -3709,7 +3740,7 @@ const ARCHIPELAGO_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     counters: 'The cluster as it climbs, before it splits; then the swarms.',
     succeeds: 'A close call at the west end in most runs; the wave hurts but does not end the run.',
     notes: {
-      sites: 'The west islet\'s silo (a cluster, then a swarm), the middle islet\'s silo (swarms), the east islet\'s silo (a swarm).',
+      sites: 'The west islet\'s silo (a cluster, then a swarm), the middle islet\'s silo (swarms), the east islet\'s silo (a swarm); from log v101 a submarine in the east gap (shells) and the east islet\'s silo (guided).',
       target: 'The cluster at any ship, the last swarm at the ship halfway along, the others at any ship.',
       usesMap: 'The whole chain at once, its west end first, in place of the wave\'s shells, a cluster and a heavy.',
     },
@@ -3734,7 +3765,7 @@ const ARCHIPELAGO_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     counters: 'The cluster before it splits over the west end, the swarms, the missile last.',
     succeeds: 'A close call at the west end or on the lead ship in most runs; the climax is the hardest wave.',
     notes: {
-      sites: 'The west islet\'s silo (cluster, swarms), the middle and east islets\' silos (swarms, guided), the climax after the wave\'s own fire.',
+      sites: 'The west islet\'s silo (cluster, swarms), the middle and east islets\' silos (swarms, guided), the climax after the wave\'s own fire; from log v101 a submarine in the west gap (shells).',
       target: 'The cluster at the ship least far along, the missile at the lead ship, two swarms at the ship halfway along, the others at any ship.',
       usesMap: 'The map\'s problem from every side, in place of the wave\'s shells, most guided missiles, a heavy, a cluster, a supersonic and a jet; the climax may reach the safe stretch.',
     },
@@ -3915,7 +3946,7 @@ const SALTGATE_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     counters: 'The jet as it comes in, the swarms after.',
     succeeds: 'The jet is shot down or passes with a hit or two; a close call at a lock.',
     notes: {
-      sites: 'A strafer from the west edge, the east lock\'s silo (two swarms) and the west shore silo (a swarm).',
+      sites: 'A strafer from the west edge, the east lock\'s silo (two swarms) and the west shore silo (a swarm); from log v101 a submarine in the west sea (shells) and the east shore silo (guided).',
       target: 'The jet along the canal, the swarms at any ship.',
       usesMap: 'The canal is one straight line of held ships: a jet down it finds them all, in place of the wave\'s shells, a cluster and one jet (its cluster was the step to a cliff).',
     },
@@ -3991,7 +4022,7 @@ const SALTGATE_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     counters: 'The clusters before they split, the swarms between.',
     succeeds: 'A close call at both locks in most runs; the climax is the hardest wave.',
     notes: {
-      sites: 'The silo over the west lock and the east lock\'s silo (a cluster each, 4 s apart) after the wave\'s own fire; the west shore and east lock\'s silos (five swarms) all wave.',
+      sites: 'The silo over the west lock and the east lock\'s silo (a cluster each, 4 s apart) after the wave\'s own fire; the west shore and east lock\'s silos (five swarms) all wave; from log v101 a submarine in the west sea and the west shore silo (shells), the east shore silo (guided).',
       target: 'Each cluster at the ship held at the lock nearest its silo, two swarms at the ship halfway along, the others at any ship.',
       usesMap: 'Both locks at the top of the climb, in place of the wave\'s shells, most guided missiles, a heavy, the clusters, a supersonic and a jet; the climax may reach the lake.',
     },
@@ -4305,7 +4336,7 @@ const SOWERS_R4: Omit<Encounter, 'version' | 'rev'>[] = [
       usesMap: 'Shows the map\'s mechanic on wave 1: mines drift down across the lane on the current, and the ships cannot steer round them.',
     },
     beats: [
-      { at: 0.2, kind: 'mine', count: 3, gap: 1.4, from: base(7) },
+      { at: 0.2, kind: 'mine', count: 3, gap: 0.63, from: base(7) },
       { at: 0.45, kind: 'drone', count: 3, gap: 0.35, from: base(0), aim: 'lead' },
     ],
     replaces: { drones: 6, extras: { mine: 2 } },
@@ -4327,7 +4358,7 @@ const SOWERS_R4: Omit<Encounter, 'version' | 'rev'>[] = [
       usesMap: 'The mines as a curtain the convoy must pass, in place of the wave\'s own mines and its shells (a swarm, easy to kill, where the shells were).',
     },
     beats: [
-      { at: 0.25, kind: 'mine', count: 3, gap: 1.4, from: base(6) },
+      { at: 0.25, kind: 'mine', count: 3, gap: 0.63, from: base(6) },
       { at: 0.7, kind: 'drone', count: 3, gap: 0.35, from: base(0) },
     ],
     replaces: { drones: 1, ballistic: 3, extras: { mine: 3 } },
@@ -4349,7 +4380,7 @@ const SOWERS_R4: Omit<Encounter, 'version' | 'rev'>[] = [
       usesMap: 'The shot split: a mine and a shell in the same seconds, in place of the wave\'s own mines and most of its shells.',
     },
     beats: [
-      { at: 0.3, kind: 'mine', count: 2, gap: 1.4, from: base(7) },
+      { at: 0.3, kind: 'mine', count: 2, gap: 0.63, from: base(7) },
       { at: 0.3, plus: 7, kind: 'ballistic', count: 2, gap: 0.8, from: base(3), aim: 'lead' },
       { at: 0.6, kind: 'drone', count: 5, gap: 0.35, from: base(2), aim: 'lead' },
     ],
@@ -4397,7 +4428,7 @@ const SOWERS_R4: Omit<Encounter, 'version' | 'rev'>[] = [
       usesMap: 'Hold\'s cost: the ships stopped for the mines sit still for the shells, in place of the wave\'s own mines, its shells, a guided missile and its cluster.',
     },
     beats: [
-      { at: 0.3, kind: 'mine', count: 2, gap: 1.5, from: base(6) },
+      { at: 0.3, kind: 'mine', count: 2, gap: 0.68, from: base(6) },
       { at: 0.3, plus: 8, kind: 'ballistic', count: 2, gap: 0.8, from: base(0), aim: 'mid' },
       { at: 0.55, kind: 'guided', count: 1, from: base(1), aim: 'lead' },
       { at: 0.75, kind: 'drone', count: 5, gap: 0.35, from: base(2) },
@@ -4422,8 +4453,8 @@ const SOWERS_R4: Omit<Encounter, 'version' | 'rev'>[] = [
       usesMap: 'Both ends at once, in place of the wave\'s own mines, its cluster and most of its shells.',
     },
     beats: [
-      { at: 0.3, kind: 'mine', count: 2, gap: 1.4, from: base(5) },
-      { at: 0.3, kind: 'mine', count: 3, gap: 1.2, from: base(7) },
+      { at: 0.3, kind: 'mine', count: 2, gap: 0.63, from: base(5) },
+      { at: 0.3, kind: 'mine', count: 3, gap: 0.54, from: base(7) },
       { at: 0.3, plus: 6, kind: 'drone', count: 3, gap: 0.35, from: base(2), aim: 'lead' },
       { at: 0.5, kind: 'drone', count: 6, gap: 0.35, from: base(0), aim: 'rear' },
       { at: 0.75, kind: 'ballistic', count: 1, from: base(3), aim: 'lead' },
@@ -4448,7 +4479,7 @@ const SOWERS_R4: Omit<Encounter, 'version' | 'rev'>[] = [
       usesMap: 'Short warning in the danger stretch while the field crosses it, in place of the wave\'s own mines, its shells, a guided missile and its two clusters.',
     },
     beats: [
-      { at: 0.3, kind: 'mine', count: 3, gap: 1.2, from: base(7) },
+      { at: 0.3, kind: 'mine', count: 3, gap: 0.54, from: base(7) },
       { at: 0.3, plus: 6, kind: 'ballistic', count: 2, gap: 0.75, from: sub(1), aim: 'lead' },
       { at: 0.55, kind: 'guided', count: 1, from: base(1), aim: 'mid' },
       { at: 0.15, kind: 'drone', count: 8, gap: 0.35, from: base(2) },
@@ -4498,9 +4529,9 @@ const SOWERS_R4: Omit<Encounter, 'version' | 'rev'>[] = [
       usesMap: 'The mechanic across the whole lane at once, in place of the wave\'s own mines, most of its shells, two guided missiles and a cluster.',
     },
     beats: [
-      { at: 0.3, kind: 'mine', count: 2, gap: 1.2, from: base(5) },
-      { at: 0.3, kind: 'mine', count: 2, gap: 1.2, from: base(6) },
-      { at: 0.3, kind: 'mine', count: 2, gap: 1.2, from: base(7) },
+      { at: 0.3, kind: 'mine', count: 2, gap: 0.54, from: base(5) },
+      { at: 0.3, kind: 'mine', count: 2, gap: 0.54, from: base(6) },
+      { at: 0.3, kind: 'mine', count: 2, gap: 0.54, from: base(7) },
       { at: 0.3, plus: 7, kind: 'cluster', count: 1, from: base(3), aim: 'mid' },
       { at: 0.55, kind: 'guided', count: 1, from: base(1), aim: 'mid' },
       { at: 0.15, kind: 'drone', count: 7, gap: 0.35, from: base(0), aim: 'mid' },
@@ -4526,7 +4557,7 @@ const SOWERS_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     },
     beats: [
       { at: 1, plus: 1, kind: 'stealthBomber', count: 1, from: { air: -1 } },
-      { at: 1, plus: 2, kind: 'mine', count: 3, gap: 1.1, from: base(7) },
+      { at: 1, plus: 2, kind: 'mine', count: 3, gap: 0.49, from: base(7) },
       { at: 1, plus: 4, kind: 'cluster', count: 1, from: base(3), aim: 'lead' },
       { at: 1, plus: 6, kind: 'ballistic', count: 1, from: base(3), aim: 'lead' },
       { at: 1, plus: 5, kind: 'drone', count: 6, gap: 0.35, from: base(0), aim: 'rear' },
@@ -5093,7 +5124,7 @@ const DREAD_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     role: 'teach',
     name: 'Smoke in the east',
     callout: 'A battleship',
-    premise: 'The Dreadnought shows itself in the east of the deep channel, fires two single shells at the lead ship and turns away; a few drones come off the west silo.',
+    premise: 'The Dreadnought shows itself in the east of the deep channel, its three gun turrets shell the lead ship (shoot a turret out and it is silent) and it turns away; a few drones come off the west silo.',
     decision: 'The first look at the map\'s problem: a battleship you cannot sink in one wave, and what it fires, which you can shoot down.',
     counters: 'The shells as they climb, then the drones; a few shots into the hull if there is time.',
     succeeds: 'Nothing is sunk on wave 1; both shells are shot down.',
@@ -5135,8 +5166,8 @@ const DREAD_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     waves: [3],
     role: 'teach',
     name: 'The first pass',
-    callout: 'Battleship broadsides',
-    premise: 'The Dreadnought steams the whole deep channel from east to west, firing a broadside every few seconds, a shell at the lead ship and drones off its deck at the carrier; a periscope between the deep channel and the lane fires at the lead ship too, and a guided missile and a swarm come while it passes.',
+    callout: 'Gun turrets and missiles',
+    premise: 'The Dreadnought steams the whole deep channel from east to west, its three gun turrets shelling the lead ship in turn (each takes four hits to shoot out) while drones come off its silo at the carrier; a periscope between the deep channel and the lane fires at the lead ship too, and a guided missile and a swarm come while it passes.',
     decision: 'Sink it (fifty hits) and silence its broadsides, or shoot each broadside down as it comes?',
     counters: 'Each broadside\'s shell as it climbs, its drones, the missile; any shots spare into the hull.',
     succeeds: 'A close call in the east as the broadsides open; a good player loses no ship.',
@@ -5285,7 +5316,7 @@ const DREAD_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     role: 'escalate',
     name: 'The gunline',
     callout: 'Broadsides and spotters',
-    premise: 'The Dreadnought\'s third pass, firing a guided missile and a flight of drones off its deck at a time, while a spotter calls its guns on a ship, a guided missile comes off the east silo at the lead ship and swarms come at the rear and the middle.',
+    premise: 'The Dreadnought\'s third pass, its turrets shelling the ships while its silo opens for a guided missile and a flight of drones at a time, while a spotter calls its guns on a ship, a guided missile comes off the east silo at the lead ship and swarms come at the rear and the middle.',
     decision: 'Everything the battleship has: sink it this time, or ride it out?',
     counters: 'The spotter, each broadside, the missile; the hull while it is in reach.',
     succeeds: 'A close call in the east in most runs; the wave hurts but does not end the run.',
@@ -5398,9 +5429,9 @@ const COVES_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     role: 'teach',
     name: 'The south cove',
     callout: 'Boats from both shores',
-    premise: 'A boat comes at the lead ship from the north-east cove and then one out of the south cove, on the ships\' own side, at the ship halfway along, and a guided missile off the north shore follows them.',
-    decision: 'The first stakes: two boats from two sides at one ship, two seconds out. Which first?',
-    counters: 'One boat each side as they leave the coves; the missile after.',
+    premise: 'A speedboat rushes the lead ship from the north-east cove, then a gunboat comes out of the south cove, on the ships\' own side: it locks the ship halfway along, sails beside it and shells it until it sinks. A guided missile off the north shore follows them.',
+    decision: 'The first stakes: a speedboat that will blow and a gunboat that will not let go. Which first?',
+    counters: 'The speedboat as it leaves its cove; the gunboat before it is alongside (once it is, it shells until it is sunk); the missile after.',
     succeeds: 'A close call at the delivery end in most runs; a good player loses under half a ship.',
     notes: {
       sites: 'The north-east cove (1401, 150) and the south cove (1238, 820; on the ships\' own side), a fast boat each, and a second out of the south cove; the north-middle silo (640, 100; a guided missile, a long flight).',
@@ -5409,7 +5440,7 @@ const COVES_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     },
     beats: [
       { at: 0.35, kind: 'fastboat', count: 1, from: base(6), aim: 'lead' },
-      { at: 0.35, plus: 2.5, kind: 'fastboat', count: 1, from: base(7), aim: 'mid' },
+      { at: 0.35, plus: 2.5, kind: 'fastboat', count: 1, from: base(7), aim: 'mid', boat: 'gun' },
       { at: 0.35, plus: 5, kind: 'guided', count: 1, from: base(1), aim: 'lead' },
       { at: 0.75, kind: 'fastboat', count: 1, from: base(7), aim: 'rear' },
       { at: 0.15, kind: 'drone', count: 3, gap: 0.35, from: base(0) },
@@ -5449,7 +5480,7 @@ const COVES_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     role: 'combine',
     name: 'Both ends',
     callout: 'Shells and boats',
-    premise: 'Shells from the far silo fall on the ships coming in while boats come out of the north-east cove at the lead ship and the south cove at the ship halfway along: the two ends of the convoy at once.',
+    premise: 'Shells from the far silo fall on the ships coming in while a speedboat comes out of the north-east cove at the lead ship and a gunboat out of the south cove locks the ship halfway along: the two ends of the convoy at once.',
     decision: 'The shells at the back or the boats at the front?',
     counters: 'The shells as they climb (long warning), the boats as they leave the coves (short).',
     succeeds: 'A close call at one end in most runs; a good player loses under a ship.',
@@ -5461,7 +5492,7 @@ const COVES_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     beats: [
       { at: 0.3, kind: 'ballistic', count: 2, gap: 1.2, from: base(0), aim: 'rear' },
       { at: 0.3, plus: 2, kind: 'fastboat', count: 1, from: base(6), aim: 'lead' },
-      { at: 0.3, plus: 2.5, kind: 'fastboat', count: 1, from: base(7), aim: 'mid' },
+      { at: 0.3, plus: 2.5, kind: 'fastboat', count: 1, from: base(7), aim: 'mid', boat: 'gun' },
       { at: 0.7, kind: 'drone', count: 5, gap: 0.35, from: base(0), aim: 'mid' },
       { at: 0.1, kind: 'drone', count: 3, gap: 0.35, from: base(0) },
       { at: 0.5, kind: 'drone', count: 2, gap: 0.35, from: base(0), aim: 'lead' },
@@ -5475,9 +5506,9 @@ const COVES_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     role: 'combine',
     name: 'Periscope by the cove',
     callout: 'A periscope by the cove',
-    premise: 'A sub surfaces off the north-east cove and lobs two shells back up the lane at the ship halfway along, while a boat comes out of the north-west cove at the ships coming in.',
-    decision: 'The middle or the back: the sub\'s shells, or the boat at the way in?',
-    counters: 'The shells from the sub as they climb; the boat at the cove mouth.',
+    premise: 'A sub surfaces off the north-east cove and lobs two shells back up the lane at the ship halfway along, while a rocket boat creeps out of the north-west cove and takes station off the ships coming in: slow, hard to sink, and its red rockets cannot be shot.',
+    decision: 'The middle or the back: the sub\'s shells, or the rocket boat at the way in, which takes nine hits and shells the convoy from far off?',
+    counters: 'The shells from the sub as they climb; the rocket boat itself (only the boat can be stopped, not its rockets).',
     succeeds: 'A close call at one end in most runs.',
     notes: {
       sites: 'The sub spot off the north-east cove (1520, 262; 2 shells), the north-west cove (381, 150; a fast boat), the far north-west silo (drones).',
@@ -5486,7 +5517,7 @@ const COVES_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     },
     beats: [
       { at: 0.35, kind: 'ballistic', count: 2, gap: 1.4, from: sub(1), aim: 'mid' },
-      { at: 0.4, kind: 'fastboat', count: 1, from: base(4), aim: 'rear' },
+      { at: 0.4, kind: 'fastboat', count: 1, from: base(4), aim: 'rear', boat: 'rocket' },
       { at: 0.75, kind: 'drone', count: 5, gap: 0.35, from: base(0), aim: 'rear' },
       { at: 0.1, kind: 'drone', count: 4, gap: 0.35, from: base(0) },
       { at: 0.55, kind: 'drone', count: 3, gap: 0.35, from: base(0), aim: 'mid' },
@@ -5502,8 +5533,8 @@ const COVES_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     role: 'escalate',
     name: 'Fire from both shores',
     callout: 'Fire from both shores',
-    premise: 'A cluster off the north-east silo splits over the ship halfway along, and as it does fire ships come out of the north-east and south coves at the lead ship, from both sides of the lane.',
-    decision: 'The cluster first, or the fire ships? Sunk near the lane, a fire ship burns where the next ships sail.',
+    premise: 'A cluster off the north-east silo splits over the ship halfway along, and as it does a fire ship comes out of the north-east cove at the lead ship and a gunboat out of the south cove, from both sides of the lane.',
+    decision: 'The cluster first, or the boats? Sunk near the lane, a fire ship burns where the next ships sail; the gunboat is on the lead ship in seconds.',
     counters: 'The cluster before it splits; the fire ships at the cove mouths, one each side.',
     succeeds: 'A close call in the east in most runs; one fire ship burns on the lane in some.',
     notes: {
@@ -5514,7 +5545,7 @@ const COVES_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     beats: [
       { at: 0.3, kind: 'cluster', count: 1, from: base(2), aim: 'mid' },
       { at: 0.3, plus: 3, kind: 'fastboat', count: 1, from: base(6), aim: 'lead', fire: true },
-      { at: 0.3, plus: 3.5, kind: 'fastboat', count: 1, from: base(7), aim: 'lead' },
+      { at: 0.3, plus: 3.5, kind: 'fastboat', count: 1, from: base(7), aim: 'lead', boat: 'gun' },
       { at: 0.65, kind: 'drone', count: 6, gap: 0.35, from: base(0) },
       { at: 0.1, kind: 'drone', count: 5, gap: 0.35, from: base(0) },
       { at: 0.85, kind: 'drone', count: 5, gap: 0.35, from: base(0), aim: 'mid' },
@@ -5531,7 +5562,7 @@ const COVES_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     role: 'escalate',
     name: 'The whole north shore',
     callout: 'Every north cove',
-    premise: 'All three north coves send boats at once, a fire ship out of the middle one at the ship passing it and boats from the outer two along the lane, while a guided missile comes off the south-east shore at the lead ship.',
+    premise: 'All three north coves send boats at once, a fire ship out of the middle one at the ship passing it, a gunboat out of the west one at the lead ship and a speedboat out of the east one at the ships coming in, while a guided missile comes off the south-east shore at the lead ship.',
     decision: 'Three coves at once along the convoy: which ship do you save?',
     counters: 'The fire ship at the cove mouth, then the boats nearest their ships; the missile.',
     succeeds: 'A close call along the convoy in most runs.',
@@ -5541,7 +5572,7 @@ const COVES_R4: Omit<Encounter, 'version' | 'rev'>[] = [
       usesMap: 'The whole north shore\'s coves at once, along the convoy; in place of the wave\'s own fast boats and guided missiles.',
     },
     beats: [
-      { at: 0.4, kind: 'fastboat', count: 1, from: base(4), aim: 'lead' },
+      { at: 0.4, kind: 'fastboat', count: 1, from: base(4), aim: 'lead', boat: 'gun' },
       { at: 0.4, kind: 'fastboat', count: 1, from: base(5), aim: 'near', fire: true },
       { at: 0.4, kind: 'fastboat', count: 1, from: base(6), aim: 'rear' },
       { at: 0.4, plus: 1, kind: 'drone', count: 2, gap: 0.35, from: base(0) },
@@ -5560,7 +5591,7 @@ const COVES_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     role: 'escalate',
     name: 'Face to face',
     callout: 'Both coves at once',
-    premise: 'Boats come out of the north-east and south coves at once at the ships passing between them, then one more from each down the lane, while shells from the far silo fall on the ships coming in.',
+    premise: 'A speedboat from the north-east cove and a gunboat from the south cove at once at the ships passing between them, then a pair of speedboats down the lane, while shells from the far silo fall on the ships coming in.',
     decision: 'Four boats from two sides by the delivery end, shells at the back: which end do you hold?',
     counters: 'The boats as they leave the coves, one side then the other; the shells as they climb.',
     succeeds: 'A close call in the east in most runs; wave 10 is still the hardest.',
@@ -5571,7 +5602,7 @@ const COVES_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     },
     beats: [
       { at: 0.3, kind: 'fastboat', count: 1, from: base(6), aim: 'near' },
-      { at: 0.3, plus: 0.6, kind: 'fastboat', count: 1, from: base(7), aim: 'near' },
+      { at: 0.3, plus: 0.6, kind: 'fastboat', count: 1, from: base(7), aim: 'near', boat: 'gun' },
       { at: 0.3, plus: 3, kind: 'fastboat', count: 1, from: base(6), aim: 'rear' },
       { at: 0.3, plus: 3.6, kind: 'fastboat', count: 1, from: base(7), aim: 'rear' },
       { at: 0.6, kind: 'ballistic', count: 2, gap: 1, from: base(0), aim: 'rear' },
@@ -5589,7 +5620,7 @@ const COVES_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     role: 'climax',
     name: 'Every cove',
     callout: 'Every cove at once',
-    premise: 'Once the wave\'s own fire is spent, a breath, then all four coves empty at once: fire ships out of the north-east and south coves, boats out of the others, all at the convoy, and a guided missile off the north-middle silo at the lead ship.',
+    premise: 'Once the wave\'s own fire is spent, a breath, then all four coves empty at once: fire ships out of the north-east and south coves, a gunboat and a rocket boat out of the others, all at the convoy, and a guided missile off the north-middle silo at the lead ship.',
     decision: 'Everything the coves hold at once: which fire ship do you sink first, and where?',
     counters: 'The fire ships at the cove mouths, the boats nearest their ships, the missile.',
     succeeds: 'A close call in most runs; the climax is the hardest wave, not a wall.',
@@ -5599,8 +5630,8 @@ const COVES_R4: Omit<Encounter, 'version' | 'rev'>[] = [
       usesMap: 'The map\'s problem at its hardest, every cove at once; in place of the wave\'s own fast boats and a guided missile; the climax may reach the safe stretch.',
     },
     beats: [
-      { at: 1, plus: 1, kind: 'fastboat', count: 1, from: base(4), aim: 'lead' },
-      { at: 1, plus: 1, kind: 'fastboat', count: 1, from: base(5), aim: 'near' },
+      { at: 1, plus: 1, kind: 'fastboat', count: 1, from: base(4), aim: 'lead', boat: 'gun' },
+      { at: 1, plus: 1, kind: 'fastboat', count: 1, from: base(5), aim: 'near', boat: 'rocket' },
       { at: 1, plus: 2, kind: 'drone', count: 2, gap: 0.35, from: base(0) },
       { at: 1, plus: 1.5, kind: 'fastboat', count: 1, from: base(6), aim: 'near', fire: true },
       { at: 1, plus: 1.5, kind: 'fastboat', count: 1, from: base(7), aim: 'near', fire: true },
@@ -5617,115 +5648,120 @@ const COVES_R4: Omit<Encounter, 'version' | 'rev'>[] = [
   },
 ];
 
-/** Chapter 4's Delta (log v57, docs/design/v3-ch4-delta.md): the river
- *  forks three ways at the buoy, and the switch sends the next ships north
- *  (under the enemy bank, the shortest flights), middle (past the carrier,
- *  under the island's silos) or south (out of reach, the long flights).
- *  The enemy reads the switch: from wave 4 incendiary missiles burst on the
- *  water at the mouth of the branch it is set to (MAP_SIGNATURE), so the
- *  safe branch is only safe until the enemy fires on it. The danger is the
- *  fork and the branch mouths just past it (the lanes' middle third),
- *  where the ships come out of the river under the fork's silo and the
- *  fire on the branches; the safe stretch is the branch ends. Bases counted from 0 here: 0 the north-west silo over the
- *  river (220, 150; drones, shells), 1 the silo over the fork (560, 175;
- *  guided, supersonic), 2 the north bank's silo over the north branch (860,
- *  82; heavies, shells), 3 the island's west silo between the north and
- *  middle branches (1060, 285; clusters, drones), 4 the island's east silo
- *  (1430, 272; guided, heavies, motherships). No sub spots: the delta is
- *  too shallow. */
+/** Chapter 4's Delta (log v69, docs/design/v3-ch4-delta.md): one very long
+ *  river, about three times the usual lane. The ships come in on the north
+ *  leg heading east, turn at the east bend, sail the middle leg west past
+ *  the carrier's bay, turn at the west bend and sail the south leg east to
+ *  the delivery: nothing to switch, everything to cover. Each stretch has
+ *  its own silo (the north coast over the first leg, the island between
+ *  the first two legs, the islets either side of the carrier's bay, the
+ *  south-east marsh behind the last stretch), so a wave's fire comes at
+ *  the ships on whichever leg it is nearest and the convoy is under fire
+ *  for the whole run. From wave 4 the wave's new enemies are Rocket Trucks
+ *  on the banks (MAP_SIGNATURE), a truck over every leg. The danger stretch
+ *  is the island's, where its two silos are point-blank on the north and
+ *  middle legs at once; the safe stretch the south leg's east end. Bases
+ *  counted from 0 here: 0 the north-west coast silo (190, 74; drones,
+ *  shells), 1 the north-middle coast silo (640, 66; guided, supersonic), 2
+ *  the north-east coast silo (1090, 70; heavies, shells), 3 the island's
+ *  west silo (520, 322; clusters, drones), 4 the island's east silo (1000,
+ *  322; guided, heavies, motherships), 5 the east islet's silo (1330, 582;
+ *  drones, clusters, shells), 6 the west islet's silo (360, 582; guided,
+ *  shells), 7 the south-east marsh silo (1440, 842; guided, shells,
+ *  supersonics). No sub spots: the delta is too shallow. */
 const DELTA_R4: Omit<Encounter, 'version' | 'rev'>[] = [
   {
-    id: 'delta-three-ways',
+    id: 'delta-long-river',
     map: 'delta',
     waves: [1],
     role: 'teach',
-    name: 'Three ways',
-    callout: 'Drones at the fork',
-    premise: 'Drones come off the island at the lead ship as it reaches the fork, and a few off the north-west silo once the ships are past it: the buoy at the fork sends the next ships north, middle or south.',
-    decision: 'The first look at the map: the river splits three ways, and the switch picks the branch for the next ships.',
-    counters: 'The drones before they reach the fork; a tap on the buoy to try a branch.',
-    succeeds: 'Nothing is sunk on wave 1; the fork and its three branches read at a glance.',
+    name: 'The long river',
+    callout: 'Drones all along the river',
+    premise: 'Drones come off the west islet at the ship furthest down the river, then off the east islet at the ship halfway along and the lead ship again: a long flight each, the river the length it is.',
+    decision: 'The first look at the map: the river is three times the usual length, and every stretch has its own silo.',
+    counters: 'Each string of drones as it leaves its silo; the ships on the next leg are already under the next.',
+    succeeds: 'Nothing is sunk on wave 1; the river reads as one long run under fire.',
     notes: {
-      sites: 'The island\'s west silo (1060, 285; drones), the north-west silo over the river (220, 150; drones, late).',
-      target: 'The lead ship (both): the north-west silo\'s once the convoy is past it, a longer flight.',
-      usesMap: 'Shows the map on wave 1: everything comes down one river and splits at the buoy.',
+      sites: 'The island\'s west and east silos (drones), in the middle of the river: every drone has a long flight to the ships at its ends.',
+      target: 'The ship furthest along (the west islet\'s silo, then the east islet\'s again) and the ship halfway along (the east islet\'s).',
+      usesMap: 'Shows the map on wave 1: three stretches of one river, each under its own silo, the length itself the problem.',
     },
     beats: [
-      { at: 0.15, kind: 'drone', count: 3, gap: 0.6, from: base(3), aim: 'lead' },
-      { at: 0.45, kind: 'drone', count: 3, gap: 0.6, from: base(3), aim: 'lead' },
-      { at: 0.75, kind: 'drone', count: 2, gap: 0.6, from: base(0), aim: 'lead' },
+      { at: 0.15, kind: 'drone', count: 3, gap: 0.6, from: base(6), aim: 'lead' },
+      { at: 0.45, kind: 'drone', count: 3, gap: 0.6, from: base(5), aim: 'mid' },
+      { at: 0.75, kind: 'drone', count: 2, gap: 0.6, from: base(5), aim: 'lead' },
     ],
     replaces: { drones: 8 },
   },
   {
-    id: 'delta-read-switch',
+    id: 'delta-round-the-bend',
     map: 'delta',
     waves: [2],
     role: 'teach',
-    name: 'They read the switch',
-    callout: 'Fire on your branch',
-    premise: 'A shell off the north-west silo and a string of drones off the island come at the newest ships on the branch the switch is set to.',
-    decision: 'The enemy fires where the switch sends the ships: keep them on that branch, or throw the switch for the next ones?',
-    counters: 'The shell as it climbs, the drones; the buoy.',
-    succeeds: 'No ship lost on wave 2; the player sees the fire follow the switch.',
+    name: 'Round the bend',
+    callout: 'Shells at the bends',
+    premise: 'A shell off the north-east coast falls on the ship halfway along and a second off the west islet on the ship furthest along, while drones come off the east islet at the ships on the north leg.',
+    decision: 'Which leg first: the ships far down the river, or the ones just turning?',
+    counters: 'Each shell as it climbs; the drones.',
+    succeeds: 'No ship lost on wave 2 in most runs; the player sees fire on two legs at once.',
     notes: {
-      sites: 'The north-west silo (a shell), the island\'s west silo (drones).',
-      target: 'The newest ship bound for the switch\'s branch (both).',
-      usesMap: 'The map\'s question on wave 2: the enemy aims at the branch the switch is set to.',
+      sites: 'The north-east coast silo (a shell), the west islet\'s silo (a shell), the east islet\'s silo (drones).',
+      target: 'The ship halfway along (the first shell), the ship furthest along (the second), the ships on the north leg (the drones).',
+      usesMap: 'The river doubles back: the ship halfway along and the one furthest along are on different legs, and so is the fire.',
     },
     beats: [
-      { at: 0.3, kind: 'ballistic', count: 1, from: base(0), aim: 'switch' },
-      { at: 0.55, kind: 'drone', count: 4, gap: 0.4, from: base(3), aim: 'switch' },
+      { at: 0.3, kind: 'ballistic', count: 1, from: base(2), aim: 'mid' },
+      { at: 0.55, kind: 'ballistic', count: 1, from: base(6), aim: 'lead' },
+      { at: 0.6, kind: 'drone', count: 4, gap: 0.4, from: base(5), aim: 'mid' },
     ],
-    replaces: { drones: 4, ballistic: 1 },
+    replaces: { drones: 4, ballistic: 2 },
   },
   {
-    id: 'delta-under-bank',
+    id: 'delta-island-guns',
     map: 'delta',
     waves: [3],
     role: 'teach',
-    name: 'Under the bank',
-    callout: 'Shells from the bank',
-    premise: 'The north bank\'s silo shells the ship nearest it, point-blank over the north branch, and a guided missile off the silo over the fork comes at the ships coming in.',
-    decision: 'The first stakes: the north branch is short but under the bank; is it worth it?',
-    counters: 'The shells as they climb, the missile as it leaves the fork\'s silo.',
-    succeeds: 'A close call at the fork in most runs; a good player loses under half a ship.',
+    name: 'Between two legs',
+    callout: 'Shells from the island',
+    premise: 'The island between the north and middle legs shells the ship nearest it, point-blank, and a guided missile off the north-middle coast comes at the ships coming in.',
+    decision: 'The first stakes: the island is 130 px from two legs at once. Save your shots for it, or for the missile?',
+    counters: 'The shells as they climb, the missile as it leaves the coast.',
+    succeeds: 'A close call along the island in most runs; a good player loses under half a ship.',
     notes: {
-      sites: 'The north bank\'s silo (860, 82; shells), the silo over the fork (560, 175; a guided missile).',
-      target: 'The ship nearest the north bank (the north branch if one sails it, else the middle); the ships coming in, at the fork.',
-      usesMap: 'The branches differ: the north is point-blank under the bank, and the fork itself is under a silo.',
+      sites: 'The island\'s west silo (shells), the north-middle coast silo (a guided missile), the east islet\'s silo (drones).',
+      target: 'The ship nearest the island\'s west silo (the shells, a short flight); the ships coming in (the missile, a long flight over the first leg).',
+      usesMap: 'The island is the danger stretch: its silos are point-blank on both the north and the middle legs, with no warning to speak of.',
     },
     beats: [
-      { at: 0.3, kind: 'ballistic', count: 2, gap: 1.2, from: base(2), aim: 'near' },
+      { at: 0.3, kind: 'ballistic', count: 2, gap: 1.2, from: base(3), aim: 'near' },
       { at: 0.6, kind: 'guided', count: 1, from: base(1), aim: 'rear' },
-      { at: 0.85, kind: 'drone', count: 4, gap: 0.5, from: base(3) },
+      { at: 0.85, kind: 'drone', count: 4, gap: 0.5, from: base(5), aim: 'mid' },
     ],
     replaces: { ballistic: 6, guided: 1 },
   },
   {
-    id: 'delta-fire-branch',
+    id: 'delta-truck-bank',
     map: 'delta',
     waves: [4],
     role: 'combine',
-    name: 'Fire on the branch',
-    callout: 'Incendiary at the fork',
-    premise: 'A slow incendiary missile off the island flies for the mouth of the branch the switch is set to and bursts there, a fireball burning on the water where the next ships will sail; shells and drones come at the ships coming in.',
-    decision: 'Shoot the firebomb far out, or let it burn and throw the switch to send the ships round it?',
-    counters: 'The incendiary far from the ships, or the buoy; the shells, the drones.',
-    succeeds: 'The fire burns an empty branch in most runs; no ship lost in most runs.',
+    name: 'Trucks on the bank',
+    callout: 'A truck on the bank',
+    premise: 'A Rocket Truck drives down to the bank over one leg and raises its launcher; shells off the north coast and drones off the island come at the ships on the legs either side of it.',
+    decision: 'The signature\'s first wave: a truck on the bank over a leg you cannot reach with a rocket of your own. Kill the truck before its rockets, or the missiles first?',
+    counters: 'The truck while its ring fills (four hits); the shells as they climb; the drones.',
+    succeeds: 'The truck is down before its second salvo in most runs; no ship lost in most runs.',
     notes: {
-      sites: 'The island\'s west silo (an incendiary missile), the north-west silo (a shell, drones).',
-      target: 'The mouth of the switch\'s branch (the fireball); the ships coming in (the shell, the drones).',
-      usesMap: 'The signature\'s first wave: the switch is the answer to the enemy\'s fire, in place of the wave\'s own new enemy and a shell.',
+      sites: 'A pop-up road to a bank over one of the river\'s legs (the signature\'s first truck, with the wave), the north coast\'s silos (shells), the west islet\'s silo (drones).',
+      target: 'The ship nearest the truck (its salvos); the ship halfway along (the shells); the ships nearest the island (the drones).',
+      usesMap: 'The signature\'s first wave: a truck on a bank beside the long river, one more stretch of the run with a gun on it; in place of the wave\'s own shells, a guided missile and drones.',
     },
     beats: [
-      { at: 0.3, kind: 'cloud', count: 1, from: base(3), aim: 'switch' },
-      { at: 0.45, kind: 'ballistic', count: 1, from: base(0), aim: 'rear' },
-      { at: 0.6, kind: 'ballistic', count: 1, from: base(2), aim: 'near' },
-      { at: 0.65, kind: 'drone', count: 4, gap: 0.5, from: base(0) },
-      { at: 0.85, kind: 'drone', count: 3, gap: 0.5, from: base(3) },
+      { at: 0.3, kind: 'ballistic', count: 1, from: base(0), aim: 'rear' },
+      { at: 0.55, kind: 'ballistic', count: 1, from: base(2), aim: 'mid' },
+      { at: 0.65, kind: 'drone', count: 4, gap: 0.5, from: base(6), aim: 'mid' },
+      { at: 0.85, kind: 'drone', count: 3, gap: 0.5, from: base(5), aim: 'lead' },
     ],
-    replaces: { ballistic: 8, guided: 1, extras: { cloud: 1 } },
+    replaces: { ballistic: 8, guided: 1 },
   },
   {
     id: 'delta-both-ends',
@@ -5734,21 +5770,21 @@ const DELTA_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     role: 'combine',
     name: 'Both ends',
     callout: 'A shell and a cluster',
-    premise: 'A shell off the north-west silo comes at the ships coming down the river while a cluster missile off the island and a guided missile off its east silo go for the lead ship at the far end.',
-    decision: 'The river or the far end: which first?',
+    premise: 'A shell off the north-west coast falls on the ships coming in while a cluster off the east islet and a guided missile off the south-east marsh go for the ship furthest along: the head and the tail of a convoy five thousand pixels long.',
+    decision: 'The river\'s start or its end: which first? Nothing can cover both.',
     counters: 'The shell as it climbs, the cluster before it splits, the missile.',
-    succeeds: 'A close call at the fork in most runs; one ship lost at most.',
+    succeeds: 'A close call at one end in most runs; one ship lost at most.',
     notes: {
-      sites: 'The north-west silo (a shell, drones), the island\'s west silo (a cluster, drones), the island\'s east silo (a guided missile).',
-      target: 'The ships coming in (the shell); the lead ship (the cluster, the missile); any ship (the drones).',
-      usesMap: 'Front and rear of the convoy at once (rule g-split), across the whole delta.',
+      sites: 'The north-west coast silo (a shell, drones), the east islet\'s silo (a cluster), the south-east marsh silo (a guided missile), the west islet\'s silo (drones).',
+      target: 'The ships coming in (the shell); the ship furthest along (the cluster, the missile); any ship (the drones).',
+      usesMap: 'Front and rear of the convoy at once (rule g-split): the convoy is spread over the whole river, so its two ends are two fronts.',
     },
     beats: [
       { at: 0.3, kind: 'ballistic', count: 1, from: base(0), aim: 'rear' },
-      { at: 0.3, plus: 2, kind: 'cluster', count: 1, from: base(3), aim: 'lead' },
-      { at: 0.7, kind: 'guided', count: 1, from: base(4), aim: 'lead' },
-      { at: 0.5, kind: 'drone', count: 5, gap: 0.5, from: base(0) },
-      { at: 0.85, kind: 'drone', count: 4, gap: 0.35, from: base(3), aim: 'mid' },
+      { at: 0.3, plus: 2, kind: 'cluster', count: 1, from: base(5), aim: 'lead' },
+      { at: 0.7, kind: 'guided', count: 1, from: base(7), aim: 'lead' },
+      { at: 0.5, kind: 'drone', count: 5, gap: 0.5, from: base(6), aim: 'mid' },
+      { at: 0.85, kind: 'drone', count: 4, gap: 0.35, from: base(5), aim: 'mid' },
     ],
     replaces: { ballistic: 8, guided: 2, extras: { cluster: 1 } },
   },
@@ -5759,149 +5795,150 @@ const DELTA_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     role: 'combine',
     name: 'The island between',
     callout: 'Fire from the island',
-    premise: 'The island between the north and middle branches fires both ways: a cluster at the ship halfway along, a guided missile at the ship nearest its east silo, and an incendiary at the switch\'s branch.',
-    decision: 'The island covers two branches: send the next ships south and leave the two under it to the guns?',
-    counters: 'The cluster before it splits, the missiles, the incendiary far out.',
-    succeeds: 'A close call in most runs; a run that sends ships south meets the incendiary there.',
+    premise: 'The island between the north and middle legs fires both ways: a cluster at the ship halfway along, a guided missile at the ship nearest its east silo and shells off the north-east coast, while drones come off the north-west.',
+    decision: 'The island covers two legs: which one do you cover while it reloads?',
+    counters: 'The cluster before it splits, the missiles, the shells.',
+    succeeds: 'A close call in most runs; a good player keeps the island\'s ships whole.',
     notes: {
-      sites: 'The island\'s west silo (a cluster, an incendiary, drones), the island\'s east silo (guided missiles).',
-      target: 'The ship halfway along (the cluster, the drones); the ships nearest the east silo (the missiles); the switch\'s branch (the incendiary).',
-      usesMap: 'The island sits between two branches and fires at both; the south is out of its reach but not the incendiary\'s.',
+      sites: 'The island\'s west silo (a cluster, drones), the island\'s east silo (a guided missile), the north-east coast silo (shells), the north-west coast silo (a shell).',
+      target: 'The ship halfway along (the cluster, the drones); the ship nearest the island\'s east silo (the missile, the shells).',
+      usesMap: 'The island sits between two legs and fires at both; the south leg is out of its reach, not the others\'.',
     },
     beats: [
       { at: 0.25, kind: 'cluster', count: 1, from: base(3), aim: 'mid' },
       { at: 0.4, kind: 'guided', count: 1, from: base(4), aim: 'near' },
-      { at: 0.55, kind: 'cloud', count: 1, from: base(3), aim: 'switch' },
+      { at: 0.55, kind: 'ballistic', count: 1, from: base(2), aim: 'near' },
       { at: 0.7, kind: 'ballistic', count: 1, from: base(2), aim: 'near' },
-      { at: 0.75, kind: 'drone', count: 3, gap: 0.5, from: base(3) },
-      { at: 0.87, kind: 'drone', count: 2, gap: 0.5, from: base(3) },
-      { at: 0.15, kind: 'drone', count: 3, gap: 0.5, from: base(0), aim: 'rear' },
-      { at: 0.27, kind: 'drone', count: 3, gap: 0.5, from: base(0) },
+      { at: 0.75, kind: 'drone', count: 3, gap: 0.5, from: base(6) },
+      { at: 0.87, kind: 'drone', count: 2, gap: 0.5, from: base(6) },
+      { at: 0.15, kind: 'drone', count: 3, gap: 0.5, from: base(6), aim: 'rear' },
+      { at: 0.27, kind: 'drone', count: 3, gap: 0.5, from: base(6) },
     ],
-    replaces: { ballistic: 11, guided: 2, extras: { cluster: 1, cloud: 1 } },
+    replaces: { ballistic: 11, guided: 2, extras: { cluster: 1 } },
   },
   {
-    id: 'delta-lock-fork',
+    id: 'delta-down-the-river',
     map: 'delta',
     waves: [7],
     role: 'escalate',
-    name: 'Lock at the fork',
-    callout: 'Supersonic at the fork',
-    premise: 'The silo over the fork locks a supersonic missile on the newest ship of the switch\'s branch, then guided missiles at the ships coming in, while incendiaries burst on the branch mouths.',
-    decision: 'The fork is where the ships bunch: the supersonic, the missiles or the firebombs?',
-    counters: 'The supersonic as it lifts off, the missiles, the incendiaries far out; the buoy.',
+    name: 'Down the whole river',
+    callout: 'Supersonic from the coast',
+    premise: 'The north-middle silo locks a supersonic missile on the ship furthest along, a long flight down the whole river, then guided missiles at the ships coming in, while the east islet shells the ships on the middle leg.',
+    decision: 'The long flight and the short one at once: the supersonic is slow to arrive, the shells are not.',
+    counters: 'The supersonic as it lifts off, the missiles, the shells.',
     succeeds: 'A close call in most runs; the wave hurts but does not end the run.',
     notes: {
-      sites: 'The silo over the fork (a supersonic, guided missiles), the island\'s west silo and the north-west silo (incendiaries), the north-west silo (drones).',
-      target: 'The newest ship on the switch\'s branch (the supersonic); the ships coming in (the missiles, the drones); the switch\'s branch mouth (the incendiaries).',
-      usesMap: 'The fork\'s own silo at the bunched convoy, and fire wherever the switch sends the next ships.',
+      sites: 'The north-middle coast silo (a supersonic, guided missiles), the east islet\'s silo (shells), the west islet\'s silo (drones).',
+      target: 'The ship furthest along (the supersonic, a flight across the whole map); the ships coming in (the missiles, the drones); the ship nearest the east islet (the shells).',
+      usesMap: 'The river is long enough that a supersonic fired at its far end has seconds of warning and a long way to go; the islet\'s shells have none.',
     },
     beats: [
-      { at: 0.3, kind: 'supersonic', count: 1, from: base(1), aim: 'switch' },
+      { at: 0.3, kind: 'supersonic', count: 1, from: base(1), aim: 'lead' },
       { at: 0.3, plus: 3, kind: 'guided', count: 1, from: base(1), aim: 'rear' },
-      { at: 0.5, kind: 'cloud', count: 1, from: base(3), aim: 'switch' },
-      { at: 0.5, plus: 7, kind: 'cloud', count: 1, from: base(0), aim: 'switch' },
-      { at: 0.7, kind: 'drone', count: 3, gap: 0.5, from: base(0), aim: 'rear' },
-      { at: 0.82, kind: 'drone', count: 3, gap: 0.5, from: base(0) },
-      { at: 0.15, kind: 'drone', count: 3, gap: 0.5, from: base(3) },
-      { at: 0.27, kind: 'drone', count: 3, gap: 0.5, from: base(3) },
-      { at: 0.9, kind: 'drone', count: 3, gap: 0.5, from: base(0) },
-      { at: 1, kind: 'drone', count: 2, gap: 0.5, from: base(0) },
+      { at: 0.5, kind: 'ballistic', count: 2, gap: 1, from: base(5), aim: 'near' },
+      { at: 0.65, kind: 'guided', count: 1, from: base(6), aim: 'near' },
+      { at: 0.7, kind: 'drone', count: 3, gap: 0.5, from: base(6), aim: 'rear' },
+      { at: 0.82, kind: 'drone', count: 3, gap: 0.5, from: base(6) },
+      { at: 0.15, kind: 'drone', count: 3, gap: 0.5, from: base(6) },
+      { at: 0.27, kind: 'drone', count: 3, gap: 0.5, from: base(6) },
+      { at: 0.9, kind: 'drone', count: 3, gap: 0.5, from: base(6) },
+      { at: 1, kind: 'drone', count: 2, gap: 0.5, from: base(6) },
     ],
-    replaces: { ballistic: 11, guided: 5, extras: { supersonic: 1, cloud: 2 } },
+    replaces: { ballistic: 11, guided: 5, drones: 8, extras: { supersonic: 1 } },
   },
   {
-    id: 'delta-every-branch',
+    id: 'delta-every-leg',
     map: 'delta',
     waves: [8],
     role: 'escalate',
-    name: 'Every branch',
-    callout: 'Fire down every branch',
-    premise: 'Each branch gets its own: shells off the north bank at the ship nearest it, a cluster off the island at the ship halfway along, guided missiles at the lead ship, and an incendiary at the switch\'s branch.',
-    decision: 'No branch is quiet: which one do you cover?',
-    counters: 'The shells, the cluster, the missiles in turn; the incendiary far out.',
+    name: 'Every leg',
+    callout: 'Fire on every leg',
+    premise: 'Each leg gets its own: shells off the north coast at the ship nearest it, a cluster off the island at the ship halfway along, guided missiles from the south-east marsh at the ship furthest along, and shells off the west islet at the south leg.',
+    decision: 'No stretch of the river is quiet: which one do you cover?',
+    counters: 'The shells, the cluster, the missiles in turn.',
     succeeds: 'A close call in most runs; the wave hurts but does not end the run.',
     notes: {
-      sites: 'The north bank\'s silo (shells), the island\'s west silo (a cluster, an incendiary), the island\'s east silo (guided missiles), the north-west silo (drones).',
-      target: 'The ship nearest the north bank (the shells); the ship halfway along (the cluster); the lead ship (the missiles); the switch\'s branch (the incendiary); the ships coming in (the drones).',
-      usesMap: 'All three branches under fire at once: the switch alone cannot dodge it.',
+      sites: 'The north-east coast silo (shells), the island\'s west silo (a cluster), the south-east marsh silo (guided missiles), the west islet\'s silo (shells), the north-west coast silo and the island (drones).',
+      target: 'The ship nearest the north coast (the shells); the ship halfway along (the cluster); the ship furthest along (the missiles); the ship nearest the west islet (its shells); the ships coming in (the drones).',
+      usesMap: 'All three legs under fire at once: with the convoy strung along five thousand pixels, no one finger covers the river.',
     },
     beats: [
       { at: 0.25, kind: 'ballistic', count: 2, gap: 0.9, from: base(2), aim: 'near' },
       { at: 0.4, kind: 'cluster', count: 1, from: base(3), aim: 'mid' },
-      { at: 0.55, kind: 'guided', count: 1, from: base(4), aim: 'lead' },
-      { at: 0.45, kind: 'cloud', count: 1, from: base(3), aim: 'switch' },
-      { at: 0.8, kind: 'drone', count: 4, gap: 0.5, from: base(0), aim: 'rear' },
-      { at: 0.92, kind: 'drone', count: 3, gap: 0.5, from: base(0) },
-      { at: 0.2, kind: 'drone', count: 3, gap: 0.5, from: base(3) },
-      { at: 0.32, kind: 'drone', count: 3, gap: 0.5, from: base(3) },
-      { at: 0.5, kind: 'drone', count: 3, gap: 0.5, from: base(0) },
-      { at: 0.62, kind: 'drone', count: 3, gap: 0.5, from: base(0) },
+      { at: 0.55, kind: 'guided', count: 1, from: base(7), aim: 'lead' },
+      { at: 0.45, kind: 'ballistic', count: 1, from: base(6), aim: 'near' },
+      { at: 0.8, kind: 'drone', count: 4, gap: 0.5, from: base(6), aim: 'rear' },
+      { at: 0.92, kind: 'drone', count: 3, gap: 0.5, from: base(6) },
+      { at: 0.2, kind: 'drone', count: 3, gap: 0.5, from: base(6) },
+      { at: 0.32, kind: 'drone', count: 3, gap: 0.5, from: base(6) },
+      { at: 0.5, kind: 'drone', count: 3, gap: 0.5, from: base(6) },
+      { at: 0.62, kind: 'drone', count: 3, gap: 0.5, from: base(6) },
     ],
-    replaces: { ballistic: 14, guided: 6, extras: { cluster: 1, cloud: 1 } },
+    replaces: { ballistic: 14, guided: 6, drones: 6, extras: { cluster: 1 } },
   },
   {
-    id: 'delta-funnel',
+    id: 'delta-trucks-and-raid',
     map: 'delta',
     waves: [9],
     role: 'escalate',
-    name: 'Fire and the funnel',
-    callout: 'Two branches burning',
-    premise: 'An incendiary bursts on the switch\'s branch, and a few seconds later another on the branch it is thrown to; the ships bunch at the fork while a raid off the north-west silo and the fork\'s silo comes at them.',
-    decision: 'Two branches burning: which one is still open, and can you cover the ships bunched on the way to it?',
-    counters: 'The incendiaries far out, then the raid on the ships coming in.',
-    succeeds: 'Most of the raid is shot down; a run that shoots the second incendiary keeps two branches open.',
+    name: 'Trucks and a raid',
+    callout: 'Two trucks and a raid',
+    premise: 'Two Rocket Trucks take the banks over the ships on the island\'s legs while a raid off the north-west coast and the north-middle silo comes at the ships coming in, and the island shells the ships in the east bend.',
+    decision: 'Two trucks and a raid on the way in: the trucks have the better angle, the raid the numbers.',
+    counters: 'The trucks while their rings fill, then the raid on the ships coming in.',
+    succeeds: 'Most of the raid is shot down; a run that stops the trucks first keeps the island\'s legs whole.',
     notes: {
-      sites: 'The island\'s west silo and the silo over the fork (incendiaries), the north-west silo (drones, shells), the silo over the fork (guided missiles).',
-      target: 'The switch\'s branch mouth, twice (the incendiaries); the ships coming in (the raid).',
-      usesMap: 'A preview of the boss: fire closes branches and the raid comes at the ships bunched on the way in.',
+      sites: 'The signature\'s trucks (pop-up roads over the island\'s two legs), the north-west coast silo (shells), the north-middle silo (a guided missile), the west islet\'s silo (drones).',
+      target: 'The ships nearest the trucks (their salvos); the ships coming in (the raid).',
+      usesMap: 'A preview of the boss: fire along the whole river in turn, and the convoy strung out under it.',
     },
     beats: [
-      { at: 0.3, kind: 'cloud', count: 1, from: base(3), aim: 'switch' },
-      { at: 0.3, plus: 6, kind: 'cloud', count: 1, from: base(1), aim: 'switch' },
-      { at: 0.3, plus: 9, kind: 'drone', count: 3, gap: 0.5, from: base(0), aim: 'rear' },
-      { at: 0.3, plus: 12, kind: 'drone', count: 3, gap: 0.5, from: base(0) },
-      { at: 0.3, plus: 10, kind: 'guided', count: 1, from: base(1), aim: 'rear' },
-      { at: 0.3, plus: 11, kind: 'ballistic', count: 1, from: base(0), aim: 'rear' },
-      { at: 0.1, kind: 'drone', count: 3, gap: 0.5, from: base(3) },
-      { at: 0.22, kind: 'drone', count: 3, gap: 0.5, from: base(3) },
-      { at: 0.75, kind: 'drone', count: 3, gap: 0.5, from: base(0) },
-      { at: 0.87, kind: 'drone', count: 3, gap: 0.5, from: base(0) },
+      { at: 0.3, kind: 'ballistic', count: 1, from: base(3), aim: 'near' },
+      { at: 0.3, plus: 3, kind: 'drone', count: 3, gap: 0.5, from: base(6), aim: 'rear' },
+      { at: 0.3, plus: 6, kind: 'drone', count: 3, gap: 0.5, from: base(6) },
+      { at: 0.3, plus: 4, kind: 'guided', count: 1, from: base(1), aim: 'rear' },
+      { at: 0.3, plus: 5, kind: 'ballistic', count: 1, from: base(0), aim: 'rear' },
+      { at: 0.1, kind: 'drone', count: 3, gap: 0.5, from: base(6) },
+      { at: 0.22, kind: 'drone', count: 3, gap: 0.5, from: base(6) },
+      { at: 0.75, kind: 'drone', count: 3, gap: 0.5, from: base(6) },
+      { at: 0.87, kind: 'drone', count: 3, gap: 0.5, from: base(6) },
     ],
-    replaces: { ballistic: 14, guided: 6, extras: { cloud: 2 } },
+    replaces: { ballistic: 14, guided: 6 },
   },
   {
-    id: 'delta-burns',
+    id: 'delta-the-long-run',
     map: 'delta',
     waves: [10],
     role: 'climax',
-    name: 'The delta burns',
-    callout: 'The delta burns',
-    premise: 'Once the wave\'s own fire is spent, a breath, then incendiaries burst on two branch mouths while the north-west silo, the fork\'s silo and the island all fire at the ships coming in, and the north bank shells the lead ship.',
-    decision: 'Everything the delta has, at the fork: the map\'s question at its hardest.',
-    counters: 'The incendiaries far out, the raid on the ships coming in, the shells.',
+    name: 'The long run',
+    callout: 'Fire the whole length of the river',
+    premise: 'Once the wave\'s own fire is spent, a breath, then every silo on the river fires in turn, west to east, each at the ships nearest it: the coast, the island, the islets and the marsh, the whole length of the run.',
+    decision: 'Everything the delta has, down its whole length: the map\'s question at its hardest.',
+    counters: 'Each silo\'s fire as it comes, nearest first; the trucks on the banks.',
     succeeds: 'A close call in most runs; the climax is the hardest wave, not a wall.',
     notes: {
-      sites: 'The island\'s west silo and the north-west silo (incendiaries), the north-west silo (drones), the fork\'s silo (guided missiles), the island\'s west silo (a cluster, drones), the north bank\'s silo (shells), after the wave\'s own fire and a calm.',
-      target: 'The switch\'s branch mouth (the incendiaries); the ships coming in (the raid); the lead ship (the shells).',
-      usesMap: 'The map\'s problem at its hardest: fire on the branches and the raid at the fork; the climax may reach the safe end.',
+      sites: 'All eight silos in turn (the coast\'s three, the island\'s two, the islets\' two, the marsh), after the wave\'s own fire and a calm.',
+      target: 'The ship nearest each silo as it fires, the ships coming in (the north-west raid).',
+      usesMap: 'The map\'s problem at its hardest: the whole river under fire from end to end; the climax may reach the safe stretch.',
     },
     beats: [
-      { at: 1, plus: 1, kind: 'cloud', count: 1, from: base(3), aim: 'switch' },
-      { at: 1, plus: 5, kind: 'cloud', count: 1, from: base(0), aim: 'switch' },
-      { at: 1, plus: 4, kind: 'drone', count: 3, gap: 0.5, from: base(0), aim: 'rear' },
-      { at: 1, plus: 7, kind: 'drone', count: 3, gap: 0.5, from: base(0) },
-      { at: 1, plus: 6, kind: 'guided', count: 1, from: base(1), aim: 'rear' },
-      { at: 1, plus: 7, kind: 'cluster', count: 1, from: base(3), aim: 'rear' },
-      { at: 1, plus: 8, kind: 'drone', count: 3, gap: 0.5, from: base(3), aim: 'rear' },
-      { at: 1, plus: 11, kind: 'drone', count: 2, gap: 0.5, from: base(3) },
-      { at: 1, plus: 9, kind: 'ballistic', count: 2, gap: 0.8, from: base(2), aim: 'lead' },
-      { at: 0.2, kind: 'drone', count: 3, gap: 0.5, from: base(3) },
-      { at: 0.32, kind: 'drone', count: 3, gap: 0.5, from: base(3) },
-      { at: 0.5, kind: 'drone', count: 3, gap: 0.5, from: base(0) },
-      { at: 0.62, kind: 'drone', count: 2, gap: 0.5, from: base(0) },
+      { at: 1, plus: 1, kind: 'ballistic', count: 2, gap: 0.8, from: base(0), aim: 'near' },
+      { at: 1, plus: 3, kind: 'guided', count: 1, from: base(1), aim: 'near' },
+      { at: 1, plus: 5, kind: 'ballistic', count: 2, gap: 0.8, from: base(2), aim: 'near' },
+      { at: 1, plus: 6, kind: 'cluster', count: 1, from: base(3), aim: 'near' },
+      { at: 1, plus: 8, kind: 'guided', count: 1, from: base(4), aim: 'near' },
+      { at: 1, plus: 9, kind: 'cluster', count: 1, from: base(5), aim: 'near' },
+      { at: 1, plus: 11, kind: 'guided', count: 1, from: base(6), aim: 'near' },
+      { at: 1, plus: 12, kind: 'guided', count: 1, from: base(7), aim: 'near' },
+      { at: 1, plus: 4, kind: 'drone', count: 3, gap: 0.5, from: base(6), aim: 'rear' },
+      { at: 1, plus: 8, kind: 'drone', count: 3, gap: 0.5, from: base(6), aim: 'near' },
+      { at: 0.2, kind: 'drone', count: 3, gap: 0.5, from: base(6) },
+      { at: 0.32, kind: 'drone', count: 3, gap: 0.5, from: base(6) },
+      { at: 0.5, kind: 'drone', count: 3, gap: 0.5, from: base(6) },
+      { at: 0.62, kind: 'drone', count: 2, gap: 0.5, from: base(6) },
     ],
-    replaces: { ballistic: 17, guided: 9, extras: { cluster: 1, cloud: 2 } },
+    replaces: { ballistic: 17, guided: 9, extras: { cluster: 1 } },
+    calm: 6,
   },
 ];
 
@@ -5998,7 +6035,7 @@ const CROSSING_R4: Omit<Encounter, 'version' | 'rev'>[] = [
     name: 'Spotter',
     callout: 'A spotter beacon',
     premise: 'A beacon rises in the water between the lanes where the next two ships will pass, marks the ship nearest it and calls a shell on it, three times; drones come at the inbound ships meanwhile, and a shell off the north shore at the outbound ship halfway along.',
-    decision: 'Tap the beacon down (your helpers can\'t), or shoot down each shell it calls on both lanes?',
+    decision: 'Tap the beacon down (your Auto weapons can\'t), or shoot down each shell it calls on both lanes?',
     counters: 'The beacon with your own shots before its first call; the shells if it stays up.',
     succeeds: 'The beacon is down before its second call in most runs; no ship lost in most runs.',
     notes: {
@@ -6178,7 +6215,7 @@ const CROSSING_R4: Omit<Encounter, 'version' | 'rev'>[] = [
  *  delivery end, the lanes' late third (where the bunched boxes are as the
  *  strikes land); the safe stretch the way in. */
 export const TIDE_EBB = [0.9, 0.45, 0.4, 0.4, 0.4, 0.42, 0.4, 0.42, 0.42, 0.5];
-export const TIDE_LOW = [9, 11, 13, 15, 16, 16, 17, 17, 18, 20];
+export const TIDE_LOW = [12, 15, 18, 21, 22, 22, 24, 24, 25, 28];
 const ebb = (w: number, plus = 0) => ({ at: TIDE_EBB[w - 1], plus });
 /** The shells, guided missiles and clusters a Tide wave gives up (its
  *  `replaces`, past the encounter's own) come as `n` drones (strings of up
@@ -6840,11 +6877,11 @@ export const BUSY: Record<string, Beat[]> = Object.fromEntries([
   // The Delta (log v57): the island's west silo, the far one of its two
   // drone silos, waves 1-6 (the north-west one over the river is a short
   // flight from the ships coming in down it); wave 1 one late string.
-  ['delta-three-ways', [fill(0.7, 2, 3)]],
+  ['delta-long-river', [fill(0.7, 2, 6)]],
   // The Citadel (log v60): the far north-west silo, the map's only drone
   // launcher, a long flight to the lane, waves 1-6.
   ...busy(['citadel-under-the-guns', 'citadel-generators', 'citadel-narrows', 'citadel-dome', 'citadel-two-ends', 'citadel-periscope'], 4, 4),
-  ...busy(['delta-three-ways', 'delta-read-switch', 'delta-under-bank', 'delta-fire-branch', 'delta-both-ends', 'delta-island'], 3, 3, [1]),
+  ...busy(['delta-long-river', 'delta-round-the-bend', 'delta-island-guns', 'delta-truck-bank', 'delta-both-ends', 'delta-island'], 6, 6, [1]),
   // Dunmar Crossing (log v58): the north-west and north-east silos, the
   // map's two drone silos on the far (north) shore, waves 1-6.
   // Wave 1 one late string of two only, off the north-east silo (its
@@ -6858,6 +6895,267 @@ export const BUSY: Record<string, Beat[]> = Object.fromEntries([
   ...busy(['tide-first-ebb', 'tide-far-flats', 'tide-low-water', 'tide-ebb-cluster', 'tide-the-flood', 'tide-both-lanes'], 0, 3),
 ]);
 const busier = <E extends { id: string; beats: Beat[] }>(e: E): E => (BUSY[e.id] ? { ...e, beats: [...e.beats, ...BUSY[e.id]] } : e);
+
+/** Log v101 (2026-12-08, the player on the hub, r40-ch2-bands: "Tune
+ *  chapter 2 now, you play it after"): before the public web beta, the
+ *  chapter 2 maps the "you" bot found too easy (the player's rebased
+ *  Armory, the campaign's run, with and without the skip of waves 1-5:
+ *  the Needle 81% / 94%, Saltgate 96% / 92%, the Archipelago 77% / 71%)
+ *  send more of their own fire in waves 4-10, so the bot lands in the
+ *  chapter's band (rule m-difficulty: 50-70%, about 65). Only enemies each
+ *  map already sends, out of launchers it already fires them from: more
+ *  swarms, a second shell or salvo, a second launcher of a missile the
+ *  encounter already fires. On top of the wave by design (not taken out of
+ *  it, as the filler is not), never in waves 1-3 (new players), and no boss
+ *  round changes. Each beat is `since: 101`, so a log before 101 replays
+ *  its waves as they were (Game.logV; liveBeats).
+ *  docs/design/v3-rollout.md, "Dec 8 tuning (log v101)".
+ *  Log v103 (r42-ch2-fresh, FRESH_V103): the beats marked `until: 103`
+ *  over-shot for the Armory a player brings from chapter 1 and are left
+ *  out from log 103 (logs 101-102 still play them): all of the Behemoth's
+ *  and the Archipelago's, the Needle's on waves 6, 8 and 9 and wave 10's
+ *  shells and missile, Saltgate's on waves 7-9 and wave 10's sub salvo.
+ *  docs/design/v3-fresh-start.md, "Dec 8b". */
+const v101 = (b: Beat): Beat => ({ ...b, since: 101 });
+export const TUNE_V101: Record<string, Beat[]> = {
+  // The Needle of Bosk: more fire into the queue at the mouth from the two
+  // headlands (base 2 north: shells, clusters; base 3 south: drones), and
+  // the west and east silos' missiles at the lead ship.
+  'needle-periscope': [
+    { at: 0.55, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'near' },
+    { at: 0.65, kind: 'ballistic', count: 1, from: base(2), aim: 'near' },
+    { at: 0.3, kind: 'drone', count: 4, gap: 0.35, from: base(0) },
+  ],
+  'needle-both-headlands': [
+    { at: 0.6, kind: 'ballistic', count: 1, from: base(2), aim: 'near' },
+    { at: 0.3, kind: 'drone', count: 4, gap: 0.35, from: base(0) },
+  ],
+  'needle-way-out': [
+    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: base(2), aim: 'near', until: 103 },
+    { at: 0.55, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'near', until: 103 },
+    { at: 0.7, kind: 'guided', count: 1, from: base(4), aim: 'lead', until: 103 },
+  ],
+  'needle-strafe': [
+    { at: 0.75, kind: 'cluster', count: 1, from: base(2), aim: 'near' },
+    { at: 0.35, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'near' },
+  ],
+  'needle-heavy': [
+    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: base(2), aim: 'near', until: 103 },
+    { at: 0.75, kind: 'guided', count: 1, from: base(4), aim: 'lead', until: 103 },
+    { at: 0.3, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'near', until: 103 },
+  ],
+  'needle-crossfire': [
+    { at: 0.7, kind: 'cluster', count: 1, from: base(2), aim: 'near', until: 103 },
+    { at: 0.8, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'near', until: 103 },
+  ],
+  'needle-run': [
+    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: base(2), aim: 'near', until: 103 },
+    { at: 0.4, kind: 'guided', count: 1, from: base(0), aim: 'lead', until: 103 },
+    { at: 0.5, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'near' },
+  ],
+  // Saltgate Canal: more fire at the ships held in the locks, from the
+  // silos over them (base 1 west: guided, clusters; base 3 east: drones,
+  // clusters) and the shores (base 0 west: drones, shells; base 4 east:
+  // shells, guided), and the subs' salvos at the chambers.
+  'saltgate-periscope': [
+    { at: 0.65, kind: 'ballistic', count: 2, gap: 0.75, from: base(4), aim: 'lock' },
+  ],
+  // (Wave 7 stays the one wave not aimed at the locks: the jet's.)
+  'saltgate-strafe': [
+    { at: 0.5, kind: 'ballistic', count: 3, gap: 0.75, from: sub(0), aim: 'rear', until: 103 },
+    { at: 0.6, kind: 'guided', count: 1, from: base(4), aim: 'lead', until: 103 },
+    { at: 0.4, kind: 'drone', count: 5, gap: 0.35, from: base(0), until: 103 },
+  ],
+  'saltgate-both-chambers': [
+    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: base(4), aim: 'lock', until: 103 },
+    { at: 0.7, kind: 'guided', count: 1, from: base(1), aim: 'lock', until: 103 },
+    { at: 0.3, kind: 'drone', count: 5, gap: 0.35, from: base(3), aim: 'lock', until: 103 },
+  ],
+  'saltgate-gate-by-gate': [
+    { at: 0.45, kind: 'ballistic', count: 3, gap: 0.75, from: sub(1), aim: 'lock', until: 103 },
+    { at: 0.65, kind: 'guided', count: 1, from: base(4), aim: 'lock', until: 103 },
+    { at: 0.8, kind: 'drone', count: 5, gap: 0.35, from: base(0), aim: 'lock', until: 103 },
+  ],
+  'saltgate-climax': [
+    { at: 0.45, kind: 'ballistic', count: 3, gap: 0.75, from: sub(0), aim: 'lock', until: 103 },
+    { at: 0.6, kind: 'guided', count: 2, gap: 0.8, from: base(4), aim: 'lock' },
+    { at: 0.65, kind: 'ballistic', count: 2, gap: 0.75, from: base(0), aim: 'lock' },
+    { at: 0.85, kind: 'drone', count: 4, gap: 0.35, from: base(3), aim: 'lock' },
+  ],
+  // The Behemoth Run (a small nudge: 72% / 71% on 96 seeds after log v98):
+  // the south-east headland (base 3: shells, guided) at the convoy from
+  // behind, a sub by your own shore, a swarm off the east silo; the tanker's
+  // own strikes and the boss are as they were.
+  'behemoth-periscope': [
+    { at: 0.75, kind: 'drone', count: 4, gap: 0.35, from: base(0), until: 103 },
+  ],
+  'behemoth-tanker-or-convoy': [
+    { at: 0.75, kind: 'ballistic', count: 1, from: base(3), aim: 'lead', until: 103 },
+  ],
+  'behemoth-both-sides': [
+    { at: 0.85, kind: 'drone', count: 4, gap: 0.35, from: base(2), aim: 'lead', until: 103 },
+  ],
+  'behemoth-wolves': [
+    { at: 0.7, kind: 'guided', count: 1, from: base(3), aim: 'lead', until: 103 },
+  ],
+  'behemoth-heavies': [
+    { at: 0.7, kind: 'ballistic', count: 2, gap: 0.75, from: sub(2), aim: 'mid', until: 103 },
+  ],
+  // The Archipelago: more through the gaps and off the islets (subs 0 and
+  // 1 in the gaps, the islets' drones and guided missiles), the far shore's
+  // shells (bases 3, 4).
+  'archipelago-islet-chain': [
+    { at: 0.75, kind: 'ballistic', count: 1, from: base(4), aim: 'rear', until: 103 },
+    { at: 0.45, kind: 'drone', count: 4, gap: 0.35, from: base(1), aim: 'near', until: 103 },
+  ],
+  'archipelago-both-ends': [
+    { at: 0.5, kind: 'ballistic', count: 2, gap: 0.75, from: sub(1), aim: 'near', until: 103 },
+  ],
+  'archipelago-behind': [
+    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: sub(0), aim: 'rear', until: 103 },
+  ],
+  'archipelago-strafe': [
+    { at: 0.55, kind: 'ballistic', count: 2, gap: 0.75, from: sub(1), aim: 'near', until: 103 },
+    { at: 0.75, kind: 'guided', count: 1, from: base(2), aim: 'lead', until: 103 },
+  ],
+  'archipelago-both-gaps': [
+    { at: 0.7, kind: 'ballistic', count: 1, from: base(4), aim: 'mid', until: 103 },
+    { at: 0.35, kind: 'drone', count: 4, gap: 0.35, from: base(1), aim: 'near', until: 103 },
+  ],
+  'archipelago-cluster': [
+    { at: 0.6, kind: 'ballistic', count: 2, gap: 0.75, from: sub(1), aim: 'near', until: 103 },
+    { at: 0.8, kind: 'guided', count: 1, from: base(2), aim: 'lead', until: 103 },
+  ],
+  'archipelago-run': [
+    { at: 0.5, kind: 'ballistic', count: 2, gap: 0.75, from: sub(0), aim: 'rear', until: 103 },
+    { at: 0.7, kind: 'guided', count: 1, from: base(1), aim: 'rear', until: 103 },
+  ],
+};
+/** An encounter as a log of version `logV` plays it (absent: this
+ *  build's): a beat from a later log version (Beat `since`: log v101's
+ *  chapter 2 tuning, TUNE_V101) left out, so an older log replays its waves
+ *  as they were (sim/game.ts, Game.logV). */
+export function liveBeats(e: Encounter, logV: number | undefined): Encounter {
+  const v = logV ?? Infinity;
+  const plays = (b: Beat) => (b.since === undefined || v >= b.since) && (b.until === undefined || v < b.until);
+  return e.beats.every(plays) ? e : { ...e, beats: e.beats.filter(plays) };
+}
+const tuned = <E extends { id: string; beats: Beat[] }>(e: E): E => (TUNE_V101[e.id] ? { ...e, beats: [...e.beats, ...TUNE_V101[e.id].map(v101)] } : e);
+
+/** One wave of a map eased for a fresh player (log v102, FRESH_V102): each
+ *  a share of what the wave sends as authored (absent: 1, as it was). */
+export interface FreshEase {
+  /** The wave's own drones, shells and guided missiles (the shared wave
+   *  table, before the planner) and the map's extra kinds (`extras`, never
+   *  below one where the map sends one: each keeps its debut wave). */
+  fire?: number;
+  /** The launches of each of the wave's authored encounter beats (not its
+   *  easy filler), rounded, never below one: smaller salvos, the same
+   *  beats from the same launchers. */
+  beats?: number;
+  /** The wave's threat speed. */
+  speed?: number;
+  /** The new enemies the planner draws (foeCount), rounded down. */
+  foes?: number;
+}
+
+/** The log version the fresh-start easing came in. */
+export const FRESH_LOG = 102;
+
+/** Log v102 (2026-12-08; the player reset their campaign and played fresh,
+ *  with no Armory card: The Strait lost on wave 9, then in boss round 2;
+ *  the "you" bot with no Armory cleared map 1 2-27% of the time, losses
+ *  from waves 6-7): chapter 1 eased for a new player before the public web
+ *  beta (whose players all start fresh), so the bot with no Armory clears
+ *  (survives wave 10: log v102's clear, the boss rounds a bonus after it)
+ *  The Strait about 75% of the time, stepping down to about 55-60% on the
+ *  Harbor Mouth, the chapter's last map. Waves 6-10 mostly: fewer and
+ *  slower launches, smaller authored salvos, fewer of the planner's new
+ *  enemies; waves 1-5 barely. No boss round changes (the bonus stays
+ *  hard), every map's own kinds and encounters kept (their identity).
+ *  Read under rulesFrom(g, FRESH_LOG) only: a log before 102 plays its
+ *  waves as they were. docs/design/v3-fresh-start.md. */
+export const FRESH_V102: Partial<Record<MapId, Record<number, FreshEase>>> = {
+  // The Strait (map 1): 32% -> 75% cleared (the bot, no Armory, 96 seeds).
+  // Waves 6-10 only.
+  strait: easeWaves(6, 10, { fire: 0.74, beats: 0.75, foes: 0.5, speed: 0.93 }),
+  // The Kesh Hook: 18% -> 71%. From wave 5 (its two banks' first shell
+  // salvo of four was the first wall a fresh player met).
+  kesh: easeWaves(5, 10, { fire: 0.68, beats: 0.7, foes: 0.5, speed: 0.9 }),
+  // Lee of Marrow: 24% -> 69%. Waves 6-10 (wave 10, its climb, a little
+  // less eased).
+  marrow: { ...easeWaves(6, 9, { fire: 0.74, beats: 0.75, foes: 0.5, speed: 0.93 }), 10: { fire: 0.8, beats: 0.75, foes: 0.5, speed: 0.93 } },
+  // The Gauntlet: 0% -> 65% (no fresh bot got past wave 9). From wave 4:
+  // its heavy comes on wave 5 and waves 3-5 already cost 1.4 ships.
+  gauntlet: easeWaves(4, 10, { fire: 0.68, beats: 0.63, foes: 0.5, speed: 0.92 }),
+  // Harbor Mouth (the chapter's last map): 0% -> 58% (1.85 ships lost by
+  // wave 5, none got past wave 9). Waves 3-5 a little, 6-10 the most: the
+  // fewest shells at the neck and none of the planner's new enemies (its
+  // own extra kinds thinned, each still on its debut wave).
+  harbor: {
+    ...easeWaves(3, 5, { fire: 0.6, beats: 0.6, foes: 0.5, speed: 0.92 }),
+    ...easeWaves(6, 10, { fire: 0.47, beats: 0.5, foes: 0, speed: 0.86 }),
+  },
+};
+
+/** The same easing for waves `from` to `to`. */
+function easeWaves(from: number, to: number, e: FreshEase): Record<number, FreshEase> {
+  const out: Record<number, FreshEase> = {};
+  for (let w = from; w <= to; w++) out[w] = { ...e };
+  return out;
+}
+
+/** The log version chapter 2's easing for a chapter-1 graduate came in. */
+export const GRAD_LOG = 103;
+
+/** Log v103 (2026-12-08, the player on the hub, r42-ch2-fresh: "Ease
+ *  chapter 2 for a chapter-1 graduate"): log v101 tuned chapter 2 harder
+ *  against a mid-game Armory (Quick Reload 5, Plating 3, Supply Lines 4),
+ *  but the Armory a player holds on leaving chapter 1 (the economy model,
+ *  tools/v3/armory-economy: a first-try career) is Quick Reload 4, Plating
+ *  1, Supply Drops 1, and with it the "you" bot cleared chapter 2 25-52%
+ *  of the time. Eased so that Armory clears the chapter's first map about
+ *  60% of the time, stepping down to about 50% on its last: some of
+ *  v101's beats left out (Beat `until: 103`, TUNE_V101) and the same
+ *  easing as FRESH_V102, mostly on waves 4-10. No boss round changes (the
+ *  bonus), waves 1-3 as they were, each map's encounters, kinds and
+ *  launchers kept. Read for a log of 103 or later only.
+ *  docs/design/v3-fresh-start.md, "Dec 8b". */
+export const FRESH_V103: Partial<Record<MapId, Record<number, FreshEase>>> = {
+  // The Island (the chapter's first map; v101 left it as it was): 33% ->
+  // 64% cleared (the bot, graduate Armory, 96 seeds). Waves 6-10 only:
+  // fewer of the planner's new enemies, and from wave 7 (its strafer's
+  // wave, where the losses started) a little less fire.
+  island: { 6: { foes: 0.75 }, ...easeWaves(7, 10, { fire: 0.92, beats: 0.9, foes: 0.75 }) },
+  // The Behemoth Run: 51% -> 61%. Every v101 beat left out (TUNE_V101
+  // `until`), and half the planner's new enemies on waves 8-10.
+  behemoth: easeWaves(8, 10, { foes: 0.5 }),
+  // The Needle of Bosk: 31% -> 58%, by v101's beats alone (TUNE_V101
+  // `until`: waves 6, 8 and 9's, and wave 10's shells and missile).
+  // The Archipelago: 28% -> 58%. Every v101 beat left out, half the
+  // planner's new enemies on waves 8-10.
+  archipelago: easeWaves(8, 10, { foes: 0.5 }),
+  // Saltgate Canal (the chapter's last map): 29% -> 51%, by v101's beats
+  // alone (waves 7-9's, and wave 10's sub salvo; wave 6's shells and wave
+  // 10's two missiles, shore shells and swarm still at the locks).
+};
+
+/** A wave's fresh-start easing (log v102, chapter 1; log v103, chapter 2)
+ *  for a log of version `logV` (absent: this build's), or none. */
+export function freshEase(map: MapId, wave: number, logV: number | undefined): FreshEase | undefined {
+  const v = logV ?? Infinity;
+  if (v >= GRAD_LOG && FRESH_V103[map]?.[wave]) return FRESH_V103[map]?.[wave];
+  if (v < FRESH_LOG) return undefined;
+  return FRESH_V102[map]?.[wave];
+}
+
+/** An encounter's beats as a fresh-start wave plays them (FreshEase
+ *  `beats`): each beat's launches scaled, never below one. */
+export function freshBeats(e: Encounter, ease: FreshEase | undefined): Encounter {
+  const f = ease?.beats;
+  if (f === undefined || f === 1) return e;
+  return { ...e, beats: e.beats.map((b) => (b.filler || b.count <= 1 ? b : { ...b, count: Math.max(1, Math.round(b.count * f)) })) };
+}
 
 export const ENCOUNTERS: Encounter[] = [
   ...V1.map((e) => ({ ...e, version: 'v1' as const, callout: V1_CALLOUT[e.id] ?? e.name })),
@@ -6896,7 +7194,7 @@ export const ENCOUNTERS: Encounter[] = [
   ...TIDE_R4.map((e) => ({ ...e, version: 'v1' as const, rev: 4 })),
   // (docs/design/v3-ch4-citadel.md: the game's last map)
   ...CITADEL_R4.map((e) => ({ ...e, version: 'v1' as const, rev: 4 })),
-].map(busier);
+].map(busier).map(tuned);
 
 /** The rev an encounter came in. */
 export function encounterRev(e: Encounter): number {
@@ -7054,9 +7352,10 @@ const DREAD_CLIMB = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
 const BATTERY_CLIMB = [1.05, 1.05, 1, 0.96, 0.9, 0.88, 0.88, 0.88, 0.88, 0.9];
 /** Sowers' Reach (log v48): its shared waves are among the heaviest of any
  *  map (threat scale 1.45: the bot won 0-8% with the player's Armories), so
- *  waves 4-10 send a little less, within ±15% of each wave and never more
- *  than the ten. */
-const SOWERS_CLIMB = [1, 0.95, 0.92, 0.9, 0.9, 0.88, 0.88, 0.88, 0.88, 0.9];
+ *  waves 4-10 sent a little less (0.88-0.95). Log v66: the whole wave again,
+ *  the mines' own pause (a ship stops itself for one) and their earlier
+ *  sighting having taken most of what the cut gave back. */
+const SOWERS_CLIMB = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
 /** The Rig Field (log v49): its shared waves are the heaviest of any map
  *  (threat scale 1.7), flat for seven waves and then a cliff on wave 8, so
  *  waves 1-5 send a little more and waves 8-10 a little less, within ±15%
@@ -7080,7 +7379,7 @@ const COVES_CLIMB = [1, 0.92, 0.9, 1, 1.05, 0.88, 0.9, 0.95, 0.92, 1];
  *  the climb sends a little less than the shared wave from wave 2 (within
  *  rule w-budget's ±15%). */
 const CITADEL_CLIMB = [1, 0.9, 0.9, 0.88, 0.88, 0.86, 0.92, 0.86, 0.88, 0.9];
-const DELTA_CLIMB = [1, 0.88, 0.86, 0.86, 0.86, 0.86, 0.88, 0.88, 0.86, 0.86];
+const DELTA_CLIMB = [1, 0.88, 0.86, 0.86, 0.86, 0.86, 0.86, 0.86, 0.86, 0.86];
 /** Dunmar Crossing (log v58): its shared waves are heavy (threat scale
  *  1.65) on the map's own convoy, within ±15% of each wave and never more
  *  than the ten. */
@@ -7101,11 +7400,11 @@ const REBUILT_VERSIONS: Record<RebuiltMap, Partial<Record<EncounterVersion, Vers
   // Chapter 3.
   battery: { v1: { name: 'Original', idea: 'One encounter a wave, built on the two allied shore guns on the headland: they cover the ships about to deliver while they stand, and the enemy\'s shells and heavies go for them first; jets come in dark from wave 4.', callouts: false, scale: BATTERY_CLIMB } },
   rigs: { v1: { name: 'Original', idea: 'One encounter a wave, built on the four enemy oil rigs in the sea just above the lane: each fires from point-blank and takes forty hits, and one brought down stays down; relief rigs are towed in to stand where one fell from wave 4.', callouts: false, scale: RIGS_CLIMB } },
-  lantern: { v1: { name: 'Original', idea: 'One encounter a wave, built on the night: a threat is a glow until the lighthouse beam, the carrier\'s lamp or a star shell lights it, and the enemy\'s own bank in the south-east, behind the ships as they deliver, is never in the beam; siege guns rise on that dark bank from wave 4.', callouts: false, scale: LANTERN_CLIMB } },
+  lantern: { v1: { name: 'Original', idea: 'One encounter a wave, built on the night: a threat is a glow until the lighthouse beam, the carrier\'s lamp lights it (it is always dark: no Star Shell), and the enemy\'s own bank in the south-east, behind the ships as they deliver, is never in the beam; siege guns rise on that dark bank from wave 4.', callouts: false, scale: LANTERN_CLIMB } },
   dreadnought: { v1: { name: 'Original', idea: 'One encounter a wave, built on the battleship that steams down the deep channel against the convoy firing broadsides: fifty hits sink it, or its broadsides can be shot down one by one; spotter planes lay its guns on a ship from wave 4.', callouts: false, scale: DREAD_CLIMB } },
   // Chapter 4.
   coves: { v1: { name: 'Original', idea: 'One encounter a wave, built on the four smugglers\' coves two seconds from the lane, three on the north shore and one on the south by the delivery end: their fast boats come at the ship passing each cove mouth; fire ships that burn where they are sunk from wave 4.', callouts: false, scale: COVES_CLIMB } },
-  citadel: { v1: { name: 'Original', idea: 'One encounter a wave, built on the Citadel over the narrows: its fire is the shortest on the map, its shield rises again every wave on three generators spread round the map, and from wave 4 it fires under its dome, where nothing can be shot until the shield is down.', callouts: false, scale: CITADEL_CLIMB } },
+  citadel: { v1: { name: 'Original', idea: 'One encounter a wave, built on the Citadel over the narrows: its fire is the shortest on the map, its shield rises again every wave on three generators spread round the map until it is destroyed (once, for good, till the boss), and from wave 4 it fires under its dome, where nothing can be shot until the shield is down.', callouts: false, scale: CITADEL_CLIMB } },
   delta: { v1: { name: 'Original', idea: 'One encounter a wave, built on the fork: the switch sends the next ships north under the enemy bank, middle past the carrier, or south out of reach, and the enemy fires at the branch it is set to; incendiaries burst on that branch\'s mouth from wave 4.', callouts: false, scale: DELTA_CLIMB } },
   crossing: { v1: { name: 'Original', idea: 'One encounter a wave, built on the two convoys that pass each other in the middle of the strait, outbound east in the north lane under the north shore and inbound west in the south lane under the south shore: spotter beacons rise between the lanes where the next ships cross and call shells on both from wave 4.', callouts: false, scale: CROSSING_CLIMB } },
   tide: { v1: { name: 'Original', idea: 'One encounter a wave, built on the tide: the flats lane by the carrier floats only at high water, so when the tide goes out mid-wave every ship crowds into the deep channel under the guns, and the enemy saves its fire for the crowd; cluster missiles at the ebb from wave 4.', callouts: false, scale: TIDE_CLIMB } },
@@ -7218,6 +7517,12 @@ export interface MapSignature {
   /** The Black Strait (log v52): and fire this many salvos each (a siege
    *  gun's own: 3). */
   salvos?: number;
+  /** Log v96 (the Black Strait; the player: "make sure [stealth bombers and
+   *  stealth fighters are] on here cause that would work really well with
+   *  [the darkness]"): from log `log`, the wave's signed new enemies come as
+   *  these, in turn, wave by wave (absent for a wave: `foe`, every one), so
+   *  the wave sends no more (each still stands in for the enemy drawn). */
+  mix?: { log: number; waves: Partial<Record<number, FoeId[]>> };
   /** The Coves (log v53): how many of the wave's own fast boats (the map's
    *  extras, after its encounters took theirs) come as fire ships, wave by
    *  wave from `from` (data/config.ts FIRESHIP), one for one, so the wave
@@ -7313,20 +7618,34 @@ export const MAP_SIGNATURE: Partial<Record<EncounterMap | RebuiltMap, MapSignatu
   // east (bases 4 and 5, in turn), the one shore the lighthouse beam never
   // reaches, right behind the ships as they deliver: their circles on the
   // lane show; the gun that fires them is a glow, five hits while it is up.
-  lantern: { from: 4, foe: 'siege', foeShare: 1, beside: [4, 5], salvos: 1 },
+  // Log v96: from wave 6 one of each wave's guns comes as a Stealth
+  // Strafer or a Stealth Bomber (the Blackout's and the Carpet Run's own),
+  // dark against the dark: three of each over waves 6-10.
+  lantern: {
+    from: 4,
+    foe: 'siege',
+    foeShare: 1,
+    beside: [4, 5],
+    salvos: 1,
+    mix: {
+      log: 96,
+      waves: { 6: ['siege', 'stealthJet'], 7: ['siege', 'stealthBomber'], 8: ['siege', 'stealthJet'], 9: ['siege', 'stealthBomber'], 10: ['siege', 'stealthJet', 'stealthBomber'] },
+    },
+  },
   // The Coves (log v53, docs/design/v3-ch4-coves.md): "fire ships", from
   // wave 4. So many of the wave's own fast boats come out of the coves as
   // fire ships (FIRESHIP: three hits; sunk, or where it rams, its fireball
   // burns on the water), one for one, the Fire Fleet's own. Not the wave's
   // new enemies: chapter 4's four debut here on waves 2-5.
   coves: { from: 4, fireShips: [1, 1, 0, 1, 1, 1, 2] },
-  // The Delta (log v57, docs/design/v3-ch4-delta.md): "fire on the branch",
-  // from wave 4. The wave's new enemies come as Incendiary Missiles, chapter
-  // 4's own, each flying for the mouth of the branch the fork's switch is
-  // set to as it leaves (aim 'switch') and bursting there, its fireball
-  // burning on the water where the next ships will sail: shoot it far out,
-  // or throw the switch and send the ships round it.
-  delta: { from: 4, foe: 'cloud', foeShare: 1, clouds: 'switch' },
+  // The Delta (log v69, docs/design/v3-ch4-delta.md): "a truck on every
+  // bank", from wave 4 (log v57's "fire on the branch" went with the fork).
+  // The wave's new enemies come as Rocket Trucks, down the pop-up roads to
+  // the banks over every leg of the river (the north coast, both sides of
+  // the island, the islets, the south bank), each firing its salvos at the
+  // ship nearest it (`trucks: 'near'`): a river three times the usual
+  // length has a gun on every stretch of it.
+  delta: { from: 4, foe: 'rocketTruck', foeShare: 1, trucks: 'near' },
   // Dunmar Crossing (log v58, docs/design/v3-ch4-crossing.md): "spotters at
   // the crossing", from wave 4. Half the wave's new enemies (rounded up)
   // are Lure Beacons that rise between the lanes where the next two ships
@@ -7344,8 +7663,10 @@ export const MAP_SIGNATURE: Partial<Record<EncounterMap | RebuiltMap, MapSignatu
   // Citadel itself: while the shield stands, each can't be shot until it
   // has left the dome, a breath from the narrows.
   // The shield rises again every wave (SHIELD_RISES), so the generators are
-  // the price of shooting the keep's fire early, every wave.
-  citadel: { from: 4, dome: [1, 1, 1, 1, 1, 1, 1] },
+  // the price of shooting the keep's fire early, every wave. Log v67: two of
+  // them a wave (one before), because the Citadel is destroyed once and the
+  // dome's fire is what the waves before it falls are about.
+  citadel: { from: 4, dome: [2, 2, 2, 2, 2, 2, 2] },
 };
 
 /** A map's new enemies that come as another (log v42, lab only, under the
@@ -7422,12 +7743,16 @@ export const HIDDEN_MINES: readonly MapId[] = ['sowers'];
 /** Log v55 (round 15, the player on the Rig Field: "it has to consume X
  *  amount of your ammo to be destroyed"): on these maps, under the
  *  encounter layer, a rig's hits count the player's shots, not their
- *  damage (sim/game.ts `rigShot`). */
-export const SHOT_RIGS: readonly MapId[] = ['rigs', 'citadel'];
+ *  damage (sim/game.ts `rigShot`). Log v74 (the player on the Dreadnought:
+ *  "make it the same as the Oil rigs, where it needs x amount of ammo to
+ *  take it out"): the battleship's hull and its gun turrets count shots
+ *  too (DREAD_PASSES `hp`, config.ts TURRET.hp are shots). */
+export const SHOT_RIGS: readonly MapId[] = ['rigs', 'citadel', 'dreadnought'];
 
 /** Log v60 (The Citadel, lab only, under the encounter layer): the shield
  *  rises again at the start of every wave: a generator brought down stands
- *  again, and a silenced Citadel is manned again (data/config.ts CITADEL).
+ *  again, until the Citadel itself is destroyed; log v67: then it and the
+ *  generators stay down till the boss rebuilds them (data/config.ts CITADEL).
  *  On these maps the generators and the Citadel count shots too
  *  (SHOT_RIGS). A campaign run, a rev 3 log and the shared wave keep the
  *  campaign's: brought down, they stay down. */
@@ -7476,10 +7801,14 @@ export interface BossTune {
    *  encounter layer, when its rounds are a new boss on the map's event
    *  (the event's id stays; the campaign plays the event as it was). */
   name?: string;
-  /** Log v62: the parade's Missile Trucks (BossRound `parade`): hits each,
-   *  their speed along the road (× a truck's own), and the seconds each
-   *  raises its missile before it fires (the ring and the mark line). */
-  truck?: { hp: number; drive: number; lift: number };
+  /** Log v93: the rounds a log before `before` plays (the rounds above are
+   *  the ones from that log version on; sim/events.ts bossRound). */
+  was?: { before: number; rounds: BossRound[] };
+  /** Log v62: the parade's Missile Trucks (BossRound `parade`): their
+   *  speed along the road (px/s; log v71: the ordinary Missile Truck, which
+   *  no shot can hit), and the seconds each raises its missile before it
+   *  fires (the ring and the mark line). */
+  truck?: { speed: number; lift: number };
 }
 
 /** Log v62 (Saltgate Canal's Gatecrashers, the player after playing the
@@ -7489,7 +7818,7 @@ export interface BossTune {
  *  round's parade of Missile Trucks along the map's road, west to east,
  *  never stopping (sim/parade.ts). A truck sets out every `gap` s (seeded,
  *  uniform, within 1-3 s) until `span` s into the round, with `missiles`
- *  ballistic missiles (`hp` hits: absent, the boss's own `truck.hp`). Its
+ *  ballistic missiles. Its
  *  launches come as the round's patterns: `cycle` in turn, one every
  *  `every` s from `start` s to `end` s, the last of them `finale` when it
  *  has one (paradeBeats); and `strays`, lone launches at seeded moments. */
@@ -7497,7 +7826,6 @@ export interface ParadeRound {
   gap: [number, number];
   span: number;
   missiles: number;
-  hp?: number;
   cycle: ParadeBeat[];
   start: number;
   every: number;
@@ -7567,6 +7895,9 @@ export interface BossRound {
   volleys?: number;
   packs?: number[];
   fast?: number;
+  /** Log v90: the Wolf Pack's larger lead subs in the round (each a wide
+   *  spread: EV['wolf-pack'] `lead*`); absent, the event's own (1). */
+  lead?: number;
   /** The Needle of Bosk's Shield Wall (log v35): one block of `block`
    *  armored drones, `cols` wide (the event's own: 12, 4 wide). */
   block?: number;
@@ -7586,6 +7917,15 @@ export interface BossRound {
   jets?: number;
   jetAt?: number;
   jetGap?: number;
+  /** Log v94 (Battery Point's Blackout; the player: "they should come in
+   *  from multiple [directions] ... it's very boring just coming from left
+   *  to right"): how each of the round's jets comes in, in turn (BATTERY_PASS
+   *  has the rules). 'side': off the left or right edge along the convoy, as
+   *  before; 'dive': in off the top edge, then a turn onto the convoy's line
+   *  and a run along it, east or west; 'drop': straight down from the top
+   *  edge across the lane, over one ship. Each is warned of first. Absent
+   *  (or a log before 94): every jet from the side, with no warning. */
+  passes?: JetEntry[];
   /** Sowers' Reach's Carpet Run (log v48): `vees` vees of three stealth
    *  bombers (the event's own: 2), the first `veeAt` s into the round,
    *  `veeGap` s apart (the event's: 11), `veeHp` hits each (the event's: 3),
@@ -7668,7 +8008,16 @@ export interface BossRound {
    *  launcher in `from` lights `warn` s before `at` s and then fires its
    *  `count` of `kind` (`gap` s apart) at the crowd, all at once. */
   ebb?: { at: number; low: number };
-  strikes?: { at: number; warn: number; from: { base: number; kind: ThreatKind; count: number; gap?: number }[] }[];
+  strikes?: { at: number; warn: number; from: { base: number; kind: ThreatKind; count: number; gap?: number; aim?: BeatAim }[] }[];
+  /** The Sharra Delta's bridge (log v80, docs/design/v3-ch4-delta.md), in
+   *  place of the Long Gauntlet's strikes: a stone bridge crosses the river
+   *  at x `x`, and `at` s into the round (its water lit `warn` s before) a
+   *  span of `hp` shots is dropped across each crossing in `legs` (0 the first
+   *  the ships reach; the river crosses the line once a leg). A hull waits
+   *  short of a standing span; from `guard.first` s, every `guard.every` s,
+   *  `guard.volleys` times, each span still standing sends `guard.size` drones
+   *  off the bridge at the ships held at it (data/config.ts BRIDGE). */
+  bridge?: { x: number; legs: number[]; hp: number; at: number; warn: number; guard: { first: number; every: number; volleys: number; size: number } };
   /** Launches the round adds to its event, each from base `base` (its
    *  index; absent, the bases that fire the kind in turn), `at` s into the
    *  round, `count` of them `gap` s apart, aimed as an encounter's beat
@@ -7680,12 +8029,14 @@ export interface BossRound {
 export interface BossFire {
   /** A strike jet (log v33) comes in from the edges in turn, not a base,
    *  and with aim 'vip' flies down the supertanker's lane. */
-  kind: 'drone' | 'ballistic' | 'guided' | 'heavy' | 'supersonic' | 'strafer' | 'cluster' | 'mothership' | 'mine' | 'fastboat';
+  kind: 'drone' | 'ballistic' | 'guided' | 'heavy' | 'supersonic' | 'strafer' | 'cluster' | 'mothership' | 'mine' | 'fastboat' | 'stealthJet' | 'stealthBomber';
   at: number;
   count?: number;
   gap?: number;
   base?: number;
   aim?: BeatAim;
+  /** The Coves (log v69): a gunboat or a rocket boat. */
+  boat?: 'gun' | 'rocket';
 }
 
 /** The Kesh Hook's Drone Storm rounds (log v29); before: 33 / 36 / 36
@@ -7719,33 +8070,85 @@ export const ISLAND_BOSS_ROUNDS: BossRound[] = [
  *  Wolf Pack from round 2 (before log v33: 4 to 6 subs, 1 or 2 fast
  *  torpedoes and guided missiles at the tanker, a stream the Shield
  *  answered). Before the encounter layer: 4 then 3 subs, two of them with a
- *  fast torpedo, every round. */
+ *  fast torpedo, every round. Log v90 (the player: "maybe have one like
+ *  larger attack submarine that shoots a lot of them"): a lead sub every
+ *  round (`lead`, its wide spread: EV['wolf-pack']), in place of the lone
+ *  pack sub of rounds 2 and 3, and fewer strike jets (3 + 2, 3 + 3, 4 + 3;
+ *  before: 4 + 4, 5 + 4, 6 + 5). Bot, 96 seeds: boss rounds
+ *  0.34 / 0.91 / 1.09 -> 0.63 / 1.14 / 1.17 (plating Armory, won 83% ->
+ *  79%), 0.86 / 0.79 / 1.53 -> 1.39 / 1.95 / 2.03 (usual, 64% -> 34%),
+ *  about the 1.5 / 2 / 2.5 `botTarget` asked.
+ *  Log v98 (hub r38-behemoth-boss, the player's answer: "Both: jet strike
+ *  and a red sub pack each round, re-tuned"): a pack of the red boss subs
+ *  (the v90 look, 1.5x torpedoes, each firing one to three) comes up beside
+ *  the lead sub, 2, 3 then 3 subs (`packs`; placed clear of land by
+ *  foes.ts subRoomAt), and fewer strike jets so the bot loses about a ship
+ *  a round: 1, 2 + 1, 3 + 1 jets (before 3 + 2, 3 + 3, 4 + 3), the heavy
+ *  at the tanker in round 1 only and no guided missile. Bot (rebased
+ *  Armory, the campaign after the rollout, every run to the boss, 96
+ *  seeds): boss rounds 0.88 / 1.69 / 2.35 -> 1.25 / 1.01 / 1.04.
+ *  BEHEMOTH_BOSS_ROUNDS_V97 are the rounds before. */
 export const BEHEMOTH_BOSS_ROUNDS: BossRound[] = [
+  {
+    packs: [2],
+    fast: 0,
+    lead: 1,
+    fire: [
+      { kind: 'heavy', at: 4, count: 1, base: 1, aim: 'vip' },
+      { kind: 'strafer', at: 5, count: 1 },
+    ],
+  },
+  {
+    packs: [3],
+    fast: 0,
+    lead: 1,
+    fire: [
+      { kind: 'strafer', at: 5, count: 2, gap: 2.6, aim: 'vip' },
+      { kind: 'strafer', at: 6.5, count: 1 },
+    ],
+  },
+  {
+    packs: [3],
+    fast: 0,
+    lead: 1,
+    fire: [
+      { kind: 'strafer', at: 5, count: 3, gap: 2.2, aim: 'vip' },
+      { kind: 'strafer', at: 6.3, count: 1 },
+    ],
+  },
+];
+
+/** The Behemoth Run's rounds of logs 90-97 (MAP_BOSS behemoth `was`): no
+ *  pack, one lead sub, 3 + 2, 3 + 3 and 4 + 3 strike jets. */
+export const BEHEMOTH_BOSS_ROUNDS_V97: BossRound[] = [
   {
     packs: [],
     fast: 0,
+    lead: 1,
     fire: [
       { kind: 'heavy', at: 4, count: 1, base: 1, aim: 'vip' },
-      { kind: 'strafer', at: 5, count: 4, gap: 3, aim: 'vip' },
-      { kind: 'strafer', at: 6.5, count: 4, gap: 3 },
+      { kind: 'strafer', at: 5, count: 3, gap: 3, aim: 'vip' },
+      { kind: 'strafer', at: 6.5, count: 2, gap: 3 },
     ],
   },
   {
-    packs: [1],
-    fast: 1,
+    packs: [],
+    fast: 0,
+    lead: 1,
     fire: [
       { kind: 'heavy', at: 4, count: 1, base: 1, aim: 'vip' },
-      { kind: 'strafer', at: 5, count: 5, gap: 2.6, aim: 'vip' },
-      { kind: 'strafer', at: 6.5, count: 4, gap: 3 },
+      { kind: 'strafer', at: 5, count: 3, gap: 2.6, aim: 'vip' },
+      { kind: 'strafer', at: 6.5, count: 3, gap: 3 },
     ],
   },
   {
-    packs: [1],
-    fast: 1,
+    packs: [],
+    fast: 0,
+    lead: 1,
     fire: [
       { kind: 'heavy', at: 3, count: 1, base: 1, aim: 'vip' },
-      { kind: 'strafer', at: 5, count: 6, gap: 2.2, aim: 'vip' },
-      { kind: 'strafer', at: 6.3, count: 5, gap: 2.6 },
+      { kind: 'strafer', at: 5, count: 4, gap: 2.2, aim: 'vip' },
+      { kind: 'strafer', at: 6.3, count: 3, gap: 2.6 },
       { kind: 'guided', at: 9, count: 1, base: 3, aim: 'lead' },
     ],
   },
@@ -7788,37 +8191,45 @@ export const ARCHIPELAGO_BOSS_ROUNDS: BossRound[] = [
  *  locks. Each round has its own patterns (ParadeBeat): round 1 ripples
  *  rolling down the column; round 2 synchronized pairs and ripples at the
  *  two locks in turn; round 3 a denser parade, volleys all at once and the
- *  grand rolling barrage, every truck on the road front to back. Kill a
- *  truck before its ring fills, or shoot its missile in the air. Log
+ *  grand rolling barrage, every truck on the road front to back. Log v71
+ *  (the player, after playing it: "a bit too hard ... use the normal truck
+ *  that you cannot attack and not these custom vehicles"): the trucks are
+ *  the ordinary Missile Truck (a raider: no shot, blast or helper hits it),
+ *  so the counter is the missile in the air; with the trucks no longer
+ *  shot off the road the rounds are eased (ripples of 5, 0.4 s apart in
+ *  round 1; a thinner, one-stray round 3), and the bot's loss in the
+ *  three rounds, usual Armory, 96 seeds: 0.9 / 1.4 / 2.0 before, 0.5 / 1.0
+ *  / 1.4 now. Log v78 ("Raise the boss a little"): strays 6 / 9 / 4, missiles
+ *  a truck 4 / 5 / 6 (3 / 4 / 4); 0.8 / 1.4 / 1.9, map win 78% to 59%. Log
  *  v46-v61: columns of Missile Trucks parked along the banks by the locks
  *  (8; 5 + 4 from both banks; 3 + 2 + 3 + 2 at both locks), each column one
  *  volley. Log v42-v45: columns of Rocket Trucks. Log v38-v41: Run the
  *  Canal, rising (Torpedo Subs, a gunship, an armored block). */
 export const SALTGATE_BOSS_ROUNDS: BossRound[] = [
   {
-    // Ripples: a run of up to six trucks firing one after another down
+    // Ripples: a run of up to five trucks firing one after another down
     // the column, front to back, then back to front, every 3 s.
     parade: {
       gap: [1.05, 2.1],
       span: 12,
-      missiles: 3,
+      missiles: 4,
       cycle: [
-        { pattern: 'ripple', n: 6, step: 0.3 },
-        { pattern: 'ripple', n: 6, step: 0.3, from: 'back' },
+        { pattern: 'ripple', n: 5, step: 0.4 },
+        { pattern: 'ripple', n: 5, step: 0.4, from: 'back' },
       ],
       start: 3,
       every: 3,
       end: 21,
-      strays: 3,
+      strays: 6,
     },
     fire: [],
   },
   {
     // Synchronized pairs, then a ripple, at the two locks in turn.
     parade: {
-      gap: [1, 1.9],
+      gap: [1, 1.65],
       span: 12,
-      missiles: 3,
+      missiles: 5,
       cycle: [
         { pattern: 'pairs', n: 8, step: 0.6, aim: 'alternate' },
         { pattern: 'ripple', n: 6, step: 0.3, aim: 'alternate' },
@@ -7826,7 +8237,7 @@ export const SALTGATE_BOSS_ROUNDS: BossRound[] = [
       start: 3,
       every: 3,
       end: 21,
-      strays: 3,
+      strays: 9,
     },
     fire: [],
   },
@@ -7837,7 +8248,7 @@ export const SALTGATE_BOSS_ROUNDS: BossRound[] = [
     parade: {
       gap: [1, 1.3],
       span: 12,
-      missiles: 4,
+      missiles: 6,
       cycle: [
         { pattern: 'sync', n: 5 },
         { pattern: 'ripple', n: 6, step: 0.3, aim: 'alternate' },
@@ -7848,21 +8259,20 @@ export const SALTGATE_BOSS_ROUNDS: BossRound[] = [
       every: 2.8,
       end: 21,
       finale: { pattern: 'sweep', step: 0.25 },
-      strays: 3,
+      strays: 4,
     },
     fire: [],
   },
 ];
 
-/** The Gatecrashers' Missile Trucks (log v62): 4 hits each, along the road
- *  at 2.3 x a truck's own speed (a crossing of about 12 s, so a round fits
- *  in 30 s), raising each missile 2.2 s before it fires (the red ring
- *  filling and the mark line to its ship). At 3 hits the bot shot nearly
- *  every truck off the road before it fired twice (won 83-92%, the rounds
- *  0.1-0.3 / 0.9-1.1 / 0.8-1.1). With the parade's trucks coming one by
- *  one, the bot's rack runs dry about half as long as on v46's columns
+/** The Gatecrashers' Missile Trucks (log v62; log v71: the ordinary Missile
+ *  Truck raider, which no shot hits): along the road at 161 px/s (2.3 x the
+ *  custom truck's old 70, a crossing of about 12 s, so a round fits in 30
+ *  s), raising each missile 2.4 s before it fires (the red ring filling and
+ *  the mark line to its ship). With the parade's trucks coming one by one,
+ *  the bot's rack runs dry about half as long as on v46's columns
  *  (tools/v3/saltgate/boss.ts). */
-export const SALTGATE_TRUCK = { hp: 4, drive: 2.3, lift: 2.4 };
+export const SALTGATE_TRUCK = { speed: 161, lift: 2.4 };
 
 /** Battery Point's Blackout (log v45, docs/design/v3-ch3-battery.md): night,
  *  and stealth strafers from alternate sides (before: 8, 2.4 s apart, and a
@@ -7872,10 +8282,26 @@ export const SALTGATE_TRUCK = { hp: 4, drive: 2.3, lift: 2.4 };
  *  enemy's first target. Rising: more fire at the guns and the jets closer
  *  together each round. */
 export const BATTERY_BOSS_ROUNDS: BossRound[] = [
-  { jets: 7, jetAt: 2, jetGap: 2.4, fire: [{ kind: 'ballistic', at: 1, count: 2, gap: 1, base: 2, aim: 'post' }, { kind: 'heavy', at: 3, count: 1, base: 1, aim: 'post' }] },
-  { jets: 8, jetAt: 2, jetGap: 2.3, fire: [{ kind: 'ballistic', at: 1, count: 2, gap: 1, base: 2, aim: 'post' }, { kind: 'heavy', at: 3, count: 1, base: 1, aim: 'post' }] },
-  { jets: 9, jetAt: 2, jetGap: 2.2, fire: [{ kind: 'ballistic', at: 1, count: 3, gap: 1, base: 2, aim: 'post' }, { kind: 'heavy', at: 3, count: 1, base: 1, aim: 'post' }, { kind: 'heavy', at: 7, count: 1, base: 3, aim: 'post' }] },
+  { jets: 8, jetAt: 2, jetGap: 1.9, passes: ['side', 'dive', 'drop', 'side', 'dive', 'side', 'drop', 'dive'], fire: [{ kind: 'ballistic', at: 1, count: 2, gap: 1, base: 2, aim: 'post' }, { kind: 'heavy', at: 3, count: 1, base: 1, aim: 'post' }] },
+  { jets: 9, jetAt: 2, jetGap: 1.85, passes: ['dive', 'side', 'drop', 'dive', 'dive', 'side', 'drop', 'dive', 'side'], fire: [{ kind: 'ballistic', at: 1, count: 2, gap: 1, base: 2, aim: 'post' }, { kind: 'heavy', at: 3, count: 1, base: 1, aim: 'post' }] },
+  { jets: 10, jetAt: 2, jetGap: 1.8, passes: ['drop', 'dive', 'side', 'drop', 'dive', 'side', 'dive', 'drop', 'dive', 'side'], fire: [{ kind: 'ballistic', at: 1, count: 3, gap: 1, base: 2, aim: 'post' }, { kind: 'heavy', at: 3, count: 1, base: 1, aim: 'post' }, { kind: 'heavy', at: 7, count: 1, base: 3, aim: 'post' }] },
 ];
+
+/** How a Blackout jet comes in (BossRound `passes`, log v94). */
+export type JetEntry = 'side' | 'dive' | 'drop';
+
+/** Log v94: the Blackout's passes on Battery Point. Each jet is warned of
+ *  `warn` s before it comes on (its path drawn, chevrons at its edge: the
+ *  stealth jet's warning is shorter than the strike jet's PLANE.warn 2.2 s),
+ *  and its step in the round comes that much earlier, so it is over the
+ *  lane when it was before. A 'dive' turns onto the convoy's line on a
+ *  `radius` px circle (at 315 px/s, 1.75 rad/s: a little wider than a
+ *  plane on a lane's bend, PLANE.turnRate 2.4), coming on between `diveX`
+ *  (east-bound; the mirror west-bound) so its run along the line is long
+ *  enough to strafe. A 'drop' comes down over where a ship will be as it
+ *  crosses the lane (a ship picked at random), `dropMiss` px either way of
+ *  it at most, clear of the edges by `edge`. */
+export const BATTERY_PASS = { warn: 1.6, radius: 180, diveX: [60, 420] as const, dropMiss: 40, edge: 120 };
 
 /** Sowers' Reach's Carpet Run (log v48, docs/design/v3-ch3-sowers.md): vees
  *  of three stealth bombers across the lane (before: 2 vees of 3, 11 s
@@ -7884,11 +8310,28 @@ export const BATTERY_BOSS_ROUNDS: BossRound[] = [
  *  of mines just ahead of the convoy in place of its missiles, while the
  *  chutes drop more and the silos fire at the lead ship. Rising: more vees,
  *  closer together, more mines and more fire each round. */
-export const SOWERS_BOSS_ROUNDS: BossRound[] = [
-  { vees: 2, veeAt: 1, veeGap: 8, veeHp: 3, sow: 3, fire: [{ kind: 'mine', at: 0, count: 3, gap: 1.2, base: 6 }, { kind: 'ballistic', at: 6, count: 3, gap: 0.8, base: 3, aim: 'lead' }, { kind: 'guided', at: 11, count: 1, base: 4, aim: 'lead' }] },
-  { vees: 3, veeAt: 1, veeGap: 8, veeHp: 3, sow: 3, fire: [{ kind: 'mine', at: 0, count: 3, gap: 1.2, base: 7 }, { kind: 'ballistic', at: 6, count: 3, gap: 0.8, base: 3, aim: 'lead' }, { kind: 'guided', at: 11, count: 1, base: 4, aim: 'lead' }] },
-  { vees: 3, veeAt: 1, veeGap: 7, veeHp: 3, sow: 3, fire: [{ kind: 'mine', at: 0, count: 3, gap: 1.2, base: 7 }, { kind: 'mine', at: 0, count: 3, gap: 1.2, base: 5 }, { kind: 'ballistic', at: 5, count: 3, gap: 0.8, base: 3, aim: 'lead' }, { kind: 'guided', at: 9, count: 2, gap: 3, base: 4, aim: 'lead' }] },
+export const SOWERS_BOSS_ROUNDS_V92: BossRound[] = [
+  { vees: 2, veeAt: 1, veeGap: 8, veeHp: 3, sow: 3, fire: [{ kind: 'mine', at: 0, count: 3, gap: 1.2, base: 6 }, { kind: 'ballistic', at: 6, count: 3, gap: 0.8, base: 3, aim: 'lead' }, { kind: 'guided', at: 11, count: 1, base: 4, aim: 'lead' }, { kind: 'ballistic', at: 7, count: 1, gap: 0.8, base: 3, aim: 'lead' }] },
+  { vees: 3, veeAt: 1, veeGap: 6, veeHp: 3, sow: 3, fire: [{ kind: 'mine', at: 0, count: 3, gap: 1.2, base: 7 }, { kind: 'ballistic', at: 6, count: 3, gap: 0.8, base: 3, aim: 'lead' }, { kind: 'guided', at: 11, count: 1, base: 4, aim: 'lead' }, { kind: 'ballistic', at: 7, count: 2, gap: 0.8, base: 3, aim: 'lead' }] },
+  { vees: 3, veeAt: 1, veeGap: 5.5, veeHp: 3, sow: 3, fire: [{ kind: 'mine', at: 0, count: 3, gap: 1.2, base: 7 }, { kind: 'mine', at: 0, count: 3, gap: 1.2, base: 5 }, { kind: 'ballistic', at: 5, count: 3, gap: 0.8, base: 3, aim: 'lead' }, { kind: 'guided', at: 9, count: 2, gap: 3, base: 4, aim: 'lead' }, { kind: 'ballistic', at: 7, count: 2, gap: 0.8, base: 3, aim: 'lead' }] },
 ];
+
+/** Log v93 (the player, after clearing Sowers' Reach: "add in fighter
+ *  stealth jets to the boss level and more stealth bombers too to make it
+ *  harder"): the Carpet Run's rounds with a vee more each (3 / 4 / 4, the
+ *  third closer together) and stealth strafers (`jets`, Battery Point's
+ *  Blackout jets: no warning, a strafing run down the lane) between the
+ *  vees, 2 / 3 / 4 a round, from alternate sides. The rest as in v92
+ *  (SOWERS_BOSS_ROUNDS_V92, which a log before 93 plays). Bot numbers:
+ *  docs/design/v3-playtest-fixes.md, "Log v93". */
+export const SOWERS_BOSS_ROUNDS: BossRound[] = SOWERS_BOSS_ROUNDS_V92.map((r, k) => ({
+  ...r,
+  vees: [3, 4, 4][k],
+  veeGap: [6.5, 5.5, 5.5][k],
+  jets: [1, 2, 2][k],
+  jetAt: [5, 4, 6][k],
+  jetGap: [6, 5, 4.5][k],
+}));
 
 /** The Rig Field's Rig Barrage (log v49, docs/design/v3-ch3-rigs.md), in
  *  place of the Dive Circus (before: 8 dive bombers on a 2.3 s beat and 3
@@ -7917,6 +8360,8 @@ export const RIGS_BOSS_ROUNDS: BossRound[] = [
  *  goes on west at `dash` × its speed. */
 export interface DreadPass {
   hp: number;
+  /** Shots a gun turret takes on this pass (absent: config.ts TURRET.hp). */
+  turretHp?: number;
   at?: number;
   plus?: number;
   speed?: number;
@@ -7937,14 +8382,55 @@ export interface DreadPass {
  *  campaign's and drones off its deck at the carrier in their place (game.ts
  *  updateBoss), so the wave sends what the campaign's does (rule w-budget:
  *  the broadsides are the bulk of a pass wave's launches) but the ships take
- *  fewer shells with a short flight. */
+ *  fewer shells with a short flight. Log v67: the 'ballistic' of a pass's
+ *  broadside is no longer launched from the hull: the battleship's three gun
+ *  turrets fire the artillery shells (config.ts TURRET, game.ts
+ *  updateTurret) and the silo launches the rest. */
 export const DREAD_PASSES: Record<number, DreadPass> = {
-  1: { hp: 50, at: 0.15, speed: 60, first: 3, every: 6, broadside: ['ballistic'], aim: 'lead', turn: 1150 },
+  1: { hp: 15, turretHp: 3, at: 0.15, speed: 60, first: 3, every: 6, broadside: ['ballistic'], aim: 'lead', turn: 1150 },
   3: { hp: 40, at: 0, speed: 30, first: 6, every: 9, broadside: ['drone', 'ballistic', 'drone', 'drone'], aim: 'lead' },
   6: { hp: 45, at: 0, speed: 30, first: 5, every: 8.5, broadside: ['drone', 'ballistic', 'drone', 'drone'] },
   9: { hp: 50, at: 0, speed: 30, first: 5, every: 9, broadside: ['drone', 'drone', 'guided', 'drone', 'drone', 'drone'] },
   10: { hp: 50, at: 1, plus: 0, speed: 45, first: 3, every: 6.5, broadside: ['drone', 'drone', 'ballistic', 'guided', 'drone', 'drone', 'drone'] },
 };
+
+/** Log v99 (hub r38-dreadnought-pace, the player: "very boring … the
+ *  Dreadnought should show a lot more often … the round can end before the
+ *  Dreadnought is destroyed, like the Behemoth's tanker … the 15th map
+ *  shouldn't be this easy"; and "increase the pace if the ship is not there
+ *  on some of the early rounds"). Under the layer, from wave `from` the
+ *  battleship is on the board every wave: it steams in from the east edge
+ *  and patrols the deep channel at `speed` px/s, west along one leg and back
+ *  east along the other (`legs` px either side of the map's boss path),
+ *  turning at the edges round a `turn` px radius (the turns' middles `ends`
+ *  px in from each edge). A wave can end with it afloat: it holds fire once
+ *  the wave's own fire is out, and comes back next wave as it was, its hull
+ *  shots counted and its turrets lost carried over (game.ts dreadCarry), as
+ *  the Citadel's are. Sunk, the next one steams in `again` waves later. A
+ *  wave without it (wave 2, and the wave after a sinking) sends `idle` more
+ *  of its own fire (as MAP_FIRE does). Each wave's numbers (`waves`): `hp`
+ *  and `turretHp` for a new ship, the broadside, cadence and aim for
+ *  whichever ship is out (DreadPass; `speed` overrides). Wave 1 keeps its
+ *  glimpse (DREAD_PASSES[1]). */
+export const DREAD_PATROL = {
+  from: 3,
+  again: 2,
+  speed: 20,
+  legs: 30,
+  turn: 30,
+  ends: 260,
+  idle: 0.5,
+  waves: {
+    3: { hp: 80, turretHp: 8, first: 6, every: 9, broadside: ['drone', 'ballistic', 'drone', 'drone'], aim: 'lead' },
+    4: { hp: 80, turretHp: 8, first: 4, every: 8, broadside: ['drone', 'ballistic', 'drone', 'drone'] },
+    5: { hp: 80, turretHp: 8, first: 4, every: 8, broadside: ['drone', 'ballistic', 'drone', 'drone'] },
+    6: { hp: 90, turretHp: 8, first: 4, every: 8, broadside: ['drone', 'ballistic', 'drone', 'drone'] },
+    7: { hp: 90, turretHp: 8, first: 4, every: 9, broadside: ['drone', 'ballistic', 'drone', 'drone'] },
+    8: { hp: 90, turretHp: 8, first: 4, every: 9, broadside: ['drone', 'ballistic', 'guided', 'drone', 'drone'] },
+    9: { hp: 100, turretHp: 8, first: 4, every: 6, broadside: ['drone', 'drone', 'guided', 'drone', 'drone', 'drone'] },
+    10: { hp: 100, turretHp: 8, first: 3, every: 5, speed: 28, broadside: ['drone', 'drone', 'ballistic', 'guided', 'drone', 'drone', 'drone'] },
+  } as Record<number, DreadPass>,
+} as const;
 
 /** A wave's Dreadnought pass under the layer (rev 4, a map with passes,
  *  not the shared wave), or undefined: the map's own (`boss.waves`, at the
@@ -7963,9 +8449,9 @@ export function dreadPasses(map: MapId, setup: Pick<EncounterSetup, 'rev' | 'onl
  *  Rising: a tougher hull each round, longer on station, faster
  *  broadsides, more spotters and swarms. */
 export const DREAD_BOSS_ROUNDS: BossRound[] = [
-  { dread: { hp: 40, speed: 60, first: 4, every: 8, broadside: ['ballistic', 'guided'], aim: 'lead', hold: [1150, 3], dash: 2 }, spotters: 1, turns: 1, spotAt: 4, spotEvery: 8, swarms: 2, size: 5, swarmAt: 3, swarmGap: 8 },
-  { dread: { hp: 50, speed: 60, first: 4, every: 6.5, broadside: ['ballistic', 'guided'], aim: 'lead', hold: [1050, 4], dash: 2 }, spotters: 1, turns: 2, spotAt: 3, spotEvery: 8, swarms: 3, size: 5, swarmAt: 3, swarmGap: 6 },
-  { dread: { hp: 60, speed: 60, first: 4, every: 7, broadside: ['ballistic', 'ballistic'], aim: 'lead', hold: [950, 5], dash: 2 }, spotters: 2, turns: 1, spotAt: 3, spotEvery: 6, swarms: 4, size: 6, swarmAt: 3, swarmGap: 5 },
+  { dread: { hp: 40, speed: 60, first: 4, every: 9, broadside: ['ballistic', 'guided'], aim: 'lead', hold: [1150, 3], dash: 2 }, spotters: 1, turns: 1, spotAt: 4, spotEvery: 8, swarms: 2, size: 5, swarmAt: 3, swarmGap: 8 },
+  { dread: { hp: 45, speed: 60, first: 4, every: 8, broadside: ['ballistic'], aim: 'lead', hold: [1050, 4], dash: 2 }, spotters: 1, turns: 2, spotAt: 3, spotEvery: 8, swarms: 3, size: 5, swarmAt: 3, swarmGap: 6 },
+  { dread: { hp: 70, speed: 60, first: 4, every: 7, broadside: ['ballistic', 'guided'], aim: 'lead', hold: [950, 5], dash: 2 }, spotters: 2, turns: 1, spotAt: 3, spotEvery: 6, swarms: 4, size: 6, swarmAt: 3, swarmGap: 5 },
 ];
 
 /** The Black Strait's Bombardment (log v52, docs/design/v3-ch3-lantern.md):
@@ -7975,10 +8461,36 @@ export const DREAD_BOSS_ROUNDS: BossRound[] = [
  *  guns on the dark bank behind the ships as well (the signature's own
  *  place), with shells, missiles and clusters out of the dark bank at the
  *  lead ship. Rising: more guns, closer together, more salvos. */
-export const LANTERN_BOSS_ROUNDS: BossRound[] = [
+export const LANTERN_BOSS_ROUNDS_V95: BossRound[] = [
   { guns: 3, gunGap: 2.2, gunSalvos: 2, dark: 0, supply: 4, fire: [{ kind: 'ballistic', at: 8, count: 1, base: 4, aim: 'lead' }] },
   { guns: 3, gunGap: 2.2, gunSalvos: 2, dark: 1, supply: 4, fire: [{ kind: 'guided', at: 6, count: 1, base: 4, aim: 'lead' }, { kind: 'ballistic', at: 10, count: 1, base: 4, aim: 'lead' }] },
   { guns: 4, gunGap: 2.2, gunSalvos: 2, dark: 2, supply: 4, fire: [{ kind: 'cluster', at: 5, count: 1, base: 5, aim: 'lead' }] },
+];
+
+/** Log v96 (the player on the Black Strait: stealth bombers and fighters
+ *  "would work really well with [the darkness]", and "the enemy should be
+ *  able to attack the light tower"): the Bombardment's rounds as before
+ *  (LANTERN_BOSS_ROUNDS_V95, which a log before 96 plays), with stealth
+ *  strafers (1 / 2 / 2) and stealth bombers (0 / 1 / 1) out of the dark, no
+ *  warning, and shells off the far shore at the lighthouse (1 / 1 / 2: two
+ *  hits put it out, data/config.ts LIGHTHOUSE). Bot numbers:
+ *  docs/design/v3-playtest-fixes.md, "Log v96". */
+export const LANTERN_BOSS_ROUNDS: BossRound[] = [
+  {
+    ...LANTERN_BOSS_ROUNDS_V95[0],
+    fire: [{ kind: 'ballistic', at: 3, count: 1, base: 1, aim: 'post' }, { kind: 'stealthJet', at: 11, count: 1 }],
+  },
+  {
+    ...LANTERN_BOSS_ROUNDS_V95[1],
+    dark: 0,
+    fire: [{ kind: 'guided', at: 6, count: 1, base: 4, aim: 'lead' }, { kind: 'ballistic', at: 3, count: 1, base: 1, aim: 'post' }, { kind: 'stealthJet', at: 8, count: 1 }, { kind: 'stealthBomber', at: 12, count: 1 }],
+  },
+  {
+    ...LANTERN_BOSS_ROUNDS_V95[2],
+    guns: 3,
+    dark: 0,
+    fire: [...LANTERN_BOSS_ROUNDS_V95[2].fire!, { kind: 'ballistic', at: 2.5, count: 2, gap: 1.2, base: 1, aim: 'post' }, { kind: 'stealthJet', at: 7, count: 1 }, { kind: 'stealthBomber', at: 10, count: 1 }],
+  },
 ];
 
 /** The Coves' Fire Fleet (log v53, docs/design/v3-ch4-coves.md), in place
@@ -7988,68 +8500,85 @@ export const LANTERN_BOSS_ROUNDS: BossRound[] = [
  *  fire ships, one out of every cove listed at once, all at the ship
  *  nearest halfway along, the cove mouths lit first, with packs of fast
  *  boats and a missile: masses of burning boats converging on the
- *  clustered convoy. Rising: more coves (two, three, all four), more
+ *  clustered convoy. Log v69: the packs are the Coves' other boats too, a
+ *  gunboat on a ship, a rocket boat off the west cove (round 3),
+ *  among the fire. Rising: more coves (two, three, all four), more
  *  sorties, more boats. */
 export const COVES_BOSS_ROUNDS: BossRound[] = [
   {
-    fleet: { coves: [5, 6], first: 2, every: 7, sorties: 2, warn: 1.5 },
-    fire: [{ kind: 'fastboat', at: 5, count: 2, gap: 0.6, base: 4, aim: 'mid' }, { kind: 'guided', at: 9, count: 1, base: 3, aim: 'lead' }],
+    fleet: { coves: [5, 6], first: 2, every: 12, sorties: 2, warn: 1.5 },
+    fire: [
+      { kind: 'fastboat', at: 5, count: 1, base: 4, aim: 'mid', boat: 'gun' },
+      { kind: 'fastboat', at: 6, count: 1, base: 4, aim: 'lead' },
+      { kind: 'guided', at: 9, count: 1, base: 3, aim: 'lead' },
+      { kind: 'fastboat', at: 11, count: 1, base: 7, aim: 'lead', boat: 'gun' },
+      { kind: 'ballistic', at: 13, count: 1, base: 0, aim: 'mid' },
+      { kind: 'fastboat', at: 15, count: 3, gap: 0.6, base: 4, aim: 'lead' },
+      { kind: 'fastboat', at: 14.5, count: 1, base: 7, aim: 'rear', boat: 'gun' },
+      { kind: 'guided', at: 19, count: 1, base: 3, aim: 'mid' },
+    ],
   },
   {
-    fleet: { coves: [4, 5, 6], first: 2, every: 7, sorties: 2, warn: 1.5 },
-    fire: [{ kind: 'fastboat', at: 5, count: 2, gap: 0.6, base: 7, aim: 'rear' }, { kind: 'guided', at: 9, count: 1, base: 3, aim: 'lead' }],
+    fleet: { coves: [4, 5, 6], first: 2, every: 12, sorties: 2, warn: 1.5 },
+    fire: [
+      { kind: 'fastboat', at: 5, count: 1, base: 7, aim: 'rear', boat: 'gun' },
+      { kind: 'fastboat', at: 6, count: 1, base: 4, aim: 'rear' },
+      { kind: 'guided', at: 9, count: 1, base: 3, aim: 'lead' },
+      { kind: 'fastboat', at: 11, count: 1, base: 4, aim: 'mid', boat: 'gun' },
+      { kind: 'fastboat', at: 13, count: 1, base: 5, aim: 'near' },
+      { kind: 'fastboat', at: 17, count: 1, base: 6, aim: 'lead' },
+      { kind: 'fastboat', at: 19, count: 1, base: 7, aim: 'near', boat: 'gun' },
+      { kind: 'guided', at: 22, count: 1, base: 3, aim: 'mid' },
+    ],
   },
   {
-    fleet: { coves: [4, 5, 6, 7], first: 2, every: 11, sorties: 2, warn: 2 },
-    fire: [],
+    fleet: { coves: [4, 5, 6, 7], first: 2, every: 12, sorties: 2, warn: 2 },
+    fire: [
+      { kind: 'fastboat', at: 6, count: 1, base: 7, aim: 'mid', boat: 'gun' },
+      { kind: 'fastboat', at: 9, count: 1, base: 4, aim: 'rear', boat: 'rocket' },
+      { kind: 'fastboat', at: 18, count: 1, base: 5, aim: 'lead', boat: 'gun' },
+      { kind: 'fastboat', at: 20, count: 1, base: 6, aim: 'near' },
+      { kind: 'guided', at: 21, count: 1, base: 3, aim: 'mid' },
+    ],
   },
 ];
 
-/** The Delta's Burning Delta (log v57, docs/design/v3-ch4-delta.md), in
- *  place of the Escort Run (one heavy in three rings of Bodyguard drones:
- *  the Bodyguard Ring is a regular of chapter 4's waves, and the Delta's
- *  own debut). Burning oil closes branches of the fork, the switch's own
- *  first, so the convoy funnels into the one left open, and the raid comes
- *  off every silo at the ships bunched on the way in. Rising: one branch
- *  burning, then two, then two and the fire moving to the branch that was
- *  open. */
+/** The Delta's Long Gauntlet (log v69, docs/design/v3-ch4-delta.md), in
+ *  place of the Burning Delta (burning oil across the fork's branches: the
+ *  fork is gone) and the Escort Run before it (one heavy in three rings of
+ *  guards). The river is three times the usual length, so the boss is the
+ *  river's own length: the whole shore fires down it in order, silo after
+ *  silo, west to east along the run, each lit 2.5 s before it fires and
+ *  each at the ships nearest it (aim 'near'), so the fire runs the length
+ *  of the convoy like a fuse and every stretch has its moment. Rising: more
+ *  silos in a strike, a strike more, closer together, a raid at the ships
+ *  coming in. */
 export const DELTA_BOSS_ROUNDS: BossRound[] = [
   {
-    burn: [{ at: 3, n: 1, dur: 16 }],
+    bridge: { x: 400, legs: [1], hp: 6, at: 5.5, warn: 2.5, guard: { first: 10, every: 6, volleys: 3, size: 2 } },
     fire: [
-      { kind: 'drone', at: 4, count: 5, gap: 0.3, base: 0, aim: 'rear' },
-      { kind: 'guided', at: 8, count: 1, base: 1, aim: 'rear' },
-      { kind: 'guided', at: 15, count: 1, base: 4, aim: 'switch' },
-      { kind: 'ballistic', at: 11, count: 1, base: 0, aim: 'rear' },
-      { kind: 'drone', at: 13, count: 4, gap: 0.3, base: 3, aim: 'rear' },
+      { kind: 'drone', at: 5, count: 4, gap: 0.3, base: 5, aim: 'lead' },
+      { kind: 'drone', at: 14, count: 4, gap: 0.3, base: 6, aim: 'mid' },
     ],
   },
   {
-    burn: [{ at: 3, n: 2, dur: 18 }],
+    bridge: { x: 400, legs: [1, 2], hp: 6, at: 5.5, warn: 2.5, guard: { first: 9.5, every: 5, volleys: 4, size: 2 } },
     fire: [
-      { kind: 'drone', at: 4, count: 5, gap: 0.3, base: 0, aim: 'rear' },
-      { kind: 'guided', at: 7, count: 1, base: 1, aim: 'rear' },
-      { kind: 'cluster', at: 9, count: 1, base: 3, aim: 'rear' },
-      { kind: 'ballistic', at: 11, count: 2, gap: 0.8, base: 0, aim: 'rear' },
-      { kind: 'drone', at: 14, count: 5, gap: 0.3, base: 3, aim: 'rear' },
+      { kind: 'drone', at: 4, count: 4, gap: 0.3, base: 5, aim: 'lead' },
+      { kind: 'guided', at: 10, count: 1, base: 1, aim: 'rear' },
+      { kind: 'drone', at: 12, count: 4, gap: 0.3, base: 6, aim: 'mid' },
     ],
   },
   {
-    burn: [
-      { at: 3, n: 2, dur: 12 },
-      { at: 14, n: 2, dur: 12 },
-    ],
+    bridge: { x: 400, legs: [0, 1, 2], hp: 6, at: 5.5, warn: 2.5, guard: { first: 8, every: 4.5, volleys: 4, size: 2 } },
     fire: [
-      { kind: 'drone', at: 4, count: 6, gap: 0.3, base: 0, aim: 'rear' },
-      { kind: 'guided', at: 6, count: 1, base: 1, aim: 'rear' },
-      { kind: 'cluster', at: 8, count: 1, base: 3, aim: 'rear' },
-      { kind: 'ballistic', at: 10, count: 2, gap: 0.8, base: 0, aim: 'rear' },
-      { kind: 'drone', at: 15, count: 5, gap: 0.3, base: 3, aim: 'rear' },
-      { kind: 'guided', at: 18, count: 1, base: 4, aim: 'switch' },
-      { kind: 'ballistic', at: 21, count: 1, base: 2, aim: 'rear' },
+      { kind: 'drone', at: 4, count: 5, gap: 0.3, base: 5, aim: 'lead' },
+      { kind: 'guided', at: 9, count: 1, base: 1, aim: 'rear' },
+      { kind: 'drone', at: 12, count: 4, gap: 0.3, base: 6, aim: 'mid' },
     ],
   },
 ];
+
 
 /** The Citadel's Last Stand (log v60, docs/design/v3-ch4-citadel.md), the
  *  game's last boss, in place of the Siege of Vey (before: a Repair Yard on
@@ -8160,21 +8689,21 @@ export const MAP_BOSS: Partial<Record<EncounterMap | RebuiltMap, BossTune>> = {
   // Chapter 2 (ISLAND_BOSS_ROUNDS, BEHEMOTH_BOSS_ROUNDS above): the map's
   // own event, rising round by round, with fire aimed at the map's problem.
   island: { rounds: ISLAND_BOSS_ROUNDS },
-  behemoth: { rounds: BEHEMOTH_BOSS_ROUNDS },
+  behemoth: { rounds: BEHEMOTH_BOSS_ROUNDS, was: { before: 98, rounds: BEHEMOTH_BOSS_ROUNDS_V97 } },
   needle: { rounds: NEEDLE_BOSS_ROUNDS },
   archipelago: { rounds: ARCHIPELAGO_BOSS_ROUNDS },
   saltgate: { rounds: SALTGATE_BOSS_ROUNDS, name: 'Gatecrashers', truck: SALTGATE_TRUCK },
   // Chapter 3 (BATTERY_BOSS_ROUNDS above).
   battery: { rounds: BATTERY_BOSS_ROUNDS },
-  sowers: { rounds: SOWERS_BOSS_ROUNDS },
+  sowers: { rounds: SOWERS_BOSS_ROUNDS, was: { before: 93, rounds: SOWERS_BOSS_ROUNDS_V92 } },
   // Chapter 3's finale (DREAD_BOSS_ROUNDS above): the Dreadnought itself,
   // on the Fire Mission's spotters.
   dreadnought: { rounds: DREAD_BOSS_ROUNDS, name: 'The Dreadnought' },
   rigs: { rounds: RIGS_BOSS_ROUNDS, name: 'Rig Barrage' },
-  lantern: { rounds: LANTERN_BOSS_ROUNDS },
+  lantern: { rounds: LANTERN_BOSS_ROUNDS, was: { before: 96, rounds: LANTERN_BOSS_ROUNDS_V95 } },
   // Chapter 4 (COVES_BOSS_ROUNDS above).
   coves: { rounds: COVES_BOSS_ROUNDS, name: 'Fire Fleet' },
-  delta: { rounds: DELTA_BOSS_ROUNDS, name: 'Burning Delta' },
+  delta: { rounds: DELTA_BOSS_ROUNDS, name: 'Sharra Bridge' },
   crossing: { rounds: CROSSING_BOSS_ROUNDS, name: 'Beacon Line' },
   tide: { rounds: TIDE_BOSS_ROUNDS, name: 'Low Water' },
   // The game's finale (CITADEL_BOSS_ROUNDS above).

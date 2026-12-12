@@ -42,21 +42,30 @@ import {
   type PowerKind,
   type ThreatKind,
   BOSS,
+  TURRET,
   FASTBOAT,
+  BOATS,
+  BOAT_MIX,
   LOCK,
   MINE,
   RIG_SHOTS,
+  BRIDGE,
   CITADEL,
   SOW,
+  SOW_FAR,
   TOW,
+  CAMPAIGN_TOWS,
+  LIGHTHOUSE,
   FIRESHIP,
   POST,
   VIP,
+  CRUISER_MOUNTS,
+  mountTurn,
   isStructure,
 } from '../data/config';
 import { FORMATIONS, type FormationId } from '../data/formations';
 import { LANE_FLOOR, MAPS, channelCycle, halfWidthAt, slotOffset, type Channel, type MapDef, type MapId, type Point } from '../data/maps';
-import { flightAt, laneAt, laneDAtX, laneHalfWidth, laneLength, lanePoint } from './lanes';
+import { flightAt, laneAt, laneDAtX, laneHalfWidth, laneLength, laneMinRadius, lanePoint } from './lanes';
 import {
   AB,
   ABILITY_MAX,
@@ -72,7 +81,7 @@ import {
   type CardId,
   type Levels,
 } from '../data/abilities';
-import { armoryStats, type ArmoryLevels, type ArmoryStats } from '../data/armory';
+import { PIERCE_LANE, PIERCE_REACH, armoryStats, type ArmoryLevels, type ArmoryStats } from '../data/armory';
 import { draftPool, gestureOf, isBoost, knownWeapon, newInChapter, ROSTER } from '../data/roster';
 import { CHAPTERS, chapterOf } from '../data/maps';
 import { waveSpec } from '../data/waves';
@@ -80,17 +89,28 @@ import { FOE, FOES, HEAVY_FOES, SUB_FROM, type FoeSetting } from '../data/foes';
 import { LAB_SET } from '../data/lab';
 import { OLD_THREATS, enemyPair, isOldThreat, memberKind, type LabPair, type PairMember } from '../data/pairs';
 import { labBusy, labCame, labFoes, labHarm, labKilled, labOpener, labShotAt, labWave, labWaveCleared, newSet, setUpLab, type LabSet, type LabSetup, type LabState } from './lab';
-import { absorbs, burstCloud, crossingPair, foeEta, foeWorthShooting, guardFor, lureIn, lured, paintTarget, pickupLocked, foeCount, foeDown, foesBusy, fromBase, isFoe, launchFoe, movesItself, newFoeState, nukeFoes, planFoes, updateFoe, updateFoeMarks, updateFoeShots, type FoeData, type FoeState, foeData, onLand } from './foes';
+import { absorbs, burstCloud, crossingPair, foeEta, foeWorthShooting, guardFor, lureIn, lured, paintTarget, pickupLocked, foeCount, foeDown, foesBusy, fromBase, isFoe, launchFoe, movesItself, newFoeState, nukeFoes, planFoes, updateFoe, updateParadeTruck, updateFoeMarks, updateFoeShots, type FoeData, type FoeState, foeData, onLand, subClear } from './foes';
+import { TRUCK_RETRY, driveStep, roadPose, startClear } from './trucks';
+import { popupPath, roadsOf } from './roadShape';
+import { ICE, ICE_MAPS, pushByIce } from './ice';
+import { RAIDER_SCALE } from './overlap';
 import type { Cue, CueId } from '../audio/cues';
 import { bonusDue, endEvent, eventBusy, eventCargo, eventDropWeights, eventFoeDown, isEventWave, lastWave, nextRunDue, rerunEvent, restoreConvoy, startBonus, startEvent, updateEvent, type EventRecord, type EventRun } from './events';
 import { ENDING, EVENT_WAVE, type EventId, type EventOutcome } from '../data/events';
 import type { HurtSrc, TelImpact, Telemetry } from './telemetry';
-import { TIDE_TURN, tideAt, type TideNow } from './tide';
-import { calloutsOn, calmBefore, dreadPasses, encountersFor, firstBeatAt, hiddenMinesOn, setupVersion, shieldRisesOn, shotRigsOn, signatureOf, swapFoe, tideClock, waveFire, waveScale, type BeaconCall, type BeatAim, type DreadPass, type Encounter, type EncounterSetup } from '../data/encounters';
+import { floatPace, tideAt, type TideNow } from './tide';
+import { armBoat, boatEta, enterCove, keepWet, leaveCove, settle, updateBoat, type BoatState } from './boats';
+import { BATTERY_PASS, calloutsOn, calmBefore, DREAD_PATROL, dreadPasses, encountersFor, firstBeatAt, freshBeats, freshEase, hiddenMinesOn, liveBeats, setupVersion, shieldRisesOn, shotRigsOn, signatureOf, swapFoe, tideClock, waveFire, waveScale, type BeaconCall, type BeatAim, type DreadPass, type Encounter, type EncounterSetup, type JetEntry } from '../data/encounters';
 import { commandState, convoyWaveEnd, flowLocked, formationLocked, formationNow, groupSailed, holdPace, updateConvoy, type ConvoyState } from './convoy';
 import type { CommandId } from '../data/convoy';
 
 export const CARRIER_TARGET = -1;
+
+/** Does this game run by the rules of log version `v` or later? A live run
+ *  always does; a replayed log only from its own version on (Game.logV). */
+export function rulesFrom(g: Game, v: number): boolean {
+  return (g.logV ?? Infinity) >= v;
+}
 
 /** Strafing jets (the Strike jet, and the enemy build's Stealth Strafer),
  *  bombers (the Missile bomber and the Stealth Bomber): they fly the same
@@ -151,8 +171,8 @@ function racked(th: Threat): boolean {
 
 /** The Torpedo Sub stays under water, its periscope up (the 2026-11-20
  *  playtest: "should not be able to be attacked only their torpedoes can";
- *  log v34): no shot, blast or helper touches it, nor the Nuke. It dives
- *  away on its own once it has fired. */
+ *  log v34): no shot, blast or helper touches it. It dives away on its own
+ *  once it has fired. Log v92: the Nuke does (NUKE_SPARES). */
 export function untouchable(th: Threat): boolean {
   return th.kind === 'torpedoSub';
 }
@@ -177,16 +197,14 @@ export function supersonicDelay(age: number): number {
 
 export interface Ship {
   id: number;
+  /** Log v66 (a map's `autoHold`): paused in front of a mine this step. */
+  mineHold?: boolean;
   /** Where it is drawn and hit: worked out each step from `d` and `lat`. */
   x: number;
   y: number;
   /** Distance along its lane, and its offset across it (lanes.ts). */
   d: number;
   lat: number;
-  /** Tidewater Flats (log v61): crossing from the flats to the deep channel
-   *  as the tide falls (sim/tide.ts): its `lat` closes on its slot at
-   *  TIDE_TURN.cross px/s, not the slot's ease. */
-  cross?: boolean;
   /** The way its bow points (radians). */
   heading: number;
   hp: number;
@@ -198,6 +216,25 @@ export interface Ship {
   mult: number;
   /** Aegis: its own interceptors while the weapon is loaded. */
   aegis?: Launchers;
+  /** Supply Tanker (Armory, log v100): the weapon drop this ship carries
+   *  (a gold crate on its deck; a tap on it fires the drop), and the hits it
+   *  still soaks (level 3+). */
+  stash?: Stash;
+}
+
+/** A weapon drop a Supply Tanker carries. */
+export interface Stash {
+  weapon: AbilityId;
+  guard: number;
+}
+
+/** What the Supply Tanker did this run (absent: nothing yet). */
+export interface StashTally {
+  stored: number;
+  fired: number;
+  sunk: number;
+  home: number;
+  passed: number;
 }
 
 /** Aegis (round 8): a hull's own interceptors, fired at a threat about to
@@ -243,10 +280,18 @@ export interface Threat {
   /** An aircraft on a curved lane: the lane, distance along it, the way it
    *  flies (+1 with the shipping, -1 against), and its offset across. */
   route?: { lane: number; s: number; dir: number; lat: number; flown: number };
+  /** Log v94 (Battery Point's Blackout, BossRound `passes`): a stealth jet
+   *  in off the top edge. A 'dive' flies down until `turnY`, then turns
+   *  onto the convoy's line (BATTERY_PASS.radius) and runs along it the way
+   *  `dir` says (+1 east); a 'drop' flies straight down. `flown`: px since
+   *  it came on. */
+  pass?: { entry: 'dive' | 'drop'; dir: number; turnY: number; flown: number };
   /** Bank angle (radians, + = right wing down), from how hard it turns. */
   bank?: number;
   /** Bomber: guided missiles still aboard, and seconds since the last drop. */
   bombs?: number;
+  /** A sowing bomber (log v70): guided missiles it drops at a ship once its mines are down. */
+  sowRack?: number;
   dropT?: number;
   /** Log v48 (Sowers' Reach, MAP_SIGNATURE `sow`): a stealth bomber that
    *  sows mines ahead of the ships in place of its missiles (`bombs` is the
@@ -308,13 +353,38 @@ export interface Threat {
    *  its next broadside. */
   along?: number;
   fireT?: number;
+  /** Log v67 (Dreadnought Pass, TURRET): a gun turret's ship (`from`), place
+   *  on its hull (`slot`), where its barrel points (`rot`, radians) and the
+   *  game second it, or the silo, last fired (`shotT`; the drawing's recoil,
+   *  muzzle flash and hatches). */
+  slot?: number;
+  rot?: number;
+  shotT?: number;
   /** Log v51 (Dreadnought Pass, lab only): its pass's own numbers
    *  (data/encounters.ts DreadPass), and seconds left on station while it
    *  heaves to. */
   dread?: DreadPass;
   holdT?: number;
+  /** Log v99 (DREAD_PATROL): a patrolling battleship, or one of its gun
+   *  turrets: it stays afloat when the wave ends. */
+  patrol?: boolean;
+  /** Log v80 (the Sharra Delta's boss, BRIDGE): a span of the bridge: the
+   *  lane it is across, how far along it, which crossing of the river it is
+   *  (0 the first the ships reach), and when (game seconds) it began to
+   *  drop. */
+  span?: { ch: number; d: number; leg: number; t0: number };
   /** The enemy build: a new enemy's own state (sim/foes.ts). */
   foe?: FoeData;
+  /** Log v69 (The Coves' boats, data/config.ts BOATS): which fast boat this
+   *  is, a gunboat or a rocket boat (none: a speedboat), and its own state
+   *  (sim/boats.ts). */
+  boat?: 'gun' | 'rocket';
+  bs?: BoatState;
+  /** Log v72: it came out of a cove (the picture rises out of the water),
+   *  and the open water at the cove's mouth it is still sailing out to
+   *  (cleared once it is there; sim/boats.ts enterCove). */
+  cove?: boolean;
+  mouth?: Point;
   /** Its full hull when a special event made it tougher than its kind
    *  (THREATS[kind].hp otherwise): what a Repair Tender mends it up to. */
   maxHp?: number;
@@ -338,8 +408,17 @@ export interface Interceptor {
   src: 'gun' | 'seeker';
   /** Swarm Pod: a seeker whose target is gone finds another. */
   retarget?: boolean;
+  /** Proximity Fuse: the threats it has already popped on the way. */
+  px?: number[];
+  /** Armor Piercing (log v87): the threats it has gone through so far (the
+   *  first it hit included). A shell with any is on a pierced leg: it hits
+   *  for the pierce share and does not burst. */
+  pz?: number[];
   blast?: number;
   dmg?: number;
+  /** Focus level 2 (log v93): fired in slow motion, it flies this many times
+   *  its speed, for its whole flight. */
+  fast?: number;
   /** The weapon loaded when it was fired: its burst does what that weapon
    *  does (flak, a freeze, a vortex, Tesla arcs), even if the weapon ran out
    *  while it flew. */
@@ -371,13 +450,17 @@ export interface Pickup {
   age: number;
 }
 
-export type FxKind = 'boom' | 'splash' | 'tracer' | 'launch' | 'burst' | 'text' | 'sink' | 'spout' | 'spray' | 'flak' | 'block' | 'beam' | 'arc' | 'emp' | 'frag' | 'thermo'
+export type FxKind = 'fireball' | 'boom' | 'splash' | 'tracer' | 'rounds' | 'launch' | 'burst' | 'text' | 'sink' | 'wreck' | 'spout' | 'spray' | 'flak' | 'block' | 'beam' | 'arc' | 'emp' | 'implode' | 'frag' | 'thermo' | 'prox' | 'pierce'
   // The weapons plan, phase 0–1.
   | 'nuke' | 'lance' | 'cut' | 'chain' | 'beat'
   // Phase 2.
   | 'orbital'
   // Phase 3.
-  | 'shatter';
+  | 'shatter'
+  // Log v80: a span of the Sharra Bridge cut in two.
+  | 'spancut'
+  // Log v93: mines laid unseen (Sowers' Reach): rings on the water.
+  | 'ripple';
 
 export interface Fx {
   kind: FxKind;
@@ -391,6 +474,10 @@ export interface Fx {
   text?: string;
   /** Drawn for Hyper Overdrive's second shot (a beam, a cut, a blast). */
   twin?: boolean;
+  /** Log v74 ('wreck', a big ship sinking): its heading and its size, as a
+   *  share of the Dreadnought's. */
+  rot?: number;
+  size?: number;
 }
 
 export type GameEvent =
@@ -400,6 +487,9 @@ export type GameEvent =
   | { kind: 'shipLost'; lost: number }
   | { kind: 'life'; lives: number }
   | { kind: 'goldBomb' }
+  /** Supply Tanker (log v100): a weapon drop stored, put aboard a ship,
+   *  fired from it, lost with it, gone home with it, or passed on. */
+  | { kind: 'stash'; what: 'stored' | 'aboard' | 'fired' | 'sunk' | 'home' | 'passed'; id: AbilityId; ship?: number }
   | { kind: 'carrierHit'; hp: number }
   /** A tough threat (3+ hits) went down: the UI gives it a punch. */
   | { kind: 'bigKill'; threat?: ThreatKind; label?: string; x: number; y: number }
@@ -422,8 +512,9 @@ export type GameEvent =
   | { kind: 'special'; id: EventId; wave: number; bonus?: boolean; run?: number; runs?: number }
   | { kind: 'specialEnd'; id: EventId; outcome: EventOutcome; bonus: number; bonusEvent?: boolean; run?: number; runs?: number }
   /** Round 7's experiment: the convoy and the carrier restored to full
-   *  before the ending's first run. */
-  | { kind: 'restore' }
+   *  before the ending's first run; log v95, `bonus`: after surviving the
+   *  Siren Field bonus wave. */
+  | { kind: 'restore'; bonus?: EventId }
   /** The Map & Convoy Lab (round 12): an authored encounter starts (its
    *  warning is up), on a run with its call-outs on. */
   | { kind: 'encounter'; id: string };
@@ -477,6 +568,11 @@ export interface Launch {
   aim?: BeatAim;
   /** An encounter's easy filler (Beat `filler`, log v47). */
   filler?: boolean;
+  /** Log v94: a Blackout jet's pass on Battery Point, fixed as its warning
+   *  goes up (events.ts planPass): how it comes in, at x (the top edge's
+   *  'dive' and 'drop'), and the line `y` a 'dive' turns onto (a 'side'
+   *  pass flies `y` from `side`, as any jet). `dir`: a dive's run, +1 east. */
+  pass?: { entry: JetEntry; x: number; y: number; dir: number };
   /** A Rocket Truck (log v42, Saltgate Canal): the pop-up road it takes
    *  (its index; absent, one at random), its salvos (absent, its own) and
    *  its speed driving in (× its own). */
@@ -490,6 +586,8 @@ export interface Launch {
   tow?: boolean;
   /** Log v53 (The Coves): a fast boat that comes as a fire ship. */
   fire?: boolean;
+  /** Log v69 (The Coves): a fast boat that comes as a gunboat or a rocket boat. */
+  boat?: 'gun' | 'rocket';
   /** Log v60 (The Citadel): a launch off the Citadel under its dome. */
   dome?: boolean;
   /** Log v58 (Dunmar Crossing): a Lure Beacon that rises at the crossing
@@ -506,12 +604,14 @@ interface Unit {
   size: number;
   /** Log v53 (The Coves, MAP_SIGNATURE `fireShips`): a fire ship. */
   fire?: boolean;
+  /** Log v69 (The Coves): a gunboat or a rocket boat. */
+  boat?: 'gun' | 'rocket';
 }
 
 /** Launch platforms that are not targets (round 4): a submarine surfacing in
  *  open water, a truck that drives to the shore and back, a truck that runs
  *  the whole shore road. */
-export type RaiderKind = 'sub' | 'popup' | 'runner';
+export type RaiderKind = 'sub' | 'popup' | 'runner' | 'parade';
 export type RaiderState = 'warn' | 'surface' | 'fire' | 'dive' | 'drive' | 'raise' | 'lower' | 'reverse';
 
 export interface Raider {
@@ -535,9 +635,24 @@ export interface Raider {
   /** Whole units left (a runner fires one unit per stop). */
   units: Unit[];
   fireT: number;
+  /** Log v76: how far it is out in the lane beside its road (px), and how
+   *  long it has waited for the way to clear (s). Log v95: its nose's turn
+   *  off the road while it steers across (rad). */
+  lat?: number;
+  held?: number;
+  yaw?: number;
   /** An authored encounter's launcher: its id and its aim. */
   enc?: string;
   aim?: BeatAim;
+  /** A parade truck (log v71, Saltgate Canal's Gatecrashers): the launches
+   *  it has coming (wave seconds, and the lock its ship is held at, -1
+   *  any), the missiles it carries, the seconds it raises each, how fast
+   *  it drives (px/s) and the ship its launch is marked on. */
+  fires?: { at: number; lock: number }[];
+  left?: number;
+  lift?: number;
+  speed?: number;
+  mark?: number;
 }
 
 export interface RaiderSpawn {
@@ -547,6 +662,8 @@ export interface RaiderSpawn {
   units: Unit[];
   enc?: string;
   aim?: BeatAim;
+  /** A parade truck: its missiles, raise seconds and speed (see Raider). */
+  parade?: { missiles: number; lift: number; speed: number };
 }
 
 /** Where each launch came from (the analyzer reads this). */
@@ -626,6 +743,9 @@ export interface Ally {
   hits: number[];
   /** Game time of its last hit (the renderer flashes its guns). */
   firedT: number;
+  /** Log v91: its rounds in the air, each hitting `target` when `t` (s
+   *  left) runs out. */
+  shots?: { target: number; t: number }[];
   /** Carpet Strike: how far it has flown, and where it drops its next
    *  napalm canister (none for a plain Air Strike). */
   flown: number;
@@ -873,6 +993,12 @@ export interface Game {
   warpT: number;
   shieldT: number;
   steamT: number;
+  /** The play-log version whose rules a replayed log runs by (playlog.ts
+   *  setupGame sets it from the log); absent: this build's own rules, a live
+   *  run. Read through rulesFrom(): a fix that is gated on it (log v91 on:
+   *  bomblets fly straight at their ships, the Air Strike jet is slower and
+   *  shoots) leaves an older log's game as it was played. */
+  logV?: number;
   allies: Ally[];
   /** Carpet Strike's napalm canisters, falling. */
   bombs: Bomb[];
@@ -935,6 +1061,11 @@ export interface Game {
   rerolls: number;
   bombsLeft: number;
   freeLevelsLeft: number;
+  /** Supply Tanker (Armory, log v100): weapon drops stored and waiting for
+   *  the next cargo ship to sail (absent until the first is stored), and
+   *  the run's tally. */
+  stashQueue?: AbilityId[];
+  stashTally?: StashTally;
   score: number;
   delivered: number;
   lost: number;
@@ -944,8 +1075,16 @@ export interface Game {
   /** Carrier damage taken, by what dealt it. */
   carrierDamageBy: Record<ThreatKind, number>;
   shots: number;
+  /** Shots paid for (spend), counting the free ones: which of the missile
+   *  cruiser's mounts the latest left from (data/config.ts mountTurn: fore,
+   *  aft, in turn). Read by the sim from log v105 on (gunAt) and by the
+   *  renderer (the mount that fires, ui/cruiser.ts). */
+  gun: number;
   seen: Set<ThreatKind>;
-  /** True once wave RULES.wavesToClear is beaten (map unlocked). */
+  /** The map is cleared (it unlocks the next and counts as its clear).
+   *  Since log v102 (bonusRule): once its last regular wave
+   *  (RULES.wavesToClear) is survived, the boss rounds after it a bonus;
+   *  before 102, once the last wave of all (boss rounds included) is. */
   cleared: boolean;
   endless: boolean;
   nextId: number;
@@ -965,8 +1104,22 @@ export interface Game {
   posts: PostState[];
   /** Bases whose rig or Citadel has been destroyed (they launch no more). */
   baseDown: boolean[];
+  /** Log v67 (The Citadel; the drawing's timeline, nothing in the sim reads
+   *  it): the game seconds the Citadel last fell, the shield last dropped
+   *  and was last raised (or rebuilt). */
+  cit: { fellAt: number; domeDownAt: number; domeUpAt: number };
+  /** Log v80 (the Sharra Delta's boss; the drawing's timeline, nothing in
+   *  the sim reads it): the bridge standing across the river at `x`, built
+   *  at game second `t0`, lifted clear at `end` (-1 while it stands). */
+  bridge?: { x: number; t0: number; end: number };
   /** The wave the Dreadnought last sailed in. */
   bossWave: number;
+  /** Log v99 (DREAD_PATROL): the patrolling battleship and its turrets
+   *  still afloat as the last wave ended, kept off the board between waves
+   *  and brought back as they were; and the wave the last one was sunk in
+   *  (-99: none yet). */
+  dreadCarry: Threat[];
+  dreadSunk: number;
   /** The Black Strait: seconds left of a Star Shell's light. */
   flareT: number;
   // ---- The weapons plan, phase 3: boosts ----
@@ -1073,7 +1226,11 @@ export interface PostState {
 
 /** `firstWave` > 1 skips ahead (playtesting a late wave via `?wave=N`).
  *  `armory` (one upgrade from each bay) sets the run's gun, hulls and drops. */
-export function createGame(mapId: MapId, seed: number, firstWave = 1, tempo: Tempo = FULL_TEMPO, armory: ArmoryLevels = {}): Game {
+/** `logV`: the play log's version when it is older than this build's (a
+ *  replay, setupGame): set before the first wave is planned, so a wave a
+ *  later version plans differently (log v102's FRESH_V102) starts as the
+ *  older log's did. */
+export function createGame(mapId: MapId, seed: number, firstWave = 1, tempo: Tempo = FULL_TEMPO, armory: ArmoryLevels = {}, logV?: number): Game {
   const root = makeRng(seed);
   const s = armoryStats(armory);
   const g: Game = {
@@ -1157,6 +1314,7 @@ export function createGame(mapId: MapId, seed: number, firstWave = 1, tempo: Tem
     sunkBy: zeroCounts(),
     carrierDamageBy: zeroCounts(),
     shots: 0,
+    gun: 0,
     seen: new Set(),
     cleared: false,
     endless: false,
@@ -1169,7 +1327,10 @@ export function createGame(mapId: MapId, seed: number, firstWave = 1, tempo: Tem
     lockState: [],
     posts: [],
     baseDown: [],
+    cit: { fellAt: -99, domeDownAt: -99, domeUpAt: -99 },
     bossWave: 0,
+    dreadCarry: [],
+    dreadSunk: -99,
     flareT: 0,
     boost: null,
     weapon2: null,
@@ -1208,6 +1369,7 @@ export function createGame(mapId: MapId, seed: number, firstWave = 1, tempo: Tem
   }
   g.ammo = g.stats.rack;
   g.wave = Math.max(0, Math.floor(firstWave) - 1);
+  if (logV !== undefined) g.logV = logV;
   startWave(g);
   return g;
 }
@@ -1232,6 +1394,15 @@ function startWave(g: Game): void {
     cue(g, 'wave.start', VIEW.width / 2, VIEW.height / 2);
     return;
   }
+  // Log v102 (FRESH_V102): a chapter 1 wave eased for a fresh player.
+  const ease = freshEase(g.map.id, g.wave, g.logV);
+  if (ease) {
+    const f = ease.fire ?? 1;
+    spec.drones = Math.round(spec.drones * f);
+    spec.ballistic = Math.round(spec.ballistic * f);
+    spec.guided = Math.round(spec.guided * f);
+    spec.speed *= ease.speed ?? 1;
+  }
   const len = g.tempo.waveLen;
   if (len !== 1) {
     spec.duration *= len;
@@ -1241,11 +1412,15 @@ function startWave(g: Game): void {
   }
   g.waveSpeed = spec.speed;
   // Log v60 (The Citadel, SHIELD_RISES): the shield is raised again for
-  // every wave, and a silenced Citadel manned again.
-  if (shieldRises(g)) raiseShield(g, CITADEL.generator, CITADEL.citadel);
+  // every wave. Log v67 (the player: "it was down in wave 4, it should
+  // really only be destroyed once, but it will come back for the boss
+  // wave"): until the Citadel falls; once it has, it and its generators
+  // stay down for the rest of the waves, and only the boss rebuilds them
+  // (sim/events.ts lastStand).
+  if (shieldRises(g) && !citadelDown(g)) raiseShield(g, CITADEL.generator, CITADEL.citadel);
   const only = g.enc?.setup.only;
   const version = setupVersion(g.enc?.setup);
-  const authored = g.enc ? encountersFor(g.map.id, g.wave, version, g.enc.setup.rev).filter((e) => !only || only.includes(e.id)) : [];
+  const authored = g.enc ? encountersFor(g.map.id, g.wave, version, g.enc.setup.rev).filter((e) => !only || only.includes(e.id)).map((e) => freshBeats(liveBeats(e, g.logV), ease)) : [];
   // A version's wave budget (round 12, v2's set pieces): its quiet waves
   // give up part of their drones and missiles, its set pieces take more.
   const scale = g.enc ? waveScale(g.map.id, version, g.wave) : 1;
@@ -1283,7 +1458,10 @@ function startWave(g: Game): void {
   for (let k = 0; k < spec.guided; k++) units.push({ kind: 'guided', size: 1 });
   for (const x of g.map.extras) {
     if (g.wave < x.from) continue;
-    const n = cut(Math.round(x.count + x.growth * (g.wave - x.from)), len);
+    // (Log v102's easing thins a map's extra kinds, never below one: each
+    // still comes on its own debut wave, the map's signature.)
+    const raw = Math.round(x.count + x.growth * (g.wave - x.from));
+    const n = cut(ease?.fire !== undefined && raw > 0 ? Math.max(1, Math.round(raw * ease.fire)) : raw, len);
     for (let k = 0; k < n; k++) units.push({ kind: x.kind, size: 1 });
   }
   // Aircraft join from the map's chosen wave. They stand in for part of the
@@ -1317,7 +1495,8 @@ function startWave(g: Game): void {
   // wave what the one it stands in for would have (so the wave's launches
   // are the shared wave's, rule w-budget).
   const sig = g.enc ? signatureOf(g.map.id, g.wave, g.enc.setup) : undefined;
-  const drawn = labFoes(g, cut(foeCount(g.wave), len)) ?? planFoes(g, cut(foeCount(g.wave), len));
+  const foeN = ease?.foes !== undefined ? Math.floor(foeCount(g.wave) * ease.foes) : foeCount(g.wave);
+  const drawn = labFoes(g, cut(foeN, len)) ?? planFoes(g, cut(foeN, len));
   const signed = sig?.foe || sig?.kind ? Math.ceil(drawn.length * (sig.foeShare ?? 1)) : 0;
   // One drone out of the wave's own (the biggest swarm in a raid, else the
   // biggest that trickles in), for a signature's extra launch.
@@ -1368,7 +1547,10 @@ function startWave(g: Game): void {
       }
     // The Archipelago (log v37, MAP_SIGNATURE `kind`): one of the map's own
     // threat kinds (a drone mothership) in place of the enemy.
-    units.push({ kind: k < signed ? (sig!.kind ?? FOES[sig!.foe!].kind) : FOES[id].kind, size });
+    // Log v96 (the Black Strait, MAP_SIGNATURE `mix`): some of the signed
+    // ones come as stealth aircraft in place of the map's own.
+    const mixed = sig?.mix && rulesFrom(g, sig.mix.log) ? sig.mix.waves[g.wave]?.[k] : undefined;
+    units.push({ kind: k < signed ? (sig!.kind ?? FOES[mixed ?? sig!.foe!].kind) : FOES[id].kind, size });
   }
   // The lab's authored encounters: what each will send comes out of the
   // wave as it now stands (after the aircraft and the new enemies took
@@ -1391,6 +1573,18 @@ function startWave(g: Game): void {
       if (units[i].kind === 'fastboat') {
         units.splice(i, 1);
         fireShips++;
+      }
+  }
+  // The Coves (log v69): the wave's own fast boats out of the coves are not
+  // all speedboats: from wave 3 every third is a gunboat, from wave 6 every
+  // fourth (from its third) a rocket boat (BOAT_MIX).
+  if (g.map.bases.some((b) => b.cove)) {
+    let k = 0;
+    for (const u of units)
+      if (u.kind === 'fastboat' && !u.fire) {
+        if (g.wave >= BOAT_MIX.rocketFrom && k % BOAT_MIX.rocketEvery === 2) u.boat = 'rocket';
+        else if (g.wave >= BOAT_MIX.gunFrom && k % BOAT_MIX.gunEvery === 1) u.boat = 'gun';
+        k++;
       }
   }
   // Tidewater Flats (log v61, MAP_SIGNATURE `ebb`): so many of the wave's
@@ -1476,12 +1670,26 @@ function startWave(g: Game): void {
       // The Delta (log v57, MAP_SIGNATURE `clouds`): the wave's
       // Incendiary Missiles burst on the switch's branch.
       const aim = u.kind === 'heavy' && sig?.heavies ? { aim: sig.heavies } : u.kind === 'cluster' && sig?.clusters ? { aim: sig.clusters } : u.kind === 'cloud' && sig?.clouds ? { aim: sig.clouds } : {};
-      for (let d = 0; d < u.size; d++) queue.push({ at: at + d * 0.35, kind: u.kind, base, ...aim, ...(u.fire ? { fire: true } : {}) });
+      for (let d = 0; d < u.size; d++) queue.push({ at: at + d * 0.35, kind: u.kind, base, ...aim, ...(u.fire ? { fire: true } : {}), ...(u.boat ? { boat: u.boat } : {}) });
     }
   });
   if (hidden) raids.forEach((raid, r) => (raid.quiet = raidUnits[r].length > 0 && raidUnits[r].every((u) => u.kind === 'mine')));
   g.raids = raids;
   if (authored.length) planEncounters(g, authored, queue, lead, spec.duration);
+  // Log v96 (the Rig Field with no encounter layer: the campaign before
+  // the rollout, Free Play; the player: "way too easy without the oil rigs
+  // being replaced"): a relief rig towed in for each station down as the
+  // wave opens (CAMPAIGN_TOWS). No die is cast, so the rest of the wave is
+  // as it was.
+  // Since log v97 (the rollout, chapters 2-4) every campaign run of the
+  // Rig Field has the layer and its own tows, so for the campaign this is
+  // replay-only: a v96 campaign log, or a run saved on v96 and continued.
+  // It still serves a run with no layer (Free Play).
+  if (!g.enc && g.wave >= CAMPAIGN_TOWS.from && g.wave <= 10 && rulesFrom(g, CAMPAIGN_TOWS.log)) {
+    const down = rigStations(g).filter((i) => g.baseDown[i]).length;
+    const most = CAMPAIGN_TOWS.most[Math.min(g.wave - CAMPAIGN_TOWS.from, CAMPAIGN_TOWS.most.length - 1)];
+    for (let k = 0; k < Math.min(down, most); k++) queue.push({ at: lead + spec.duration * (CAMPAIGN_TOWS.first + k * CAMPAIGN_TOWS.gap), kind: 'rig', base: -1 });
+  }
   if (ebbStrike && g.ebb) {
     const base = sig!.ebbBase ?? 0;
     for (let k = 0; k < ebbStrike; k++) {
@@ -1550,13 +1758,68 @@ function startWave(g: Game): void {
   // layer's (DREAD_PASSES), each at its own moment.
   const passes = g.map.boss ? dreadPasses(g.map.id, g.enc?.setup) : undefined;
   const pass = passes?.[g.wave];
-  if (pass && g.bossWave < g.wave) queue.push({ at: pass.at ? lead + RAID.warn + pass.at * spec.duration + (pass.plus ?? 0) : 0, kind: 'dreadnought', base: -1 });
+  // Log v99 (DREAD_PATROL): from wave 3 the battleship patrols every wave,
+  // the one afloat carried over; a wave without it sends more of its own.
+  const patrol = !!passes && rulesFrom(g, 99) && g.wave >= DREAD_PATROL.from;
+  const sails = patrol && (g.dreadCarry.length > 0 || g.wave >= g.dreadSunk + DREAD_PATROL.again);
+  if (pass && g.bossWave < g.wave && !patrol) queue.push({ at: pass.at ? lead + RAID.warn + pass.at * spec.duration + (pass.plus ?? 0) : 0, kind: 'dreadnought', base: -1 });
+  if (passes && rulesFrom(g, 99) && g.wave >= 2 && !sails) addFire(g, queue, DREAD_PATROL.idle, lead, spec.duration, rng);
   queue.sort((a, b) => a.at - b.at);
   labOpener(g, queue);
   g.queue = queue.filter((l) => l.base !== -2);
   g.events.push({ kind: 'wave', wave: g.wave });
   cue(g, 'wave.start', VIEW.width / 2, VIEW.height / 2);
+  if (sails) patrolLaunch(g);
   if (!passes && g.map.boss?.waves.includes(g.wave) && g.bossWave < g.wave) launchBoss(g);
+}
+
+/** Log v99 (DREAD_PATROL): this wave's numbers for the patrolling battleship
+ *  (the last wave's past wave 10, an endless run). */
+function patrolPass(g: Game): DreadPass {
+  const W = DREAD_PATROL.waves;
+  const P = W[Math.min(g.wave, Math.max(...Object.keys(W).map(Number)))] ?? W[DREAD_PATROL.from];
+  return { ...P, speed: P.speed ?? DREAD_PATROL.speed };
+}
+
+/** Log v99: the battleship for this wave: the one carried over from the
+ *  last wave as it was (its hull's shots and its turrets lost), on this
+ *  wave's broadside and cadence; or a new one steaming in from the east. */
+function patrolLaunch(g: Game): void {
+  const P = patrolPass(g);
+  const carried = g.dreadCarry;
+  g.dreadCarry = [];
+  g.bossWave = g.wave;
+  const ship = carried.find((t) => t.kind === 'dreadnought');
+  if (ship) {
+    ship.dread = P;
+    ship.speed = P.speed!;
+    ship.fireT = P.first ?? BOSS.firstShot;
+    const every = turretEvery(P);
+    for (const t of carried) {
+      if (t.kind === 'turret') t.fireT = (P.first ?? BOSS.firstShot) + ((t.slot ?? 0) * every) / TURRET.slots.length;
+      g.threats.push(t);
+    }
+    return;
+  }
+  const th = launchBoss(g, P);
+  th.patrol = true;
+  for (const t of g.threats) if (t.kind === 'turret' && t.from === th.id) t.patrol = true;
+}
+
+/** Log v99: the patrolling battleship and its turrets leave the board as a
+ *  wave ends (or is planned again), kept for the next wave. */
+function stowPatrol(g: Game): void {
+  const out = g.threats.filter((t) => t.patrol && !t.dead);
+  if (!out.length) return;
+  g.dreadCarry = out;
+  g.threats = g.threats.filter((t) => !t.patrol);
+}
+
+/** Log v99: has the wave launched all of its own fire (its queue, trucks
+ *  and encounter sets)? A patrolling battleship then holds fire, so the
+ *  wave can end with it afloat. */
+function waveFireOut(g: Game): boolean {
+  return g.queue.length === 0 && g.raiderQueue.length === 0 && !(g.enc?.sets.length);
 }
 
 /** More of a planned wave's own fire (encounters rev 3, MAP_FIRE): `more`
@@ -1667,7 +1930,7 @@ function planEncounters(g: Game, list: Encounter[], queue: Launch[], lead: numbe
         // comes from the far shore instead (rigStandIn), lit there.
         // (Log v52: a siege gun beside the base fires the beat's salvos.)
         const from = b.filler ? b.from.base : rigStandIn(g, b.from.base);
-        for (let k = 0; k < b.count; k++) queue.push({ at: at + k * gap, kind: b.kind, base: from, enc: e.id, ...aim, ...(b.filler ? { filler: true } : {}), ...(b.salvos !== undefined ? { salvos: b.salvos } : {}), ...(b.fire ? { fire: true } : {}), ...(b.dome ? { dome: true } : {}) });
+        for (let k = 0; k < b.count; k++) queue.push({ at: at + k * gap, kind: b.kind, base: from, enc: e.id, ...aim, ...(b.filler ? { filler: true } : {}), ...(b.salvos !== undefined ? { salvos: b.salvos } : {}), ...(b.fire ? { fire: true } : {}), ...(b.boat ? { boat: b.boat } : {}), ...(b.dome ? { dome: true } : {}) });
         // Log v55 (HIDDEN_MINES): a chute's hidden mines just come, unwarned.
         if (b.kind === 'mine' && hiddenMines(g)) {
           start = Math.min(start, at);
@@ -1887,7 +2150,10 @@ function planVectors(g: Game, raids: Raid[], raidUnits: Unit[][], rng: RNG): Rai
   const surfaceKind = (u: Unit) => u.kind === 'ballistic' || u.kind === 'drone';
   // (Log v55: never a structure: a relief rig a truck took was fired off
   // its rail at a ship, a rig flying over the far shore.)
-  const truckKind = (u: Unit) => u.kind !== 'strafer' && u.kind !== 'bomber' && u.kind !== 'mothership' && !isFoe(u.kind) && !isStructure(u.kind);
+  // (Log v72, the player: "boats should not be launched from a truck, they
+  // come from a cave": on the Coves a fast boat never goes to a truck.)
+  const coveMap = g.map.bases.some((b) => b.cove);
+  const truckKind = (u: Unit) => !(coveMap && u.kind === 'fastboat') && u.kind !== 'strafer' && u.kind !== 'bomber' && u.kind !== 'mothership' && !isFoe(u.kind) && !isStructure(u.kind);
   // Submarines: a salvo of ballistics back to back, or a drone swarm.
   const spots = rng.shuffle([...g.map.subSpots]);
   for (let k = 0; k < cut(vectorCount(g.wave, vp.subs, 2, 3), g.tempo.waveLen) && spots.length; k++) {
@@ -1902,7 +2168,7 @@ function planVectors(g: Game, raids: Raid[], raidUnits: Unit[][], rng: RNG): Rai
   }
   // Trucks: pop-ups drive to the shore, fire one or two, reverse out; runners
   // drive the whole road, stopping to fire each of up to three.
-  const roads = g.map.roads;
+  const roads = roadsOf(g);
   for (let k = 0; k < cut(vectorCount(g.wave, vp.trucks, 2, 5), g.tempo.waveLen); k++) {
     const options = raids.map((_, r) => r).filter((r) => raidUnits[r].some(truckKind));
     if (!options.length) break;
@@ -1917,8 +2183,9 @@ function planVectors(g: Game, raids: Raid[], raidUnits: Unit[][], rng: RNG): Rai
     } else {
       const road = rng.pick(roads.popups);
       const load = take(r, truckKind, 2);
-      const drive = dist(road.from.x, road.from.y, road.to.x, road.to.y) / TRUCK.speed;
-      out.push({ at: Math.max(0.2, raids[r].at - drive - TRUCK.raise), kind: 'popup', path: [road.from, road.to], units: load });
+      const path = popupPath(road);
+      const drive = pathLength(path) / TRUCK.speed;
+      out.push({ at: Math.max(0.2, raids[r].at - drive - TRUCK.raise), kind: 'popup', path, units: load });
     }
   }
   return out.sort((a, b) => a.at - b.at);
@@ -2036,7 +2303,11 @@ export function tap(g: Game, x: number, y: number, radius: number): TapResult {
   return result;
 }
 
-function tapResult(g: Game, x: number, y: number, radius: number): TapResult {
+/** What a tap at (x, y) reaches: the nearest pickup it can take (and one a
+ *  Scavenger's ring locks), and the threat it would shoot. Pure: the tap
+ *  itself (tapResult) and the Supply Tanker's long press (stashTarget) both
+ *  read it, so a press decides exactly as a tap does. */
+function tapTargets(g: Game, x: number, y: number, radius: number): { pickup: Pickup | null; pd: number; locked: Pickup | null; threat: Threat | null; td: number } {
   let pickup: Pickup | null = null;
   let pd = radius + PICKUPS.radius;
   // A pickup in a Scavenger's ring (round 8) can't be taken: the tap goes
@@ -2052,11 +2323,6 @@ function tapResult(g: Game, x: number, y: number, radius: number): TapResult {
       pd = d;
       pickup = p;
     }
-  }
-  if (locked && !pickup) {
-    if (g.tel) g.tel.tapOn({ locked: 1 });
-    addFx(g, 'text', locked.x, locked.y - 34, { life: 0.7, r: 0, text: 'LOCKED' });
-    cue(g, 'powerup.expire', locked.x, locked.y, { gain: 0.5 });
   }
   // Prefer a threat that still needs an interceptor, so repeated taps on a
   // swarm spread across it instead of piling onto one drone.
@@ -2083,8 +2349,25 @@ function tapResult(g: Game, x: number, y: number, radius: number): TapResult {
     threat = fallback;
     td = fd;
   }
+  return { pickup, pd, locked, threat, td };
+}
+
+/** The pickup a tap at (x, y) would take, or null when it would do
+ *  something else (shoot the threat nearer the finger). */
+export function tapTakes(g: Game, x: number, y: number, radius: number): Pickup | null {
+  const { pickup, pd, threat, td } = tapTargets(g, x, y, radius);
+  return pickup && (!threat || pd <= td || !tapShoots(g)) ? pickup : null;
+}
+
+function tapResult(g: Game, x: number, y: number, radius: number): TapResult {
+  const { pickup, pd, locked, threat, td } = tapTargets(g, x, y, radius);
+  if (locked && !pickup) {
+    if (g.tel) g.tel.tapOn({ locked: 1 });
+    addFx(g, 'text', locked.x, locked.y - 34, { life: 0.7, r: 0, text: 'LOCKED' });
+    cue(g, 'powerup.expire', locked.x, locked.y, { gain: 0.5 });
+  }
   if (g.tel && threat) g.tel.tapOn({ thr: threat.id });
-  if (pickup && (!threat || pd <= td)) {
+  if (pickup && (!threat || pd <= td || !tapShoots(g))) {
     collect(g, pickup);
     return 'pickup';
   }
@@ -2096,6 +2379,17 @@ function tapResult(g: Game, x: number, y: number, radius: number): TapResult {
     return 'pickup';
   }
   return fireLoaded(g, x, y, threat, radius);
+}
+
+/** Would a tap on a threat fire a shot? Not with an empty rack, nor with only
+ *  the Laser Cutter loaded (it cuts, it fires nothing). Log v81 (the player:
+ *  "when I was tapping the water and had no ammo that I could not pickup my
+ *  power up"): a tap that can only click dry takes a pickup in reach even
+ *  with a threat nearer the finger. */
+function tapShoots(g: Game): boolean {
+  if (!canFire(g)) return false;
+  const all = loadedWeapons(g);
+  return !(all.length && all.every((w) => w.id === 'cutter'));
 }
 
 /** Dual Wield: the second hand's shot costs no round (one round a tap). */
@@ -2119,11 +2413,23 @@ export function hyper(g: Game): boolean {
   return boostLevel(g, 'overdrive') >= ABILITY_MAX;
 }
 
-/** Where a shot at (x, y) leaves the gun: the carrier, or for Hyper
+/** Where the latest shot leaves from. Log v105 on (the missile cruiser):
+ *  the mount whose turn it is (Game.gun: the fore gun, then the aft one, in
+ *  turn), or with `cells` (a missile weapon) the missile cells at that end;
+ *  data/config.ts CRUISER_MOUNTS. Before 105: the ship's centre, as the
+ *  carrier fired. */
+export function gunAt(g: Game, cells = false): Point {
+  const c = g.map.carrier;
+  if (!rulesFrom(g, 105)) return { x: c.x, y: c.y };
+  const m = (cells ? CRUISER_MOUNTS.cells : CRUISER_MOUNTS.guns)[mountTurn(g.gun)];
+  return { x: c.x + m.x, y: c.y + m.y };
+}
+
+/** Where a shot at (x, y) leaves the gun: its mount (gunAt), or for Hyper
  *  Overdrive's second shot a muzzle `twinSide` px to its side, square to the
  *  line of fire (a beam from it still crosses the first at the target). */
-function muzzle(g: Game, x: number, y: number): Point {
-  const c = g.map.carrier;
+function muzzle(g: Game, x: number, y: number, cells = false): Point {
+  const c = gunAt(g, cells);
   const side = twinSide || firstSide;
   if (!side) return { x: c.x, y: c.y };
   const d = dist(c.x, c.y, x, y) || 1;
@@ -2294,6 +2600,8 @@ function replanWave(g: Game): void {
   // Log v51 (Dreadnought Pass): planned again under the layer, the wave's
   // battleship comes on its pass's own moment, not as the wave started.
   if (g.map.boss && g.bossWave === g.wave && dreadPasses(g.map.id, g.enc?.setup)) {
+    // Log v99: a patrolling battleship is kept as it was (stowPatrol).
+    stowPatrol(g);
     g.threats = g.threats.filter((t) => t.kind !== 'dreadnought');
     g.bossWave = g.wave - 1;
   }
@@ -2340,7 +2648,7 @@ function atStation(th: Threat): boolean {
   const f = th.foe;
   if (!f) return true;
   if (th.kind === 'tender') return f.n === 1;
-  if (th.kind === 'spotter' || th.kind === 'rocketTruck' || th.kind === 'missileTruck' || th.kind === 'attackHeli' || th.kind === 'lure') return f.state >= 1;
+  if (th.kind === 'spotter' || th.kind === 'rocketTruck' || th.kind === 'attackHeli' || th.kind === 'lure') return f.state >= 1;
   return true;
 }
 
@@ -2426,7 +2734,7 @@ function updateSets(g: Game, sets: LabSet[], P: LabPair): LabSet[] {
       s.led = { id, t: g.waveT, base: out(P.lead, s.base ?? (P.far ? farBase(g) : s.bases[P.lead]), s.enc) };
       // A Repair Ship whose truck it places: moored off the end of the
       // shore road nearest its station.
-      const roads = g.map.roads.popups;
+      const roads = roadsOf(g).popups;
       const tender = P.lead === 'tender' && P.follow.some((f) => f.near && f.foe === 'rocketTruck') ? g.threats.find((t) => t.kind === 'tender' && t.id >= id) : undefined;
       if (tender?.foe && roads.length) {
         const k = roads.reduce((m, r, i) => (dist(r.to.x, r.to.y, tender.foe!.px, tender.foe!.py) < dist(roads[m].to.x, roads[m].to.y, tender.foe!.px, tender.foe!.py) ? i : m), 0);
@@ -2483,13 +2791,14 @@ function updateSets(g: Game, sets: LabSet[], P: LabPair): LabSet[] {
         }
       } else if (f.foe === 'rocketTruck' && s.road !== undefined) {
         // The truck takes its Repair Ship's road.
-        const road = g.map.roads.popups[s.road];
+        const road = roadsOf(g).popups[s.road];
         const th = g.threats.find((o) => o.kind === 'rocketTruck' && o.id >= id0);
         if (th?.foe && road) {
-          th.foe.path = [road.from, road.to];
+          const path = popupPath(road);
+          th.foe.path = path;
           th.x = road.from.x;
           th.y = road.from.y;
-          th.heading = Math.atan2(road.to.y - road.from.y, road.to.x - road.from.x);
+          th.heading = Math.atan2(path[1].y - road.from.y, path[1].x - road.from.x);
         }
       }
     });
@@ -2758,9 +3067,12 @@ function fireWeapon(g: Game, w: Weapon, x: number, y: number, threat: Threat | n
       if (!spend(g)) return 'dry';
       {
         // Hyper Overdrive's second shell lands as far aside as it left.
+        // (Its mount, not the ship's centre: the plain shell lands on the tap.)
         const m = muzzle(g, x, y);
         const c = g.map.carrier;
-        g.interceptors.push({ id: g.nextId++, x: m.x, y: m.y - 6, target: null, tx: x + m.x - c.x, ty: y + m.y - c.y, life: 0, src: 'gun', tap: true, weapon: { ...w }, ...(twinSide ? { twin: true } : {}) });
+        const o = gunAt(g);
+        const fast = focusFast(g);
+        g.interceptors.push({ id: g.nextId++, x: m.x, y: m.y - 6, target: null, tx: x + m.x - o.x, ty: y + m.y - o.y, life: 0, src: 'gun', tap: true, weapon: { ...w }, ...(fast !== 1 ? { fast } : {}), ...(twinSide ? { twin: true } : {}) });
         if (!twinSide) cue(g, 'gun.fire', c.x, c.y);
       }
       return 'fire';
@@ -2822,6 +3134,7 @@ function spend(g: Game, n = 1): boolean {
   if (freeShots > 0) {
     freeShots -= 1;
     g.shots += 1;
+    g.gun += 1;
     return true;
   }
   const free = g.overdriveT > 0 || boostLevel(g, 'overdrive') > 0;
@@ -2832,6 +3145,7 @@ function spend(g: Game, n = 1): boolean {
   }
   if (!free) g.ammo -= n;
   g.shots += 1;
+  g.gun += 1;
   return true;
 }
 
@@ -3117,7 +3431,15 @@ function sailBerthed(g: Game, e: Escort, dt: number): void {
 
 /** A station keeps this clear of the carrier, and frigates on one edge of a
  *  lane this far apart along it. */
+/** The tightest lane turn (px of radius) a bomber flies beside, off its edge. */
+const BOMBER_MIN_TURN = 250;
 const ESCORT_CARRIER_CLEAR = 200;
+/** Log v69 (the Delta's long river): how far along the lane a frigate's
+ *  station may be at most (px; 10 s at its speed): on a lane longer than
+ *  this the stations come in from the first stretch of it (the Delta's
+ *  north leg, the one furthest from its carrier), so they are on station in
+ *  time. A usual lane (1,680 px) is unchanged. */
+const ESCORT_REACH = 2600;
 const ESCORT_GAP = 280;
 const ESCORT_GAP_MIN = 180;
 /** How fast a frigate turns (rad/s): smoothly round a bend at its speed. */
@@ -3483,7 +3805,7 @@ function escortStations(g: Game, n: number): { lane: number; d: number; lat: num
         d1 = L;
       }
       // A short stretch: spread out to its ends.
-      const want = (d1 - d0 < 600 && n >= 3 ? [0.96, 0.5, 0.04] : fracs)[i % fracs.length];
+      const want = (d1 - d0 < 600 && n >= 3 ? [0.96, 0.5, 0.04] : fracs)[i % fracs.length] * Math.min(1, ESCORT_REACH / Math.max(1, d1 - d0));
       if (lane === own) {
         const d = d0 + (d1 - d0) * want;
         fall = { lane, d, lat: trackAt(escortTrack(g, lane, side), d).lat };
@@ -3816,7 +4138,7 @@ function fireSeekers(g: Game, level: number, x: number, y: number, radius: numbe
     .sort((a, b) => dist(a.x, a.y, x, y) - dist(b.x, b.y, x, y));
   if (!near.length) return 'empty';
   if (!spend(g)) return 'dry';
-  const c = muzzle(g, x, y);
+  const c = muzzle(g, x, y, true);
   const n = AB.seeker.missiles[k];
   const dmg = g.stats.hitDamage * AB.seeker.damage;
   const targets: Threat[] = [];
@@ -3843,6 +4165,7 @@ function fireSeekers(g: Game, level: number, x: number, y: number, radius: numbe
       blast: AB.seeker.blast,
       dmg,
       retarget: level >= 3,
+      ...(focusFast(g) !== 1 ? { fast: focusFast(g) } : {}),
       ...(twinSide ? { twin: true } : {}),
     });
   }
@@ -3871,7 +4194,7 @@ function callJet(g: Game, level: number, x: number, y: number): void {
   const dir = x < VIEW.width / 2 ? 1 : -1;
   // Hyper Overdrive's second jet flies the same row, a length behind.
   const behind = twinSide ? 170 : 0;
-  if (!twinSide) cue(g, 'jet.flyby', dir > 0 ? -80 : VIEW.width + 80, y, { vx: dir * AB.airstrike.speed });
+  if (!twinSide) cue(g, 'jet.flyby', dir > 0 ? -80 : VIEW.width + 80, y, { vx: dir * jetSpeed(g) });
   g.allies.push({
     id: g.nextId++,
     x: dir > 0 ? -80 - behind : VIEW.width + 80 + behind,
@@ -3886,13 +4209,19 @@ function callJet(g: Game, level: number, x: number, y: number): void {
     flown: 0,
     // Carpet Strike: canisters from the screen's edge on (it starts 80 off),
     // let go early by the distance they drift as they fall.
-    nextDrop: level >= 3 ? 80 + AB.airstrike.dropGap / 2 - napalmDrift() : null,
+    nextDrop: level >= 3 ? 80 + AB.airstrike.dropGap / 2 - napalmDrift(g) : null,
+    ...(rulesFrom(g, 91) ? { shots: [] } : {}),
   });
 }
 
+/** The Air Strike jet's speed (px/s): log v91 on, AB.airstrike.pace of it. */
+export function jetSpeed(g: Game): number {
+  return AB.airstrike.speed * (rulesFrom(g, 91) ? AB.airstrike.pace : 1);
+}
+
 /** How far a canister drifts on along the row while it falls. */
-function napalmDrift(): number {
-  return AB.airstrike.speed * AB.airstrike.drift * AB.airstrike.fall;
+function napalmDrift(g: Game): number {
+  return jetSpeed(g) * AB.airstrike.drift * AB.airstrike.fall;
 }
 
 /** Carpet Strike's canisters: each tumbles AB.airstrike.fall s behind the
@@ -4012,7 +4341,7 @@ export function press(g: Game, x: number, y: number, radius: number): void {
       .sort((a, b) => dist(a.x, a.y, x, y) - dist(b.x, b.y, x, y))[0];
     if (!th) return;
     // A pickup under the finger wins, as it would for a tap.
-    if (g.pickups.some((p) => dist(p.x, p.y, x, y) <= radius + PICKUPS.radius && dist(p.x, p.y, x, y) < dist(th.x, th.y, x, y) && !pickupLocked(g, p))) return;
+    if (g.pickups.some((p) => dist(p.x, p.y, x, y) <= radius + PICKUPS.radius && (dist(p.x, p.y, x, y) < dist(th.x, th.y, x, y) || !canFire(g)) && !pickupLocked(g, p))) return;
     if (!spend(g)) {
       g.press.mode = 'dry';
       g.taps.dry += 1;
@@ -4347,6 +4676,8 @@ function cadenceTap(g: Game, w: Weapon, x: number, y: number): TapResult | null 
   const b = beatClock(g, w);
   if (b.n < 1 || b.off > AB.cadence.window[w.level - 1]) return null;
   if (!AB.cadence.free && !spend(g)) return 'dry';
+  // A free beat shot still takes the next gun's turn (log v105's mounts).
+  if (AB.cadence.free) g.gun += 1;
   // On the beat: a piercing shot through everything on the line.
   const c = muzzle(g, x, y);
   const len0 = dist(c.x, c.y, x, y) || 1;
@@ -4985,7 +5316,7 @@ function startBoost(g: Game, id: AbilityId, level: number, x: number, y: number)
   const k = level - 1;
   // Dual Wield and (Test Lab round 8) Overdrive last longer from level 2.
   // Boilers 5 (Armory): Full Steam lasts twice as long.
-  const t = g.stats.weaponTime * (id === 'dualWield' ? AB.dualWield.time[k] : id === 'overdrive' ? AB.overdrive.time[k] : id === 'fullSteam' ? g.stats.steamTime : 1);
+  const t = g.stats.weaponTime * (id === 'dualWield' ? (rulesFrom(g, 95) ? AB.dualWield.time : AB.dualWield.timeOld)[k] : id === 'overdrive' ? AB.overdrive.time[k] : id === 'fullSteam' ? g.stats.steamTime : 1);
   // Dual Wield again while it runs (Test Lab round 4: "if you pick up another
   // dual wield it should reset all your current weapons ... back to the full
   // duration"): the boost's clock starts over, and both hands with it.
@@ -5007,7 +5338,7 @@ function startBoost(g: Game, id: AbilityId, level: number, x: number, y: number)
   if (id === 'shield') g.boost.hits = AB.shield.hits[k];
   switch (id) {
     case 'focus':
-      g.boost.bank = AB.focus.bank[k];
+      g.boost.bank = focusBank(g, level);
       break;
     case 'supplyRun':
       // Ammo, a repair and your gear, in turn (Test Lab round 5: "it can be
@@ -5072,6 +5403,21 @@ function boostLoad(g: Game, w: Weapon): boolean {
   else if ((g.weapon2.t0 ?? 0) < (g.weapon.t0 ?? 0)) g.weapon2 = w;
   else g.weapon = w;
   return true;
+}
+
+/** Log v95 (the player: "the dual wield will last an extra two seconds
+ *  longer for each weapon pick up grabbed during the duration of dual
+ *  wield"): from level 2, a weapon picked up while Dual Wield runs adds
+ *  AB.dualWield.extend s to it, and both hands with it (they run on its
+ *  clock). Level 1: the weapon just lasts the time it has left. */
+function dualExtend(g: Game, x: number, y: number): void {
+  const b = g.boost;
+  if (b?.id !== 'dualWield' || !rulesFrom(g, 95)) return;
+  const add = AB.dualWield.extend[b.level - 1];
+  if (!add) return;
+  b.t += add;
+  for (const w of loadedWeapons(g)) w.t = b.t;
+  addFx(g, 'text', x, y + 6, { life: 1.1, text: `+${add} S DUAL WIELD` });
 }
 
 /** Supply Run's cargo plane: it crosses over open water mid-screen from a
@@ -5297,7 +5643,23 @@ function stepSim(g: Game, dt: number): void {
   while (g.queue.length && g.queue[0].at <= g.waveT) launch(g, g.queue.shift()!);
   updateLabSets(g);
   updateEncCalls(g);
-  while (g.raiderQueue.length && g.raiderQueue[0].at <= g.waveT) spawnRaider(g, g.raiderQueue.shift()!);
+  while (g.raiderQueue.length && g.raiderQueue[0].at <= g.waveT) {
+    const sp = g.raiderQueue.shift()!;
+    // Log v76: a truck is not put down on top of another: a wave's pop-up
+    // comes in by another road if its own is taken at the start, and any
+    // truck waits for the road to clear.
+    if (sp.kind !== 'sub' && sp.kind !== 'parade' && !startClear(g, sp.path, false, sp.kind === 'popup')) {
+      const other = sp.enc || sp.kind !== 'popup' ? undefined : roadsOf(g).popups.find((r) => startClear(g, popupPath(r), false, true));
+      if (!other) {
+        sp.at = g.waveT + TRUCK_RETRY;
+        g.raiderQueue.push(sp);
+        g.raiderQueue.sort((a, b) => a.at - b.at);
+        continue;
+      }
+      sp.path = popupPath(other);
+    }
+    spawnRaider(g, sp);
+  }
   for (const r of g.raiders) updateRaider(g, r, dt);
   g.raiders = g.raiders.filter((r) => r.state !== 'reverse' || r.dist > 0);
   // Focus: the rack reloads in real time, so slow motion buys shots (the
@@ -5308,6 +5670,18 @@ function stepSim(g: Game, dt: number): void {
   // Time Warp slows every threat (not the convoy, not your interceptors).
   const tdt = dt * warpScale(g);
   for (const th of g.threats) if (!th.dead) updateThreat(g, th, tdt);
+  // Log v104: pack ice shoves a mine or a torpedo sub aside (sim/ice.ts).
+  if (rulesFrom(g, 104) && ICE_MAPS.has(g.map.id)) {
+    const c = g.map.current ?? { x: 0, y: 1 };
+    const cl = Math.hypot(c.x, c.y) || 1;
+    for (const th of g.threats) {
+      if (th.dead) continue;
+      if (th.kind === 'mine') {
+        const k = (th.speed / cl) * tdt;
+        pushByIce(g.map, g.t, th, ICE.minePad, { x: c.x * k, y: c.y * k }, (x, y) => !onLand(g, x, y));
+      } else if (th.kind === 'torpedoSub') pushByIce(g.map, g.t, th, ICE.subPad, undefined, (x, y) => subClear(g, { x, y }));
+    }
+  }
   updateTimers(g, dt);
   updateBoost(g, dt, real);
   // Your own weapons' work over time (the Air Strike's jets, the
@@ -5353,34 +5727,114 @@ function stepSim(g: Game, dt: number): void {
     recordWave(g, 'lost');
     return;
   }
-  if (g.queue.length === 0 && g.threats.every(standing) && g.raiders.length === 0 && g.raiderQueue.length === 0 && !foesBusy(g) && !labBusy(g) && !(g.enc?.sets.length) && !eventBusy(g)) {
-    // A bonus wave is not one of the map's: no wave score (its event bonus
-    // is its reward) and no wave record, and the draft the wave before it
-    // earned comes now.
-    const bonus = !!g.event?.bonus;
-    if (!bonus) g.score += 200 * g.wave;
-    // The lab's Hold ends with the wave, told of while the wave (or the
-    // event's run) is still the telemetry's phase.
-    if (g.convoy) convoyWaveEnd(g);
-    // A special event is graded as its wave ends (its bonus is in the
-    // wave's score).
-    if (g.event) endEvent(g, false);
-    clearField(g);
-    if (!bonus) {
-      recordWave(g, 'cleared');
-      mendHulls(g);
-    }
-    const due = bonus ? null : bonusDue(g);
-    if (!bonus && !g.endless && g.wave >= lastWave(g)) {
-      g.cleared = true;
-      g.phase = 'won';
-    } else if (due) startBonus(g, due);
-    else if (nextRunDue(g)) startWave(g);
-    else {
-      g.draftsLeft = g.endless ? 1 : nextPlayedWave(g.wave, g.tempo.stride, lastWave(g)) - g.wave;
-      openDraft(g);
-    }
+  if (g.queue.length === 0 && g.threats.every(standing) && g.raiders.length === 0 && g.raiderQueue.length === 0 && !foesBusy(g) && !labBusy(g) && !(g.enc?.sets.length) && !eventBusy(g)) finishWave(g, false);
+}
+
+/** A wave is over: scored and recorded, and on to the draft, the next run
+ *  of a boss round or the win. `skipped` (log v80, the campaign with the
+ *  Test Lab's tools, skipWave): it was not played, so it scores nothing,
+ *  leaves no wave record (the draft says "Wave N skipped"), and is no win
+ *  (a skip is never the last wave). */
+function finishWave(g: Game, skipped: boolean): void {
+  // A bonus wave is not one of the map's: no wave score (its event bonus
+  // is its reward) and no wave record, and the draft the wave before it
+  // earned comes now.
+  const bonus = !!g.event?.bonus;
+  const bonusId = bonus ? g.event!.id : undefined;
+  // Log v99: a patrolling battleship still afloat waits for the next wave.
+  stowPatrol(g);
+  if (!bonus && !skipped) g.score += 200 * g.wave;
+  // The lab's Hold ends with the wave, told of while the wave (or the
+  // event's run) is still the telemetry's phase.
+  if (g.convoy) convoyWaveEnd(g);
+  // A special event is graded as its wave ends (its bonus is in the
+  // wave's score).
+  if (g.event) endEvent(g, false);
+  // Log v95 (the player, the Black Strait: "on the siren bonus round if the
+  // players survive, they get their lives reset total"): a Siren Field
+  // survived restores the convoy as a boss intro does (every ship's life
+  // back, the hulls mended, the carrier's hull full).
+  if (bonusId && BONUS_RESTORE.includes(bonusId) && rulesFrom(g, 95)) restoreConvoy(g, bonusId);
+  clearField(g);
+  if (!bonus) {
+    if (!skipped) recordWave(g, 'cleared');
+    mendHulls(g);
   }
+  // (A skipped wave's bonus event is skipped with it: the skip goes to the draft.)
+  const due = bonus || skipped ? null : bonusDue(g);
+  // Log v102 (the player: "if someone [doesn't beat] the boss round, it
+  // should still count as beating the map; the boss round is just a bonus
+  // there to get that extra card at the end"): the last regular wave
+  // survived clears the map; the boss rounds play on after it as a bonus.
+  if (!bonus && !skipped && !g.endless && g.wave === RULES.wavesToClear && bonusRule(g)) g.cleared = true;
+  if (!bonus && !g.endless && g.wave >= lastWave(g)) {
+    g.cleared = true;
+    g.phase = 'won';
+  } else if (due) startBonus(g, due);
+  else if (nextRunDue(g)) startWave(g);
+  else {
+    g.draftsLeft = g.endless ? 1 : nextPlayedWave(g.wave, g.tempo.stride, lastWave(g)) - g.wave;
+    openDraft(g);
+  }
+}
+
+/** The log version the boss rounds became a bonus in. */
+export const BONUS_LOG = 102;
+
+/** Log v102: are this run's boss rounds a bonus after the map's clear (its
+ *  last regular wave survived clears it), not part of the clear? Only a
+ *  run with boss rounds after wave RULES.wavesToClear, under a log of 102
+ *  or later. */
+export function bonusRule(g: Game): boolean {
+  return rulesFrom(g, BONUS_LOG) && lastWave(g) > RULES.wavesToClear;
+}
+
+/** Log v102: did this run win the bonus (every boss round survived, after
+ *  the map's clear)? It finds one more Armory card. */
+export function bonusWon(g: Game): boolean {
+  return g.phase === 'won' && bonusRule(g);
+}
+
+/** Log v102: a run that cleared its map and then lost in the bonus (a boss
+ *  round): the map stays cleared. The boss round it ended in (1-3), or 0. */
+export function bonusLostAt(g: Game): number {
+  return g.phase === 'lost' && g.cleared && !g.endless && bonusRule(g) ? g.wave - RULES.wavesToClear : 0;
+}
+
+/** Bonus waves that restore the convoy when survived (log v95). */
+export const BONUS_RESTORE: EventId[] = ['siren-field'];
+
+/** Can the wave in play be skipped (log v80)? Only in the campaign run (not
+ *  a Test Lab card's, which has its own jumps, nor Free Play's), in a plain
+ *  wave of the map: not a boss round or bonus event, not the last wave (a
+ *  skip is no win), not endless. */
+export function canSkipWave(g: Game): boolean {
+  return g.phase === 'wave' && !g.lab && !g.freePlay && !g.event && !g.endless && g.wave < lastWave(g);
+}
+
+/** The campaign's level skip (log v80; the Test Lab's tools, the player: "a
+ *  level skip so it just skips onto the next one and goes directly to the
+ *  draft screen"): the wave in play ends now, unplayed. What is still to
+ *  come in it is dropped (the launch queue, raiders, the encounters' sets
+ *  and call-outs, every threat but the standing structures), and the run
+ *  goes on to the weapon draft after it as a cleared wave does, without its
+ *  score, record or Armory payout. The telemetry says the wave was left. */
+export function skipWave(g: Game): boolean {
+  if (!canSkipWave(g)) return false;
+  if (g.tel) {
+    g.tel.input(g, 'skip');
+    g.tel.leave(g);
+  }
+  g.queue = [];
+  g.raiderQueue = [];
+  g.raiders = [];
+  g.threats = g.threats.filter((th) => standing(th) && !th.dead);
+  if (g.enc) {
+    g.enc.sets = [];
+    g.enc.calls = [];
+  }
+  finishWave(g, true);
+  return true;
 }
 
 /** Ships sunk that count against the run's limit (all of them, unless the
@@ -5563,12 +6017,16 @@ function spawnShips(g: Game, dt: number): void {
   // (it retries next tick) until the entry is clear.
   if (entryBusy(g, g.map.channels[channel])) return;
   g.channelCursor++;
+  const sailed: Ship[] = [];
   for (let i = 0; i < f.group; i++) {
     const slot = f.group > 1 ? i : g.spawnCount++ % f.offsets.length;
     const ship = newShip(g, channel, slot, -g.rng.ships.range(0, 12));
     g.ships.push(ship);
+    sailed.push(ship);
     if (g.tel) g.tel.shipIn(g, ship);
   }
+  // Supply Tanker (log v100): a stored drop goes aboard the next to sail.
+  boardStash(g, sailed);
   groupSailed(g);
   g.spawnT += spawnGap(g);
 }
@@ -5593,9 +6051,15 @@ function spawnTanker(g: Game): void {
  *  short of an open entry gate while the chamber has no room left in its
  *  file. (The lab's Hold, sim/convoy.ts, slows the hull itself: holdPace.) */
 function stopAt(g: Game, s: Ship): number {
-  if (!g.map.locks) return Infinity;
-  const ch = g.map.channels[s.channel];
   let stop = Infinity;
+  // Log v80 (the Sharra Bridge): short of a span that stands across its lane.
+  for (const th of g.threats) {
+    if (th.kind !== 'span' || th.dead || !th.span || th.span.ch !== s.channel) continue;
+    const wait = th.span.d - BRIDGE.stand;
+    if (s.d < wait + 1 && th.age >= BRIDGE.drop) stop = Math.min(stop, wait);
+  }
+  if (!g.map.locks) return stop;
+  const ch = g.map.channels[s.channel];
   g.map.locks.forEach((lock, i) => {
     const d0 = laneDAtX(ch, lock.x0);
     const d1 = laneDAtX(ch, lock.x1);
@@ -5642,17 +6106,13 @@ function fileLat(g: Game, s: Ship, ch: Channel, d: number): number {
 
 function updateShips(g: Game, dt: number): void {
   const ease = Math.min(1, SHIP.slotEase * dt);
-  // Tidewater Flats (log v61): once the tide starts to fall, every ship on
-  // the flats crosses to the deep channel at once, from where it is, ahead
-  // of the sand (sim/tide.ts): it keeps its distance along (the lanes run
-  // side by side) and sails across to its slot.
-  if (g.map.tide && g.ships.length) leaveFlats(g);
   // Keep station on the rails: a hull eases off when the one ahead in its lane
   // is too close. This is what turns two ships abreast into a single file when
   // a formation change merges their lanes, instead of stacking them. "Ahead"
   // and "in its lane" are measured along and across the hull's own heading,
   // so the same rule holds on a bend, a reversed lane or a fork.
   const order = [...g.ships].sort((a, b) => b.d - a.d || a.id - b.id);
+  const mines = autoHold(g) ? g.threats.filter((th) => th.kind === 'mine' && released(th)) : [];
   const want = order.map((s) => slotLat(g, s));
   const aim = order.map((s, i) => laneAt(g.map.channels[s.channel], s.d, want[i]));
   for (let i = 0; i < order.length; i++) {
@@ -5675,7 +6135,7 @@ function updateShips(g: Game, dt: number): void {
     }
     const slow = clamp((gap - SHIP.minGap) / SHIP.easeGap, 0, 1);
     // (The lab's Hold, sim/convoy.ts: a held hull eases to a stop.)
-    const next = s.d + laneSpeed(g, s) * slow * (g.convoy ? holdPace(g, s) : 1) * dt;
+    const next = s.d + laneSpeed(g, s) * slow * (g.convoy ? holdPace(g, s) : 1) * minePace(g, s, mines) * dt;
     s.d = Math.max(s.d, Math.min(next, stopAt(g, s)));
     placeShip(g, s);
     // Only move across into the new lane once that stretch of it is empty.
@@ -5685,15 +6145,7 @@ function updateShips(g: Game, dt: number): void {
       const off = Math.abs((o.x - aim[i].x) * nx + (o.y - aim[i].y) * ny);
       return along >= SHIP.minGap || off >= SHIP.laneMatch;
     });
-    if (s.cross) {
-      const step = TIDE_TURN.cross * dt;
-      const off = want[i] - s.lat;
-      if (Math.abs(off) <= step) {
-        s.lat = want[i];
-        s.cross = false;
-      } else s.lat += Math.sign(off) * step;
-      placeShip(g, s);
-    } else if (clear) {
+    if (clear) {
       s.lat += (want[i] - s.lat) * ease;
       placeShip(g, s);
     }
@@ -5706,29 +6158,18 @@ function updateShips(g: Game, dt: number): void {
     if (g.tel) g.tel.shipDelivered(g, s, pts);
     addFx(g, 'text', clamp(s.x, 70, VIEW.width - 70), clamp(s.y, 40, VIEW.height - 40), { life: 1.2, text: `+${pts}` });
     if (s.vip) tankerHome(g, s);
+    stashHome(g, s);
   }
   if (arrived.length) cue(g, 'ship.delivered', clamp(arrived[0].x, 0, VIEW.width), arrived[0].y);
   if (arrived.length) g.ships = g.ships.filter((s) => !arrived.includes(s));
 }
 
-/** Tidewater Flats (log v61): the tide falling, every ship on a tide lane
- *  moves to the lane beside it that never dries (the deep channel), at the
- *  same distance along, its offset the way across from where it is. */
-function leaveFlats(g: Game): void {
-  if (tideNow(g).phase === 'high') return;
-  const chans = g.map.channels;
-  const deep = chans.findIndex((c) => !c.tide && !c.vip);
-  if (deep < 0) return;
-  for (const s of g.ships) {
-    if (!chans[s.channel].tide) continue;
-    const to = laneAt(chans[deep], s.d, 0);
-    s.channel = deep;
-    // Across the deep lane's own normal, from its centre to the hull.
-    const t = lanePoint(chans[deep], s.d);
-    s.lat = (s.x - to.x) * -t.ty + (s.y - to.y) * t.tx;
-    s.cross = true;
-    placeShip(g, s);
-  }
+/** Tidewater Flats (log v68): how afloat a hull is, 1 on any lane but the
+ *  flats; on the flats it eases to a stop as the water drops and is stuck
+ *  until the tide is back in (sim/tide.ts floatPace). */
+export function aground(g: Game, s: Ship): number {
+  if (!g.map.tide || !g.map.channels[s.channel]?.tide) return 1;
+  return floatPace(tideNow(g).level);
 }
 
 /** The supertanker came through: every hull gets a point back and a weapon
@@ -5774,7 +6215,9 @@ export function shipSpeed(g: Game): number {
 
 /** A hull's speed in its own channel (some lanes are crossed faster). */
 function laneSpeed(g: Game, s: Ship): number {
-  return shipSpeed(g) * (g.map.channels[s.channel]?.speed ?? 1);
+  // Tidewater Flats (log v68): a hull on the flats runs aground as the
+  // water drops and sits there until the tide is back (sim/tide.ts).
+  return shipSpeed(g) * (g.map.channels[s.channel]?.speed ?? 1) * (g.map.tide ? aground(g, s) : 1);
 }
 
 /** Tidewater Flats: is the tide in, the flats lane taking new ships? Only
@@ -5814,6 +6257,14 @@ export function damageShip(g: Game, s: Ship, amount: number, by: ThreatKind, dir
     if (g.tel) g.tel.shipBlocked(g, s, amount, by, direct, 'glance', imp);
     return;
   }
+  // Supply Tanker level 3+ (log v100): a tanker soaks one more hit.
+  if (s.stash && s.stash.guard > 0) {
+    s.stash.guard -= 1;
+    if (g.tel) g.tel.shipBlocked(g, s, amount, by, direct, 'crate', imp);
+    addFx(g, 'block', s.x, s.y, { life: 0.4, r: 30 });
+    cue(g, 'glance', s.x, s.y);
+    return;
+  }
   const f = formationNow(g);
   const nominal = amount;
   if (f.blastCut > 0 && SPLASH_WEAPONS.includes(by)) amount = Math.max(1, Math.ceil(amount * (1 - f.blastCut)));
@@ -5827,6 +6278,7 @@ export function damageShip(g: Game, s: Ship, amount: number, by: ThreatKind, dir
     return;
   }
   g.ships = g.ships.filter((o) => o !== s);
+  stashSunk(g, s);
   const loss = s.vip ? VIP.loss : 1;
   g.lost += loss;
   g.sunkBy[by] += 1;
@@ -5864,7 +6316,7 @@ export function damageCarrier(g: Game, amount: number, by: ThreatKind, imp?: Tel
   cue(g, 'carrier.hit', g.map.carrier.x, g.map.carrier.y);
 }
 
-function onCarrier(g: Game, x: number, y: number, pad = 0): boolean {
+export function onCarrier(g: Game, x: number, y: number, pad = 0): boolean {
   const c = g.map.carrier;
   const dx = (x - c.x) / (CARRIER.halfLength + pad);
   const dy = (y - c.y) / (CARRIER.halfBeam + pad);
@@ -5893,13 +6345,14 @@ const WAVE_SPEED_SHARE: Record<ThreatKind, number> = {
   generator: 0,
   citadel: 0,
   dreadnought: 0,
+  turret: 0,
+  span: 0,
   // The enemy build: drones and missiles speed up with the wave like their
   // kin; platforms and aircraft barely.
   sprinter: 1,
   hydra: GUIDED.waveSpeedShare,
   dart: 0.5,
   rocketTruck: 0,
-  missileTruck: 0,
   attackHeli: 0.3,
   heliRocket: 0.5,
   torpedoSub: 0,
@@ -5934,6 +6387,11 @@ function launch(g: Game, l: Launch): void {
     launchPlane(g, l);
     return;
   }
+  // Log v94: a Blackout jet's pass on Battery Point, warned of and planned.
+  if (l.pass) {
+    launchPass(g, l);
+    return;
+  }
   // The stealth aircraft: no warning, so their line is picked now.
   // (An encounter's own comes from the side its beat names: log v45.)
   if (isPlaneKind(l.kind)) {
@@ -5962,11 +6420,22 @@ function launch(g: Game, l: Launch): void {
     if (l.filler) th.filler = true;
     if (l.tow) th.rack = true;
     if (l.fire && l.kind === 'fastboat') lightFireShip(th);
+    else if (l.boat && l.kind === 'fastboat') armBoat(th, l.boat);
+    if (base.cove && l.kind === 'fastboat') enterCove(th, base);
     if (l.aim === 'crowd') th.ebb = true;
     // The Citadel (log v60, MAP_SIGNATURE `dome`): from the signature's
     // first wave everything the Citadel fires leaves under its dome.
     if (base.core && (l.dome || !!signatureOf(g.map.id, g.wave, g.enc?.setup)?.dome)) th.dome = true;
-    if (l.aim) aimBeat(g, th, l.aim, l.inLane);
+    // Log v67 (the drawing's salvo: the keep's hatches, its flash): when the
+    // Citadel last launched.
+    if (base.core) {
+      const keep = g.threats.find((t) => t.kind === 'citadel' && t.base === l.base && !t.dead);
+      if (keep) keep.shotT = g.t;
+    }
+    // Log v96: a shell the enemy turned on the Black Strait's lighthouse
+    // (LIGHTHOUSE.share) keeps that aim, an authored one's too, so the
+    // rebuilt waves (whose shells are nearly all authored) shell it as well.
+    if (l.aim && (l.aim === 'post' || !atLighthouse(g, th))) aimBeat(g, th, l.aim, l.inLane);
     if (l.called) th.called = true;
     if (l.paired) th.paired = true;
     if (l.spotter !== undefined) th.src = l.spotter;
@@ -6035,7 +6504,12 @@ export function spawnThreat(g: Game, kind: ThreatKind, x: number, y: number, ori
   g.threats.push(th);
   if (g.tel) g.tel.spawn(g, th, origin);
   if (g.lab) labCame(g, th);
-  if (th.hidden) return th;
+  if (th.hidden) {
+    // Log v93: off a chute, a ripple and a word at the chute, not where the
+    // mine goes (a sowing bomber's own word: the bomber's sow code).
+    if (origin !== 'air' && mineSight(g)) mineCue(g, x, y, 'MINES IN THE WATER');
+    return th;
+  }
   // Launch flash by where it came from: a base's red flare, a column of spray
   // off a submarine's deck, a truck's smaller flash (round 4: the base flare
   // drawn over a sub or a truck hid it completely).
@@ -6073,7 +6547,9 @@ export function vipRoute(g: Game): { y: number; lane?: number; lat?: number } | 
 function planeRoute(g: Game, kind: ThreatKind, rng: RNG): { y: number; lane?: number; lat?: number } {
   const chans = g.map.channels;
   if (isBomberKind(kind)) {
-    const bent = chans.map((c, i) => i).filter((i) => laneBends(chans[i]) && !chans[i].tide);
+    // (Log v69: not a lane that turns tighter than a bomber can fly beside it,
+    // the Delta's hairpins: its bombers fly the map's own lines across it.)
+    const bent = chans.map((c, i) => i).filter((i) => laneBends(chans[i]) && !chans[i].tide && laneMinRadius(chans[i]) > BOMBER_MIN_TURN);
     if (!bent.length) return { y: rng.pick(g.map.bomberLines) };
     const lane = rng.pick(bent);
     // Off whichever edge keeps it on screen more (at the Kesh Hook, the inside
@@ -6148,7 +6624,49 @@ export function launchPlane(g: Game, l: Launch): void {
   th.hits = [];
   th.bombs = l.kind === 'bomber' ? PLANE.bombs : l.kind === 'stealthBomber' ? FOE.stealthBomber.bombs : 0;
   th.dropT = 99;
-  if (l.sow) sowMines(th, l.sow);
+  if (l.sow) sowMines(th, l.sow, sowRack(g, SOW.rack));
+}
+
+/** Log v94: a Blackout jet on the pass its warning showed (Launch `pass`). */
+function launchPass(g: Game, l: Launch): void {
+  const P = l.pass!;
+  if (P.entry === 'side') {
+    launchPlane(g, { ...l, y: P.y });
+    return;
+  }
+  const th = spawnThreat(g, l.kind, P.x, -60, 'air');
+  if (l.enc) th.enc = l.enc;
+  th.side = P.dir;
+  th.heading = Math.PI / 2;
+  th.bank = 0;
+  th.target = CARRIER_TARGET;
+  th.hits = [];
+  th.bombs = 0;
+  th.dropT = 99;
+  th.pass = { entry: P.entry, dir: P.dir, turnY: P.y - BATTERY_PASS.radius, flown: 0 };
+}
+
+/** The path a pass will fly (its warning's line), from where it comes on to
+ *  where it leaves the screen, every 16 px or so. */
+export function passPath(p: NonNullable<Launch['pass']>, side: number): Point[] {
+  const out: Point[] = [];
+  const R = BATTERY_PASS.radius;
+  if (p.entry === 'side') {
+    out.push({ x: side > 0 ? 0 : VIEW.width, y: p.y }, { x: side > 0 ? VIEW.width : 0, y: p.y });
+    return out;
+  }
+  if (p.entry === 'drop') {
+    out.push({ x: p.x, y: 0 }, { x: p.x, y: VIEW.height });
+    return out;
+  }
+  const turnY = p.y - R;
+  out.push({ x: p.x, y: 0 }, { x: p.x, y: turnY });
+  for (let k = 1; k <= 12; k++) {
+    const a = (k / 12) * (Math.PI / 2);
+    out.push({ x: p.x + p.dir * R * (1 - Math.cos(a)), y: turnY + R * Math.sin(a) });
+  }
+  out.push({ x: p.dir > 0 ? VIEW.width : 0, y: p.y });
+  return out;
 }
 
 /** Log v49 (The Rig Field): where an encounter's launch off rig station
@@ -6264,9 +6782,15 @@ function dockRig(g: Game, th: Threat): void {
 
 /** Log v48 (Sowers' Reach): a bomber that sows `n` mines in place of its
  *  missiles. */
-export function sowMines(th: Threat, n: number): void {
+export function sowMines(th: Threat, n: number, rack = 0, armor = true): void {
   th.sow = true;
   th.bombs = n;
+  if (rack > 0) {
+    th.sowRack = rack;
+    if (!armor) return;
+    th.hp += SOW.armor;
+    th.maxHp = th.hp;
+  }
 }
 
 /** A sowing bomber's line (log v48): along the first lane, SOW.line of its
@@ -6277,13 +6801,41 @@ function sowRoute(g: Game): { y: number; lane?: number; lat?: number } {
   const ch = g.map.channels[0];
   if (laneBends(ch)) return planeRoute(g, 'stealthBomber', g.rng.threats);
   const up = (g.map.current?.y ?? 1) >= 0 ? -1 : 1;
-  return { y: ch.y + up * SOW.line * ch.halfWidth };
+  return { y: ch.y + up * SOW.line * ch.halfWidth + sowOut(g) };
+}
+
+/** Log v99 (SOW_FAR): do this game's bombers sow far ahead (a map with
+ *  hidden mines and the ring, from log 99)? */
+function sowFar(g: Game): boolean {
+  return mineSight(g) && rulesFrom(g, 99);
+}
+
+/** Log v99: the guided missiles a sowing bomber carries for the ships its
+ *  mines have halted (SOW_FAR.rack more, sown far out). */
+export function sowRack(g: Game, n: number): number {
+  return n + (sowFar(g) ? SOW_FAR.rack : 0);
+}
+
+/** Log v99: the guided missiles each bomber of the Carpet Run's vee
+ *  carries for the ships its mines have halted (SOW_FAR.vee; none before). */
+export function sowVee(g: Game): number {
+  return sowFar(g) ? SOW_FAR.vee : 0;
+}
+
+/** Log v99: how far (signed px on y) a sowing bomber's line moves
+ *  up-current from where it flew before (SOW_FAR.out; 0 before 99, or on a
+ *  map without hidden mines). Read by the Carpet Run's vee too. */
+export function sowOut(g: Game): number {
+  if (!sowFar(g)) return 0;
+  return ((g.map.current?.y ?? 1) >= 0 ? -1 : 1) * SOW_FAR.out;
 }
 
 /** The ship a sowing bomber lays its next mine ahead of (log v48): one it
  *  is SOW.near to SOW.far px ahead of along the ship's course, within
  *  SOW.across of its line; the nearest such. */
 function sowAhead(g: Game, th: Threat): Ship | undefined {
+  // Log v99: SOW_FAR's window where the mines stay hidden.
+  const [near, far, wide] = sowFar(g) ? [SOW_FAR.near, SOW_FAR.far, SOW_FAR.across] : [SOW.near, SOW.far, SOW.across];
   let best: Ship | undefined;
   let bd = Infinity;
   for (const s of g.ships) {
@@ -6294,7 +6846,7 @@ function sowAhead(g: Game, th: Threat): Ship | undefined {
     if (L < 1e-6) continue;
     const along = ((th.x - s.x) * hx + (th.y - s.y) * hy) / L;
     const across = Math.abs((th.y - s.y) * hx - (th.x - s.x) * hy) / L;
-    if (along < SOW.near || along > SOW.far || across > SOW.across) continue;
+    if (along < near || along > far || across > wide) continue;
     if (along < bd) {
       bd = along;
       best = s;
@@ -6358,7 +6910,7 @@ function arcTop(th: Threat, apex: number): number {
   return top;
 }
 
-function targetPos(g: Game, th: Threat): Point {
+export function targetPos(g: Game, th: Threat): Point {
   if (isPostTarget(th.target)) {
     const p = g.map.posts?.[postIndex(th.target)];
     if (p) return p;
@@ -6370,7 +6922,7 @@ function targetPos(g: Game, th: Threat): Point {
 }
 
 /** Drones and guided missiles find a new ship when theirs is gone. */
-function ensureTarget(g: Game, th: Threat): void {
+export function ensureTarget(g: Game, th: Threat): void {
   if (th.target === CARRIER_TARGET || th.target === NO_TARGET) return;
   if (isPostTarget(th.target) ? postUp(g, postIndex(th.target)) : g.ships.some((s) => s.id === th.target)) return;
   // Log v43 (Battery Point, lab only under the encounter layer): a launch
@@ -6429,6 +6981,9 @@ function updateThreat(g: Game, th: Threat, dt: number): void {
         th.ix += mx;
         th.iy += my;
       } else th.age += dt;
+      // Log v72: a well drags a cove's boat along the water, not over the
+      // shore, and a gunboat or rocket boat not onto a hull.
+      if (th.cove) settle(g, th, px, py);
       th.vx = (th.x - px) / dt;
       th.vy = (th.y - py) / dt;
       return;
@@ -6442,6 +6997,7 @@ function updateThreat(g: Game, th: Threat, dt: number): void {
   th.age += dt;
   if (isStructure(th.kind)) {
     if (th.kind === 'dreadnought') updateBoss(g, th, dt);
+    else if (th.kind === 'turret') updateTurret(g, th, dt);
     else if (th.tow !== undefined) updateTow(g, th, dt);
   } else if (th.kind === 'mine') {
     updateMine(g, th, dt);
@@ -6457,6 +7013,13 @@ function updateThreat(g: Game, th: Threat, dt: number): void {
     th.x = th.sx + (th.ix - th.sx) * p;
     th.y = th.sy + (th.iy - th.sy) * p - 4 * th.apex * p * (1 - p);
     if (p >= 1) impactBallistic(g, th);
+  } else if (th.kind === 'fastboat' && th.boat) {
+    // Log v69 (The Coves): a gunboat or a rocket boat sails itself (sim/boats.ts).
+    updateBoat(g, th, dt);
+  } else if (th.kind === 'fastboat' && th.mouth) {
+    // Log v72: a speedboat or a fire ship sails out of its cove first.
+    leaveCove(th, dt);
+    keepWet(g, th, px, py);
   } else if (th.kind === 'supersonic' && th.age < SUPERSONIC.rail) {
     // On the rail with its lock line showing: aim, don't move yet.
     ensureTarget(g, th);
@@ -6479,13 +7042,21 @@ function updateThreat(g: Game, th: Threat, dt: number): void {
       // The enemy helicopter's missiles home without circling (Test Lab
       // round 1: "the missile for the enemy helicopter also needs to be
       // fixed"); the rest keep their own turn.
-      const turn = (th.kind === 'heliRocket' ? homingTurn(base, th.speed, d) : base + (th.kind === 'guided' ? GUIDED.terminalTurn * close : 0)) * dt;
-      th.heading += clamp(angleDiff(want, th.heading), -turn, turn);
+      // Log v91: a bomblet homes the same way (it used to orbit a ship
+      // inside its turning circle: "they take like big loops").
+      const homes = th.kind === 'heliRocket' || (th.kind === 'bomblet' && rulesFrom(g, 91));
+      const turn = (homes ? homingTurn(base, th.speed, d) : base + (th.kind === 'guided' ? GUIDED.terminalTurn * close : 0)) * dt;
+      // Log v69: and a speedboat swings a little side to side while it is far, as a boat flat out does.
+      const wob = th.kind === 'fastboat' && d > 160 ? BOATS.speed.weave * Math.sin(th.age * BOATS.speed.weaveHz + th.phase) : 0;
+      th.heading += clamp(angleDiff(want + wob, th.heading), -turn, turn);
     }
     // Off the rail slowly (a guided missile from its launch; a supersonic
     // from the end of its rail, log v27).
+    // Log v69 (The Coves' speedboat): it planes up out of its cove.
     const boost =
-      th.kind === 'guided' && th.age < GUIDED.boost
+      th.kind === 'fastboat'
+        ? BOATS.speed.from + (1 - BOATS.speed.from) * Math.min(1, th.age / BOATS.speed.plane)
+        : th.kind === 'guided' && th.age < GUIDED.boost
         ? GUIDED.boostFrom + (1 - GUIDED.boostFrom) * (th.age / GUIDED.boost)
         : th.kind === 'supersonic'
           ? supersonicPace(th.age)
@@ -6494,6 +7065,8 @@ function updateThreat(g: Game, th: Threat, dt: number): void {
             : 1;
     th.x += Math.cos(th.heading) * th.speed * boost * dt;
     th.y += Math.sin(th.heading) * th.speed * boost * dt;
+    // Log v72: a cove's speedboat is never on land.
+    if (th.cove) keepWet(g, th, px, py);
     if (th.kind === 'mothership') spawnChildren(g, th, dt);
     if (th.kind === 'cluster' && th.target !== CARRIER_TARGET) {
       // Round 12: armed only after its climb (CLUSTER.armAfter); until then
@@ -6603,6 +7176,26 @@ function updatePlane(g: Game, th: Threat, dt: number): void {
     const gp = routePose(g, { ...r, s: gunS });
     gx = gp.x;
     gy = gp.y;
+  } else if (th.pass) {
+    // Log v94: a Blackout pass off the top edge: down, and a dive turns
+    // onto the convoy's line on BATTERY_PASS.radius.
+    const P = th.pass;
+    const step = th.speed * dt;
+    const was = th.heading;
+    if (P.entry === 'dive' && th.y >= P.turnY) {
+      const turn = (th.speed / BATTERY_PASS.radius) * dt;
+      th.heading += clamp(angleDiff(P.dir > 0 ? 0 : Math.PI, th.heading), -turn, turn);
+    }
+    const rate = angleDiff(th.heading, was) / Math.max(dt, 1e-6);
+    th.bank = (th.bank ?? 0) + clamp(clamp(rate * 0.9, -1.05, 1.05) - (th.bank ?? 0), -2.5 * dt, 2.5 * dt);
+    tx = Math.cos(th.heading);
+    ty = Math.sin(th.heading);
+    th.x += tx * step;
+    th.y += ty * step;
+    P.flown += step;
+    inside = P.flown - 60;
+    gx = th.x + tx * PLANE.gunLead;
+    gy = th.y + ty * PLANE.gunLead;
   } else {
     th.x += side * th.speed * dt;
     // How far onto the screen it has flown from its entry edge.
@@ -6648,8 +7241,30 @@ function updatePlane(g: Game, th: Threat, dt: number): void {
         m.src = th.id;
         cue(g, 'mine.drop', th.x, th.y);
         // Log v55: a hidden mine goes into the water with a splash under
-        // the bomber, and is gone from sight until a ship comes close.
-        if (m.hidden) addFx(g, 'splash', th.x, th.y, { life: 0.5, r: 16 });
+        // the bomber, and is gone from sight until a ship comes close. Log
+        // v93: no splash where it went in (it gave the mine away); a word
+        // over the bomber says it is sowing.
+        if (m.hidden && mineSight(g)) mineCue(g, th.x, th.y, 'MINES SOWN');
+        else if (m.hidden) addFx(g, 'splash', th.x, th.y, { life: 0.5, r: 16 });
+        g.origins.air -= 1;
+        g.origins.child += 1;
+      }
+    }
+    // Log v70: with its mines down, a signature bomber drops its guided
+    // missiles on the ships its mines have halted.
+    if (th.sow && (th.bombs ?? 0) <= 0 && (th.sowRack ?? 0) > 0 && th.dropT >= PLANE.dropEvery && inside >= (th.kind === 'stealthBomber' ? FOE.stealthBomber.runIn : PLANE.bomberRunIn)) {
+      const tgt = g.ships
+        .filter((s) => (r ? planeFrame(g, th, s, th.x, th.y, tx, ty, r.s).along : (s.x - th.x) * side) > 0)
+        .sort((a, b) => dist(a.x, a.y, th.x, th.y) - dist(b.x, b.y, th.x, th.y))[0];
+      if (tgt) {
+        th.sowRack! -= 1;
+        th.dropT = 0;
+        const m = spawnThreat(g, 'guided', th.x, th.y, 'air');
+        m.target = tgt.id;
+        m.parent = th.kind;
+        m.src = th.id;
+        cue(g, 'bomber.drop', th.x, th.y);
+        m.hp = 1;
         g.origins.air -= 1;
         g.origins.child += 1;
       }
@@ -6680,6 +7295,8 @@ function updatePlane(g: Game, th: Threat, dt: number): void {
     const off = th.x < -120 || th.x > VIEW.width + 120 || th.y < -120 || th.y > VIEW.height + 120;
     if (past && off) th.dead = true;
     if (r.flown > 6000) th.dead = true;
+  } else if (th.pass) {
+    if (th.x < -120 || th.x > VIEW.width + 120 || th.y > VIEW.height + 120 || th.pass.flown > 6000) th.dead = true;
   } else if (th.x < -120 || th.x > VIEW.width + 120) th.dead = true;
 }
 
@@ -6755,6 +7372,9 @@ export function checkImpact(g: Game, th: Threat): void {
   // its fire), and leaves the fire on the lane.
   damageShip(g, s, heavy ? (s.vip ? VIP.heavyHit : HEAVY_SINKS) : th.fire ? FIRESHIP.ram : dmg, blame, true, imp);
   if (th.fire) burstCloud(g, th, FIRESHIP.burn);
+  // Log v69: a speedboat goes up in a ball of fire where it rams (a picture:
+  // the fire that stays on the water is the fire ship's).
+  else if (th.kind === 'fastboat') addFx(g, 'fireball', th.x, th.y, { life: 0.9, r: BOATS.speed.blast });
 }
 
 /** Log v53 (The Coves): a fast boat set alight, a fire ship (FIRESHIP):
@@ -6810,9 +7430,17 @@ function splitCluster(g: Game, th: Threat): void {
     .filter((s) => dist(s.x, s.y, th.x, th.y) <= CLUSTER.spread)
     .sort((a, b) => dist(a.x, a.y, th.x, th.y) - dist(b.x, b.y, th.x, th.y));
   const targets = near.length ? near : [];
+  const straight = rulesFrom(g, 91);
   for (let k = 0; k < CLUSTER.bomblets; k++) {
     const t = targets.length ? targets[k % targets.length].id : th.target;
-    const spreadAngle = th.heading + (k - (CLUSTER.bomblets - 1) / 2) * 0.35;
+    // Log v91 (the player: "they really like swinging around, they take
+    // big loops. It should be a direct path"): each bomblet fans out from
+    // the line to its own ship, not the cluster's heading (a ship behind
+    // the split used to cost a full turn round), and homes without circling
+    // (the STEER branch of updateThreat).
+    const ship = straight ? g.ships.find((o) => o.id === t) : undefined;
+    const from = ship ? Math.atan2(ship.y - th.y, ship.x - th.x) : th.heading;
+    const spreadAngle = from + (k - (CLUSTER.bomblets - 1) / 2) * CLUSTER.fan;
     g.threats.push(child(g, th, 'bomblet', t, spreadAngle));
   }
   addFx(g, 'burst', th.x, th.y, { life: 0.5, r: 40 });
@@ -6868,8 +7496,24 @@ function predict(th: Threat, ahead: number): Point {
   return { x: th.x + th.vx * ahead, y: th.y + th.vy * ahead };
 }
 
+/** Where a shell should aim at `th`, `ahead` s from now: `predict`, but a
+ *  supersonic is led no further than the point it is steering for (log v81,
+ *  the player, The Strait: "the normal shells would fire wildly off course if
+ *  the missile was for sure going to hit the cargo ship"). It flies at 430 px/s
+ *  and lands on its ship before a shell from the gun can reach it, so the
+ *  straight-line lead ran on past the ship, over open water, and the shell
+ *  went there (and on to it, the missile gone). It lands where it is bound. */
+function predictShot(g: Game, th: Threat, ahead: number): Point {
+  const p = predict(th, ahead);
+  if (th.kind !== 'supersonic') return p;
+  const home = leadPoint(g, th);
+  return dist(th.x, th.y, p.x, p.y) > dist(th.x, th.y, home.x, home.y) ? home : p;
+}
+
 export function damageThreat(g: Game, th: Threat, amount: number, drops = true, by: HurtSrc = 'other', weapon?: AbilityId): void {
-  if (th.dead || untouchable(th)) return;
+  // Log v92 (nukeKills): the Nuke takes the Torpedo Sub too.
+  const nuked = by === 'nuke' && rulesFrom(g, 92);
+  if (th.dead || (untouchable(th) && !nuked)) return;
   // Still on its launcher (round 13): only the Nuke touches it.
   if (!released(th) && by !== 'nuke') return;
   // The Citadel can't be hurt while any shield generator stands.
@@ -6879,8 +7523,8 @@ export function damageThreat(g: Game, th: Threat, amount: number, drops = true, 
     return;
   }
   // Log v60 (The Citadel): the Citadel's own fire is shielded while it is
-  // inside the dome and the shield stands.
-  if (domed(g, th)) {
+  // inside the dome and the shield stands. (Log v92: not from the Nuke.)
+  if (domed(g, th) && !nuked) {
     if (g.steps % 3 === 0) addFx(g, 'block', th.x, th.y, { life: 0.3, r: 24 });
     cue(g, 'shield.block', th.x, th.y);
     return;
@@ -6893,8 +7537,15 @@ export function damageThreat(g: Game, th: Threat, amount: number, drops = true, 
   }
   // Log v55 (round 15, SHOT_RIGS): a rig counts shots, not damage.
   // (Log v60: the Citadel's generators and the Citadel itself too.)
-  if ((th.kind === 'rig' || th.kind === 'generator' || th.kind === 'citadel') && shotRigs(g)) {
+  // (Log v74: the Dreadnought's hull and its turrets too.)
+  if ((th.kind === 'rig' || th.kind === 'generator' || th.kind === 'citadel' || th.kind === 'dreadnought' || th.kind === 'turret') && shotRigs(g)) {
     amount = rigShot(g, th, amount, by);
+    if (amount <= 0) return;
+  }
+  // Log v80 (the Sharra Bridge): a span counts shots, any weapon's one, the
+  // Charge Lance's charged ones their whole weight.
+  if (th.kind === 'span') {
+    amount = spanShot(g, th, amount, by);
     if (amount <= 0) return;
   }
   const before = th.hp;
@@ -6966,6 +7617,17 @@ function rigShot(g: Game, th: Threat, amount: number, by: HurtSrc): number {
   return Math.min(1, amount);
 }
 
+/** What a hit does to a span of the Sharra Bridge (log v80, BRIDGE): the
+ *  player's rule for a rig (a shot is one, whatever its damage; an area
+ *  weapon counts once a span a step; the Nuke all of it), except that the
+ *  Charge Lance's charged shots count what they carry: a half charge 3 and a
+ *  full lance 6, a whole span. So any kit can cut a span, with taps, and the
+ *  Lance cuts it in one. */
+function spanShot(g: Game, th: Threat, amount: number, by: HurtSrc): number {
+  if (by === 'lance') return amount;
+  return rigShot(g, th, amount, by);
+}
+
 function blast(g: Game, x: number, y: number, radius: number, exceptId: number, amount = 1, weapon?: AbilityId): void {
   for (const o of g.threats) {
     if (!released(o) || o.id === exceptId) continue;
@@ -6981,6 +7643,18 @@ function assigned(g: Game, threatId: number): number {
   let n = 0;
   for (const i of g.interceptors) if (i.target === threatId) n += i.dmg ?? g.stats.hitDamage;
   return n;
+}
+
+/** Focus's full bank of slow motion at `level` (log v93: 10 s at every
+ *  level; a log before it keeps 15 s from level 2). */
+export function focusBank(g: Game, level: number): number {
+  return (rulesFrom(g, 93) ? AB.focus.bank : AB.focus.bankOld)[level - 1];
+}
+
+/** Focus from level 2 (log v93): a shot fired in slow motion flies
+ *  AB.focus.shotSpeed times as fast, and keeps it after slow motion ends. */
+function focusFast(g: Game): number {
+  return rulesFrom(g, 93) && g.focusing && boostLevel(g, 'focus') >= 2 ? AB.focus.shotSpeed : 1;
 }
 
 /** Can a tap fire anything right now? (Bot + UI share this.) */
@@ -6999,10 +7673,12 @@ function fireAt(g: Game, th: Threat, tags: Weapon[] = loadedWeapons(g)): boolean
   // Deadeye (Focus MAX) multiplies the hit.
   const deadeye = g.focusing && boostLevel(g, 'focus') >= ABILITY_MAX ? AB.focus.damage : 1;
   const dmg = g.stats.hitDamage * deadeye;
+  const fast = focusFast(g);
   const shoot = (t: Threat, from: Point = muzzle(g, t.x, t.y)) =>
     g.interceptors.push({
       id: g.nextId++, x: from.x, y: from.y - 6, target: t.id, tx: t.x, ty: t.y, life: 0, src: 'gun', tap: true,
       weapon: w ? { ...w } : undefined,
+      ...(fast !== 1 ? { fast } : {}),
       ...(also.length ? { also } : {}),
       ...(dmg !== g.stats.hitDamage ? { dmg } : {}),
       ...(twinSide ? { twin: true } : {}),
@@ -7051,6 +7727,49 @@ function reload(g: Game, dt: number): void {
   if (g.ammo >= g.stats.rack) g.reloadT = 0;
 }
 
+/** Armor Piercing (log v87): a shell that has hit `th` at (bx, by) goes on
+ *  along its line to the nearest threat behind it (up to PIERCE_REACH on, and
+ *  PIERCE_LANE either side of the line), until it has gone through
+ *  `stats.pierce` of them. True when it flies on (its target is now that
+ *  threat); the spark and trail ('pierce' fx) show it. */
+function pierceOn(g: Game, it: Interceptor, th: Threat, bx: number, by: number): boolean {
+  const gone = it.pz ?? [th.id];
+  if (gone.length > g.stats.pierce) return false;
+  let hx = bx - it.x;
+  let hy = by - it.y;
+  const len = Math.hypot(hx, hy);
+  if (len < 1) {
+    // On top of it: the line from the muzzle.
+    hx = bx - g.map.carrier.x;
+    hy = by - g.map.carrier.y;
+  }
+  const hl = Math.hypot(hx, hy) || 1;
+  hx /= hl;
+  hy /= hl;
+  let next: Threat | undefined;
+  let best = Infinity;
+  for (const o of g.threats) {
+    if (!released(o) || o.dead || o.id === th.id || gone.includes(o.id)) continue;
+    const dx = o.x - bx;
+    const dy = o.y - by;
+    const along = dx * hx + dy * hy;
+    if (along <= 0 || along > PIERCE_REACH || Math.abs(dx * hy - dy * hx) > PIERCE_LANE) continue;
+    if (along < best) {
+      best = along;
+      next = o;
+    }
+  }
+  if (!next) return false;
+  it.pz = [...gone, next.id];
+  it.target = next.id;
+  it.tx = next.x;
+  it.ty = next.y;
+  it.x = bx;
+  it.y = by;
+  addFx(g, 'pierce', bx, by, { life: 0.6, r: 16, x2: next.x, y2: next.y });
+  return true;
+}
+
 function updateInterceptors(g: Game, dt: number): void {
   const live: Interceptor[] = [];
   for (const it of g.interceptors) {
@@ -7061,7 +7780,7 @@ function updateInterceptors(g: Game, dt: number): void {
       continue;
     }
     let th = it.target === null ? undefined : g.threats.find((o) => o.id === it.target && !o.dead);
-    const speed = it.src === 'seeker' ? AB.seeker.speed : g.stats.interceptorSpeed;
+    const speed = (it.src === 'seeker' ? AB.seeker.speed : g.stats.interceptorSpeed) * (it.fast ?? 1);
     if (!th && it.target !== null) {
       // Swarm Pod: a seeker whose target is gone finds the nearest other.
       th = it.retarget ? nearestThreat(g, it.x, it.y) : undefined;
@@ -7070,7 +7789,7 @@ function updateInterceptors(g: Game, dt: number): void {
     if (th) {
       // Lead the target: aim where it will be when we get there.
       let aim: Point = th;
-      for (let k = 0; k < 2; k++) aim = predict(th, dist(it.x, it.y, aim.x, aim.y) / speed);
+      for (let k = 0; k < 2; k++) aim = predictShot(g, th, dist(it.x, it.y, aim.x, aim.y) / speed);
       it.tx = aim.x;
       it.ty = aim.y;
     }
@@ -7078,14 +7797,43 @@ function updateInterceptors(g: Game, dt: number): void {
     const stepLen = speed * dt;
     // Proximity Fuse (Armory): it bursts as soon as it is close to the target.
     const fused = th !== undefined && dist(it.x, it.y, th.x, th.y) <= g.stats.contact;
+    // Log v85: a fused shell also pops on every other threat it passes, once
+    // each, and flies on: a free hit on whatever it brushes (the flash shows
+    // the fuse working, not the aim).
+    if (g.stats.snap > 0 && it.src === 'gun' && !fused) {
+      for (const o of g.threats) {
+        if (!released(o) || o.dead || (th && o.id === th.id) || it.px?.includes(o.id)) continue;
+        if (dist(it.x, it.y, o.x, o.y) > g.stats.snap) continue;
+        (it.px ??= []).push(o.id);
+        const dmg = it.dmg ?? g.stats.hitDamage;
+        g.foe.byTap = !!it.tap;
+        addFx(g, 'prox', it.x, it.y, { life: 0.4, r: g.stats.snap, x2: o.x, y2: o.y });
+        cue(g, 'gun.burst', o.x, o.y, { gain: 0.6 });
+        if (!absorbs(g, o, it, dmg)) damageThreat(g, o, dmg, true, it.by ?? it.src, it.weapon?.id);
+        g.foe.byTap = false;
+      }
+    }
     if (fused || d <= stepLen + g.stats.contact || it.life > INTERCEPTOR.maxLife) {
       // A Bodyguard Ring: the shot meets a guard first.
       if (th) th = guardFor(g, th, it) ?? th;
       g.foe.byTap = !!it.tap;
       const bx = th ? th.x : it.tx;
       const by = th ? th.y : it.ty;
+      // Log v87 (Armor Piercing): a pierced leg is a single hit, no burst.
+      if (it.pz) {
+        if (th) {
+          const dmg = (it.dmg ?? g.stats.hitDamage) * g.stats.pierceDmg;
+          if (!absorbs(g, th, it, dmg)) damageThreat(g, th, dmg, true, it.by ?? it.src, it.weapon?.id);
+          g.foe.byTap = false;
+          if (pierceOn(g, it, th, bx, by)) live.push(it);
+        }
+        g.foe.byTap = false;
+        continue;
+      }
       const radius = it.blast ?? g.stats.blast;
-      addFx(g, 'burst', bx, by, { life: 0.35, r: radius });
+      // Heavy Shells (log v88): a heavy burst carries the shell's size, so
+      // the renderer draws it thicker (and the app gives it a little shake).
+      addFx(g, 'burst', bx, by, { life: 0.35, r: radius, ...(it.src === 'gun' && g.stats.shell > 1 ? { size: g.stats.shell } : {}) });
       // The burst pops on its own only when it kills nothing: a kill's
       // explosion covers it (two sounds for one flash muddied the mix).
       if (!th || th.hp - (it.dmg ?? g.stats.hitDamage) > 1e-6) cue(g, 'gun.burst', bx, by, it.src === 'seeker' ? { gain: 0.6 } : undefined);
@@ -7101,6 +7849,8 @@ function updateInterceptors(g: Game, dt: number): void {
       if (it.weapon) burstWeapon(g, it.weapon, bx, by);
       for (const o of it.also ?? []) burstWeapon(g, o, bx, by);
       g.foe.byTap = false;
+      // Log v87 (Armor Piercing): a gun shell that hit a threat flies on.
+      if (th && it.src === 'gun' && g.stats.pierce > 0 && pierceOn(g, it, th, bx, by)) live.push(it);
       continue;
     }
     it.x += ((it.tx - it.x) / d) * stepLen;
@@ -7114,7 +7864,8 @@ function updateInterceptors(g: Game, dt: number): void {
 // Raiders: submarines and missile trucks
 
 function spawnRaider(g: Game, sp: RaiderSpawn): void {
-  if (!g.seenVectors.has(sp.kind)) {
+  // (A parade truck is the ordinary truck: no debut of its own.)
+  if (sp.kind !== 'parade' && !g.seenVectors.has(sp.kind)) {
     g.seenVectors.add(sp.kind);
     g.events.push({ kind: 'vector', vector: sp.kind });
     cue(g, 'debut.sting', sp.path[0].x, sp.path[0].y);
@@ -7143,7 +7894,33 @@ function spawnRaider(g: Game, sp: RaiderSpawn): void {
     fireT: 0,
     ...(sp.enc ? { enc: sp.enc } : {}),
     ...(sp.aim ? { aim: sp.aim } : {}),
+    ...(sp.parade ? { fires: [], left: sp.parade.missiles, lift: sp.parade.lift, speed: sp.parade.speed } : {}),
   });
+}
+
+/** Log v92 (the player, Saltgate Canal: "it is unfair for them to shot
+ *  hydra, cluster bomb, big bombs, & hyper missile extremely close to the
+ *  cargo ships, they should only have ballistics missile or drones from that
+ *  range or something that gives players some time to react"): what a
+ *  truck at (x, y) fires of `kind`. Within TRUCK.close of a ship only a
+ *  ballistic missile or a drone; anything else goes up as a ballistic
+ *  missile. Before 92, what it carried. */
+export function truckPayload(g: Game, x: number, y: number, kind: ThreatKind): ThreatKind {
+  if (kind === 'ballistic' || kind === 'drone' || !rulesFrom(g, 92)) return kind;
+  return truckClose(g, x, y) ? 'ballistic' : kind;
+}
+
+/** Log v92: is a ship within TRUCK.close of a truck at (x, y)? (Log v98:
+ *  150 px; a log of 92-97 keeps its 260, TRUCK.closeOld.) */
+export function truckClose(g: Game, x: number, y: number): boolean {
+  const reach = truckReach(g);
+  return targetable(g).some((s) => dist(s.x, s.y, x, y) < reach);
+}
+
+/** The truck rule's reach this game (log v98: TRUCK.close, before it
+ *  TRUCK.closeOld). */
+export function truckReach(g: Game): number {
+  return rulesFrom(g, 98) ? TRUCK.close : TRUCK.closeOld;
 }
 
 function setState(r: Raider, state: RaiderState): void {
@@ -7166,7 +7943,8 @@ function updateRaider(g: Game, r: Raider, dt: number): void {
     r.fireT -= dt;
     if (r.fireT <= 0 && r.rounds.length) {
       cue(g, r.kind === 'sub' ? 'sub.fire' : 'truck.fire', r.x, r.y);
-      const th = spawnThreat(g, r.rounds.shift()!, r.x, r.y, origin);
+      const round = r.rounds.shift()!;
+      const th = spawnThreat(g, r.kind === 'sub' ? round : truckPayload(g, r.x, r.y, round), r.x, r.y, origin);
       th.from = r.id;
       if (r.enc) th.enc = r.enc;
       if (r.aim) aimBeat(g, th, r.aim);
@@ -7206,10 +7984,14 @@ function updateRaider(g: Game, r: Raider, dt: number): void {
     }
     return;
   }
+  if (r.kind === 'parade') {
+    updateParadeTruck(g, r, dt);
+    return;
+  }
   const speed = r.kind === 'runner' ? TRUCK.runnerSpeed : TRUCK.speed;
   if (r.state === 'drive') {
     const next = r.kind === 'runner' ? r.stops[0] : r.length;
-    r.dist = Math.min(r.dist + speed * dt, next ?? r.length);
+    r.dist = driveStep(g, r.id, r.kind, r.path, r.dist, Math.min(r.dist + speed * dt, next ?? r.length), r, RAIDER_SCALE, dt, next ?? r.length);
     if (next !== undefined && r.dist >= next) {
       if (r.kind === 'runner') r.stops.shift();
       setState(r, 'raise');
@@ -7229,12 +8011,13 @@ function updateRaider(g: Game, r: Raider, dt: number): void {
     if (r.kind === 'popup') setState(r, 'reverse');
     else setState(r, 'drive');
   } else if (r.state === 'reverse') {
-    r.dist = Math.max(0, r.dist - speed * dt);
+    r.dist = driveStep(g, r.id, r.kind, r.path, r.dist, Math.max(0, r.dist - speed * dt), r, RAIDER_SCALE, dt, 0);
   }
-  const p = alongPath(r.path, r.dist);
+  const p = roadPose(r.path, r.dist, r.lat ?? 0);
   r.x = p.x;
   r.y = p.y;
-  r.heading = p.heading;
+  // Log v95: its nose turned the way it steers (sim/trucks.ts).
+  r.heading = p.heading + (r.yaw ?? 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -7305,7 +8088,7 @@ function updateFields(g: Game, dt: number): void {
       if (f.t >= f.life) {
         const k = f.level - 1;
         for (const th of [...g.threats]) if (released(th) && dist(th.x, th.y, f.x1, f.y1) <= AB.well.core[k]) damageThreat(g, th, AB.well.damage[k], true, 'well');
-        addFx(g, 'emp', f.x1, f.y1, { life: 0.5, r: AB.well.core[k] * 1.4 });
+        addFx(g, 'implode', f.x1, f.y1, { life: 0.4, r: AB.well.core[k] });
         cue(g, 'well.implode', f.x1, f.y1);
       }
       continue;
@@ -7318,6 +8101,8 @@ function updateFields(g: Game, dt: number): void {
     if (f.kind === 'flak') cue(g, 'flak.cloud', f.x1, f.y1);
     for (const th of [...g.threats]) {
       if (!released(th) || fieldDist(f, th.x, th.y) > f.hw) continue;
+      // Log v86: a burning row (napalm) scorches the ground and the water only.
+      if (f.kind === 'burn' && !NAPALM_BURNS.has(th.kind)) continue;
       // Log v55 (SHOT_RIGS): a cloud or a burning row is one shot a rig.
       if (th.kind === 'rig' && shotRigs(g)) {
         if (f.rigs?.includes(th.id)) continue;
@@ -7329,27 +8114,39 @@ function updateFields(g: Game, dt: number): void {
   g.fields = g.fields.filter((f) => f.t < f.life);
 }
 
+/** What napalm burns (log v86, the 2026-12-04 playtest: "for the aircraft
+ *  attack ... the Napalm from level three destroy missiles and drone like
+ *  flying projectiles. It should only hurt ... things on the ground or like
+ *  submarine"): what is on the ground or the water, never what flies. */
+export const NAPALM_BURNS: ReadonlySet<ThreatKind> = new Set<ThreatKind>([
+  'mine', 'fastboat', 'rocketTruck', 'siege', 'tender', 'lure', 'torpedoSub',
+  'rig', 'generator', 'citadel', 'dreadnought', 'turret', 'span',
+]);
+
 /** Is this sub or truck up and able to fire (what a strike knocks out)? */
 function raiderUp(r: Raider): boolean {
+  // (A parade truck can't be hit: its missiles are what you shoot.)
+  if (r.kind === 'parade') return false;
   return r.kind === 'sub' ? r.state !== 'warn' && r.state !== 'dive' && r.state !== 'reverse' : r.state !== 'reverse' && r.dist > 0;
 }
 
 function updateAllies(g: Game, dt: number): void {
   for (const a of g.allies) {
-    a.x += a.dx * AB.airstrike.speed * dt;
-    a.y += a.dy * AB.airstrike.speed * dt;
-    a.flown += AB.airstrike.speed * dt;
+    const speed = jetSpeed(g);
+    a.x += a.dx * speed * dt;
+    a.y += a.dy * speed * dt;
+    a.flown += speed * dt;
     // Carpet Strike drops a canister every dropGap across the screen; each
     // lands (and burns) dropGap wide, edge to edge, until one would land
     // past the far edge.
     while (a.nextDrop !== null && a.flown >= a.nextDrop) {
-      const lands = a.nextDrop - 80 + napalmDrift();
+      const lands = a.nextDrop - 80 + napalmDrift(g);
       if (lands - AB.airstrike.dropGap / 2 >= VIEW.width) {
         a.nextDrop = null;
         break;
       }
       const x = a.x - a.dx * (a.flown - a.nextDrop);
-      g.bombs.push({ id: g.nextId++, x, y: a.y, vx: a.dx * AB.airstrike.speed * AB.airstrike.drift, t: 0, level: 3 });
+      g.bombs.push({ id: g.nextId++, x, y: a.y, vx: a.dx * speed * AB.airstrike.drift, t: 0, level: 3 });
       cue(g, 'napalm.drop', x, a.y);
       a.nextDrop += AB.airstrike.dropGap;
     }
@@ -7359,13 +8156,37 @@ function updateAllies(g: Game, dt: number): void {
       const ry = y - a.y;
       return Math.abs(rx * a.dx + ry * a.dy) <= reach && Math.abs(rx * a.dy - ry * a.dx) <= a.band;
     };
-    for (const th of g.threats) {
-      if (!released(th) || a.hits.includes(th.id) || !under(th.x, th.y, 40)) continue;
-      a.hits.push(th.id);
-      a.firedT = g.t;
-      addFx(g, 'tracer', a.x + a.dx * 30, a.y + a.dy * 30, { life: 0.18, x2: th.x, y2: th.y });
-      cue(g, 'jet.guns', th.x, th.y);
-      damageThreat(g, th, a.damage, true, 'airstrike');
+    if (a.shots) {
+      // Log v91: the guns. A threat in the row within AB.airstrike.guns
+      // ahead of the nose (or still under the jet) draws a burst; the rounds
+      // stream out to where it will be and hit it when they arrive.
+      for (const th of g.threats) {
+        if (!released(th) || a.hits.includes(th.id)) continue;
+        const al = (th.x - a.x) * a.dx + (th.y - a.y) * a.dy;
+        if (al < -40 || al > AB.airstrike.guns || !under(th.x, th.y, Infinity)) continue;
+        a.hits.push(th.id);
+        a.firedT = g.t;
+        const fly = Math.max(0, al - 30) / AB.airstrike.round;
+        a.shots.push({ target: th.id, t: fly });
+        addFx(g, 'rounds', a.x + a.dx * 30, a.y + a.dy * 30, { life: Math.max(fly, 0.06) + 0.12, x2: th.x + th.vx * fly, y2: th.y + th.vy * fly });
+        cue(g, 'jet.guns', th.x, th.y);
+      }
+      a.shots = a.shots.filter((sh) => {
+        sh.t -= dt;
+        if (sh.t > 0) return true;
+        const th = g.threats.find((o) => o.id === sh.target && !o.dead);
+        if (th) damageThreat(g, th, a.damage, true, 'airstrike');
+        return false;
+      });
+    } else {
+      for (const th of g.threats) {
+        if (!released(th) || a.hits.includes(th.id) || !under(th.x, th.y, 40)) continue;
+        a.hits.push(th.id);
+        a.firedT = g.t;
+        addFx(g, 'tracer', a.x + a.dx * 30, a.y + a.dy * 30, { life: 0.18, x2: th.x, y2: th.y });
+        cue(g, 'jet.guns', th.x, th.y);
+        damageThreat(g, th, a.damage, true, 'airstrike');
+      }
     }
     if (!a.knock) continue;
     for (const r of g.raiders) {
@@ -7378,7 +8199,8 @@ function updateAllies(g: Game, dt: number): void {
   // Gone once well off the far side of the screen.
   g.allies = g.allies.filter((a) => {
     const ahead = (a.x - VIEW.width / 2) * a.dx + (a.y - VIEW.height / 2) * a.dy;
-    return ahead < 1100;
+    // (Log v91: not while its rounds are still in the air.)
+    return ahead < 1100 || (a.shots?.length ?? 0) > 0;
   });
 }
 
@@ -7420,10 +8242,32 @@ const postIndex = (t: number) => POST_TARGET - t;
 /** How far from the Delta's buoy a tap still throws it. */
 export const FORK_RADIUS = 34;
 
-/** Can a structure still be hit? (A lost radar or a knocked-out battery can't.) */
+/** Can a structure still be hit? (A lost radar or a knocked-out battery
+ *  can't; nor the Black Strait's lighthouse in a log before 96, when it
+ *  was only drawn, or while it is out.) */
 function postUp(g: Game, i: number): boolean {
   const st = g.posts[i];
+  if (g.map.posts?.[i]?.kind === 'lighthouse' && !rulesFrom(g, LIGHTHOUSE.log)) return false;
   return !!st && !st.lost && st.downT <= 0;
+}
+
+/** Log v96: the Black Strait's lighthouse (the map's post of that kind):
+ *  its index, and how it shines now: 1 whole, LIGHTHOUSE.dim after a hit,
+ *  0 while it is out. A map with none, or a log before 96: 1. */
+export function lighthouseIndex(g: Game): number {
+  return g.map.posts?.findIndex((p) => p.kind === 'lighthouse') ?? -1;
+}
+/** Log v96: is this threat on its way to the lighthouse? */
+export function atLighthouse(g: Game, th: Threat): boolean {
+  const i = lighthouseIndex(g);
+  return i >= 0 && th.target === POST_TARGET - i;
+}
+export function lighthouseGlow(g: Game): number {
+  const i = lighthouseIndex(g);
+  const st = g.posts[i];
+  if (i < 0 || !st || !rulesFrom(g, LIGHTHOUSE.log)) return 1;
+  if (st.downT > 0) return 0;
+  return st.hp < g.map.posts![i].hp ? LIGHTHOUSE.dim : 1;
 }
 
 /** Heavies and guided go for the supertanker while it is out; some missiles
@@ -7435,7 +8279,15 @@ function aimSpecial(g: Game, th: Threat, pool: Ship[], rng: RNG): void {
     return;
   }
   if (!g.map.posts || !['guided', 'heavy', 'ballistic', 'supersonic'].includes(th.kind)) return;
-  const up = g.map.posts.map((_, i) => i).filter((i) => postUp(g, i));
+  // Log v96: some of the Black Strait's shells go for its lighthouse while
+  // it is lit (LIGHTHOUSE.share; postUp says no for a log before 96, so no
+  // die is cast there).
+  const lamp = lighthouseIndex(g);
+  if (lamp >= 0 && th.kind === 'ballistic' && postUp(g, lamp) && rng.chance(LIGHTHOUSE.share)) {
+    th.target = POST_TARGET - lamp;
+    return;
+  }
+  const up = g.map.posts.map((_, i) => i).filter((i) => g.map.posts![i].kind !== 'lighthouse' && postUp(g, i));
   if (up.length && rng.chance(POST.targetShare)) th.target = POST_TARGET - rng.pick(up);
 }
 
@@ -7462,7 +8314,7 @@ function damagePost(g: Game, i: number, amount: number, by: ThreatKind, imp?: Te
   }
   st.hp = 0;
   if (def.kind === 'radar') st.lost = true;
-  else st.downT = POST.batteryDown;
+  else st.downT = def.kind === 'lighthouse' ? LIGHTHOUSE.dark : POST.batteryDown;
   addFx(g, 'boom', def.x, def.y, { life: 1.1, r: 56 });
   cue(g, st.lost ? 'post.lost' : 'post.down', def.x, def.y);
   g.events.push({ kind: 'post', post: i, down: true, lost: st.lost });
@@ -7499,6 +8351,8 @@ function updatePosts(g: Game, dt: number): void {
       }
       return;
     }
+    // Log v96: the lighthouse fires nothing (relit above once it is out).
+    if (p.kind === 'lighthouse') return;
     st.fireT -= dt;
     if (st.fireT > 0) return;
     const target = lured(g, p.x, p.y, p.reach, g.threats
@@ -7527,7 +8381,7 @@ function raiseStructures(g: Game): void {
   });
 }
 
-function structure(g: Game, kind: ThreatKind, x: number, y: number, hp: number, base?: number): Threat {
+export function structure(g: Game, kind: ThreatKind, x: number, y: number, hp: number, base?: number): Threat {
   return {
     id: g.nextId++, kind, x, y, vx: 0, vy: 0, hp, speed: THREATS[kind].speed, heading: Math.PI, target: NO_TARGET,
     age: 0, phase: 0, dead: false, spawnT: 0, sx: x, sy: y, ix: 0, iy: 0, dur: 1, apex: 0, base,
@@ -7536,7 +8390,8 @@ function structure(g: Game, kind: ThreatKind, x: number, y: number, hp: number, 
 
 /** Structures that stand between waves (a wave can end with them up). */
 function standing(th: Threat): boolean {
-  return th.kind === 'rig' || th.kind === 'generator' || th.kind === 'citadel';
+  // (Log v99: and a patrolling battleship and its turrets, DREAD_PATROL.)
+  return th.kind === 'rig' || th.kind === 'generator' || th.kind === 'citadel' || th.kind === 'span' || !!th.patrol;
 }
 
 /** Is this structure worth a shot? (Not the Citadel while it is shielded.) */
@@ -7554,9 +8409,10 @@ export function worthShooting(g: Game, list: Threat[]): Threat[] {
   // a few hits on the way in, before it stands; and in the Rig Barrage the
   // rigs are the boss, each firing volleys until it is brought down.
   const barrage = !!g.event && g.event.id === 'dive-circus' && (g.enc?.setup.rev ?? 0) >= 4 && g.map.id === 'rigs';
-  const strikers = live.filter((t) => !isStructure(t.kind) || t.tow !== undefined || (barrage && t.kind === 'rig'));
+  // (Log v67: a Dreadnought's gun turret is a target like a launcher: worth a shot while it fires.)
+  const strikers = live.filter((t) => !isStructure(t.kind) || t.tow !== undefined || t.kind === 'turret' || t.kind === 'span' || (barrage && t.kind === 'rig'));
   const rail = !!held(g, 'railgun');
-  const structures = live.filter((t) => isStructure(t.kind) && t.tow === undefined && !(barrage && t.kind === 'rig') && hittable(g, t));
+  const structures = live.filter((t) => isStructure(t.kind) && t.kind !== 'turret' && t.kind !== 'span' && t.tow === undefined && !(barrage && t.kind === 'rig') && hittable(g, t));
   if (rail) return [...strikers, ...structures];
   if (strikers.length) return strikers;
   return g.overdriveT > 0 || g.ammo >= g.stats.rack - 1 ? structures : [];
@@ -7591,6 +8447,11 @@ export function domed(g: Game, th: Threat): boolean {
   return !!th.dome && !!s && !th.dead && dist(th.x, th.y, s.x, s.y) <= s.r && shieldUp(g);
 }
 
+/** Log v67: has the Citadel fallen (and not been rebuilt)? */
+export function citadelDown(g: Game): boolean {
+  return g.map.bases.some((b, i) => !!b.core && g.baseDown[i]);
+}
+
 /** Log v60 (SHIELD_RISES): does this run raise the Citadel's shield again
  *  every wave (the map card under its encounter layer)? */
 export function shieldRises(g: Game): boolean {
@@ -7603,28 +8464,45 @@ export function shieldRises(g: Game): boolean {
  *  generators and the Citadel still standing keep what they have. */
 export function raiseShield(g: Game, gen: number, core: number): boolean {
   let rose = false;
+  let returned = false;
   g.map.bases.forEach((b, i) => {
     const kind: ThreatKind | null = b.generator ? 'generator' : b.core ? 'citadel' : null;
     if (!kind) return;
-    if (g.threats.some((t) => !t.dead && t.kind === kind && t.base === i)) return;
+    const standing = g.threats.find((t) => !t.dead && t.kind === kind && t.base === i);
+    if (standing) {
+      // Log v67: one still up for the boss round is brought down to the
+      // round's own numbers (a Citadel worn down over the waves keeps what
+      // is left of its 70, up to the round's).
+      const cap = kind === 'generator' ? gen : core;
+      if (standing.hp > cap) standing.hp = cap;
+      if ((standing.maxHp ?? Infinity) > cap) standing.maxHp = cap;
+      return;
+    }
     g.baseDown[i] = false;
     const th = structure(g, kind, b.x, b.y, kind === 'generator' ? gen : core, i);
     th.maxHp = th.hp;
     g.threats.push(th);
     if (g.tel) g.tel.spawn(g, th, 'structure');
     addFx(g, 'emp', b.x, b.y, { life: 0.8, r: kind === 'citadel' ? 90 : 46 });
+    if (kind === 'citadel') returned = true;
     rose = true;
   });
   const s = g.map.shield;
-  if (rose && s) addFx(g, 'text', s.x, s.y - s.r - 18, { life: 2.2, text: 'SHIELD RAISED' });
+  if (rose) g.cit.domeUpAt = g.t;
+  if (rose && s) addFx(g, 'text', s.x, s.y - s.r - 18, { life: 2.6, text: returned ? 'THE CITADEL RETURNS' : 'SHIELD RAISED' });
   return rose;
 }
+
+/** Seconds a sinking battleship takes (log v74). */
+export const WRECK_LIFE = 3.4;
 
 const STRUCTURE_DOWN: Partial<Record<ThreatKind, string>> = {
   rig: 'RIG DESTROYED',
   generator: 'GENERATOR DOWN',
   citadel: 'CITADEL SILENCED',
   dreadnought: 'DREADNOUGHT SUNK',
+  turret: 'TURRET DOWN',
+  span: 'SPAN CUT',
 };
 
 /** A structure falls: its base launches no more, and it goes up in a big
@@ -7633,9 +8511,20 @@ function structureDown(g: Game, th: Threat): void {
   if (th.base !== undefined) g.baseDown[th.base] = true;
   // A missile still arming on it goes up with it (round 13).
   scrubRacked(g, (m) => m.from === th.id || (th.base !== undefined && dist(m.x, m.y, th.x, th.y) < 2));
-  addFx(g, 'boom', th.x, th.y, { life: 1.2, r: 70 });
-  addFx(g, th.kind === 'dreadnought' ? 'sink' : 'burst', th.x, th.y, { life: 1.4, r: 60 });
+  if (th.kind !== 'span') addFx(g, 'boom', th.x, th.y, { life: 1.2, r: 70 });
+  // Log v74 (the player: "an animation of the ship sinking so it is more
+  // satisfying"): the battleship lists, burns, breaks in two and slips under
+  // (ui/sinking.ts).
+  if (th.kind === 'dreadnought') addFx(g, 'wreck', th.x, th.y, { life: WRECK_LIFE, rot: th.heading, size: 1 });
+  // Log v99 (DREAD_PATROL): the next one comes DREAD_PATROL.again waves on.
+  if (th.kind === 'dreadnought' && th.patrol) g.dreadSunk = g.wave;
+  else if (th.kind === 'span') {
+    addFx(g, 'spancut', th.x, th.y, { life: 1.6, rot: th.heading });
+    addFx(g, 'splash', th.x, th.y, { life: 1.4, r: 90 });
+  } else addFx(g, 'burst', th.x, th.y, { life: 1.4, r: 60 });
   const shieldFalls = th.kind === 'generator' && !shieldUp(g) && !!g.map.shield;
+  if (shieldFalls) g.cit.domeDownAt = g.t;
+  if (th.kind === 'citadel') g.cit.fellAt = g.t;
   const label = shieldFalls ? 'SHIELD DOWN' : th.tow !== undefined ? 'TOW SUNK' : STRUCTURE_DOWN[th.kind] ?? 'DESTROYED';
   cue(g, 'structure.down', th.x, th.y);
   if (shieldFalls) cue(g, 'shield.down', th.x, th.y);
@@ -7654,7 +8543,7 @@ export function launchBoss(g: Game, pass?: DreadPass): Threat {
   th.fireT = pass?.first ?? BOSS.firstShot;
   if (pass) {
     th.dread = pass;
-    th.maxHp = pass.hp;
+    th.maxHp = th.hp;
     if (pass.speed) th.speed = pass.speed;
   }
   if (!g.seen.has('dreadnought')) {
@@ -7663,6 +8552,21 @@ export function launchBoss(g: Game, pass?: DreadPass): Threat {
   }
   g.threats.push(th);
   if (g.tel) g.tel.spawn(g, th, 'structure');
+  // Log v67 (under the encounter layer): its artillery is three turrets on
+  // the deck, targets the player can shoot out.
+  if (pass) {
+    const every = turretEvery(pass);
+    TURRET.slots.forEach((_, i) => {
+      const t = structure(g, 'turret', th.x, th.y, pass.turretHp ?? TURRET.hp);
+      t.maxHp = t.hp;
+      t.from = th.id;
+      t.slot = i;
+      t.rot = Math.PI;
+      t.fireT = (pass.first ?? BOSS.firstShot) + (i * every) / TURRET.slots.length;
+      g.threats.push(t);
+      if (g.tel) g.tel.spawn(g, t, 'structure');
+    });
+  }
   g.events.push({ kind: 'boss' });
   cue(g, 'boss.horn', p.x, p.y);
   return th;
@@ -7680,6 +8584,10 @@ function dreadPath(g: Game, th: Threat): Point[] {
  *  it is gone (no kill). Log v51 (lab only): its pass's own broadside,
  *  cadence and aim, and a pass that heaves to on station for a while. */
 function updateBoss(g: Game, th: Threat, dt: number): void {
+  if (th.patrol) {
+    patrolStep(g, th, dt);
+    return;
+  }
   const path = dreadPath(g, th);
   const P = th.dread;
   const station = P?.hold ? Math.abs(path[0].x - P.hold[0]) : Infinity;
@@ -7700,13 +8608,26 @@ function updateBoss(g: Game, th: Threat, dt: number): void {
     th.dead = true;
     return;
   }
+  bossFire(g, th, dt);
+}
+
+/** The battleship's broadside on its clock (BOSS, or its pass's). */
+function bossFire(g: Game, th: Threat, dt: number): void {
+  const P = th.dread;
   th.fireT = (th.fireT ?? BOSS.every) - dt;
   if (th.fireT > 0 || th.x > VIEW.width - 40 || th.x < 40) return;
   th.fireT = P?.every ?? BOSS.every;
-  const kinds: readonly ThreatKind[] = P?.broadside ?? BOSS.broadside;
-  const apart = kinds.length > 3 ? 40 : 60;
+  // Log v67 (under the layer): the artillery shells come off the turrets
+  // (updateTurret); the silo launches the rest, its hatches already open.
+  const kinds: readonly ThreatKind[] = (P?.broadside ?? BOSS.broadside).filter((k) => !P || k !== 'ballistic');
+  if (P && !kinds.length) return;
+  const apart = P ? 16 : kinds.length > 3 ? 40 : 60;
+  const sx = P ? th.x + Math.cos(th.heading) * TURRET.silo : th.x;
+  const sy = P ? th.y + Math.sin(th.heading) * TURRET.silo : th.y;
+  if (P) th.shotT = g.t;
   kinds.forEach((kind, k) => {
-    const m = spawnThreat(g, kind, th.x + (k - (kinds.length - 1) / 2) * apart, th.y, 'base');
+    const off = (k - (kinds.length - 1) / 2) * apart;
+    const m = spawnThreat(g, kind, P ? sx + Math.cos(th.heading) * off : th.x + off, P ? sy + Math.sin(th.heading) * off : th.y, 'base');
     m.from = th.id;
     if (P) {
       m.parent = 'dreadnought';
@@ -7719,7 +8640,93 @@ function updateBoss(g: Game, th: Threat, dt: number): void {
       } else if (P.aim) aimBeat(g, m, P.aim);
     }
   });
-  addFx(g, 'launch', th.x, th.y, { life: 0.6, r: 40 });
+  addFx(g, 'launch', sx, sy, { life: 0.6, r: P ? 30 : 40 });
+  cue(g, 'boss.broadside', sx, sy);
+}
+
+/** Log v99 (DREAD_PATROL): the patrolling battleship's course. In from the
+ *  east edge along the north leg (DREAD_PATROL.legs north of the map's boss
+ *  path) to the east turn, then round and round: west along the north leg,
+ *  a half turn (radius DREAD_PATROL.turn) DREAD_PATROL.ends px in from the
+ *  west edge, east along the south leg, a half turn in from the east edge. */
+function patrolCourse(g: Game): { entry: Point[]; loop: Point[] } {
+  const P = DREAD_PATROL;
+  const p0 = g.map.boss!.path[0];
+  const yN = p0.y - P.legs;
+  const yS = p0.y + P.legs;
+  const r = (yS - yN) / 2;
+  const xW = P.ends;
+  const xE = VIEW.width - P.ends;
+  const arc = (cx: number, from: number, to: number): Point[] =>
+    Array.from({ length: 13 }, (_, k) => {
+      const a = from + ((to - from) * k) / 12;
+      return { x: cx + Math.cos(a) * r, y: p0.y + Math.sin(a) * r };
+    });
+  return {
+    entry: [{ x: p0.x, y: yN }, { x: xE, y: yN }],
+    loop: [{ x: xE, y: yN }, ...arc(xW, -Math.PI / 2, -1.5 * Math.PI), ...arc(xE, Math.PI / 2, -Math.PI / 2)],
+  };
+}
+
+/** Log v99: a patrolling battleship steams its course (it never leaves),
+ *  and fires its broadsides until the wave's own fire is out. */
+function patrolStep(g: Game, th: Threat, dt: number): void {
+  const { entry, loop } = patrolCourse(g);
+  th.along = (th.along ?? 0) + th.speed * dt;
+  const inn = pathLength(entry);
+  const p = th.along < inn ? alongPath(entry, th.along) : alongPath(loop, (th.along - inn) % pathLength(loop));
+  th.x = p.x;
+  th.y = p.y;
+  th.heading = p.heading;
+  if (waveFireOut(g)) return;
+  bossFire(g, th, dt);
+}
+
+/** Seconds between one turret's shells on a pass (TURRET.slow x its broadside
+ *  cadence; a glimpse, the first wave's teaching pass, 4.5 times slower (log v74, was 3); a
+ *  boss round's battleship, heaving to on station, TURRET.bossQuick x faster). */
+function turretEvery(P: DreadPass | undefined): number {
+  return (P?.every ?? BOSS.every) * TURRET.slow * (P?.turn !== undefined ? 4.5 : 1) * (P?.hold ? TURRET.bossQuick : 1);
+}
+
+/** Log v67 (Dreadnought Pass, TURRET): a gun turret rides its ship's deck,
+ *  trains on the ship nearest it, and fires an artillery shell (a ballistic
+ *  missile, aimed as the pass aims its broadsides) every `slow` x the pass's
+ *  cadence, off its own clock. Shot out, it fires no more; the ship sunk or
+ *  gone, it goes with it. */
+function updateTurret(g: Game, th: Threat, dt: number): void {
+  const ship = g.threats.find((t) => t.id === th.from && t.kind === 'dreadnought');
+  if (!ship || ship.dead) {
+    th.dead = true;
+    return;
+  }
+  const lx = TURRET.slots[th.slot ?? 0];
+  th.x = ship.x + Math.cos(ship.heading) * lx;
+  th.y = ship.y + Math.sin(ship.heading) * lx;
+  th.heading = ship.heading;
+  // Train on the nearest ship (the carrier when none sails).
+  const pool = targetable(g);
+  let want = th.rot ?? ship.heading;
+  if (pool.length) {
+    const near = pool.reduce((a, b) => (dist(b.x, b.y, th.x, th.y) < dist(a.x, a.y, th.x, th.y) ? b : a));
+    want = Math.atan2(near.y - th.y, near.x - th.x);
+  }
+  th.rot = (th.rot ?? ship.heading) + clamp(angleDiff(want, th.rot ?? ship.heading), -TURRET.turn * dt, TURRET.turn * dt);
+  th.fireT = Math.max(0, (th.fireT ?? 0) - dt);
+  if (th.fireT > 0 || th.x > VIEW.width - 40 || th.x < 40) return;
+  // Log v99: a patrolling battleship's turrets hold fire with it.
+  if (ship.patrol && waveFireOut(g)) return;
+  const P = ship.dread;
+  th.fireT = turretEvery(P);
+  th.shotT = g.t;
+  const mx = th.x + Math.cos(th.rot) * 30;
+  const my = th.y + Math.sin(th.rot) * 30;
+  const m = spawnThreat(g, 'ballistic', mx, my, 'base');
+  m.from = ship.id;
+  m.parent = 'dreadnought';
+  if (P?.aim) aimBeat(g, m, P.aim);
+  th.rot = Math.atan2(m.iy - th.y, m.ix - th.x);
+  addFx(g, 'launch', mx, my, { life: 0.3, r: 14 });
   cue(g, 'boss.broadside', th.x, th.y);
 }
 
@@ -7728,7 +8735,9 @@ function updateBoss(g: Game, th: Threat, dt: number): void {
 function updateMine(g: Game, th: Threat, dt: number): void {
   const c = g.map.current ?? { x: 0, y: 1 };
   const k = th.speed / (Math.hypot(c.x, c.y) || 1);
-  if (th.hidden && (g.steps + th.id) % 3 === 0 && mineNear(g, th, c.x * k, c.y * k)) surfaceMine(g, th);
+  if (th.hidden && mineSight(g)) {
+    if (mineDetected(g, th, c.x * k, c.y * k)) surfaceMine(g, th);
+  } else if (th.hidden && (g.steps + th.id) % 3 === 0 && mineNear(g, th, c.x * k, c.y * k)) surfaceMine(g, th);
   // Log v55: a hidden mine that has drifted past every lane is gone (out of
   // sight it would only hold the wave open, drifting on to the edge).
   if (th.hidden && g.map.channels.every((ch) => th.y > ch.y + ch.halfWidth + 60)) {
@@ -7790,6 +8799,38 @@ export function commandAdvised(g: Game, id: CommandId): boolean {
  *  from a hull; a shell with this long still to fly. */
 const ADVISE = { mine: 2.6, shell: [0.6, 3] as const };
 
+/** Log v66: does this game's map hold its ships back from mines by itself
+ *  (the map's convoy `autoHold`, a lab convoy setup)? */
+export function autoHold(g: Game): boolean {
+  return !!g.convoy?.def.autoHold;
+}
+
+/** Log v66 (the player: "make the vault command automatic... right before
+ *  the ships collided with the mine, about 1/3 the spotting distance, the
+ *  ship in the path will pause until that mine is gone or shot down"): 0 for
+ *  a ship whose course, sailing on, would put it on a mine in sight within
+ *  MINE.surface * MINE.holdShare s; it waits where it is (every hull but the
+ *  ones behind it, which queue) until that mine is shot or has drifted past
+ *  its course, then sails on. 1 for every other ship. */
+function minePace(g: Game, s: Ship, mines: Threat[]): number {
+  s.mineHold = false;
+  if (!mines.length) return 1;
+  const T = MINE.surface * MINE.holdShare;
+  const c = g.map.current ?? { x: 0, y: 1 };
+  for (const th of mines) {
+    const k = th.speed / (Math.hypot(c.x, c.y) || 1);
+    const reach = MINE.hitRadius + (s.vip ? 24 : 0) + 6;
+    for (let t = 0; t <= T + 1e-9; t += 0.15) {
+      const p = shipAhead(g, s, t);
+      if (dist(p.x, p.y, th.x + c.x * k * t, th.y + c.y * k * t) <= reach) {
+        s.mineHold = true;
+        return 0;
+      }
+    }
+  }
+  return 1;
+}
+
 /** Log v55 (round 15, HIDDEN_MINES): do this map's mines drift hidden? */
 export function hiddenMines(g: Game): boolean {
   return !!g.enc && hiddenMinesOn(g.map.id, g.enc.setup);
@@ -7814,7 +8855,32 @@ function mineNear(g: Game, th: Threat, vx: number, vy: number): boolean {
   return onCarrier(g, th.x + vx * S, th.y + vy * S);
 }
 
-/** A hidden mine surfaces (log v55): in sight, a target, with a splash. */
+/** Log v93 (the player on Sowers' Reach: "basically there's like a visible
+ *  line that needs to cross or a bubble around the cargo ships for it to be
+ *  detected"): do this game's hidden mines surface by the ring round each
+ *  ship (MINE.detect), with a cue where they are laid unseen? A log before
+ *  93 keeps the v55 rule (mineNear: a ship's course onto it). */
+export function mineSight(g: Game): boolean {
+  return hiddenMines(g) && rulesFrom(g, 93);
+}
+
+/** Log v93: a hidden mine within MINE.detect of a ship's middle, or (the
+ *  carrier has no ring) drifting onto the carrier within MINE.surface s. */
+function mineDetected(g: Game, th: Threat, vx: number, vy: number): boolean {
+  for (const s of g.ships) if (dist(s.x, s.y, th.x, th.y) <= MINE.detect + (s.vip ? 24 : 0)) return true;
+  return onCarrier(g, th.x + vx * MINE.surface, th.y + vy * MINE.surface);
+}
+
+/** Log v93: mines laid unseen, a ripple and a word where they were laid (a
+ *  chute on the shore, a sowing bomber), at most once a MINE.cue s there. */
+function mineCue(g: Game, x: number, y: number, text: string): void {
+  if (g.fx.some((f) => f.kind === 'text' && f.text === text && f.age < MINE.cue && dist(f.x, f.y, x, y) < 260)) return;
+  addFx(g, 'ripple', x, y, { life: 1.2, r: 30 });
+  addFx(g, 'text', x, y - 26, { life: 1.4, text });
+}
+
+/** A hidden mine surfaces (log v55): in sight, a target, with a splash
+ *  (and a red ring as it bobs up: ui/features.ts). */
 function surfaceMine(g: Game, th: Threat): void {
   th.hidden = false;
   th.surfacedT = g.t;
@@ -7979,7 +9045,13 @@ function dropWeapon(g: Game, x: number, y: number): void {
   // A boost that is calling a weapon gets one; the boost already running
   // isn't dealt again.
   const want = callsWeapon(g) && weaponsHeld(g).length ? weaponsHeld(g) : g.slots.filter((id) => id !== g.boost?.id);
-  addPickup(g, 'weapon', x, y, g.rng.drops.pick(want.length ? want : g.slots));
+  const id = g.rng.drops.pick(want.length ? want : g.slots);
+  // Log v80 (the Sharra Bridge): with a span standing, a weapon dropped to a
+  // player who carries the Charge Lance is the Lance (it cuts a whole span in
+  // one shot; any other weapon cuts it a shot at a time). The pick above is
+  // still drawn, so nothing else moves.
+  const lance = g.slots.includes('lance') && g.boost?.id !== 'lance' && g.threats.some((t) => t.kind === 'span' && !t.dead);
+  addPickup(g, 'weapon', x, y, lance ? 'lance' : id);
 }
 
 /** The power-ups that became boosts (phase 3). (Time Warp's power-up has
@@ -7988,13 +9060,15 @@ const BOOSTED_POWERS: [PowerKind, AbilityId][] = [['overdrive', 'overdrive'], ['
 
 /** A kill drops a power-up, picked by PICKUPS.weights. */
 function dropPickup(g: Game, x: number, y: number): void {
-  const base = g.map.night ? { ...PICKUPS.weights, starshell: PICKUPS.starshellWeight } : PICKUPS.weights;
+  // Log v67 (the player: "there should not be a light drop it should always be
+  // dark"): the Black Strait and Blackout drop no Star Shell.
+  const base = PICKUPS.weights;
   // The Nuke: not before wave nukeFrom, and one on the water at a time.
   const w = g.wave < PICKUPS.nukeFrom || g.pickups.some((p) => p.kind === 'nuke') ? { ...base, nuke: 0 } : { ...base };
   // The power-ups that became boosts leave the drops once their boost is
   // live (Free Play: now, so it plays the plan's rules).
   for (const [k, id] of BOOSTED_POWERS) if (g.freePlay || ROSTER[id].status === 'live') w[k] = 0;
-  eventDropWeights(g, w, PICKUPS.starshellWeight);
+  eventDropWeights(g, w);
   let roll = g.rng.drops.next() * PICKUP_KINDS.reduce((a, k) => a + w[k], 0);
   let kind: PowerKind = 'ammo';
   for (const k of PICKUP_KINDS) {
@@ -8048,34 +9122,7 @@ function collect(g: Game, p: Pickup): void {
   if (g.tel) g.tel.pickupOut(g, p, 'collected');
   g.events.push({ kind: 'pickup', pickup: p.kind });
   if (p.kind === 'weapon') {
-    // Loads the gun for weaponTime (WEAPON.time, more with Long Loads; the
-    // same weapon again: a fresh clock;
-    // another one: it takes over). One you swapped out loads nothing.
-    const id = p.weapon!;
-    const level = g.levels[id] ?? 0;
-    if (level <= 0) return;
-    // Long Loads (the Armory overhaul): every weapon or boost pickup also
-    // puts rounds back in the rack, the whole rack at level 5.
-    if (g.stats.refill > 0) g.ammo = Math.min(g.stats.rack, g.ammo + g.stats.refill);
-    // A boost runs beside whatever is loaded (phase 3).
-    if (isBoost(id)) {
-      startBoost(g, id, level, p.x, p.y);
-      return;
-    }
-    const w: Weapon = { id, level, t: g.stats.weaponTime, t0: g.t };
-    // Dual Wield: it joins the loaded weapon; otherwise it takes the gun.
-    if (!boostLoad(g, w)) g.weapon = w;
-    if (id === 'cadence') g.beat = { last: -9, run: 0, armed: false, seen: -1 };
-    // The same passive Wild Card brought is now loaded for real: the
-    // loaded one takes over (no second set of frigates).
-    if (g.wildPassive?.id === id) g.wildPassive = null;
-    startPassive(g, w);
-    g.uses[id] = (g.uses[id] ?? 0) + 1;
-    g.events.push({ kind: 'weapon', id, level: w.level });
-    cue(g, 'weapon.load', p.x, p.y);
-    addFx(g, 'text', p.x, p.y - 20, { life: 1.1, text: abilityName(id, w.level).toUpperCase() + (g.weapon2 === w ? ' + ' + abilityName(g.weapon!.id, g.weapon!.level).toUpperCase() : '') });
-    // Wild Card from level 2: its pickup brings one random passive too.
-    if (id === 'wildCard' && w.level >= 2) wildPassive(g, w.level, p.x, p.y);
+    loadWeapon(g, p.weapon!, 0, p.x, p.y);
     return;
   }
   addFx(g, 'text', p.x, p.y - 20, { life: 1.1, text: PICKUP_TEXT[p.kind] });
@@ -8119,6 +9166,237 @@ function collect(g: Game, p: Pickup): void {
   }
 }
 
+/** A weapon pickup taken at (x, y): it loads the gun for weaponTime
+ *  (WEAPON.time, more with Long Loads; the same weapon again: a fresh clock;
+ *  another one: it takes over). One you swapped out loads nothing. `up`:
+ *  weapon levels above the one held (a Supply Tanker's stored drop, level
+ *  2+), never past MAX. */
+function loadWeapon(g: Game, id: AbilityId, up: number, x: number, y: number): void {
+  const held = g.levels[id] ?? 0;
+  if (held <= 0) return;
+  const level = Math.min(ABILITY_MAX, held + up);
+  // Long Loads (the Armory overhaul): every weapon or boost pickup also
+  // puts rounds back in the rack, the whole rack at level 5.
+  if (g.stats.refill > 0) g.ammo = Math.min(g.stats.rack, g.ammo + g.stats.refill);
+  // A boost runs beside whatever is loaded (phase 3).
+  if (isBoost(id)) {
+    startBoost(g, id, level, x, y);
+    return;
+  }
+  const w: Weapon = { id, level, t: g.stats.weaponTime, t0: g.t };
+  // Dual Wield: it joins the loaded weapon; otherwise it takes the gun.
+  if (!boostLoad(g, w)) g.weapon = w;
+  dualExtend(g, x, y);
+  if (id === 'cadence') g.beat = { last: -9, run: 0, armed: false, seen: -1 };
+  // The same passive Wild Card brought is now loaded for real: the
+  // loaded one takes over (no second set of frigates).
+  if (g.wildPassive?.id === id) g.wildPassive = null;
+  startPassive(g, w);
+  g.uses[id] = (g.uses[id] ?? 0) + 1;
+  g.events.push({ kind: 'weapon', id, level: w.level });
+  cue(g, 'weapon.load', x, y);
+  addFx(g, 'text', x, y - 20, { life: 1.1, text: abilityName(id, w.level).toUpperCase() + (g.weapon2 === w ? ' + ' + abilityName(g.weapon!.id, g.weapon!.level).toUpperCase() : '') });
+  // Wild Card from level 2: its pickup brings one random passive too.
+  if (id === 'wildCard' && w.level >= 2) wildPassive(g, w.level, x, y);
+}
+
+// ---------------------------------------------------------------------------
+// The Supply Tanker (Armory, Hull bay; log v100; the player on the hub,
+// r38-supply-tanker). A weapon drop held down (the 'o' command) is stored
+// instead of taken; the next cargo ship to sail carries it under a gold
+// crate, and a tap on that ship (the 'y' command, by the ship's id) fires
+// it as if it were picked up then. Sunk, the drop is lost; home, it is gone
+// (level 5: passed to the next ship). Every rule here is the card's: a run
+// without it never stores anything, so nothing else moves.
+
+/** How close to a tanker's crate (its deck) a tap fires it, world units. */
+export const STASH_TAP = 72;
+
+/** Does this run carry the Supply Tanker? */
+function stashOn(g: Game): boolean {
+  return g.stats.tankers > 0 && rulesFrom(g, 100);
+}
+
+/** Weapon drops stored now: on a tanker, or waiting for the next ship. */
+export function stashCount(g: Game): number {
+  let n = g.stashQueue?.length ?? 0;
+  for (const s of g.ships) if (s.stash) n++;
+  return n;
+}
+
+/** Can a weapon drop be stored now (the card, a wave on, room for one)? */
+export function canStash(g: Game): boolean {
+  return g.phase === 'wave' && stashOn(g) && stashCount(g) < g.stats.tankers;
+}
+
+/** The weapon drop a long press at (x, y) would store: the one a tap there
+ *  would take (tapTakes, so a press never reaches anything a tap would
+ *  not), while there is room for it. Null: the press is a plain tap. */
+export function stashTarget(g: Game, x: number, y: number, radius: number): Pickup | null {
+  if (!canStash(g)) return null;
+  const p = tapTakes(g, x, y, radius);
+  return p && p.kind === 'weapon' && p.weapon ? p : null;
+}
+
+function stashTally(g: Game): StashTally {
+  return (g.stashTally ??= { stored: 0, fired: 0, sunk: 0, home: 0, passed: 0 });
+}
+
+/** The long press (the 'o' command): the weapon drop under the finger is
+ *  stored for the next cargo ship. False (and nothing done) when there is
+ *  none to store. */
+export function stashDrop(g: Game, x: number, y: number, radius: number): boolean {
+  const p = stashTarget(g, x, y, radius);
+  if (!p) return false;
+  if (g.tel) {
+    g.tel.input(g, 'store', { x, y, r: radius });
+    g.tel.pickupOut(g, p, 'collected');
+  }
+  g.pickups = g.pickups.filter((o) => o !== p);
+  (g.stashQueue ??= []).push(p.weapon!);
+  stashTally(g).stored += 1;
+  g.events.push({ kind: 'stash', what: 'stored', id: p.weapon! });
+  cue(g, 'weapon.drop', p.x, p.y);
+  addFx(g, 'text', p.x, p.y - 20, { life: 1.3, text: 'STORED FOR THE NEXT SHIP' });
+  return true;
+}
+
+/** New cargo ships just sailed: each takes a stored drop aboard, in the
+ *  order they were stored (the supertanker never does). */
+function boardStash(g: Game, ships: Ship[]): void {
+  const q = g.stashQueue;
+  if (!q?.length) return;
+  for (const s of ships) {
+    if (!q.length) break;
+    if (s.vip) continue;
+    const weapon = q.shift()!;
+    s.stash = { weapon, guard: g.stats.tankerGuard };
+    g.events.push({ kind: 'stash', what: 'aboard', id: weapon, ship: s.id });
+    addFx(g, 'text', clamp(s.x, 110, VIEW.width - 110), clamp(s.y - 50, 40, VIEW.height - 40), { life: 1.6, text: 'SUPPLY TANKER' });
+  }
+}
+
+/** The tanker a tap at (x, y) fires: a ship carrying a drop whose deck is
+ *  within STASH_TAP of the finger, with no threat or pickup nearer the
+ *  finger than it (that takes the tap, as with the Delta's buoy). */
+export function stashShipAt(g: Game, x: number, y: number): Ship | null {
+  if (g.phase !== 'wave') return null;
+  let best: Ship | null = null;
+  let bd = STASH_TAP;
+  for (const s of g.ships) {
+    if (!s.stash) continue;
+    const d = dist(x, y, s.x, s.y);
+    if (d <= bd) {
+      bd = d;
+      best = s;
+    }
+  }
+  if (!best) return null;
+  for (const th of g.threats) if (!th.dead && released(th) && dist(x, y, th.x, th.y) < bd) return null;
+  // A pickup nearer the finger than the crate is what the tap is for.
+  for (const p of g.pickups) if (dist(x, y, p.x, p.y) < bd) return null;
+  return best;
+}
+
+/** A tap on a tanker (the 'y' command, by its ship's id): its drop fires
+ *  as if picked up now, where the ship is (level 2+: one weapon level up). */
+export function fireStash(g: Game, shipId: number): boolean {
+  if (g.phase !== 'wave') return false;
+  const s = g.ships.find((o) => o.id === shipId && o.stash);
+  if (!s) return false;
+  const weapon = s.stash!.weapon;
+  s.stash = undefined;
+  if (g.tel) g.tel.input(g, 'tanker', { x: Math.round(s.x), y: Math.round(s.y) });
+  stashTally(g).fired += 1;
+  g.events.push({ kind: 'stash', what: 'fired', id: weapon, ship: s.id });
+  g.events.push({ kind: 'pickup', pickup: 'weapon' });
+  loadWeapon(g, weapon, g.stats.tankerUp, clamp(s.x, 90, VIEW.width - 90), clamp(s.y, 60, VIEW.height - 100));
+  return true;
+}
+
+/** A tanker sunk: its drop goes down with it. */
+function stashSunk(g: Game, s: Ship): void {
+  if (!s.stash) return;
+  stashTally(g).sunk += 1;
+  g.events.push({ kind: 'stash', what: 'sunk', id: s.stash.weapon, ship: s.id });
+  addFx(g, 'text', clamp(s.x, 90, VIEW.width - 90), clamp(s.y - 30, 40, VIEW.height - 40), { life: 1.4, text: 'DROP LOST' });
+  s.stash = undefined;
+}
+
+/** A tanker home with its drop unfired: gone, or (level 5) handed on to
+ *  the next ship to sail. */
+function stashHome(g: Game, s: Ship): void {
+  if (!s.stash) return;
+  const weapon = s.stash.weapon;
+  s.stash = undefined;
+  const at = { x: clamp(s.x, 90, VIEW.width - 90), y: clamp(s.y - 30, 40, VIEW.height - 40) };
+  if (g.stats.tankerRelay) {
+    (g.stashQueue ??= []).unshift(weapon);
+    stashTally(g).passed += 1;
+    g.events.push({ kind: 'stash', what: 'passed', id: weapon, ship: s.id });
+    addFx(g, 'text', at.x, at.y, { life: 1.4, text: 'DROP PASSED ON' });
+    return;
+  }
+  stashTally(g).home += 1;
+  g.events.push({ kind: 'stash', what: 'home', id: weapon, ship: s.id });
+  addFx(g, 'text', at.x, at.y, { life: 1.4, text: 'DROP UNUSED' });
+}
+
+/** The bots' rule for storing a weapon drop (log v100): store it while a
+ *  weapon is already loaded with STASH_KEEP s or more to run, or, for a
+ *  boost's drop, while a boost runs. */
+export const STASH_KEEP = 4;
+export function stashWorth(g: Game, p: Pickup): boolean {
+  if (p.kind !== 'weapon' || !p.weapon || !canStash(g)) return false;
+  if (isBoost(p.weapon)) return !!g.boost;
+  return !!g.weapon && g.weapon.t >= STASH_KEEP;
+}
+
+/** The bots' rule for firing a tanker: before its drop is lost (a tanker
+ *  down to its last hit with a threat on it about to land, or one about to
+ *  sail off, STASH_LEAVE px from the end of its lane, unless level 5 passes
+ *  it on); else on the next threat surge (STASH_SURGE threats within
+ *  STASH_NEAR s of a hit) with no weapon loaded, the tanker nearest its
+ *  exit first. */
+export const STASH_SURGE = 4;
+export const STASH_NEAR = 5;
+export const STASH_LEAVE = 200;
+export function stashFireDue(g: Game): Ship | null {
+  if (g.phase !== 'wave') return null;
+  const left = (s: Ship) => laneLength(g.map.channels[s.channel]) - s.d;
+  const tankers = g.ships.filter((s) => s.stash).sort((a, b) => left(a) - left(b));
+  if (!tankers.length) return null;
+  for (const s of tankers) {
+    if (s.hp <= 1 && !s.stash!.guard && g.threats.some((th) => !th.dead && released(th) && th.target === s.id && timeToImpact(g, th) < 2)) return s;
+    if (!g.stats.tankerRelay && left(s) < STASH_LEAVE) return s;
+  }
+  if (g.weapon && g.weapon.t > 1) return null;
+  let near = 0;
+  for (const th of g.threats) if (!th.dead && !th.hidden && released(th) && timeToImpact(g, th) < STASH_NEAR) near++;
+  return near >= STASH_SURGE ? tankers[0] : null;
+}
+
+/** Log v92 (the player, Saltgate Canal, wave 8: "when the nuke went off, it
+ *  did not destroy the attack submarine so the nuke needs to destroy
+ *  anything so if we ever had new enemies, the nuke should destroy it
+ *  whether to platform or not"): the Nuke is a rule for every enemy kind by
+ *  default. It no longer lists what it takes; it lists what it spares, each
+ *  with why, and this list is empty: nothing on the map is spared (the
+ *  Torpedo Sub, surfaced or under water, was until 92). A new ThreatKind is
+ *  nuked without a line here (tests/v3/enemyFixes92.test.ts goes through
+ *  every kind). The one thing short of a kill: the kinds of nukeHeavy. */
+export const NUKE_SPARES: Partial<Record<ThreatKind, string>> = {};
+
+/** The kinds the Nuke hits hard instead of destroying: enemy structures
+ *  (rigs, shield generators, the Citadel, the Dreadnought and its turrets,
+ *  the Sharra Bridge's spans) take PICKUPS.nukeStructure hits, the player's
+ *  own pick in the weapons review ("3 hits, not a kill"). The Citadel's
+ *  shield, while a generator stands, still keeps all of it off the Citadel
+ *  (the generators take theirs). */
+export function nukeHeavy(kind: ThreatKind): boolean {
+  return isStructure(kind);
+}
+
 /** The Nuke: every enemy unit and munition on the map is destroyed (no
  *  drops: a screen-clear isn't a loot shower). Test Lab round 1 ("blow up
  *  everything on the screen, even the trucks, submarines, any of the
@@ -8139,15 +9417,17 @@ function collect(g: Game, p: Pickup): void {
  *  hits (the player's own pick in the weapons review: "3 hits, not a
  *  kill"), wherever they are. Launch sites with nothing on them to shoot
  *  (plain silos and coves) can't be destroyed anywhere in the game. */
-function nuke(g: Game): void {
+export function nuke(g: Game): void {
   const c = g.map.carrier;
   nukeFoes(g);
   // The Lure Beacon takes only the player's own hand; the Nuke is that.
   const byTap = g.foe.byTap;
   g.foe.byTap = true;
+  const v92 = rulesFrom(g, 92);
   for (const th of [...g.threats]) {
     if (th.dead) continue;
-    if (isStructure(th.kind)) damageThreat(g, th, PICKUPS.nukeStructure, false, 'nuke');
+    if (v92 && th.kind in NUKE_SPARES) continue;
+    if (nukeHeavy(th.kind)) damageThreat(g, th, PICKUPS.nukeStructure, false, 'nuke');
     else damageThreat(g, th, th.hp + 99, false, 'nuke');
   }
   g.foe.byTap = byTap;
@@ -8188,12 +9468,13 @@ export const KILL_CUE: Record<ThreatKind, CueId> = {
   generator: 'structure.down',
   citadel: 'structure.down',
   dreadnought: 'structure.down',
+  turret: 'structure.down',
+  span: 'structure.down',
   // The enemy build.
   sprinter: 'kill.small',
   hydra: 'kill.missile',
   dart: 'kill.small',
   rocketTruck: 'truck.destroyed',
-  missileTruck: 'truck.destroyed',
   attackHeli: 'kill.big',
   heliRocket: 'kill.small',
   torpedoSub: 'sub.destroyed',
@@ -8243,7 +9524,6 @@ export const LAUNCH_CUE: Partial<Record<ThreatKind, CueId>> = {
   hydra: 'missile.launch',
   dart: 'cluster.split',
   rocketTruck: 'truck.raise',
-  missileTruck: 'truck.raise',
   attackHeli: 'foe.rotor',
   heliRocket: 'missile.launch',
   torpedoSub: 'sub.surface',
@@ -8280,13 +9560,13 @@ export function addFx(
   kind: FxKind,
   x: number,
   y: number,
-  o: { life: number; r?: number; x2?: number; y2?: number; text?: string },
+  o: { life: number; r?: number; x2?: number; y2?: number; text?: string; rot?: number; size?: number },
 ): void {
   // Words never print on top of each other (playthrough round: "JET DOWN"
   // and "REPAIRED" landed on one spot): a new one steps up above any still
   // fresh nearby.
   if (kind === 'text') for (let k = 0; k < 4 && g.fx.some((f) => f.kind === 'text' && f.age < f.life * 0.7 && Math.abs(f.x - x) < 70 && Math.abs(f.y - y) < 20); k++) y -= 24;
-  g.fx.push({ kind, x, y, x2: o.x2 ?? x, y2: o.y2 ?? y, r: o.r ?? 0, age: 0, life: o.life, text: o.text, ...(twinSide ? { twin: true } : {}) });
+  g.fx.push({ kind, x, y, x2: o.x2 ?? x, y2: o.y2 ?? y, r: o.r ?? 0, age: 0, life: o.life, text: o.text, ...(o.rot !== undefined ? { rot: o.rot } : {}), ...(o.size !== undefined ? { size: o.size } : {}), ...(twinSide ? { twin: true } : {}) });
 }
 
 export function dist(ax: number, ay: number, bx: number, by: number): number {
@@ -8324,6 +9604,11 @@ export function reticleVisible(g: Game, th: Threat): boolean {
 
 /** Seconds until a threat reaches what it is aimed at (bot + UI warnings). */
 export function timeToImpact(g: Game, th: Threat): number {
+  // Log v67: a gun turret is as urgent as its next shell is near.
+  if (th.kind === 'turret') return (th.fireT ?? 9) + 3;
+  // Log v80: a span with ships held at it is as urgent as the guards' next
+  // volley is near: a player shoots it as soon as nothing is closer.
+  if (th.kind === 'span') return BRIDGE.urgent;
   if (isStructure(th.kind)) return 99;
   // Inside a standing radar's sweep it flies slowed (log v29): the time
   // left as if it stays slowed (the bots and the warnings read it).
@@ -8334,6 +9619,7 @@ export function timeToImpact(g: Game, th: Threat): number {
 function rawTti(g: Game, th: Threat): number {
   if (th.kind === 'mine') return mineEta(g, th);
   if (th.kind === 'ballistic') return Math.max(0, th.dur - th.age);
+  if (th.kind === 'fastboat' && th.boat) return boatEta(g, th);
   if (isFoe(th.kind)) {
     const eta = foeEta(g, th);
     if (eta !== null) return eta;
@@ -8347,7 +9633,8 @@ function rawTti(g: Game, th: Threat): number {
     let best = Infinity;
     for (const s of g.ships) {
       // Round a bend, ahead and across are measured along its route.
-      const f = th.route ? planeFrame(g, th, s, th.x, th.y, tx, ty, th.route.s) : { along: (s.x - th.x) * side, across: s.y - th.y };
+      // (Log v94: a Blackout pass off the top edge, along its heading.)
+      const f = th.route ? planeFrame(g, th, s, th.x, th.y, tx, ty, th.route.s) : th.pass ? planeFrame(g, th, s, th.x, th.y, tx, ty) : { along: (s.x - th.x) * side, across: s.y - th.y };
       const ahead = f.along - lead;
       if (ahead >= 0 && (isBomberKind(th.kind) || Math.abs(f.across) <= PLANE.band)) best = Math.min(best, ahead / th.speed);
     }

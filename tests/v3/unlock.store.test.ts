@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The App Store flavour: chapter 1 free, 2–4 behind the unlock.
-vi.mock('../../src/v3/platform/flavor', () => ({ STORE: true, VERSION: '1.0.0', PRIVACY_URL: 'https://example.invalid/privacy' }));
+vi.mock('../../src/v3/platform/flavor', () => ({ STORE: true, BETA: false, BETA_CHAPTERS: 2, BETA_ROLLOUT: [], VERSION: '1.0.0', PRIVACY_URL: 'https://example.invalid/privacy' }));
 
 import { _resetUnlockForTests, buyFullGame, chapterOwned, onEntitlementChange, ownsFullGame, purchasesAvailable, restoreFullGame, setPurchaseBackend, type PurchaseBackend } from '../../src/v3/platform/unlock';
 import { _resetStoreForTests, kv } from '../../src/v3/platform/store';

@@ -6,6 +6,7 @@
 import {
   CARRIER,
   DEFAULT_SPEED,
+  LIGHTHOUSE,
   DEV_SPEED_STEPS,
   RULES,
   SPEED_STEPS,
@@ -32,10 +33,21 @@ import {
   type AbilityId,
   type CardId,
 } from '../data/abilities';
-import { ARMORY, ARMORY_MAX, ARMORY_ORDER, BAY_ORDER, BAYS, CARD_DROPS, SCRAP, armoryLevel, bayItems, levelCost, scrapFor, scrapTally, type ArmoryId, type ArmoryLevels, type BayId, type CardFind, type ScrapEarned } from '../data/armory';
-import { equipArmory, isUnlocked, levelUp, loadProgress, recordResult, runLoadout, type Progress } from '../platform/save';
+import { ARMORY, ARMORY_MAX, ownedFindText, ARMORY_ORDER, BAY_ORDER, BAYS, CARD_DROPS, SCRAP, armoryLevel, bayItems, levelCost, scrapFor, scrapTally, type ArmoryId, type ArmoryLevels, type BayId, type CardFind, type ScrapEarned } from '../data/armory';
+import { REBASE_NOTICE } from '../platform/economy';
+import { bonusWonOn, carrierSkinOf, chooseSkin, equipArmory, isUnlocked, levelUp, loadProgress, markSkinsSeen, recordResult, runLoadout, saveProgress, skinNews, unlockNext, type Progress, type RunResult } from '../platform/save';
+import { SKINS, SKIN_ORDER, skinProgress, skinUnlockText, skinUnlocked, type SkinId } from '../data/skins';
+import { campaignToolsOn, setCampaignTools } from '../platform/campaignTools';
+import { recommendOn, recommendReady, setRecommend } from '../platform/recommend';
+import { nextMapToPlay, recommendedFor } from '../data/armoryHints';
 import {
   applyFreePlay,
+  bonusLostAt,
+  bonusRule,
+  bonusWon,
+  canStash,
+  stashShipAt,
+  stashTarget,
   commandAdvised,
   createGame,
   freeLevelPick,
@@ -51,15 +63,18 @@ import {
   type Phase,
   type RaiderKind,
 } from '../sim/game';
-import { Alerts, CALLOUT_LEVELS, calloutKind, calloutLook, saveCalloutLevel, type AlertOpts, type CalloutIcon, type CalloutKind, type CalloutLevel } from './alerts';
+import { Alerts, CALLOUT_LEVELS, CATEGORY, calloutLook, lookFor, newEnemyTitle, saveCalloutLevel, type AlertOpts, type Box, type CalloutIcon, type CalloutKind, type CalloutLevel } from './alerts';
+import { TipCard, type TipMark, type TipSpec } from './tips';
 import { BotRun, Mimic, PERSONAS, PERSONA_ORDER, YOU, lostByWave, type BotIO } from '../sim/mimic';
 import { LOG_GAME, LOG_VERSION, Playback, Recorder, logTelemetry, playControl, playKind, replay, replayTo, type Controller, type PlayLog } from '../sim/playlog';
 import { Restorer, printDiff, runPrint, samePrint } from '../sim/resume';
 import { canContinue, canSaveRuns, clearRun, loadRun, makeRunSave, saveRun, timeAgo, type RunSave } from '../platform/runSave';
-import { GESTURE_HINT, ROSTER, gestureOf, isBoost, isPrototype, newInChapter } from '../data/roster';
+import { CAT_LABEL, GESTURE_HINT, ROSTER, gestureOf, isBoost, isPrototype, draftPool, newInChapter, type WeaponCategory } from '../data/roster';
 import { FOES, FOES_BUILT, RED_FOES, foeDebutTag, newOnTag, foesInChapter, type FoeSetting } from '../data/foes';
 import { foeSetting, launchFoe, mapDebut, redShots, tappedRedShot } from '../sim/foes';
-import { applyEncounters, applyLab } from '../sim/game';
+import { applyEncounters, applyLab, canSkipWave, focusBank } from '../sim/game';
+import { campaignSetup, rolledOut } from '../data/rollout';
+import { REBUILT_NOTE } from '../data/rebuilt';
 import { labDone, labWaves, type LabSetup, type LabStats } from '../sim/lab';
 import { LAB_CARDS, LAB_ROUND, cardRev, labCard, mapCardId, type LabCard } from '../data/lab';
 import { endingOutcome, eventFor, lastWave } from '../sim/events';
@@ -85,6 +100,7 @@ import {
   newVerdictDraft,
   type VerdictDraft,
   loadLabProgress,
+  markLabDone,
   nextCards,
   saveLabProgress,
   type LabRunSetup,
@@ -108,12 +124,14 @@ import {
   waveRateRow,
 } from './notes';
 import { waveScores } from '../data/scorecard';
-import { downloadLog, downloadTelemetry, flushUnsent, localLogs, logChannel, storeLog, type Channel, type UploadState } from '../platform/playlogStore';
+import { downloadLog, downloadTelemetry, flushUnsent, localLogs, logChannel, storeLog, uploadJournalSoon, type Channel, type UploadState } from '../platform/playlogStore';
+import { heldLevels, journalAdd, skipRecord, type SkipRecord } from '../platform/journal';
+import { CAMPAIGN_LABEL } from '../data/campaign';
 import { reconcile, sidecarDigest, type TelemetrySidecar } from '../sim/telemetry';
 import type { MapLabMemory } from './mapLab';
 import { COMMANDS, CONVOY, type CommandId, type ConvoySetup } from '../data/convoy';
 import { applyConvoy, commandState, convoyCommands, holdable, refusalText } from '../sim/convoy';
-import { ENCOUNTERS, arcGroups, beatText, calloutsOn, encountersFor, pairBeatText, setupVersion, versionLabel, waveFire, waveScale, type EncounterSetup } from '../data/encounters';
+import { arcGroups, beatText, encountersFor, liveBeats, pairBeatText, setupVersion, versionLabel, waveFire, waveScale, type EncounterSetup } from '../data/encounters';
 import { enemyPair } from '../data/pairs';
 import { DEV_ARMORY, DEV_ORDER, DEV_PRESETS, devEnabled, firstPlayedWave, setDevEnabled, loadDevSettings, saveDevSettings, type DevArmory } from './dev';
 import { armoryArtSvg, cardArtSvg } from './cardArt';
@@ -125,16 +143,25 @@ import { SOUNDS } from '../audio/manifest';
 import { activeLoops, battleMusic } from '../audio/state';
 import { chromeSvg, MARK_SVG } from './chrome';
 import { calm, mapThumb, quietGame, thumbNow } from './thumbs';
-import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RAID_LOOK, RIPPLE_LIFE, drawFrame, type Ripple } from './render';
+import { noteTap } from './cruiser';
+import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RIPPLE_LIFE, carrierSkinPreview, drawFrame, drawStorePress, loadedFill, setCarrierSkin, setReadScale, setStaticLayers, type Ripple } from './render';
+import { MendWatch } from './mend';
+import { setMendStill } from './mendFx';
 import { clearAll, kv } from '../platform/store';
-import { clearSeen, meet, seenTypes, type SeenId } from '../platform/seen';
+import { resultScene, type SceneKind } from './resultScene';
+import { REVEALED_KEY, clearSeen, hasSeen, isRevealed, meet, reveal, seenTypes, type SeenId } from '../platform/seen';
 import { mapDebutsFoe } from '../data/mapRules';
-import { PRIVACY_URL, STORE, VERSION } from '../platform/flavor';
+import { BETA, BETA_SHARE, CRAZYGAMES, PRIVACY_URL, STORE, VERSION } from '../platform/flavor';
+import { PORTAL, mapShown, nextShownMap, shownChapters, shownMaps } from '../platform/portal';
+import { setShare, shareOn } from '../platform/betaShare';
+import { openFeedback } from './betaFeedback';
 import { haptic, hapticForCue, hapticsAvailable, hapticsEnabled, setHapticsEnabled } from '../platform/haptics';
 import { earned, gameCenterAvailable, showGameCenter, submitBest, unlock } from '../platform/gamecenter';
-import { FREE_CHAPTERS, buyFullGame, chapterOwned, onEntitlementChange, ownsFullGame, purchasesAvailable, restoreFullGame, unlockPrice } from '../platform/unlock';
+import { FREE_CHAPTERS, buyFullGame, chapterComingSoon, chapterOwned, onEntitlementChange, ownsFullGame, purchasesAvailable, restoreFullGame, unlockPrice } from '../platform/unlock';
 
 const DT = 1 / 60;
+/** The Armory's Paint tab (carrier skins), beside the bays' blue, green and amber. */
+const PAINT_COLOR = '#c4a1ff';
 /** Continuing a saved run: the replay's share of each frame (ms), and the
  *  least time "Restoring…" stays up (so it reads as a step, not a flash). */
 const RESTORE_SLICE_MS = 12;
@@ -160,13 +187,17 @@ const DRAFT_ARM_MS = 350;
 /** Round 11: a tough threat shot down freezes the action for a beat (real
  *  seconds; the sim takes the same steps, just a moment later). */
 const HIT_STOP = 0.08;
+/** Supply Tanker (log v100): how long a finger rests on a weapon drop to
+ *  store it (real ms; an ordinary tap is well under 200), and how far (CSS
+ *  px) it may slip before the press is a plain tap instead. */
+const STORE_HOLD_MS = 450;
+const STORE_SLIP_PX = 24;
 const BIG_KILL_LABEL: Partial<Record<ThreatKind, string>> = {
   heavy: 'HEAVY DOWN',
   mothership: 'MOTHERSHIP DOWN',
   strafer: 'JET DOWN',
   bomber: 'BOMBER DOWN',
   rocketTruck: 'TRUCK DOWN',
-  missileTruck: 'LAUNCHER DOWN',
   attackHeli: 'HELI DOWN',
   armored: 'ARMOR DOWN',
   stealthJet: 'STEALTH DOWN',
@@ -179,6 +210,8 @@ const BIG_KILL_LABEL: Partial<Record<ThreatKind, string>> = {
 const DEAL_MS = 340;
 const DEAL_STAGGER_MS = 70;
 const RAIL_W = 72;
+/** The loadout's padding under its last ring (style.css .v3-weapons). */
+const WEAPONS_PAD = 6;
 /** Margin kept on the landscape side WITHOUT the Dynamic Island (rounded corners only). */
 const CORNER_INSET = 16;
 /** Launched from the home screen (iOS's standalone web app): the page has
@@ -189,89 +222,57 @@ const STANDALONE =
 
 /** Weapon feedback is about what the player just did (round 14's rule):
  *  shown at once, one card that each new message replaces. */
-const WEAPON_NOTE: AlertOpts = { now: true, key: 'weapon', kind: 'ack', icon: 'zap' };
-/** A first meeting, a tip or a map's idea (call-outs round: smaller, and
- *  only at Call-outs: All). */
-const HINT: AlertOpts = { kind: 'hint' };
-/** Something to react to now: shown at Call-outs: Essential too. */
-const WARN: AlertOpts = { kind: 'warn' };
+const WEAPON_NOTE: AlertOpts = { now: true, key: 'weapon', kind: 'weapon' };
+/** Weapons whose loaded card says only its name and seconds: how to use it
+ *  is obvious (the player, on Supply Run's "Tap the crates you want"). */
+const NO_HOW: ReadonlySet<string> = new Set(['supplyRun']);
+/** A new enemy's card (the notifications round): its name, nothing more. */
+const ENEMY: AlertOpts = { kind: 'enemy' };
+/** The dreadnought and the boss rounds. */
+const BOSS: AlertOpts = { kind: 'boss' };
 
-/** Dunmar Crossing (log v58): a spotter beacon's first-sight line. */
-const SPOTTER_HINT = 'Marks the ship nearest it (the dashed line) and calls a shell on it. Your helpers can\'t sink it; four hits of your own do.';
-
-const DEBUT_HINT: Partial<Record<ThreatKind, string>> = {
-  drone: 'Slow, in swarms. Tap each one, or hold on the swarm.',
-  ballistic: 'Fast arc. The red circle is where it lands.',
-  guided: 'Homes on a ship. Takes two hits.',
-  supersonic: 'Watch for the red lock line, then tap fast.',
-  heavy: 'Eight hits to stop. It sinks any ship it reaches and takes half the carrier.',
-  cluster: 'Splits near the ships. Hit it early.',
-  mothership: 'Drops mini-drones. Kill the source.',
-  strafer: 'Strafes the convoy along its line: a tight block takes it all. Three hits.',
-  bomber: 'Drops guided missiles on the convoy. Shoot it down before it gets over them.',
-  mine: 'Drifts on the current. A ship that touches one takes 3. One shot clears it.',
-  fastboat: 'Out of a cove, watch for the white wake. It rams a ship. Two hits.',
-  dreadnought: 'A battleship firing broadsides as it steams through. Fifty hits to sink it, or ride it out.',
-  // The enemy build.
-  sprinter: 'A swarm that flares a booster near its ship, then sprints in. Get them before the flare.',
-  hydra: 'Kill it and it splits into two darts. Kill it far out, or catch both with a blast.',
-  rocketTruck: 'Its red rockets can\'t be stopped. Kill the truck while the red ring fills (four hits).',
-  missileTruck: 'A parade of them drives the road, raising ballistic missiles on the move. Kill a truck while its red ring fills (four hits), or shoot the missile in the air.',
-  attackHeli: 'Fires missile pairs on sight, hovers, moves. Five hits, or shoot its missiles.',
-  torpedoSub: 'Under water, out of reach. It fires two torpedoes, each at a ship, now and then a fast amber one, then dives. Shoot the torpedoes, or get off the dashed lines.',
-  armored: 'The plate takes shots from the front. Hit it as it banks (the yellow ring), or use a blast.',
-  scavenger: 'Any pickup inside its red ring is locked: you can\'t take it while the drone is there. Three hits frees them.',
-  stealthJet: 'No warning: a strafing jet with only a short run-in. Three hits.',
-  stealthBomber: 'No warning: a flying wing with three missiles. Six hits, or shoot what it drops.',
-  diveBomber: 'The red circle is where it hits. The plane dives in from the top: shoot it, or move the ships out. Its red bomb can\'t be stopped.',
-  siege: 'It rises out of a hatch to shell the orange circles; its red shells can\'t be stopped. Hit the gun while it\'s up, or move.',
-  spotter: 'It paints a ship and calls shells in from off the map, then flies off and comes back for another, its hits kept. Shoot it down before it calls.',
-  tender: 'Sails in, then mends the most damaged enemy near it, a green pulse at a time. Six hits.',
-  guard: 'Guard drones take your shots for the heavy. A blast clears the ring; the Railgun goes through.',
-  lure: 'Every helper inside its yellow ring fires at it, and does nothing to it. Two hits of your own sink it: a shot, a cut, a blast.',
-  cloud: 'A slow firebomb. Shot down or at its ship, it leaves a fireball burning on the water that hurts ships sailing through. Kill it far out.',
-};
-
-/** What each map's own system is, said once as the map starts (the 20-map
- *  plan: one new idea a map). */
-/** One-time tips on the first map, by wave (see drainEvents): how-to, not
- *  a new type, so only on a fresh save's first campaign runs. */
-const FIRST_TIPS: Record<number, [SeenId, string, string]> = {
-  1: ['tip:basics', 'WAVE 1', 'Tap threats to shoot them down. Hold to keep firing.'],
-  // Round 16: the SHIPS slider and the formation button are gone, and their
-  // tips (waves 2 and 3, 'tip:ships' and 'tip:formations') with them.
-};
+/** The first-run how-to tip (drainEvents): how-to, not a new type, so only
+ *  on a fresh save's first campaign runs, on the first map. Round 16: the
+ *  SHIPS slider and the formation button are gone, and their tips (waves 2
+ *  and 3, 'tip:ships' and 'tip:formations') with them. The notifications
+ *  round: wave 1's tip is a New player tip across the middle of the field,
+ *  a ring on one incoming threat, gone at the player's first shot. */
+const BASICS_TIP = { title: 'Tap a threat to shoot it down', sub: 'Hold to keep firing.' };
 
 /** The Call-outs setting, as Settings shows it. */
 const CALLOUT_LABEL: Record<CalloutLevel, string> = { all: 'All', essential: 'Essential', off: 'Off' };
 const CALLOUT_BLURB: Record<CalloutLevel, string> = {
-  all: 'Every notice: waves, tips and each new threat the first time.',
-  essential: 'Only what needs an answer now: raids, the dreadnought, the last ship.',
+  all: 'Every notice: new player tips, new enemies, waves and weapons.',
+  essential: 'New enemies, the boss, weapons and the last ship. No tips.',
   off: 'None, except the last-ship alarm.',
 };
 
+/** What each map's own system is, said once as the map starts (the 20-map
+ *  plan: one new idea a map), as a New player tip. */
 const MAP_HINT: Partial<Record<MapId, [string, string]>> = {
-  kesh: ['THE HOOK', 'Ships turn north round the cape. Lead your shots round the bend.'],
-  behemoth: ['SUPERTANKER', 'One a wave. Eight hits sink it, and it counts as three ships. Get it home.'],
-  needle: ['SINGLE FILE', 'The convoy queues at the gap, single file. Guard the queue.'],
-  saltgate: ['LOCK GATES', 'Ships wait in each chamber while it fills. Guard them.'],
-  battery: ['SHORE BATTERY', 'Two allied guns fire on their own. A hit knocks one out for a while.'],
-  sowers: ['MINES', 'Mines drift across the lane on the current. Clear them before a ship sails in.'],
-  rigs: ['OIL RIGS', 'Rigs launch from the sea. Bring one down and it stays down.'],
-  lantern: ['NIGHT', 'Threats show only as a glow until the beam finds them. Grab Star Shells.'],
-  dreadnought: ['DREADNOUGHT PASS', 'On waves 3, 6, 9 and 10 a battleship steams through.'],
-  coves: ['FAST BOATS', 'Boats burst out of the coves to ram the convoy.'],
-  delta: ['THE FORK', 'Tap the buoy to send the next ships north, middle or south.'],
-  crossing: ['TWO-WAY TRAFFIC', 'Outbound east up top, inbound west below. Both edges are a front.'],
-  tide: ['THE TIDE', 'The flats lane is open only at high tide. Push ships through while it lasts.'],
-  citadel: ['THE CITADEL', 'Destroy the three shield generators, then silence the Citadel.'],
+  kesh: ['The Hook', 'Ships turn north round the cape. Lead your shots round the bend.'],
+  behemoth: ['Supertanker', 'One a wave. Eight hits sink it, and it counts as three ships. Get it home.'],
+  needle: ['Single file', 'The convoy queues at the gap, single file. Guard the queue.'],
+  saltgate: ['Lock gates', 'Ships wait in each chamber while it fills. Guard them.'],
+  battery: ['Shore battery', 'Two allied guns fire on their own. A hit knocks one out for a while.'],
+  sowers: ['Mines', 'Mines drift across the lane on the current. Clear them before a ship sails in.'],
+  rigs: ['Oil rigs', 'Rigs launch from the sea. Bring one down and it stays down.'],
+  lantern: ['Night', 'Threats show only as a glow until the beam or your lamp finds them. It stays dark.'],
+  dreadnought: ['Dreadnought Pass', 'On waves 3, 6, 9 and 10 a battleship steams through.'],
+  coves: ['Attack boats', 'They come out of the coves: watch for the white wakes.'],
+  delta: ['The long river', 'One river, three times as long: the ships are under fire every mile of it.'],
+  crossing: ['Two-way traffic', 'Outbound east up top, inbound west below. Both edges are a front.'],
+  tide: ['The tide', 'The flats lane is open only at high tide. Push ships through while it lasts.'],
+  citadel: ['The Citadel', 'Destroy the shield generators, then wear the Citadel down.'],
 };
 
-/** Round 4: launchers that aren't targets — what they are, what to watch for. */
-const VECTOR_HINT: Record<RaiderKind, [string, string]> = {
-  sub: ['NEW: Submarine', 'Watch for the periscope: it surfaces and fires a salvo.'],
-  popup: ['NEW: Missile truck', 'Drives to the shore, raises its launcher, fires, backs off.'],
-  runner: ['NEW: Shore runner', 'Drives the whole coast road, stopping to fire.'],
+/** Round 4: launchers that aren't targets, named on first sight as a New
+ *  enemy (the notifications round: the name only). */
+const VECTOR_NAME: Record<RaiderKind, string> = {
+  sub: 'Submarine',
+  popup: 'Missile truck',
+  runner: 'Shore runner',
+  parade: 'Missile truck',
 };
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -292,6 +293,67 @@ function button(text: string, cls: string, onClick: () => void): HTMLButtonEleme
   return b;
 }
 
+/** Art review round 3 (the player, on the draft card: "for the cards in
+ *  general we should have label somewhere that says if this is a auto active
+ *  or boost weapon"): the card's kind, a pill in the art window's lower-left
+ *  corner (clear of the card's top row: "vs ..." and the badge). A weapon
+ *  says its category (data/roster.ts CAT_LABEL: Active, Auto, Boost); an
+ *  Armory card says Upgrade. `data-cat` names it for the tests. */
+type CardKind = WeaponCategory | 'upgrade';
+const CARD_KIND: Record<CardKind, { word: string; tip: string; glyph: string }> = {
+  active: {
+    word: CAT_LABEL.active,
+    tip: 'Active weapon: loads into your gun, every tap fires it',
+    glyph: '<circle cx="6" cy="6" r="3.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 0.5v3M6 8.5v3M0.5 6h3M8.5 6h3" stroke="currentColor" stroke-width="1.4"/>',
+  },
+  passive: {
+    word: CAT_LABEL.passive,
+    tip: 'Auto weapon: works on its own while loaded, your gun stays plain',
+    glyph: '<path d="M9.8 4.2A4.2 4.2 0 1 0 10 7.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.4 3.6h3.2V0.4z" fill="currentColor"/>',
+  },
+  boost: {
+    word: CAT_LABEL.boost,
+    tip: 'Boost: powers up everything you fire, never replaces the loaded weapon',
+    glyph: '<path d="M1.5 6.5L6 2l4.5 4.5M1.5 10.5L6 6l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  },
+  upgrade: {
+    word: 'Upgrade',
+    tip: 'Armory upgrade: kept for every run once equipped',
+    glyph: '<path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.8"/>',
+  },
+};
+function cardKindChip(kind: CardKind): HTMLElement {
+  const k = CARD_KIND[kind];
+  const chip = el('span', 'v3-card-kind');
+  chip.dataset.cat = kind;
+  chip.title = k.tip;
+  chip.innerHTML = `<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">${k.glyph}</svg>`;
+  chip.append(el('b', '', k.word));
+  return chip;
+}
+
+/** Text round 1 (the player: "just make it more concise don't use
+ *  parentheses ... so it's just not one string"): how Armory cards come,
+ *  one short line each, true to the rules (data/armory.ts CARD_DROPS and
+ *  cardsFor, SCRAP.duplicate; platform/save.ts recordResult). Shown under
+ *  the cards while none is picked. */
+function armoryRulesLines(): string[] {
+  return [
+    `Clear ${CARD_DROPS.minWaves} waves in a run to earn a card.`,
+    'Beat the boss rounds to earn one more.',
+    'Clear a map for the first time for an extra card.',
+    `A card you already hold gives ${SCRAP.duplicate} scrap instead.`,
+    'Spend scrap here to level up your cards.',
+  ];
+}
+
+function armoryRules(): HTMLElement {
+  const list = el('ul', 'v3-hint v3-armory-rules');
+  list.dataset.armoryRules = '1';
+  for (const line of armoryRulesLines()) list.append(el('li', '', line));
+  return list;
+}
+
 export class App {
   private progress: Progress = loadProgress();
   /** The chapter the menu is showing (0: pick the furthest one open). */
@@ -306,7 +368,10 @@ export class App {
   private ctx = this.canvas.getContext('2d')!;
   private overlay = el('div', 'v2-overlay');
   private hud = el('div', 'v2-hud');
+  private hudMarkup = '';
   private alerts = new Alerts();
+  /** New player tips, across the middle of the field (ui/tips.ts). */
+  private tips = new TipCard<Game>();
   /** Sound (audio/engine.ts): the sim's cues, the UI's, loops and music. */
   private audio = new AudioEngine();
   /** Raid warnings already sounded (one siren per raid). */
@@ -359,6 +424,9 @@ export class App {
   private weaponChips: HTMLDivElement[] = [];
   /** What each chip shows (rebuilt only when it changes). */
   private weaponKeys: string[] = [];
+  /** Re-fits the loadout to the rail whenever the rail or a control above it
+   *  changes size (fitWeapons). */
+  private railFit = new ResizeObserver(() => this.fitWeapons());
 
   /** Developer playtest mode (`?dev=1`): presets that shorten a run, all
    *  maps open, faster speeds, and a wave retry on the loss screen. */
@@ -367,10 +435,16 @@ export class App {
    *  test running now (its card and setup; its commands are on the pause
    *  menu), and the setup to start the next one with. */
   private labProgress = loadLabProgress();
+  /** A real campaign run played with the Campaign tools on (platform/campaignTools.ts): Skip keys on its pause menu, its progress saved. */
+  private skips = false;
   private labRun: { card: LabCard; setup: LabRunSetup; watch?: boolean } | null = null;
   /** The verdict sheet's picks so far, for the test it is about. */
   private labDraft: { run: NonNullable<App['labRun']>; draft: VerdictDraft } | null = null;
   private labLast: LabRunSetup | undefined;
+  /** The campaign with the Test Lab's tools (log v79): set while a campaign
+   *  run is played with them (the Test Lab Armory of this chapter; nothing
+   *  of it is banked; a wave skip on the pause menu). */
+  private tools: { chapter: number; auto: boolean } | null = null;
   /** The card a ?lab= link opened: only its test reads the link's
    *  ?convoy=, ?enc= and ?plays= (a comparison); every other card starts
    *  from its own setup. */
@@ -390,11 +464,17 @@ export class App {
   private control: Controller = 'you';
   /** The wave whose draft is on screen (a dev stride deals several in a row). */
   private draftWave = -1;
-  /** The Armory bay on show. */
-  private armoryBay: BayId = 'gun';
+  /** The Armory tab on show: a bay, or the carrier's paint (skins). */
+  private armoryBay: BayId | 'paint' = 'gun';
+  /** The skin picked on the Paint tab to show (null: the one worn). */
+  private paintPick: SkinId | null = null;
   /** The Armory card picked to show its level-up (null: the bay's equipped
    *  card, or its first one held). */
   private armoryPick: ArmoryId | null = null;
+  /** The map the Armory's Recommended switch reads for: the one about to be
+   *  played (from the briefing) or just played (from the result screen);
+   *  null from the menu (the next map to play). */
+  private armoryMap: MapId | null = null;
   /** Runs whose Scrap is banked already (a cleared map played on into
    *  endless is recorded again when it ends; its waves pay once). */
   private banked = new WeakSet<Game>();
@@ -438,6 +518,18 @@ export class App {
     formation: (id) => this.rec?.formation(id),
     pace: (v) => this.rec?.pace(v),
     goldBomb: () => !!this.rec?.goldBomb(),
+    store: (x, y, r) => {
+      const ok = !!this.rec?.store(x, y, r);
+      if (ok) this.ripples.push({ x, y, age: 0, bot: true, dry: false });
+      return ok;
+    },
+    fireTanker: (id) => !!this.rec?.fireTanker(id),
+    press: (x, y, r) => {
+      this.rec?.press(x, y, r);
+      this.ripples.push({ x, y, age: 0, bot: true, dry: false });
+    },
+    move: (x, y) => this.rec?.move(x, y),
+    release: (x, y, r) => this.rec?.release(x, y, r) ?? null,
   };
   private speed: number = SPEED_STEPS[DEFAULT_SPEED];
   private paused = false;
@@ -458,6 +550,10 @@ export class App {
   private rotateNote = el('div', 'v2-rotate');
   /** Reads env(safe-area-inset-*) as pixels (notch / Dynamic Island / corners). */
   private safeProbe = el('div', 'v2-safe-probe');
+  /** A box the browser itself sizes to the visible viewport (CSS: fixed,
+   *  inset 0), read as one more witness of the screen's size beside
+   *  innerWidth/innerHeight and visualViewport (log v68, `viewport`). */
+  private sizeProbe = el('div', 'v2-size-probe');
   private layoutKey = '';
   /** When the per-frame check last read the safe-area insets, and until when
    *  it reads them every frame (see settle). */
@@ -465,9 +561,16 @@ export class App {
   private settleUntil = 0;
   private acc = 0;
   private last = 0;
+  // Test hook (__v3.clock): the frame loop waits for tick() calls, so a browser
+  // test steps the game and its call-outs by exact amounts, not by wall time.
+  private manualClock = false;
+  /** The heal and ammo animations playing (ui/mend.ts, drawn by mendFx.ts). */
+  private mends = new MendWatch();
   private lastPhase: Phase | null = null;
   private ripples: Ripple[] = [];
   private shake = 0;
+  /** Heavy Shells: the bursts already given their knock. */
+  private knocked = new WeakSet<object>();
   private dpr = 1;
   /** Adaptive resolution: the canvas starts sharp and steps its pixel density
    *  down (2 → 1.5 → 1) if frames run slow for a sustained stretch. Playtest
@@ -479,6 +582,14 @@ export class App {
   private offX = 0;
   private offY = 0;
   private hold: { x: number; y: number; since: number; next: number; id: number } | null = null;
+  /** Supply Tanker (Armory, log v100): a finger down on a weapon drop that
+   *  could be stored. Held STORE_HOLD_MS without slipping, it stores the
+   *  drop; lifted sooner (or slid off), it is the plain tap it would have
+   *  been, at the spot it went down. Only while a drop can be stored: with
+   *  no card, or the tankers full, a tap on a drop takes it at once. */
+  private storePress: { id: number; x: number; y: number; cx: number; cy: number; since: number } | null = null;
+  /** This run has shown the Supply Tanker's how-to. */
+  private stashTipped = false;
   /** A finger pressed with a gesture weapon loaded (Charge Lance, Laser
    *  Cutter, Grapnel): its pointer, and where it last told the sim it was. */
   private gesture: { id: number; x: number; y: number } | null = null;
@@ -491,10 +602,11 @@ export class App {
   private focusKey = '';
 
   constructor(private root: HTMLElement) {
+    setCarrierSkin(carrierSkinOf(this.progress));
     root.classList.add('v2-root');
     root.classList.toggle('dev', this.dev);
     root.classList.toggle('notes', this.notesOn);
-    root.append(this.canvas, this.dangerEdge, this.vignette, this.stamp, this.eventCard, this.alerts.el, this.leftRail, this.rightRail, this.overlay, this.rotateNote, this.safeProbe);
+    root.append(this.canvas, this.dangerEdge, this.vignette, this.stamp, this.eventCard, this.alerts.el, this.tips.el, this.leftRail, this.rightRail, this.overlay, this.rotateNote, this.safeProbe, this.sizeProbe);
     // Landscape only: on every screen, not just in a run (menus round).
     const phone = el('div', 'v3-rotate-phone');
     phone.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="20" y="6" width="24" height="52" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="51" r="2.2" fill="currentColor"/></svg>`;
@@ -513,6 +625,12 @@ export class App {
     // (see `settle`): measure again once things have had time to land.
     window.addEventListener('load', () => this.settle());
     window.addEventListener('pageshow', () => this.settle());
+    // Log v66 (the player, an iPhone held sideways: "I still have to rotate my
+    // screen when it initially loads as it is not sized right"): iOS can leave
+    // a freshly loaded page measuring the screen as it was a moment ago, and
+    // says nothing when that changes. The first touches, a scroll and a focus
+    // are all moments it has changed: measure again at each, early on.
+    for (const type of ['pointerdown', 'touchstart', 'scroll', 'focus']) window.addEventListener(type, () => this.recheck(), { passive: true, capture: true });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') this.settle();
     });
@@ -569,7 +687,7 @@ export class App {
   private telWanted(lab: boolean): boolean {
     if (STORE) return false;
     const q = new URLSearchParams(location.search).get('tel');
-    return q === '1' || (q !== '0' && (lab || this.dev));
+    return q === '1' || (q !== '0' && (lab || this.dev || this.toolsOn()));
   }
 
   /** The last run's telemetry, kept until the next run starts. */
@@ -579,8 +697,34 @@ export class App {
    *  replaying a slice a frame under the Restoring overlay. */
   private restoring: { save: RunSave<RunUI>; rest: Restorer; since: number; bar: HTMLElement; count: HTMLElement } | null = null;
 
+  /** The campaign run in play, as far as the journal has it (no run_ended yet). */
+  private journalRun: string | null = null;
+  /** The briefing is being shown again on the way back from the Armory. */
+  private fromArmory = false;
+  /** The map whose briefing is showing its one-time "Rebuilt" notice (kept
+   *  while the briefing is redrawn, e.g. on equipping a card). */
+  private rebuiltShown: MapId | null = null;
+
+  /** Tell the journal (platform/journal.ts) something happened outside a run,
+   *  and send it on soon, unless a run is being played (its log carries it). */
+  private journal(input: Parameters<typeof journalAdd>[0]): void {
+    journalAdd(input);
+    if (input.kind !== 'run_started' && input.kind !== 'run_ended') {
+      uploadJournalSoon(() => ({ build: __BUILD__, device: this.deviceInfo() }), () => !!this.rec && this.journalRun !== null);
+    }
+  }
+
   private endRun(end: 'won' | 'lost' | 'quit'): PlayLog | null {
     if (!this.rec) return null;
+    // A campaign run left without a result screen: the journal still closes it.
+    if (end === 'quit' && this.journalRun === this.rec.log.id) {
+      const g = this.rec.game;
+      // Log v102: a run left in its bonus (the boss rounds) after the map's
+      // clear keeps the clear: it is banked as a run lost there would be.
+      if (g.cleared && !g.endless && bonusRule(g) && !this.banked.has(g) && this.bankRun(g, 'quit')) return this.endRun(end);
+      this.journalRun = null;
+      this.journal({ kind: 'run_ended', runId: this.rec.log.id, map: g.map.id, result: 'quit', wave: g.wave, cards: [], firstClear: false, scrapEarned: null, scrapAfter: this.progress.scrap, ...skipsOf(this.rec.log) });
+    }
     const log = this.rec.finish(end);
     const g = this.rec.game;
     if (g.tel) {
@@ -651,6 +795,8 @@ export class App {
       ui: {
         ...(this.free ? { free: structuredClone(this.free) } : {}),
         ...(this.labRun ? { lab: { card: this.labRun.card.id, setup: structuredClone(this.labRun.setup) } } : {}),
+        ...(this.tools ? { tools: { ...this.tools } } : {}),
+        ...(this.skips ? { skips: true } : {}),
         speed: this.speed,
       },
       title: this.labRun ? this.labRun.card.name : g.map.name,
@@ -835,10 +981,17 @@ export class App {
     const card = save.kind === 'lab' && ui.lab ? labCard(ui.lab.card) : undefined;
     this.radarShown = false;
     this.redShown = false;
+    this.stashTipped = false;
+    this.storePress = null;
     this.lastTel = null;
     this.game = g;
     this.rec = Recorder.resume(g, save.log, save.mark, __BUILD__);
     this.startWatch(false, g.seed);
+    // A campaign run with the Test Lab's tools goes on with them (the log
+    // says so too, tools).
+    this.tools = save.kind === 'campaign' && ui.tools && this.rec.log.tools ? { ...ui.tools } : null;
+    this.skips = save.kind === 'campaign' && !this.tools && !!ui.skips && !!this.rec.log.skips;
+    this.root.classList.toggle('tools-on', !!this.tools);
     if (card && ui.lab) {
       this.labRun = { card, setup: ui.lab.setup };
       this.labLast = ui.lab.setup;
@@ -894,6 +1047,13 @@ export class App {
     else this.showMenu();
   }
 
+  /** A run is on screen and not paused (wave or draft): the CrazyGames
+   *  build reports gameplay start/stop from this (platform/crazygames.ts). */
+  inPlay(): boolean {
+    const g = this.game;
+    return g !== null && (g.phase === 'wave' || g.phase === 'draft') && !this.paused;
+  }
+
   start(): void {
     void flushUnsent();
     // Closing the tab mid-run still leaves a log.
@@ -917,6 +1077,10 @@ export class App {
     // Test hook for the browser smoke test: read the game, map world → screen.
     (window as unknown as { __v3: unknown }).__v3 = {
       game: () => this.game,
+      // The heal and ammo animations playing (kind, on, id, n, age).
+      mends: () => this.mends.list.map((m) => ({ kind: m.kind, on: m.on, id: m.id, n: m.n, age: m.age, life: m.life })),
+      // Reduced motion for the heal and ammo animations (screenshots).
+      mendStill: (on: boolean) => setMendStill(on),
       toClient: (x: number, y: number) => ({ x: this.offX + x * this.scale, y: this.offY + y * this.scale }),
       // The enemy build's checks: bring a new enemy in now (from base 1, or
       // from where it comes on its own).
@@ -932,6 +1096,23 @@ export class App {
         this.paused = on;
       },
       control: () => this.control,
+      // Paint the map's fixed layers directly (off) or from their cache.
+      staticLayers: (on: boolean) => setStaticLayers(on),
+      // The call-out stack's rise off the launchers, off or on (the overlap
+      // audit reads the corner as it was before log v76 with it off).
+      dodge: (on: boolean) => {
+        this.dodging = on;
+      },
+      // Hand the frame loop to the test: on, it runs only as tick(ms) is
+      // called (one frame of that many real milliseconds, as a 60 Hz device would
+      // see in total), so what a run does no longer depends on the machine's timing.
+      clock: (on: boolean) => {
+        this.manualClock = on;
+        this.last = 0;
+      },
+      tick: (ms: number) => {
+        this.tickFrame((this.last || 0) + ms);
+      },
       // Run the sim on by `seconds` at once, no inputs (screenshots of a
       // special event in progress).
       advance: (seconds: number) => {
@@ -940,6 +1121,9 @@ export class App {
       },
       // A call-out as the game would make it (e2e and screenshots of each kind).
       notify: (title: string, sub: string, opts?: AlertOpts) => this.alerts.notify(title, sub, opts),
+      // The New player tip up now (ui/tips.ts): its id, where its ring is,
+      // the game speed it asks for, and how each tip so far went.
+      tip: () => ({ id: this.tips.queue.current?.id ?? null, mark: this.tips.queue.mark, scale: this.tips.queue.timeScale, ended: [...this.tips.queue.ended] }),
       // The map behind the screens around a run, and how far it has sailed.
       backdrop: () => (this.backdrop ? { map: this.backdropId, steps: this.backdrop.steps } : null),
       log: () => this.rec?.snapshot() ?? null,
@@ -992,7 +1176,18 @@ export class App {
       if (labCard(labLink)) this.startLab(labLink);
       else this.showLab();
     }
+    // The portal look (platform/portal.ts): a first-time player goes straight
+    // into wave 1 of the first map, no menu or briefing in between
+    // (CrazyGames: new players in gameplay within one click).
+    else if (PORTAL && this.firstTime()) this.prepare(MAP_ORDER[0], false);
     requestAnimationFrame((t) => this.frame(t));
+  }
+
+  /** Nothing played yet on this device: no map tried, none cleared, no run
+   *  saved. */
+  private firstTime(): boolean {
+    const p = this.progress;
+    return !Object.keys(p.best).length && !p.cleared.length && !loadRun<RunUI>();
   }
 
   // -------------------------------------------------------------------------
@@ -1034,6 +1229,40 @@ export class App {
     }
     this.weaponBar.append(...this.weaponChips);
     this.rightRail.append(this.hud, this.pauseBtn, this.controlBtn, this.speedSlider.el, this.weaponBar);
+    for (const e of [this.rightRail, this.hud, this.pauseBtn, this.controlBtn, this.speedSlider.el]) this.railFit.observe(e);
+  }
+
+  /** The loadout's three rings take the room left under the rail's controls,
+   *  at most their own size (58 px; 50 on a short phone: style.css). The
+   *  player, 2026-12-12, on CrazyGames in a phone held sideways: "the third
+   *  upgrade looks to be cut off". Their frame leaves the game ~340 px of
+   *  height, and the rail's controls and three full rings need ~375. On a
+   *  short screen the rings shrink (and sit closer) instead, so all three
+   *  show; below ~42 px they drop their names (style.css .tight). The rings
+   *  take no touches, so a smaller ring costs nothing to play. */
+  private fitWeapons(): void {
+    const rail = this.rightRail;
+    const box = rail.getBoundingClientRect();
+    if (box.height < 1) return;
+    const cs = getComputedStyle(rail);
+    const gap = parseFloat(cs.rowGap) || 0;
+    let top = box.top + (parseFloat(cs.paddingTop) || 0);
+    for (const c of rail.children) {
+      if (c === this.weaponBar) continue;
+      const b = c.getBoundingClientRect();
+      if (b.height > 0) top = Math.max(top, b.bottom + gap);
+    }
+    const room = box.bottom - (parseFloat(cs.paddingBottom) || 0) - top - WEAPONS_PAD;
+    let ringGap = 12;
+    let size = (room - 2 * ringGap) / 3;
+    if (size < 46) {
+      ringGap = 6;
+      size = (room - 2 * ringGap) / 3;
+    }
+    const fit = Math.max(28, Math.floor(size));
+    rail.style.setProperty('--weapon-fit', `${fit}px`);
+    rail.style.setProperty('--weapon-gap', `${ringGap}px`);
+    rail.classList.toggle('tight', fit < 42);
   }
 
   private buildSpeedSlider(): StepSlider {
@@ -1090,7 +1319,7 @@ export class App {
       for (const k of ['empty', 'held', 'loaded']) c.classList.toggle(k, k === state);
       c.classList.toggle('boost', !!id && isBoost(id));
       if (id) {
-        c.style.setProperty('--left', w ? Math.min(1, w.t / g.stats.weaponTime).toFixed(3) : '0');
+        c.style.setProperty('--left', w ? loadedFill(g, w).toFixed(3) : '0');
         const tag = c.querySelector<HTMLElement>('.v3-weapon-tag')!;
         const gesture = w && g.weapon === w ? gestureOf(w.id) : undefined;
         const secs = w ? `${Math.ceil(w.t)}s` : '';
@@ -1115,8 +1344,10 @@ export class App {
     this.speedSteps = steps;
     this.speed = steps[DEFAULT_SPEED];
     const slider = this.buildSpeedSlider();
+    this.railFit.unobserve(this.speedSlider.el);
     this.speedSlider.el.replaceWith(slider.el);
     this.speedSlider = slider;
+    this.railFit.observe(slider.el);
   }
 
   private togglePause(): void {
@@ -1157,6 +1388,7 @@ export class App {
             note: () => this.openNote('pause'),
             setup: () => this.openLabSetup(),
             done: () => this.showLabVerdict('done'),
+            markDone: () => this.markLabDone(),
           },
           lab.waves,
           labWaves(lab),
@@ -1174,21 +1406,128 @@ export class App {
         extra.push(b);
       }
     }
-    const script = g ? this.encounterScript(g) : null;
+    // The web beta: a plain feedback box (docs/WEB_BETA.md).
+    if (BETA_SHARE) extra.push(button('Send feedback', 'v2-btn v3-beta-feedback', () => openFeedback(this.root, { where: 'pause', map: g?.map.id, wave: g?.wave, runId: this.rec?.log.id })));
+    // The campaign with the Test Lab's tools (log v79): its keys, and what
+    // the run is played with.
+    const tools = (this.tools || this.skips) && g && !run ? this.toolsActions(g) : [];
+    // The encounter script is a tester's view: not in a plain campaign run
+    // of a rolled-out map, where nothing of the script is told ahead.
+    const script = g && (run || this.dev || this.tools) ? this.encounterScript(g) : null;
+    // Art round 4 (the player: "in the pause menu also let players access
+    // settings that are available like a volume"): Sound, Volume, Music
+    // (and Haptics where the phone has them), without leaving the run.
+    const settings = button('', 'v2-btn v3-pause-settings-btn', () => this.showPauseSettings());
+    settings.innerHTML = `${chromeSvg('sound', 16)}<span>Settings</span>`;
+    settings.dataset.pauseSettings = '1';
     const buttons = [
       button('Resume', 'v2-btn primary', () => this.togglePause()),
       ...extra,
+      ...tools,
+      settings,
       button('Quit to menu', 'v2-btn', () => this.confirmQuit()),
     ];
     // With the encounter script below, or a test's commands, the buttons sit
     // in a row, so the script has the room (a landscape phone is 390 px tall).
     const row = el('div', 'v3-pause-row');
-    if (script || lab) row.append(...buttons);
+    if (script || lab || tools.length) row.append(...buttons);
     const head = run && lab && g ? labPauseHead(run.card, this.labStats(g), lab.waves, labWaves(lab), { plays: lab.setup.plays, wave: g.wave }) : el('h2', '', 'Paused');
     // Just continued from a save: say so, and where it stands.
     const back = this.restored && g ? [el('p', 'v3-restored', `Run restored · ${this.waveText(g)} · score ${g.score.toLocaleString()}`)] : [];
-    this.showOverlay('v2-pause-panel', [head, ...back, ...(script || lab ? [row, ...(script ? [script] : [])] : buttons)]);
+    this.showOverlay('v2-pause-panel', [head, ...back, ...(this.tools || this.skips ? [this.toolsLine()] : []), ...(script || lab || tools.length ? [row, ...(script ? [script] : [])] : buttons)]);
     if (lab) this.overlay.querySelector('.v2-pause-panel')?.classList.add('v3-lab-pause');
+    if (this.tools || this.skips) this.overlay.querySelector('.v2-pause-panel')?.classList.add('v3-tools-pause');
+  }
+
+  /** The pause menu's Settings: the sound settings (Settings → Audio's own
+   *  rows) and Haptics, changed mid-run; Back returns to the pause menu,
+   *  the run still paused. */
+  private showPauseSettings(): void {
+    if (!this.game || !this.paused) return;
+    const redraw = () => this.showPauseSettings();
+    const rows = this.soundRows(redraw);
+    if (hapticsAvailable()) rows.push(this.switchRow('haptics', 'Haptics', 'A tap on kills, a thud when a ship is lost, a buzz for a cleared map.', hapticsEnabled(), (on) => setHapticsEnabled(on), redraw));
+    const back = button('Back', 'v2-btn primary', () => this.showPauseMenu());
+    back.dataset.pauseSettingsBack = '1';
+    this.showOverlay('v2-pause-panel v3-pause-settings', [el('h2', '', 'Settings'), this.setCard('Sound', rows), back]);
+  }
+
+  /** One line on the pause menu of a campaign run with the Test Lab's tools:
+   *  which Armory it plays and that nothing is banked. */
+  private toolsLine(): HTMLElement {
+    if (!this.tools) {
+      const own = el('p', 'v2-sub v3-tools-line', 'Campaign tools · your own progress is saved · a skipped wave or map pays nothing');
+      own.dataset.toolsLine = 'campaign';
+      return own;
+    }
+    const t = this.tools;
+    const line = el('p', 'v2-sub v3-tools-line', `Lab tools · Test Lab Armory, chapter ${t.chapter} (${t.auto ? 'auto' : 'set by you'}) · nothing is banked`);
+    line.dataset.toolsLine = '1';
+    return line;
+  }
+
+  /** The campaign's two skips (log v79, the player: "a level skip so it just
+   *  skips onto the next one and goes directly to the draft screen"): Skip
+   *  wave ends the wave in play unplayed and opens the draft after it; Skip
+   *  map leaves this map (not a win or a loss, nothing banked) for the next
+   *  map in the campaign order. Both are 44 px keys, on the pause menu of a
+   *  run with the tools only. */
+  private toolsActions(g: Game): HTMLElement[] {
+    const wave = button('Skip wave', 'v2-btn v3-tools-act v3-tools-skip', () => this.skipWaveNow());
+    wave.dataset.toolsSkipWave = '1';
+    const can = canSkipWave(g);
+    wave.disabled = !can;
+    wave.setAttribute('aria-label', can ? `Skip wave ${g.wave}: go straight to the weapon draft, the wave unplayed` : 'A boss round or the last wave can\'t be skipped');
+    const next = MAP_ORDER[MAP_ORDER.indexOf(g.map.id) + 1];
+    const out: HTMLElement[] = [wave];
+    if (next) {
+      const map = button('Skip map', 'v2-btn v3-tools-act v3-tools-skipmap', () => this.skipMapNow(next));
+      map.dataset.toolsSkipMap = next;
+      map.setAttribute('aria-label', `Skip this map and start ${MAPS[next].name}`);
+      out.push(map);
+    }
+    return out;
+  }
+
+  /** Skip the wave in play: no beat, the draft at once. The log keeps the
+   *  skip ('w' and `tools.skipped`); the wave has no record, score or Armory
+   *  payout, so it counts as neither played nor won nor lost. */
+  private skipWaveNow(): void {
+    const g = this.game;
+    const rec = this.rec;
+    if (!g || !rec || !(this.tools || this.skips) || !canSkipWave(g)) return;
+    this.paused = false;
+    this.pauseBtn.textContent = 'II';
+    this.hold = null;
+    this.dropGesture();
+    this.alerts.clear();
+    this.tips.queue.clear();
+    this.hideOverlay();
+    this.skipJump = true;
+    if (!rec.skipWave()) this.skipJump = false;
+  }
+
+  /** The next frame's draft comes straight up (no clear beat): a wave was
+   *  skipped. */
+  private skipJump = false;
+
+  /** Skip this map: its run is left (sealed as a quit, marked `mapSkipped`,
+   *  no result, nothing banked) and the next map starts. */
+  private skipMapNow(next: MapId): void {
+    const rec = this.rec;
+    if (!rec || !(this.tools || this.skips)) return;
+    if (rec.log.tools) rec.log.tools.mapSkipped = true;
+    // The Campaign tools: the skipped map is neither cleared nor paid, but
+    // the next one opens so the campaign can go on.
+    if (rec.log.skips) {
+      rec.log.skips.mapSkipped = true;
+      unlockNext(this.progress, rec.game.map.id);
+    }
+    clearRun(rec.log.id);
+    this.paused = false;
+    this.pauseBtn.textContent = 'II';
+    this.endRun('quit');
+    this.play(next);
   }
 
   /** Round 11, the developer's view of the run's authored encounters (the
@@ -1202,7 +1541,7 @@ export class App {
     const only = g.enc.setup.only;
     // Round 12: the run's own version of the map's encounters.
     const version = setupVersion(g.enc.setup);
-    const list = encountersFor(g.map.id, g.wave, version, g.enc.setup.rev).filter((e) => !only || only.includes(e.id));
+    const list = encountersFor(g.map.id, g.wave, version, g.enc.setup.rev).filter((e) => !only || only.includes(e.id)).map((e) => liveBeats(e, g.logV));
     const box = el('section', 'v3-enc-script');
     box.dataset.encScript = list.map((e) => e.id).join(' ');
     box.dataset.encVersion = version;
@@ -1282,7 +1621,7 @@ export class App {
         rec.note({ where: 'pause', ...form.value(), ...(thumb ? { thumb } : {}) });
         this.saveProgress();
         done();
-        this.showBanner('NOTE SAVED', `${stopWhen(g)}. It's in the log.`, { now: true, kind: 'ack', icon: 'note' });
+        this.showBanner('NOTE SAVED', `${stopWhen(g)}. It's in the log.`, { now: true, kind: 'status', icon: 'note' });
       }, done),
     ]);
   }
@@ -1313,7 +1652,7 @@ export class App {
         if (!form.empty()) rec.note({ where: 'volley', volley: last.index, ...form.value(), ...(thumb ? { thumb } : {}) });
         this.saveProgress();
         done();
-        this.showBanner('VOLLEY RATED', 'Thanks: it is in the log.', { now: true, kind: 'ack', icon: 'star' });
+        this.showBanner('VOLLEY RATED', 'Thanks: it is in the log.', { now: true, kind: 'status', icon: 'star' });
       }, done),
     ]);
   }
@@ -1380,6 +1719,20 @@ export class App {
         if (this.labWatch) return;
         this.setControl('you');
       }
+      // Supply Tanker (log v100): a tap on a tanker's gold crate fires its
+      // drop (a threat nearer the finger still takes the tap); a finger down
+      // on a weapon drop that can be stored waits to see if it is held.
+      if (this.game.phase === 'wave' && this.rec) {
+        const tk = stashShipAt(this.game, w.x, w.y);
+        if (tk && this.rec.fireTanker(tk.id)) {
+          this.playCues(this.game);
+          return;
+        }
+        if (!this.storePress && stashTarget(this.game, w.x, w.y, TAP_RADIUS_PX / this.scale)) {
+          this.storePress = { id: e.pointerId, x: w.x, y: w.y, cx: e.clientX, cy: e.clientY, since: performance.now() };
+          return;
+        }
+      }
       // Focus slows time only from its own button (Test Lab round 8): a
       // touch on the water is always a shot.
       // A gesture weapon (the weapons plan): the finger is a press, not a
@@ -1411,6 +1764,15 @@ export class App {
         }
         return;
       }
+      // A finger that slides off a drop it was holding: the plain tap it
+      // went down as, and then hold-to-fire as usual.
+      const sp = this.storePress;
+      if (sp && sp.id === e.pointerId) {
+        if (Math.hypot(e.clientX - sp.cx, e.clientY - sp.cy) <= STORE_SLIP_PX) return;
+        this.storePress = null;
+        this.fire(sp.x, sp.y);
+        if (this.game) this.hold = { x: sp.x, y: sp.y, since: performance.now(), next: this.game.t + Math.max(0.35, this.game.stats.holdRepeat), id: e.pointerId };
+      }
       if (!this.hold || this.hold.id !== e.pointerId) return;
       const w = this.toWorld(e.clientX, e.clientY);
       if (w) Object.assign(this.hold, w);
@@ -1424,10 +1786,20 @@ export class App {
         if (res === 'empty') this.ripples.push({ x: w.x, y: w.y, age: 0 });
         if (res === 'dry') this.ripples.push({ x: w.x, y: w.y, age: 0, dry: true, label: 'RELOADING' });
       }
+      // Lifted before it was held long enough: the plain tap (it takes the
+      // drop, as it always did).
+      const sp = this.storePress;
+      if (sp && sp.id === e.pointerId) {
+        this.storePress = null;
+        if (e.type === 'pointerup') this.fire(sp.x, sp.y);
+      }
       if (this.hold?.id === e.pointerId) this.hold = null;
     };
     this.canvas.addEventListener('pointerup', lift);
     this.canvas.addEventListener('pointercancel', lift);
+    // Supply Tanker (log v100): a finger held on the field is a long press
+    // now (storing a drop); no browser menu or callout over it.
+    this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     this.bindFocusButton();
   }
 
@@ -1509,7 +1881,7 @@ export class App {
     // boost ends): the thumb on the button holds the new one.
     if (on && this.focusPointer !== null && !g!.finger) this.rec?.focus(true);
     const bank = on ? b!.bank : 0;
-    const full = on ? AB.focus.bank[b!.level - 1] : 1;
+    const full = on ? focusBank(g!, b!.level) : 1;
     const key = on ? `${bank.toFixed(1)}|${g!.focusing ? 1 : 0}` : '';
     if (key === this.focusKey) return;
     this.focusKey = key;
@@ -1531,6 +1903,7 @@ export class App {
    *  go of it where the finger last was, so nothing stays held. */
   private dropGesture(): void {
     this.releaseFocus();
+    this.storePress = null;
     if (!this.gesture) return;
     const at = this.gesture;
     this.gesture = null;
@@ -1541,6 +1914,8 @@ export class App {
   private fire(x: number, y: number, quiet = false): void {
     if (!this.game) return;
     if (!this.rec) return;
+    // The cruiser's guns turn to the finger (ui/cruiser.ts; draw-only).
+    noteTap(x, y);
     // A tap on a red shot (nothing there it could shoot): say so, small,
     // under the finger (Test Lab round 1).
     const red = !quiet && tappedRedShot(this.game, x, y, TAP_RADIUS_PX / this.scale);
@@ -1598,8 +1973,20 @@ export class App {
    *  per-frame check, reading the same stale box, never noticed. */
   private viewport(): { w: number; h: number } {
     const vv = window.visualViewport;
+    // Log v66: a third witness, a box the browser itself sizes to the
+    // screen (CSS fixed, inset 0): a page that loads while the window's and
+    // the visual viewport's readings still show the size from before it
+    // settled (an upright phone's, say) read too tall, and nothing says
+    // when they change. The width is the box's. The height is never made
+    // taller by it (with Safari's toolbar showing the box may be taller than
+    // what is visible), only cut to it.
+    const pb = this.sizeProbe.getBoundingClientRect();
     let w = Math.round(Math.max(window.innerWidth, vv?.width ?? 0)) || this.root.clientWidth;
     let h = Math.round(Math.max(window.innerHeight, vv?.height ?? 0)) || this.root.clientHeight;
+    if (pb.width >= 100 && pb.height >= 100) {
+      w = Math.round(pb.width);
+      h = Math.min(h, Math.round(pb.height));
+    }
     // A home-screen app fills the screen and never more. Right after an iOS
     // launch one of the two readings can still be stale, and taking the
     // larger of them then makes the game taller than the screen (its bottom
@@ -1627,8 +2014,34 @@ export class App {
   private settle(): void {
     this.resize();
     requestAnimationFrame(() => requestAnimationFrame(() => this.resize()));
-    for (const ms of [100, 300, 700, 1500]) setTimeout(() => this.resize(), ms);
-    this.settleUntil = performance.now() + 2000;
+    // Log v66: a launch has been seen to take longer than 1.5 s to settle
+    // (a slow load, a page opened from a link): keep measuring to 6 s.
+    for (const ms of [100, 300, 700, 1500, 2500, 4000, 6000]) setTimeout(() => this.resize(), ms);
+    this.settleUntil = performance.now() + 6500;
+    this.fixZoom();
+  }
+
+  /** Log v66: a touch, a scroll or a focus on a page that has not yet
+   *  measured the same screen twice: lay out again at once if it moved, and
+   *  keep reading every frame for a moment. */
+  private recheck(): void {
+    this.settleUntil = Math.max(this.settleUntil, performance.now() + 1200);
+    this.checkLayout(performance.now());
+    this.fixZoom();
+  }
+
+  /** Log v66: iOS can load a page already zoomed in after a turn to
+   *  landscape (the page, not the game, is scaled; the player sees it "not
+   *  sized right" and a rotation resets it). The viewport tag says 1, 1; put
+   *  it back to say so again when the page is not at 1. */
+  private fixZoom(): void {
+    const scale = window.visualViewport?.scale ?? 1;
+    if (Math.abs(scale - 1) < 0.01) return;
+    const meta = document.querySelector('meta[name="viewport"]');
+    const content = meta?.getAttribute('content');
+    if (!meta || !content) return;
+    meta.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover');
+    setTimeout(() => meta.setAttribute('content', content), 300);
   }
 
   private resize(): void {
@@ -1656,6 +2069,8 @@ export class App {
     const availW = w - sa.r - RAIL_W;
     const availH = h - sa.t - sa.b;
     this.scale = Math.max(0.05, Math.min(availW / VIEW.width, availH / VIEW.height));
+    // Small-screen readability (ui/render.ts): the portal look only for now.
+    setReadScale(PORTAL ? this.scale : 1);
     const mapW = VIEW.width * this.scale;
     const mapH = VIEW.height * this.scale;
     this.offX = Math.max(0, Math.min(sa.l, availW - mapW));
@@ -1665,6 +2080,11 @@ export class App {
     this.root.style.setProperty('--map-bottom', `${h - this.offY - mapH}px`);
     this.root.style.setProperty('--safe-l', `${sa.l}px`);
     this.root.style.setProperty('--safe-r', `${sa.r}px`);
+    // The note keyboard sits on the page, outside the game's root: it keeps its
+    // keys out from under the island by these same measured insets (iOS reports
+    // the island's inset on both sides sideways; only one side has it).
+    document.documentElement.style.setProperty('--kb-safe-left', `${sa.l}px`);
+    document.documentElement.style.setProperty('--kb-safe-right', `${sa.r}px`);
     this.placeBanner();
   }
 
@@ -1689,6 +2109,11 @@ export class App {
   // Loop
 
   private frame(now: number): void {
+    if (!this.manualClock) this.tickFrame(now);
+    requestAnimationFrame((t) => this.frame(t));
+  }
+
+  private tickFrame(now: number): void {
     const raw = now - (this.last || now);
     const real = Math.min(0.1, raw / 1000);
     this.last = now;
@@ -1701,7 +2126,11 @@ export class App {
       // A watched bot plays at its own game speed (you 1.2×, the rusher 2×),
       // so 1× on the slider is that player's real time.
       const pace = this.bot && this.control === 'bot' ? this.bot.pace : 1;
-      this.acc += real * this.speed * pace;
+      // A first-time tip that asks for a tap eases the game into a short
+      // slow motion while its target is up (ui/tips.ts): fewer steps a real
+      // second, the same steps, so logs and replays are untouched.
+      const slow = this.bot && this.control === 'bot' ? 1 : this.tips.queue.timeScale;
+      this.acc += real * this.speed * pace * slow;
       // Enough steps a frame to keep up at 10× on a slow frame; past that,
       // drop the backlog rather than spiral.
       const cap = Math.ceil((this.speed * pace * 0.1) / DT) + 2;
@@ -1717,6 +2146,8 @@ export class App {
         if (g.phase !== 'wave') break;
       }
       if (n >= cap) this.acc = Math.min(this.acc, DT);
+      // Supply Tanker (log v100): a drop held long enough is stored.
+      this.storeStep(g);
       // Hold-to-fire repeats on game time, so it scales with the speed slider.
       if (this.hold && g.t >= this.hold.next) {
         this.fire(this.hold.x, this.hold.y, true);
@@ -1727,6 +2158,11 @@ export class App {
     if (g && this.beat) this.runBeat(now, real);
     if (g) {
       if (this.rec?.game === g) this.rec.observe();
+      // The heal and ammo animations (ui/mend.ts): what was mended since the
+      // last frame, read before its events are drained; they run on real
+      // time and hold while paused.
+      this.mends.observe(g);
+      if (!this.paused && !this.portrait) this.mends.tick(real);
       this.drainEvents(g);
       // A dev stride deals a second draft straight after the first: same
       // phase, new wave, so that counts as a change too. A replay's phases
@@ -1740,9 +2176,26 @@ export class App {
     for (const r of this.ripples) r.age += real;
     this.ripples = this.ripples.filter((r) => r.age < (r.impact ? IMPACT_LIFE : r.dry ? DRY_LIFE : RIPPLE_LIFE));
     this.shake = Math.max(0, this.shake - real * 40);
+    // Heavy Shells (log v88): each heavy burst gives the screen a little knock.
+    if (g) {
+      for (const f of g.fx) {
+        if (f.kind !== 'burst' || !f.size || this.knocked.has(f)) continue;
+        this.knocked.add(f);
+        this.shake = Math.max(this.shake, 3 + f.size);
+      }
+    }
     this.alerts.speed = this.speed;
     this.alerts.update(real);
-    if (g) this.raidAlert(g);
+    this.alerts.dodge(g && this.dodging ? this.launcherBoxes(g) : [], this.offY + 8, this.offX, real);
+    if (g) this.raidCue(g);
+    // Tips run on real time while the wave plays (paused, they wait).
+    if (!g || g.phase !== 'wave' || this.playback) this.tips.queue.clear();
+    else if (!this.paused && !this.portrait && this.hitStop <= 0) {
+      this.tips.queue.update(real, g);
+      // Clear of its own target (a drop in mid-field): above or below it.
+      const mk = this.tips.queue.mark;
+      this.tips.place(mk ? this.offY + mk.y * this.scale : null, this.offY, VIEW.height * this.scale);
+    }
     if (g) this.radarHint(g);
     if (g) this.tickBossIntro(g);
     if (g) this.redHint(g);
@@ -1750,7 +2203,6 @@ export class App {
     this.renderFocus(g);
     this.syncSound(g);
     this.draw();
-    requestAnimationFrame((t) => this.frame(t));
   }
 
   /** Play the cues the sim has asked for since the last drain. `fromStep`:
@@ -1819,7 +2271,7 @@ export class App {
     // 60 times a second: on a phone that redraw alone stalled frames for up
     // to 90 ms, and it slowed the ghost check running underneath.
     const g = this.game ?? this.backdrop;
-    const still = !!g && !!this.game && !this.beat && (g.phase !== 'wave' || this.paused || this.portrait) && !this.ripples.length && this.shake <= 0;
+    const still = !!g && !!this.game && !this.beat && (g.phase !== 'wave' || this.paused || this.portrait) && !this.ripples.length && this.shake <= 0 && (!this.mends.list.length || this.paused);
     const key = g ? `${g.phase}:${g.steps}:${this.canvas.width}x${this.canvas.height}:${this.offX}:${this.offY}:${this.zoom.z}` : '';
     // The backdrop redraws only when it has stepped (and never while a
     // player who asked for reduced motion is looking at it).
@@ -1851,7 +2303,38 @@ export class App {
       ctx.scale(z, z);
       ctx.translate(-x, -y);
     }
-    drawFrame(ctx, this.game, this.ripples, this.shake);
+    drawFrame(ctx, this.game, this.ripples, this.shake, this.mends.list);
+    const sp = this.storePress;
+    if (sp) drawStorePress(ctx, sp.x, sp.y, (performance.now() - sp.since) / STORE_HOLD_MS);
+    this.drawTipGlow(ctx);
+  }
+
+  /** Supply Tanker (log v100): the long press on a weapon drop, each frame.
+   *  Held STORE_HOLD_MS, the drop is stored (a short buzz where the phone
+   *  has one). If it can no longer be stored (it floated off, the tankers
+   *  filled), the press is the plain tap it went down as. The first time a
+   *  drop could be stored, a tip says how. */
+  private storeStep(g: Game): void {
+    if (!this.stashTipped && g.stats.tankers > 0 && canStash(g) && g.pickups.some((p) => p.kind === 'weapon')) {
+      this.stashTipped = true;
+      // A New player tip, the drop glowing; gone once a drop is stored.
+      if (this.explain('tip:supplyTanker', 'tip')) {
+        const stored = g.stashTally?.stored ?? 0;
+        this.showTip({ id: 'supply-tanker', title: 'Hold a weapon drop to store it', sub: 'The next cargo ship carries it. Tap that ship to fire it.', target: this.pickupMark('weapon'), done: (gg) => (gg.stashTally?.stored ?? 0) > stored, ttl: 9 });
+      }
+    }
+    const sp = this.storePress;
+    if (!sp || !this.rec) return;
+    if (performance.now() - sp.since < STORE_HOLD_MS) return;
+    this.storePress = null;
+    if (this.rec.store(sp.x, sp.y, TAP_RADIUS_PX / this.scale)) {
+      this.playCues(g);
+      try {
+        navigator.vibrate?.(25);
+      } catch {
+        // no vibration: fine
+      }
+    } else this.fire(sp.x, sp.y);
   }
 
   private drainEvents(g: Game): void {
@@ -1866,67 +2349,72 @@ export class App {
           // "have it say 'boss round', then 'live reset', then what it is,
           // like 'drone swarm', then 'round one', so each text is like a new
           // card pop up"): the event card itself plays a sequence through
-          // the calm (bossIntroCards): BOSS ROUND, Convoy restored (the
-          // ships that can still be lost), the boss's name, Round 1 of 3;
+          // the calm (bossIntroCards): BOSS ROUND, Convoy restored over All
+          // lives restored (the player, 2026-12-06), the boss's name, Boss 1/3;
           // rounds 2 and 3 one card, Round 2 of 3. The convoy restore is
           // round 7's (restoreConvoy, under ENDING.threeRuns): with it off,
           // the second card reads the losses left as they are.
           if (!ev.bonus && ev.runs && ev.runs > 1 && ev.run) {
             const left = Math.max(0, Math.ceil(lossLimit(g) - shipsSunk(g)));
             const restored = g.events.some((e) => e.kind === 'restore');
-            this.startBossIntro(g, ev.id, bossIntroCards(ev.id, ev.run, ev.runs, left, restored, eventName(ev.id, g.map.id, g.enc?.setup.rev)));
+            // Log v102: the map is cleared (wave 10) before its first boss
+            // round, and the rounds are a bonus (bonusRule). (A run started
+            // at wave 11, the dev jump, reads as one that cleared wave 10.)
+            this.startBossIntro(g, ev.id, bossIntroCards(ev.id, ev.run, ev.runs, left, restored, eventName(ev.id, g.map.id, g.enc?.setup.rev), bonusRule(g) && (g.cleared || !g.history.length)));
           } else this.showEventCard(ev.id, ev.wave, ev.bonus ? 'bonus' : '', eventName(ev.id, g.map.id, g.enc?.setup.rev));
           break;
         case 'specialEnd':
-          this.showEventOutcome(ev.id, ev.outcome, ev.bonus, ev.runs ? bossShort(ev.run!, ev.runs) : '', eventName(ev.id, g.map.id, g.enc?.setup.rev));
+          // Log v95: a Siren Field survived restores the convoy; its outcome
+          // card says so.
+          this.showEventOutcome(ev.id, ev.outcome, ev.bonus, ev.runs ? bossShort(ev.run!, ev.runs) : '', eventName(ev.id, g.map.id, g.enc?.setup.rev), g.events.some((e) => e.kind === 'restore' && e.bonus === ev.id));
           break;
-        case 'encounter': {
-          // Round 12: an encounter's call-out as its warning shows (v2, Set
-          // pieces; any version with `callouts=1`): its name and one line.
-          // A warning, so it shows at Call-outs: Essential too, and at once.
-          const e = ENCOUNTERS.find((x) => x.id === ev.id);
-          if (e) this.showBanner(e.name.toUpperCase(), e.callout, { now: true, kind: 'warn', tone: 'raid', icon: 'target', key: `enc-${e.id}` });
+        case 'encounter':
+          // Round 12 named an encounter as its warning showed (v2, Set
+          // pieces; any version with `callouts=1`), with one line on how it
+          // attacks. The notifications round cut it (the player: "we don't
+          // display ... how they're attacking"): a new type it brings gets
+          // its New enemy card from its debut instead.
           break;
-        }
         case 'restore':
           // Round 7's experiment: the convoy back to full before the ending
           // (said on the boss intro's second card when the first boss round
           // starts with it, log v30).
-          if (!g.events.some((e) => e.kind === 'special' && !e.bonus && e.run === 1)) this.showBanner('CONVOY RESTORED', 'Every ship back, and the carrier\'s hull repaired, for the boss rounds.', { icon: 'info' }, null);
+          // (After a bonus wave, log v95: said on its outcome card.)
+          if (!ev.bonus && !g.events.some((e) => e.kind === 'special' && !e.bonus && e.run === 1)) this.showBanner('SHIP LIVES RESET', 'Every ship back for the boss rounds.', BOSS, null);
           break;
         case 'wave': {
           // A special event's wave has its own card instead.
           if (g.event?.wave === ev.wave) break;
+          // The wave's bell is the sim's own cue (wave.start). The card is
+          // the wave's beat (its number is the HUD's too), one line.
+          this.showBanner(`WAVE ${ev.wave}`, '', { icon: 'wave' }, null);
+          // Playthrough round: the first map teaches the basics. Pause-menu
+          // round: how-to, not a new type, so only in the campaign, on the
+          // first map, once per save. The notifications round: a New player
+          // tip across the field, a ring on one incoming threat, slowing the
+          // game a moment when that threat first shows; gone at the first
+          // shot (or the X).
+          const first = ev.wave === 1 && g.map.id === MAP_ORDER[0] && !this.free && !this.labRun && (!g.convoy || rolledOut(g.map.id));
+          if (first && this.explain('tip:basics', 'tip')) {
+            const shots = g.taps.fire;
+            this.showTip({ id: 'basics', ...BASICS_TIP, target: this.threatMark(), done: (gg) => gg.taps.fire > shots, slow: true, hold: PORTAL });
+          }
           // A map's own system is a new type too: said the first time the
           // player plays that map, in any mode, not on every run of it.
           const hint = ev.wave === 1 ? MAP_HINT[g.map.id] : undefined;
-          // Playthrough round: the first map teaches the basics. Pause-menu
-          // round: how-to, not a new type, so only in the campaign, on the
-          // first map, once per save. (Round 16: the slider and formation
-          // tips went with the controls.)
-          const tip = g.map.id === MAP_ORDER[0] && !this.free && !this.labRun && !g.convoy ? FIRST_TIPS[ev.wave] : undefined;
-          const basics = tip?.[0] === 'tip:basics' && this.explain(tip[0]);
-          // The wave's bell is the sim's own cue (wave.start). The card is
-          // the wave's beat (its number is the HUD's too), never a tip.
-          this.showBanner(`WAVE ${ev.wave}`, basics ? tip![2] : '', { icon: 'wave' }, null);
-          if (hint && this.explain(`map:${g.map.id}`)) this.showBanner(...hint, { ...HINT, icon: 'info' });
-          // The Map & Convoy Lab: this wave's authored encounter, by name,
-          // so a tester knows which one they are judging.
-          // (Round 12: a version with call-outs names each encounter as it
-          // starts instead, so not here as well.)
-          const enc = g.enc?.wave === ev.wave ? ENCOUNTERS.find((e) => e.id === g.enc!.now[0]) : undefined;
-          if (enc && !calloutsOn(g.map.id, g.enc!.setup)) this.showBanner(`ENCOUNTER: ${enc.name.toUpperCase()}`, enc.premise, { icon: 'info' }, null);
-          if (tip && tip[0] !== 'tip:basics' && this.explain(tip[0])) this.showBanner(tip[1], tip[2], { ...HINT, icon: 'info' });
+          if (hint && this.explain(`map:${g.map.id}`, 'tip')) this.showTip({ id: `map-${g.map.id}`, title: hint[0], sub: hint[1] });
+          // (The Map & Convoy Lab named the wave's authored encounter here,
+          // with its premise; the notifications round cut it.)
           break;
         }
         case 'tanker':
-          // One every wave on Behemoth: said the first time only.
-          if (this.explain('ship:supertanker', 'warn')) this.showBanner('SUPERTANKER UNDER WAY', 'Eight hits sink it, and it counts as three ships.', WARN, null);
+          // One every wave on Behemoth. (Its "SUPERTANKER UNDER WAY" card
+          // said what the map's own tip says at wave 1: cut.)
           break;
         case 'post': {
           const def = g.map.posts?.[ev.post];
           // News, not something to answer: shown at Call-outs: All only.
-          if (def?.kind === 'radar' && ev.lost) this.showBanner('RADAR LOST', 'No more tracking for the rest of the run.', {}, null);
+          if (def?.kind === 'radar' && ev.lost) this.showBanner('RADAR LOST', 'No more tracking this run.', {}, null);
           else if (def?.kind === 'radar' && !ev.down) {
             // Hits as the player counts them: a missile or shell takes
             // THREATS.guided.damage of its points (log v32: 6, so three).
@@ -1934,11 +2422,17 @@ export class App {
             this.showBanner('RADAR HIT', `${left} more ${left === 1 ? 'hit' : 'hits'} and it is lost.`, {}, null);
           }
           else if (def?.kind === 'battery' && ev.down) this.showBanner('BATTERY KNOCKED OUT', 'Back in a few seconds.', {}, null);
+          // Log v96: the Black Strait's lighthouse, shelled.
+          else if (def?.kind === 'lighthouse' && ev.down) this.showBanner('LIGHTHOUSE OUT', `Dark for ${LIGHTHOUSE.dark} seconds.`, {}, null);
+          else if (def?.kind === 'lighthouse' && g.posts[ev.post].hp < def.hp) this.showBanner('LIGHTHOUSE HIT', 'One more shell puts it out.', {}, null);
+          else if (def?.kind === 'lighthouse') this.showBanner('LIGHTHOUSE RELIT', '', {}, null);
           if (ev.down) this.shake = Math.max(this.shake, 10);
           break;
         }
         case 'boss':
-          this.showBanner('DREADNOUGHT INBOUND', 'Broadsides every few seconds. Sink it, or keep the convoy alive till it passes.', WARN, null);
+          // The dreadnought: a Boss card, its name only (the notifications
+          // round: no how-to; its first sight gets a New enemy card too).
+          this.showBanner('DREADNOUGHT INBOUND', '', BOSS, null);
           this.shake = Math.max(this.shake, 8);
           break;
         case 'fork':
@@ -1947,28 +2441,27 @@ export class App {
         // the first time a player meets it, not again on every map (map 2
         // re-taught all of map 1). Pause-menu round: the same memory in the
         // campaign, Free Play and the Test Lab (the player, in the lab: "so
-        // drones isn't said every time"); Settings → Show tips again.
+        // drones isn't said every time"); Settings → Show tips again. The
+        // notifications round: a New enemy card says the name only ("NEW
+        // ENEMY · Attack drone"); the player: "It doesn't need to say the slow
+        // and swarms yada yada".
         case 'debut': {
-          // Log v58 (Dunmar Crossing): a spotter beacon (a Lure Beacon that
-          // calls shells, four hits) says so, not a plain beacon's two hits.
-          const hint = ev.threat === 'lure' && g.threats.some((t) => t.kind === 'lure' && t.foe?.spot) ? SPOTTER_HINT : (DEBUT_HINT[ev.threat] ?? '');
+          // The map briefing may name it from now on (platform/seen.ts).
+          if (!this.playback) reveal(`threat:${ev.threat}`);
           // Rule m-debut-tag: a chapter's new enemy says which chapter
-          // brought it, as its new weapons' cards do.
+          // brought it, as its new weapons' cards do (a line under the name).
           // Round 8: on a Test Lab map card, the map's own new enemies
-          // always get their card on their debut, seen before or not, at
-          // any Call-outs level but Off (WARN); the campaign: once a device.
-          if (g.lab?.full && !this.playback && mapDebutsFoe(g.map.id, ev.threat)) {
+          // always get their card on their debut, seen before or not; the
+          // campaign: once a device.
+          const tag = foeDebutTag(ev.threat) ?? '';
+          if ((g.lab?.full || this.tools) && !this.playback && mapDebutsFoe(g.map.id, ev.threat)) {
             meet(`threat:${ev.threat}`);
-            const tag = foeDebutTag(ev.threat);
-            this.showBanner(tag ? `${tag}: ${THREATS[ev.threat].label}` : `NEW: ${THREATS[ev.threat].label}`, hint, WARN, null);
-          } else if (this.explain(`threat:${ev.threat}`)) {
-            const tag = foeDebutTag(ev.threat);
-            this.showBanner(tag ? `${tag}: ${THREATS[ev.threat].label}` : `NEW: ${THREATS[ev.threat].label}`, hint, HINT, null);
-          }
+            this.showBanner(newEnemyTitle(THREATS[ev.threat].label), tag, ENEMY, null);
+          } else if (this.explain(`threat:${ev.threat}`, 'enemy')) this.showBanner(newEnemyTitle(THREATS[ev.threat].label), tag, ENEMY, null);
           break;
         }
         case 'vector':
-          if (this.explain(`launcher:${ev.vector}`)) this.showBanner(...VECTOR_HINT[ev.vector], HINT, null);
+          if (this.explain(`launcher:${ev.vector}`, 'enemy')) this.showBanner(newEnemyTitle(VECTOR_NAME[ev.vector]), '', ENEMY, null);
           break;
         case 'shipLost':
           this.shake = 10;
@@ -1980,6 +2473,15 @@ export class App {
           break;
         case 'goldBomb':
           this.shake = Math.max(this.shake, 18);
+          break;
+        case 'stash':
+          // Supply Tanker (log v100): the first drop stored says where it
+          // went and how to fire it (once a save, as any new type), the ship
+          // carrying it glowing; gone when it is fired.
+          if (ev.what === 'aboard' && this.explain('ship:supplyTanker', 'tip')) {
+            const fired = g.stashTally?.fired ?? 0;
+            this.showTip({ id: 'drop-aboard', title: 'Tap the ship with the gold crate', sub: 'It fires the stored drop. If the ship sinks, the drop is lost.', target: this.stashShipMark(), done: (gg) => (gg.stashTally?.fired ?? 0) > fired, ttl: 9 });
+          }
           break;
         case 'bigKill': {
           // Watching fast, the freeze shrinks with the speed.
@@ -2003,27 +2505,36 @@ export class App {
         case 'pickup':
           break;
         case 'weapon': {
+          if (!this.playback) reveal(`weapon:${ev.id}`);
           // Loaded: its name, its seconds and how to fire it, in one short
           // line (round 4: with what a shot does as well, the notice wrapped
           // to two lines and, on the Island's one-card tray, rose onto the
           // carrier; what it does is on the card you drafted it from).
-          // A boost's own time (Overdrive lasts longer from level 2).
+          // A boost's own time (Overdrive's grows by level: 8, 11, 15 s).
           // Pause-menu round: a new weapon type only, the first time it is
           // loaded (the right rail's card shows what is loaded, and its
           // seconds, every time after).
           const secs = g.boost?.id === ev.id ? Math.round(g.boost.t) : g.stats.weaponTime;
-          if (this.explain(`weapon:${ev.id}`, 'ack')) this.showBanner(`${abilityName(ev.id, ev.level).toUpperCase()} · ${secs}s`, `${ABILITIES[ev.id].how}.`, WEAPON_NOTE, null);
+          if (this.explain(`weapon:${ev.id}`, 'weapon')) this.showBanner(`${abilityName(ev.id, ev.level).toUpperCase()} · ${secs}s`, NO_HOW.has(ev.id) ? '' : `${ABILITIES[ev.id].how}.`, WEAPON_NOTE, null);
           this.shake = Math.max(this.shake, 4);
           break;
         }
         case 'wild':
+          if (!this.playback) reveal(`weapon:${ev.id}`);
           // Wild Card's pickup brought a passive (Test Lab round 8): the
           // banner names both (it takes the plain one's place).
-          if (this.explain(`weapon:wildCard+${ev.id}`, 'ack')) this.showBanner(`WILD CARD + ${abilityName(ev.id, ev.level).toUpperCase()} · ${Math.round(g.wildPassive?.t ?? g.stats.weaponTime * AB.wildCard.time)}s`, `Each tap is a random weapon; the ${ABILITIES[ev.id].name} works on its own.`, WEAPON_NOTE, null);
+          if (this.explain(`weapon:wildCard+${ev.id}`, 'weapon')) this.showBanner(`WILD CARD + ${abilityName(ev.id, ev.level).toUpperCase()} · ${Math.round(g.wildPassive?.t ?? g.stats.weaponTime * AB.wildCard.time)}s`, `Each tap is a random weapon; the ${ABILITIES[ev.id].name} works on its own.`, WEAPON_NOTE, null);
           break;
         case 'newPickup': {
+          // A New player tip, the drop glowing (the player, on the weapon
+          // drop: "it should glow the weapon drop ... and then [go] away as
+          // soon as I pick up the weapon or if they've dismissed it").
           const hint = ev.pickup === 'weapon' ? weaponHint(g.stats.weaponTime) : PICKUP_HINT[ev.pickup];
-          if (hint && this.explain(`pickup:${ev.pickup}`)) this.showBanner(...hint, { ...HINT, icon: 'info' });
+          if (hint && this.explain(`pickup:${ev.pickup}`, 'tip')) {
+            const target = this.pickupMark(ev.pickup);
+            // Done: the drop is gone (taken, or floated off).
+            this.showTip({ id: `pickup-${ev.pickup}`, title: hint[0], sub: hint[1], target, done: (gg) => !target(gg), slow: ev.pickup === 'weapon' });
+          }
           break;
         }
       }
@@ -2034,10 +2545,10 @@ export class App {
   /** Introduce a type the player meets for the first time (platform/
    *  seen.ts)? Once per save, in every mode: the campaign, Free Play and
    *  the Test Lab share the memory (pause-menu round). Never while the
-   *  Call-outs setting hides that kind of card, and then it isn't used up
+   *  Call-outs setting hides that category, and then it isn't used up
    *  either: switched back to All, the player still meets it. Never in a
    *  replay (history: nothing in it is met). */
-  private explain(id: SeenId, kind: CalloutKind = 'hint'): boolean {
+  private explain(id: SeenId, kind: CalloutKind): boolean {
     if (this.playback) return false;
     if (!calloutLook(kind, this.alerts.level)) return false;
     return meet(id);
@@ -2047,8 +2558,79 @@ export class App {
    *  sound plays only if the card shows. */
   private showBanner(title: string, sub: string, opts: AlertOpts = {}, sound: CueId | null = 'notice'): void {
     this.placeBanner();
-    if (sound && calloutLook(calloutKind(opts), this.alerts.level)) this.audio.ui(sound);
+    if (sound && lookFor(opts, this.alerts.level)) this.audio.ui(sound);
     this.alerts.notify(title, sub, opts);
+  }
+
+  /** A New player tip across the middle of the field (ui/tips.ts), already
+   *  met (explain) by the caller. Never while a bot plays for the player. */
+  private showTip(spec: TipSpec<Game>): void {
+    if (this.bot && this.control === 'bot') return;
+    if (!this.tips.queue.current) this.audio.ui('notice');
+    this.tips.queue.offer(spec);
+  }
+
+  /** The tip's ring on one incoming threat: the one it picked while that
+   *  one lives and is on the field, else the nearest new one to the
+   *  convoy's side of the field (the first to reach the ships). */
+  private threatMark(): (g: Game) => TipMark | null {
+    let lock = -1;
+    const onField = (t: Game['threats'][number]) => !t.dead && t.x > 20 && t.x < VIEW.width - 20 && t.y > 20 && t.y < VIEW.height - 20;
+    return (g) => {
+      let t = g.threats.find((o) => o.id === lock && onField(o));
+      if (!t) {
+        t = g.threats.filter(onField).sort((a, b) => b.age - a.age)[0];
+        lock = t?.id ?? -1;
+      }
+      return t ? { x: t.x, y: t.y, r: 34 } : null;
+    };
+  }
+
+  /** The tip's ring on a pickup of this kind (the newest), while it floats. */
+  private pickupMark(kind: Game['pickups'][number]['kind']): (g: Game) => TipMark | null {
+    let lock = -1;
+    return (g) => {
+      let p = g.pickups.find((o) => o.id === lock);
+      if (!p && lock < 0) {
+        p = [...g.pickups].reverse().find((o) => o.kind === kind);
+        lock = p?.id ?? -1;
+      }
+      return p ? { x: p.x, y: p.y, r: kind === 'weapon' ? 46 : 32 } : null;
+    };
+  }
+
+  /** The tip's ring on the cargo ship carrying a stored drop. */
+  private stashShipMark(): (g: Game) => TipMark | null {
+    return (g) => {
+      const s = g.ships.find((o) => o.stash && o.hp > 0);
+      return s ? { x: s.x, y: s.y, r: 40 } : null;
+    };
+  }
+
+  /** The tip's ring, over the frame (world units): two rings breathing
+   *  out from the target in the tip's gold. */
+  private drawTipGlow(ctx: CanvasRenderingContext2D): void {
+    const m = this.tips.queue.mark;
+    if (!m) return;
+    const t = performance.now() / 1000;
+    const [r, gg, b] = CATEGORY.tip.color.split(',');
+    ctx.save();
+    for (const k of [0, 0.5]) {
+      const p = (t * 0.9 + k) % 1;
+      ctx.strokeStyle = `rgba(${r},${gg},${b},${(0.9 * (1 - p)).toFixed(3)})`;
+      ctx.lineWidth = 5 - 2 * p;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r * (0.85 + 0.75 * p), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.shadowColor = `rgba(${r},${gg},${b},0.9)`;
+    ctx.shadowBlur = 18;
+    ctx.strokeStyle = `rgba(${r},${gg},${b},0.95)`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, m.r * (0.8 + 0.05 * Math.sin(t * 6)), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
   /** A special event begins: its card in the middle of the field through
@@ -2072,7 +2654,7 @@ export class App {
   }
 
   /** A special event is over: its outcome, and what it paid. */
-  private showEventOutcome(id: EventId, outcome: EventOutcome, bonus: number, tag: string, name: string = EVENTS[id].name): void {
+  private showEventOutcome(id: EventId, outcome: EventOutcome, bonus: number, tag: string, name: string = EVENTS[id].name, restored = false): void {
     const card = this.eventCard;
     this.bossIntro = null;
     delete card.dataset.bossCard;
@@ -2083,7 +2665,10 @@ export class App {
       el('span', 'v3-event-eyebrow', `${name}${tag ? ` · ${tag}` : ''}`),
       el('b', 'v3-event-name', OUTCOME_NAME[outcome]),
       el('span', 'v3-event-bonus', bonus ? `+${bonus.toLocaleString()} bonus` : outcome === 'broken' ? 'No bonus' : ''),
+      ...(restored ? [el('span', 'v3-event-restored', 'All lives restored')] : []),
     );
+    if (restored) card.dataset.restored = '1';
+    else delete card.dataset.restored;
     this.audio.ui('notice');
     this.flashEventCard(3600);
   }
@@ -2125,6 +2710,7 @@ export class App {
       el('b', 'v3-event-name', c.title),
       ...(c.key === 'name' && rules.childElementCount ? [rules] : []),
       ...(c.sub ? [el('span', 'v3-event-boss', c.sub)] : []),
+      ...(c.note ? [el('span', 'v3-event-note', c.note)] : []),
     );
     // A pop-in for each card: the animation restarts on every new card.
     void card.offsetWidth;
@@ -2153,29 +2739,39 @@ export class App {
    *  wave-1 notice, lost among wave 1's own. */
   private radarHint(g: Game): void {
     if (this.radarShown || g.phase !== 'wave' || this.playback) return;
-    if (!g.map.posts?.some((p) => p.kind === 'radar') || !g.threats.some((t) => tracked(g, t))) return;
+    const post = g.map.posts?.find((p) => p.kind === 'radar');
+    if (!post || !g.threats.some((t) => tracked(g, t))) return;
     this.radarShown = true;
-    if (this.explain('post:radar')) this.showBanner('RADAR TOWER', 'Drones and missiles in its sweep are slowed (the icy ring). Missiles will go for it.', { ...HINT, icon: 'info' });
+    // A New player tip, the tower glowing (the notifications round).
+    if (this.explain('post:radar', 'tip')) this.showTip({ id: 'radar', title: 'Your radar tower', sub: 'Drones and missiles in its sweep are slowed. Missiles will go for it.', target: () => ({ x: post.x, y: post.y, r: 40 }) });
   }
 
   /** Test Lab round 1 ("make the projectiles red ... then we can mention to
    *  the player: red projectiles you just cannot intercept"): the first red
-   *  shot in the air in a run gets one small card, without a sound. */
+   *  shot in the air in a run gets a New player tip, the shot glowing. */
   private redHint(g: Game): void {
     if (this.redShown || g.phase !== 'wave' || this.playback) return;
     if (!redShots(g).length) return;
     this.redShown = true;
-    if (this.explain('munition:red')) this.showBanner('RED SHOTS CAN\'T BE STOPPED', 'Hit the launcher instead.', { ...HINT, key: 'red-shots' }, null);
+    if (this.explain('munition:red', 'tip'))
+      this.showTip({
+        id: 'red-shots',
+        title: 'Red shots can\'t be stopped',
+        sub: 'Hit the launcher instead.',
+        target: (gg) => {
+          const s = redShots(gg)[0];
+          return s ? { x: s.x, y: s.y, r: 30 } : null;
+        },
+      });
   }
 
-  /** A raid on its way: its card stays up as long as the warning, four
-   *  seconds at the most (the bases' rings on the map still say which ones
-   *  will fire). Asked every frame: the stack keeps one card for it, and none
-   *  again once that card has gone. */
-  private raidAlert(g: Game): void {
+  /** A raid on its way: the siren (the bases' rings on the map say which
+   *  ones will fire). The notifications round cut its "SWARM INBOUND" card
+   *  (the player: "I think we have enough visual warnings"); the sound
+   *  stays. Asked every frame: once a raid. */
+  private raidCue(g: Game): void {
     const w = raidWarning(g);
     if (!w || this.beat) return;
-    const look = RAID_LOOK[w.raid.theme];
     const raid = w.raid;
     const key = `raid-${g.wave}-${raid.at}`;
     if (!this.raidSounded.has(key)) {
@@ -2183,15 +2779,6 @@ export class App {
       this.audio.ui(raid === g.raids[0] ? 'raid.warning' : 'raid.next');
       this.raidSounded.add(key);
     }
-    // Round 16: no formation to change in any game type, so the card says
-    // only what is coming (it used to add which formation answers it).
-    const tip = look.tip;
-    this.alerts.notify(`${look.name} INBOUND`, tip, {
-      key,
-      tone: 'raid',
-      color: look.color,
-      alive: () => this.game === g && raidWarning(g)?.raid === raid,
-    });
   }
 
   /** The power-up countdowns in the dock; rebuilt only when a number changes. */
@@ -2223,6 +2810,31 @@ export class App {
     );
   }
 
+  /** The enemy's launchers on the screen, as boxes (screen px) the call-out
+   *  cards keep off (log v76): every shore pad, rig and cove, the ground
+   *  trucks and siege guns, the submarines on the surface, and the carrier. */
+  private dodging = true;
+
+  private launcherBoxes(g: Game): Box[] {
+    const out: Box[] = [];
+    const add = (x: number, y: number, hx: number, hy: number) =>
+      out.push({ x0: this.offX + (x - hx) * this.scale, y0: this.offY + (y - hy) * this.scale, x1: this.offX + (x + hx) * this.scale, y1: this.offY + (y + hy) * this.scale });
+    for (const b of g.map.bases) if (!b.generator) add(b.x, b.y, b.rig || b.core ? 44 : 34, b.rig || b.core ? 44 : 29);
+    for (const r of g.raiders) {
+      if (r.kind === 'sub') {
+        if (r.state === 'surface' || r.state === 'fire') add(r.x, r.y, 36, 20);
+      } else add(r.x, r.y, 38, 38);
+    }
+    for (const t of g.threats) {
+      if (t.dead) continue;
+      if (t.kind === 'rocketTruck') add(t.x, t.y, 38, 38);
+      else if (t.kind === 'siege') add(t.x, t.y, 32, 27);
+    }
+    const c = g.map.carrier;
+    add(c.x, c.y, CARRIER.halfLength + 6, CARRIER.halfBeam + 22);
+    return out;
+  }
+
   /** The call-out stack sits in the corner by CSS; here, one card at a time
    *  where two would reach the carrier (its deck and the rack above it). */
   private placeBanner(): void {
@@ -2234,10 +2846,30 @@ export class App {
     this.alerts.place({ x0, y0, x1, y1 });
   }
 
+  /** Is the campaign played with the Test Lab's tools (log v79)? A setting of
+   *  the player's (Test Lab, Tools, or Settings), off until turned on, and
+   *  never in the store build. */
+  private toolsOn(): boolean {
+    return !STORE && this.labProgress.campaignTools === true;
+  }
+
+  /** Turn the campaign's Test Lab tools on or off. On, the playtest notes
+   *  and ratings come on too (they are part of the tools). A run in play
+   *  keeps what it started with; the next run follows the setting. */
+  private setTools(on: boolean): void {
+    this.labProgress.campaignTools = on;
+    saveLabProgress(this.labProgress);
+    if (on && !this.notesOn) {
+      this.notesOn = true;
+      setNotesEnabled(true);
+      this.root.classList.add('notes');
+    }
+  }
+
   /** Does this run bank Scrap (and Armory cards)? Not Free Play, the Test
    *  Lab, a replay or a developer's run. */
   private earnsScrap(): boolean {
-    return !this.dev && !this.free && !this.labRun && !this.playback;
+    return !this.dev && !this.free && !this.labRun && !this.tools && !this.playback;
   }
 
   /** The Scrap a run has earned so far from its waves, boss rounds and the
@@ -2305,10 +2937,13 @@ export class App {
       (scrap !== null ? `<span class="v3-hud-scrap" data-scrap="${scrap}"><b>SCRAP</b>${scrap.toLocaleString()}</span>` : '') +
       `<span class="v2-hud-lost" data-sunk="${sunk}" data-limit="${lossLimit(g)}"><b>SUNK</b><em>${pips}</em></span>` +
       (this.free || this.labRun ? `<span class="v2-hud-dev">${this.labRun ? 'TEST LAB' : 'FREE PLAY'}</span>` : '') +
+      (this.tools ? '<span class="v2-hud-dev v3-hud-tools" data-tools-hud="1">LAB TOOLS</span>' : '') +
+      (this.skips ? '<span class="v2-hud-dev v3-hud-tools" data-skips-hud="1">SKIP KEYS</span>' : '') +
       (this.labWatch ? `<span class="v2-hud-dev v3-hud-watch" data-watch-hud="${this.control}">WATCH · ${this.control === 'bot' ? 'BOT' : 'YOU'}</span>` : '') +
       (this.playback ? '<span class="v2-hud-dev v3-hud-replay">▶ REPLAY</span>' : '') +
       (this.dev ? `<span class="v2-hud-dev">DEV ${DEV_PRESETS[this.devSettings.preset].label}${this.bot ? ` · WATCH${this.bot.persona.id === YOU.id ? '' : ` · ${(this.bot.persona.label ?? this.bot.persona.id).toUpperCase()}`}` : ''}</span>` : '');
-    if (this.hud.innerHTML !== html) this.hud.innerHTML = html;
+    // Reading innerHTML serializes the HUD tree even on unchanged frames.
+    if (this.hudMarkup !== html) this.hud.innerHTML = this.hudMarkup = html;
   }
 
   // -------------------------------------------------------------------------
@@ -2326,7 +2961,11 @@ export class App {
       this.saveProgress();
       // Straight out of a wave: a beat first. A dev stride's second draft
       // (draft → draft) comes up at once.
-      if (from === 'wave') {
+      if (from === 'wave' && this.skipJump) {
+        // A skipped wave: nothing to clear, straight to its draft.
+        this.skipJump = false;
+        this.openWaveRate(g);
+      } else if (from === 'wave') {
         this.startBeat('clear', CLEAR_BEAT);
       } else this.openDraft(g);
     } else if (g.phase === 'won' || g.phase === 'lost') {
@@ -2399,6 +3038,7 @@ export class App {
       if (g.carrierHp > 0 && sink) focus = { x: sink.x, y: sink.y };
       this.shake = 24;
       this.alerts.clear();
+      this.tips.queue.clear();
       this.root.classList.add('finale');
       this.setStamp('lost', g.carrierHp <= 0 ? 'CARRIER DOWN' : 'CONVOY LOST');
     } else {
@@ -2406,7 +3046,10 @@ export class App {
       const last = g.history[g.history.length - 1];
       const wave = last?.wave ?? g.wave;
       this.alerts.clear();
+      this.tips.queue.clear();
       if (kind === 'won') this.setStamp('won', 'MAP CLEARED', wave > RULES.wavesToClear ? 'Every wave and boss round survived' : `All ${wave} waves survived`);
+      // Log v102: wave 10 survived clears the map; the boss rounds a bonus.
+      else if (g.cleared && bonusRule(g) && wave === RULES.wavesToClear) this.setStamp('won', 'MAP CLEARED', `All ${wave} waves survived`);
       else this.setStamp('won', `WAVE ${wave} CLEARED`, `+${(200 * wave).toLocaleString()} bonus`);
       requestAnimationFrame(() => this.stamp.classList.add('show'));
     }
@@ -2469,7 +3112,7 @@ export class App {
     // The last ship gets its alert; a critical carrier's klaxon is a loop
     // (audio/state.ts) that runs as long as the danger does.
     if (on && !this.danger)
-      this.showBanner(lastShip ? 'LAST SHIP' : 'CARRIER CRITICAL', lastShip ? 'One more loss and the convoy is lost.' : 'One more hit could sink the carrier.', { tone: 'danger', key: 'danger' }, lastShip ? 'last.ship' : null);
+      this.showBanner(lastShip ? 'LAST SHIP' : 'CARRIER CRITICAL', lastShip ? 'One more loss and the convoy is lost.' : 'One more hit could sink the carrier.', { kind: 'alert', key: 'danger' }, lastShip ? 'last.ship' : null);
     if (on !== this.danger) {
       this.danger = on;
       this.root.classList.toggle('danger', on);
@@ -2522,6 +3165,9 @@ export class App {
     this.root.querySelector('.v3-lab-back')?.remove();
     if (this.rec) this.endRun(this.game?.phase === 'won' ? 'won' : 'quit');
     this.rec = null;
+    this.tools = null;
+    this.skips = false;
+    this.root.classList.remove('tools-on');
     this.game = null;
     this.lastPhase = null;
     this.root.classList.remove('playing');
@@ -2531,6 +3177,7 @@ export class App {
     this.beat = null;
     this.hideEventCard();
     this.alerts.clear();
+    this.tips.queue.clear();
     this.hitStop = 0;
     this.danger = false;
     this.root.classList.remove('danger');
@@ -2543,19 +3190,24 @@ export class App {
 
   private showMenu(): void {
     this.leaveRun();
+    // A briefing's "Rebuilt" notice is said once: gone when it is left.
+    this.rebuiltShown = null;
     // Twenty maps in four chapters of five: the menu shows one chapter at a
     // time, five picture cards in one row, with a tab per chapter.
     const p = this.progress;
     // The store build: chapters past the free one also need the unlock.
     const bought = (id: MapId) => chapterOwned(chapterOf(id));
-    const open = (id: MapId) => this.dev || (isUnlocked(p, id) && bought(id));
+    // (The Test Lab's tools open every map, as developer mode does.)
+    const open = (id: MapId) => this.dev || this.toolsOn() || (isUnlocked(p, id) && bought(id));
     if (!this.menuChapter) {
-      const furthest = [...MAP_ORDER].reverse().find(open) ?? MAP_ORDER[0];
+      const furthest = shownMaps().reverse().find(open) ?? MAP_ORDER[0];
       this.menuChapter = chapterOf(furthest);
     }
+    if (!shownChapters().some((c) => c.n === this.menuChapter)) this.menuChapter = 1;
     const tabs = el('div', 'v3-chapter-tabs');
     tabs.setAttribute('role', 'tablist');
-    for (const c of CHAPTERS) {
+    // The portal look shows only the chapters it plays (platform/portal.ts).
+    for (const c of shownChapters()) {
       const maps = MAP_ORDER.slice((c.n - 1) * 5, c.n * 5);
       const shut = !open(maps[0]);
       const forSale = !chapterOwned(c.n);
@@ -2579,11 +3231,30 @@ export class App {
     }
     const toast = el('div', 'v3-menu-toast');
     toast.setAttribute('role', 'status');
+    // The one-time Armory rebase says so once, in the menu's own toast.
+    if (p.economyNotice) {
+      p.economyNotice = false;
+      saveProgress(p);
+      toast.textContent = REBASE_NOTICE;
+      toast.classList.add('show', 'long');
+      toast.dataset.economyRebased = '1';
+      uploadJournalSoon(() => ({ build: __BUILD__, device: this.deviceInfo() }), () => !!this.rec && this.journalRun !== null);
+    } else {
+      // A carrier skin unlocked and not yet said (a save that had cleared
+      // its chapter before skins came in, or a result screen not seen).
+      const news = skinNews(p);
+      if (news.length) {
+        markSkinsSeen(p, news);
+        toast.textContent = `New carrier skin: ${news.map((id) => SKINS[id].name).join(', ')}. Apply it in the Armory's Paint tab.`;
+        toast.classList.add('show', 'long');
+        toast.dataset.skinUnlocked = news.join(' ');
+      }
+    }
     const shown = MAP_ORDER.map((id, i) => ({ id, i })).filter(({ id }) => chapterOf(id) === this.menuChapter);
     const cards = shown.map(({ id, i }, k) => {
       const m = MAPS[id];
       const locked = !open(id);
-      const forSale = !this.dev && !bought(id);
+      const forSale = !this.dev && !this.toolsOn() && !bought(id);
       const best = p.best[id];
       const cleared = p.cleared.includes(id);
       // NEW marks the maps the save itself has opened and not yet played
@@ -2592,6 +3263,14 @@ export class App {
       const card = button('', `v2-map-card${locked ? ' locked' : ''}${fresh ? ' next' : ''}`, () => {
         if (!locked) {
           this.prepare(id);
+          return;
+        }
+        if (forSale && chapterComingSoon(chapterOf(id))) {
+          // The web beta: nothing to buy, the chapter just isn't in it yet.
+          toast.textContent = `${CHAPTERS[chapterOf(id) - 1]?.name ?? 'This chapter'} is coming soon`;
+          toast.classList.remove('show');
+          void toast.offsetWidth;
+          toast.classList.add('show');
           return;
         }
         if (forSale) {
@@ -2607,7 +3286,8 @@ export class App {
         void toast.offsetWidth;
         toast.classList.add('show');
       });
-      if (forSale) card.setAttribute('aria-label', `${m.name}, part of the full game`);
+      if (forSale && chapterComingSoon(chapterOf(id))) card.setAttribute('aria-label', `${m.name}, coming soon`);
+      else if (forSale) card.setAttribute('aria-label', `${m.name}, part of the full game`);
       else if (locked) card.setAttribute('aria-label', `${m.name}, locked: clear ${MAPS[MAP_ORDER[i - 1]].name} to open it`);
       card.dataset.map = id;
       card.style.setProperty('--i', String(k));
@@ -2628,11 +3308,33 @@ export class App {
       pic.append(img);
       if (locked) pic.insertAdjacentHTML('beforeend', `<span class="v3-map-lock">${chromeSvg('lock', 22)}</span>`);
       if (fresh) pic.append(el('span', 'v3-map-flag', 'NEW'));
-      if (forSale && k === 0) pic.append(el('span', 'v3-map-flag v3-full-flag', 'FULL GAME'));
+      if (forSale && k === 0) pic.append(el('span', 'v3-map-flag v3-full-flag', chapterComingSoon(chapterOf(id)) ? 'COMING SOON' : 'FULL GAME'));
       const status = el('span', 'v2-map-best');
-      if (best) {
-        if (cleared) status.innerHTML = `${chromeSvg('check', 12)} ${best.score.toLocaleString()}`;
-        else status.textContent = `Wave ${best.wave} · ${best.score.toLocaleString()}`;
+      if (best || cleared) {
+        // Art round 4 (the player: "show what the max level they currently
+        // made it ... and then it should be a symbol to whether or not they
+        // beat the boss waves"): the furthest wave ("Best: wave 7", or "Wave
+        // 10 cleared") and, on a map with boss rounds, a skull lit once they
+        // are beaten (Progress.bonus), in the picture's corner (a phone's
+        // card has no width for it on the line). The best score stays in
+        // the line's label.
+        const won = !!EVENT_MAPS[id] && bonusWonOn(p, id);
+        const reach = el('span', 'v3-map-reach');
+        if (cleared) reach.innerHTML = `${chromeSvg('check', 12)} Wave ${RULES.wavesToClear} cleared`;
+        else reach.textContent = `Best: wave ${Math.min(best!.wave, RULES.wavesToClear)}`;
+        status.append(reach);
+        if (EVENT_MAPS[id]) {
+          const skull = el('span', `v3-boss-mark v3-map-boss${won ? ' won' : ''}`);
+          skull.innerHTML = chromeSvg('skull', 15);
+          skull.title = won ? 'Boss rounds beaten' : 'Boss rounds not beaten yet';
+          skull.setAttribute('aria-label', skull.title);
+          skull.setAttribute('role', 'img');
+          skull.dataset.boss = won ? 'won' : 'not-yet';
+          pic.append(skull);
+          status.dataset.bonus = won ? 'won' : 'not-yet';
+        }
+        if (best) status.title = `Best score ${best.score.toLocaleString()}`;
+        status.dataset.reach = cleared ? 'cleared' : String(best!.wave);
         status.classList.toggle('cleared', cleared);
       }
       const name = el('span', 'v3-map-name');
@@ -2656,24 +3358,32 @@ export class App {
     const status = el('div', 'v3-cic-status');
     status.setAttribute('aria-hidden', 'true');
     const sector = CHAPTERS.find((c) => c.n === this.menuChapter);
-    status.append(el('i', 'v3-led live'), el('b', '', 'CIC'), el('span', '', `SECTOR ${this.menuChapter} · ${sector?.name ?? ''}`), el('span', 'v3-cic-dim', `${p.cleared.length}/${MAP_ORDER.length} SECURED`));
+    status.append(el('i', 'v3-led live'), el('b', '', 'CIC'), el('span', '', `SECTOR ${this.menuChapter} · ${sector?.name ?? ''}`), el('span', 'v3-cic-dim', `${p.cleared.filter(mapShown).length}/${shownMaps().filter((m) => !chapterComingSoon(chapterOf(m))).length} SECURED`));
     bar.append(status);
     const armory = button('', 'v3-top-btn v3-armory-btn', () => this.showArmory());
     armory.innerHTML = `${chromeSvg('anchor')}<span>Armory</span>`;
-    const count = el('b', 'v3-count', String(p.cards));
+    // The different cards held, not every find (the Dec 5 playtest: "it
+    // should be the count of the types of cards found out of the total").
+    const kinds = cardKinds(p.armory);
+    const count = el('b', 'v3-count', String(kinds));
     armory.append(count);
-    armory.setAttribute('aria-label', `Armory, ${p.cards} card${p.cards === 1 ? '' : 's'} found`);
-    armory.dataset.cards = String(p.cards);
+    armory.setAttribute('aria-label', `Armory, ${kinds} of ${ARMORY_ORDER.length} cards found`);
+    armory.dataset.cards = String(kinds);
+    armory.dataset.finds = String(p.cards);
     // Scrap banked for a level: the count lights amber.
     armory.dataset.scrap = String(p.scrap);
     armory.classList.toggle('v3-can-level', this.canLevel());
-    const freePlay = button('', 'v3-top-btn v3-free-btn', () => this.showFreePlay());
-    freePlay.innerHTML = `${chromeSvg('play', 16)}<span>Free Play</span>`;
-    freePlay.dataset.freePlay = '1';
     const settings = button('', 'v3-top-btn icon v2-settings-btn', () => this.showSettings());
     settings.innerHTML = chromeSvg('gear', 20);
     settings.setAttribute('aria-label', 'Settings');
-    bar.append(armory, freePlay);
+    bar.append(armory);
+    // Free Play's any-map, any-weapon setup is a test tool: not in the web beta.
+    if (!BETA) {
+      const freePlay = button('', 'v3-top-btn v3-free-btn', () => this.showFreePlay());
+      freePlay.innerHTML = `${chromeSvg('play', 16)}<span>Free Play</span>`;
+      freePlay.dataset.freePlay = '1';
+      bar.append(freePlay);
+    }
     // The Test Lab: test builds only (the player's answer: hidden in the
     // App Store build).
     if (!STORE) {
@@ -2693,7 +3403,22 @@ export class App {
     const title = el('div', 'v3-title');
     title.innerHTML = MARK_SVG;
     const words = el('div', 'v3-title-words');
-    words.append(el('h1', '', 'STRAITWATCH'), el('span', 'v3-title-sub', 'Convoy defence · combat information centre'));
+    const sub = el('span', 'v3-title-sub', 'Convoy defence · combat information centre');
+    // The playthrough tag ("V1") is a playtest marker: the portal look reads
+    // as a finished game without it.
+    if (!PORTAL) {
+      const tag = el('i', 'v3-campaign-tag', CAMPAIGN_LABEL);
+      tag.dataset.campaign = CAMPAIGN_LABEL;
+      tag.setAttribute('aria-label', `Campaign playthrough ${CAMPAIGN_LABEL}`);
+      sub.append(tag);
+    }
+    if (campaignToolsOn()) {
+      const skipTag = el('i', 'v3-campaign-tag v3-campaign-tag-tools', 'SKIPS');
+      skipTag.dataset.campaignTools = '1';
+      skipTag.setAttribute('aria-label', 'Campaign tools on: Skip wave and Skip map in a run');
+      sub.append(skipTag);
+    }
+    words.append(el('h1', '', 'STRAITWATCH'), sub);
     title.append(words);
     const maps = el('div', 'v3-menu-maps');
     // The locked-map line shows just above the tabs, under the title, where
@@ -2716,10 +3441,21 @@ export class App {
    *  button, greyed with what is missing) and equips it, ONE card a bay.
    *  Menus round: each fact once (the bay is the tab, not a label on every
    *  card; a card not found is greyed with a lock, not told three times). */
-  private showArmory(back: () => void = () => this.showMenu()): void {
+  private showArmory(back: () => void = () => this.showMenu(), reopen = false, map: MapId | null = null): void {
     const p = this.progress;
+    if (!reopen) {
+      this.armoryMap = map;
+      this.journal({ kind: 'armory_opened', scrap: p.scrap, cards: p.cards, held: heldLevels(p.armory) });
+    }
+    // The Recommended switch (data/armoryHints.ts): the top one or two cards
+    // of each bay for the map about to be played, measured by the bot.
+    // Offered only once that map has been played and lost (recommendReady).
+    const recMap = this.armoryMap ?? nextMapToPlay(p);
+    const recReady = recommendReady(p, recMap);
+    const recOn = recReady && recommendOn();
+    const rec = recOn ? recommendedFor(recMap) : null;
     const bay = this.armoryBay;
-    const again = () => this.showArmory(back);
+    const again = () => this.showArmory(back, true);
     const tabs = el('div', 'v3-bay-tabs');
     tabs.setAttribute('role', 'tablist');
     for (const b of BAY_ORDER) {
@@ -2742,11 +3478,84 @@ export class App {
       tab.append(top, el('span', '', eq ? `${ARMORY[eq].name} ${armoryLevel(p.armory, eq)}` : held ? 'Nothing equipped' : 'No cards yet'));
       tabs.append(tab);
     }
+    // The carrier's paint (the player's pick of 2026-12-08: skins unlocked
+    // by clearing chapters): a tab after the bays.
+    const paintTab = button('', `v3-bay-tab v3-paint-tab${bay === 'paint' ? ' on' : ''}`, () => {
+      if (this.armoryBay === 'paint') return;
+      this.audio.ui('armory.tab');
+      this.armoryBay = 'paint';
+      this.paintPick = null;
+      again();
+    });
+    paintTab.dataset.bay = 'paint';
+    paintTab.dataset.sfx = 'tab';
+    paintTab.setAttribute('role', 'tab');
+    paintTab.setAttribute('aria-selected', String(bay === 'paint'));
+    paintTab.style.setProperty('--card-color', PAINT_COLOR);
+    const paintTop = el('span', 'v3-bay-tab-top');
+    paintTop.append(el('strong', '', 'Paint'), el('i', '', `${SKIN_ORDER.filter((id) => skinUnlocked(p.cleared, id)).length}/${SKIN_ORDER.length}`));
+    paintTab.append(paintTop, el('span', '', SKINS[carrierSkinOf(p)].name));
+    tabs.append(paintTab);
+    const prevRow = this.overlay.dataset.screen === 'armory' ? this.overlay.querySelector<HTMLElement>('.v3-armory-cards') : null;
+    const keepScroll = prevRow && prevRow.dataset.bay === bay ? prevRow.scrollLeft : 0;
+    const { row, bar } = bay === 'paint' ? this.paintRow(again) : this.bayRow(bay, rec, again);
+    // The bank only (the player, Dec 6: the card count up here is not
+    // needed; the menu's Armory key still counts the cards found).
+    const count = el('span', 'v3-head-count v3-scrap-count');
+    count.dataset.scrap = String(p.scrap);
+    count.innerHTML = `<b>${p.scrap.toLocaleString()}</b> scrap`;
+    const headEnd = el('div', 'v3-armory-head-end');
+    if (recReady) headEnd.append(this.recSwitch(recMap, `Recommended for ${MAPS[recMap].name}`, again));
+    headEnd.append(count);
+    // When on: one line under the tabs, every bay's top one or two for the
+    // map (a card held is marked), and a star on the cards in the row.
+    const strip = rec ? el('div', 'v3-rec-strip') : null;
+    if (rec && strip) {
+      strip.dataset.recMap = recMap;
+      strip.dataset.recSource = rec.source;
+      // (The map is named on the switch: "Recommended for ...".)
+      for (const b of BAY_ORDER) {
+        const top = rec.bays[b];
+        if (!top.length) continue;
+        const item = el('span', 'v3-rec-bay');
+        item.dataset.recBay = b;
+        item.style.setProperty('--card-color', BAYS[b].color);
+        item.append(el('b', '', BAYS[b].name));
+        top.forEach((c, k) => {
+          const held = armoryLevel(p.armory, c.id) > 0;
+          const name = el('span', `v3-rec-card${held ? ' held' : ''}`, `${k ? '· ' : ''}${ARMORY[c.id].name}${held ? ' ✓' : ''}`);
+          name.dataset.recCard = c.id;
+          item.append(name);
+        });
+        strip.append(item);
+      }
+    }
+    this.showOverlay('v3-armory', [this.screenHead('Armory', back, headEnd), tabs, ...(strip ? [strip] : []), row, bar]);
+    // The row keeps its place across a redraw (a tap, a level); the card
+    // picked scrolls into view if it is not all there.
+    row.scrollLeft = keepScroll;
+    const picked = row.querySelector<HTMLElement>('.picked');
+    if (picked) {
+      // (Lined up at the row's start, where the row's scroll-snap rests.)
+      const pad = 12;
+      const left = picked.offsetLeft;
+      if (left - pad < row.scrollLeft || left + picked.offsetWidth + pad > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, left - pad);
+    }
+  }
+
+  /** An Armory bay's cards (one size, the row scrolls sideways) and the
+   *  bar for the card picked. */
+  private bayRow(bay: BayId, rec: ReturnType<typeof recommendedFor> | null, again: () => void): { row: HTMLElement; bar: HTMLElement } {
+    const p = this.progress;
     // The card whose bar is open: the one tapped, else the bay's equipped
     // card, else its first one held.
     const heldHere = bayItems(bay).filter((id) => armoryLevel(p.armory, id) > 0);
     const pick = this.armoryPick && heldHere.includes(this.armoryPick) ? this.armoryPick : (p.equipped[bay] ?? heldHere[0] ?? null);
-    const row = el('div', `v3-armory-cards n${bayItems(bay).length}`);
+    // The cards are all one size and the row scrolls sideways (the player:
+    // "the sizes of all the armory upgrades should be the same size cards
+    // and you should just scroll to the side to see more").
+    const row = el('div', 'v3-armory-cards');
+    row.dataset.bay = bay;
     row.append(
       ...bayItems(bay).map((id) => {
         const lv = armoryLevel(p.armory, id);
@@ -2759,22 +3568,113 @@ export class App {
         }, false);
         card.classList.toggle('chosen', on);
         card.classList.toggle('picked', id === pick);
+        const rank = rec ? rec.bays[bay].findIndex((c) => c.id === id) : -1;
+        if (rank >= 0) {
+          card.dataset.rec = String(rank + 1);
+          card.append(el('span', 'v3-rec-chip', `★ Top ${rank + 1}`));
+        }
         card.classList.toggle('locked', !lv);
         card.disabled = !lv;
         card.setAttribute('aria-pressed', String(id === pick));
         return card;
       }),
     );
-    const count = el('span', 'v3-head-count v3-scrap-count');
-    count.dataset.scrap = String(p.scrap);
-    count.innerHTML = `<b>${p.scrap.toLocaleString()}</b> scrap<i>·</i><b class="v3-cards-n">${p.cards}</b> card${p.cards === 1 ? '' : 's'} found`;
-    const bar = pick ? this.armoryBar(pick, again) : el('p', 'v3-hint', `Clear ${CARD_DROPS.minWaves} waves in a run to find a card. A card found again pays ${SCRAP.duplicate} scrap; spend scrap here to level the cards you hold.`);
-    this.showOverlay('v3-armory', [this.screenHead('Armory', back, count), tabs, row, bar]);
+    const bar = pick ? this.armoryBar(pick, again) : armoryRules();
+    return { row, bar };
   }
 
-  /** The bar under the Armory's cards for the card picked: its level now
-   *  and next, Equip (or take it off), and Level up with its Scrap cost
-   *  (greyed, with what is missing, when the bank is short or it is maxed). */
+  /** The Armory's Paint tab: a card for each carrier skin offered
+   *  (data/skins.ts), its deck painted on it, and the bar for the one
+   *  picked: Apply paint, or what unlocks it. */
+  private paintRow(again: () => void): { row: HTMLElement; bar: HTMLElement } {
+    const p = this.progress;
+    const worn = carrierSkinOf(p);
+    const pick = this.paintPick ?? worn;
+    const row = el('div', 'v3-armory-cards v3-paint-cards');
+    row.dataset.bay = 'paint';
+    for (const id of SKIN_ORDER) {
+      const def = SKINS[id];
+      const open = skinUnlocked(p.cleared, id);
+      const on = id === worn;
+      const card = button('', 'v2-card v3-armory-card v3-skin-card', () => {
+        if (id === pick) return;
+        this.audio.ui('ui.tap');
+        this.paintPick = id;
+        again();
+      });
+      card.dataset.skin = id;
+      card.dataset.sfx = 'armory';
+      card.style.setProperty('--card-color', PAINT_COLOR);
+      const top = el('span', 'v2-card-top', '');
+      if (on) top.append(el('span', 'v2-badge max', 'APPLIED'));
+      else if (!open) top.insertAdjacentHTML('beforeend', `<span class="v3-card-lock">${chromeSvg('lock', 14)}</span>`);
+      const art = el('span', 'v2-card-art v3-skin-art', '');
+      art.append(carrierSkinPreview(id, 150));
+      const stat = el('span', 'v3-card-stat');
+      const now = el('span', 'v3-card-now');
+      if (open) now.append(el('i', '', def.chapter ? 'Unlocked' : 'Standard issue'));
+      else {
+        const { done, of } = skinProgress(p.cleared, id);
+        now.append(el('i', '', 'Unlock: '), document.createTextNode(`${skinUnlockText(id)} (${done}/${of})`));
+      }
+      stat.append(now);
+      card.append(top, art, el('strong', 'v2-card-name', def.name), el('span', 'v2-card-text', def.blurb), stat);
+      card.classList.toggle('chosen', on);
+      card.classList.toggle('picked', id === pick);
+      card.classList.toggle('locked', !open);
+      card.setAttribute('aria-pressed', String(id === pick));
+      row.append(card);
+    }
+    const def = SKINS[pick];
+    const open = skinUnlocked(p.cleared, pick);
+    const bar = el('div', 'v3-armory-bar');
+    bar.dataset.paintBar = pick;
+    bar.style.setProperty('--card-color', PAINT_COLOR);
+    const what = el('div', 'v3-armory-bar-what');
+    what.append(el('strong', '', def.name));
+    if (!open) {
+      const { done, of } = skinProgress(p.cleared, pick);
+      what.append(el('span', '', `Locked · ${skinUnlockText(pick, true)}: ${done} of ${of} cleared`));
+    } else what.append(el('span', '', pick === worn ? 'On your carrier' : 'Unlocked'));
+    const btns = el('div', 'v3-armory-bar-btns');
+    const paint = button(pick === worn ? 'Applied' : open ? 'Apply paint' : 'Locked', `v2-btn${open && pick !== worn ? ' primary' : ''}`, () => {
+      if (!open || pick === worn) return;
+      if (chooseSkin(p, pick)) {
+        setCarrierSkin(pick);
+        this.audio.ui('armory.equip');
+        this.paintPick = null;
+        again();
+      }
+    });
+    paint.disabled = !open || pick === worn;
+    paint.dataset.paintSkin = pick;
+    btns.append(paint);
+    bar.append(what, btns);
+    return { row, bar };
+  }
+
+  /** The Recommended switch (platform/recommend.ts), in the Armory's head
+   *  and in a map's briefing: one setting, the same in both. `redraw`
+   *  draws the screen again once it is flipped. */
+  private recSwitch(map: MapId, label: string, redraw: () => void): HTMLElement {
+    const on = recommendOn();
+    const sw = button('', `v3-rec-switch${on ? ' on' : ''}`, () => {
+      setRecommend(!recommendOn());
+      redraw();
+    });
+    sw.setAttribute('role', 'switch');
+    sw.setAttribute('aria-checked', String(on));
+    sw.dataset.recSwitch = map;
+    sw.title = `Show the Armory cards that help most on ${MAPS[map].name}`;
+    sw.append(el('span', 'v3-rec-label', label), el('i', 'v3-rec-knob'));
+    return sw;
+  }
+
+  /** The bar under the Armory's cards for the card picked: its name and
+   *  level, Equip (or take it off), and Level up with its Scrap cost
+   *  (greyed, with what is missing, when the bank is short or it is maxed).
+   *  Level up asks first (armoryConfirm); what the next level gives is said
+   *  there, not here. */
   private armoryBar(id: ArmoryId, again: () => void): HTMLElement {
     const p = this.progress;
     const def = ARMORY[id];
@@ -2785,7 +3685,8 @@ export class App {
     bar.dataset.armoryBar = id;
     bar.style.setProperty('--card-color', BAYS[def.bay].color);
     const what = el('div', 'v3-armory-bar-what');
-    what.append(el('strong', '', `${def.name} · LV ${lv}`), el('span', '', cost === null ? `${def.show(lv)} · max level` : `Next: ${def.show(lv + 1)}`));
+    what.append(el('strong', '', `${def.name} · LV ${lv}`));
+    if (cost === null) what.append(el('span', '', 'Max level'));
     const equip = button(on ? 'Take off' : 'Equip', `v2-btn${on ? '' : ' primary'}`, () => {
       if (equipArmory(p, on ? null : id, def.bay)) {
         this.audio.ui(on ? 'ui.back' : 'armory.equip');
@@ -2795,10 +3696,9 @@ export class App {
     equip.dataset.armoryEquip = id;
     const short = cost === null ? 0 : Math.max(0, cost - p.scrap);
     const level = button('', 'v2-btn v3-level-btn', () => {
-      if (!levelUp(p, id)) return;
-      this.audio.ui(armoryLevel(p.armory, id) >= def.max ? 'card.max' : 'card.won');
-      haptic('success');
-      again();
+      if (cost === null || p.scrap < cost) return;
+      this.audio.ui('ui.tap');
+      this.armoryConfirm(id, again);
     });
     level.dataset.armoryLevel = id;
     if (cost === null) {
@@ -2817,6 +3717,87 @@ export class App {
     return bar;
   }
 
+  /** The Armory's confirm sheet (the player: "when the player hits the
+   *  upgrade it will show what the new upgrade is and ask the player to
+   *  confirm to spend scraps", every card). A sheet over the Armory: the
+   *  card, LV n → LV n+1, what the level does now and what the next one
+   *  does, the cost against the bank, Cancel and Confirm. Cancel, Escape
+   *  and a tap outside close it without spending. One Confirm is one level
+   *  (the keys lock at the first tap). */
+  private armoryConfirm(id: ArmoryId, again: () => void): void {
+    const p = this.progress;
+    const def = ARMORY[id];
+    const lv = armoryLevel(p.armory, id);
+    const cost = levelCost(id, lv);
+    if (cost === null || p.scrap < cost) return;
+    this.overlay.querySelector('.v3-armory-sheet')?.remove();
+    const sheet = el('div', 'v3-armory-sheet');
+    sheet.dataset.armorySheet = id;
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.setAttribute('aria-label', `Level up ${def.name}`);
+    sheet.style.setProperty('--card-color', BAYS[def.bay].color);
+    let closed = false;
+    const onKey = (e: KeyboardEvent) => {
+      if (!sheet.isConnected) return close(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close(true);
+      }
+    };
+    const close = (cancel: boolean) => {
+      if (closed) return;
+      closed = true;
+      window.removeEventListener('keydown', onKey, true);
+      sheet.remove();
+      if (cancel) this.audio.ui('ui.back');
+    };
+    window.addEventListener('keydown', onKey, true);
+    const scrim = el('div', 'v3-armory-sheet-scrim');
+    scrim.addEventListener('click', () => close(true));
+    const panel = el('section', 'v3-armory-sheet-panel');
+    const art = el('span', 'v3-armory-sheet-art');
+    art.innerHTML = armoryArtSvg(id);
+    const head = el('div', 'v3-armory-sheet-head');
+    head.append(el('h2', '', def.name), el('p', 'v3-armory-sheet-lv', `LV ${lv} → LV ${lv + 1}`));
+    const top = el('div', 'v3-armory-sheet-top');
+    top.append(art, head);
+    const line = (tag: string, text: string, extra: string, cls: string) => {
+      const row = el('div', `v3-armory-sheet-line ${cls}`);
+      row.append(el('span', 'v3-armory-sheet-tag', tag), el('b', '', text));
+      if (extra) row.append(el('small', '', extra));
+      return row;
+    };
+    const lines = el('div', 'v3-armory-sheet-lines');
+    lines.append(line(`Now · LV ${lv}`, def.show(lv), '', 'now'), line(`New · LV ${lv + 1}`, def.show(lv + 1), def.detail?.(lv + 1) ?? '', 'new'));
+    const bank = el('p', 'v3-armory-sheet-cost');
+    bank.innerHTML = `<b>${cost.toLocaleString()} scrap</b><span>you have ${p.scrap.toLocaleString()} · ${(p.scrap - cost).toLocaleString()} left</span>`;
+    const acts = el('div', 'v3-armory-sheet-acts');
+    const cancel = button('Cancel', 'v2-btn', () => close(true));
+    cancel.dataset.armoryCancel = id;
+    const confirm = button('', 'v2-btn primary', () => {
+      if (closed) return;
+      // One tap, one level: lock both keys before anything else runs.
+      confirm.disabled = true;
+      cancel.disabled = true;
+      const was = armoryLevel(p.armory, id);
+      const ok = levelUp(p, id);
+      close(false);
+      if (!ok) return;
+      this.journal({ kind: 'level_up', card: id, from: was, to: armoryLevel(p.armory, id), cost, scrapAfter: p.scrap });
+      this.audio.ui(armoryLevel(p.armory, id) >= def.max ? 'card.max' : 'card.won');
+      haptic('success');
+      again();
+    });
+    confirm.dataset.armoryConfirm = id;
+    confirm.innerHTML = `<b>Confirm</b><span>spend ${cost.toLocaleString()} scrap</span>`;
+    acts.append(cancel, confirm);
+    panel.append(top, lines, bank, acts);
+    sheet.append(scrim, panel);
+    this.overlay.append(sheet);
+    confirm.focus({ preventScroll: true });
+  }
+
   /** Can any card held take a level with the Scrap banked? */
   private canLevel(): boolean {
     const p = this.progress;
@@ -2827,11 +3808,13 @@ export class App {
   }
 
   /** One Armory card, drawn like a weapon card: a badge, the art, its
-   *  name, its level pips, what it does and the number now and next (with
-   *  the Scrap the next level costs).
+   *  name, its level pips, and TWO statements: what the card is (its
+   *  blurb), then what its level does now ("Now: ..."; "First card: ..."
+   *  for one not found yet). What the next level gives and costs is the
+   *  confirm sheet's (armoryConfirm).
    *  `bayTag`: name its bay (on the result screen; in the Armory the tab
    *  already does). */
-  private armoryCard(id: ArmoryId, lv: number, badge: string, onTap?: () => void, bayTag = true): HTMLButtonElement {
+  private armoryCard(id: ArmoryId, lv: number, badge: string, onTap?: () => void, bayTag = true, owned = false): HTMLButtonElement {
     const def = ARMORY[id];
     const card = button('', 'v2-card v3-armory-card', () => onTap?.());
     card.dataset.armory = id;
@@ -2844,23 +3827,22 @@ export class App {
     else if (!lv) top.insertAdjacentHTML('beforeend', `<span class="v3-card-lock">${chromeSvg('lock', 14)}</span>`);
     const art = el('span', 'v2-card-art', '');
     art.innerHTML = armoryArtSvg(id);
+    art.append(cardKindChip('upgrade'));
     const stat = el('span', 'v3-card-stat');
-    if (lv) {
+    const now = el('span', 'v3-card-now');
+    // A card found again (result screen): no level shown as "Now", it only says
+    // it was scrapped, so it can't be read as a level up.
+    if (owned) now.append(document.createTextNode(ownedFindText(lv, def.max).line));
+    else now.append(el('i', '', lv ? 'Now: ' : 'First card: '), document.createTextNode(def.show(lv || 1)));
+    stat.append(now);
+    const text = el('span', 'v2-card-text', def.blurb);
+    if (lv && !owned) {
       const pips = el('span', 'v2-card-level', '');
       for (let k = 1; k <= def.max; k++) pips.append(el('i', k <= lv ? 'had' : ''));
       pips.append(el('span', '', lv >= def.max ? 'MAX' : `LV ${lv}/${def.max}`));
-      stat.append(el('b', '', def.show(lv)));
-      const cost = levelCost(id, lv);
-      if (cost !== null) {
-        const next = el('span', 'v3-card-next', `Next: ${def.show(lv + 1)}`);
-        if (!bayTag) next.append(el('em', `v3-card-cost${cost <= this.progress.scrap ? ' ok' : ''}`, `${cost.toLocaleString()} scrap`));
-        stat.append(next);
-      }
-      card.append(top, art, el('strong', 'v2-card-name', def.name), pips, el('span', 'v2-card-text', def.blurb), stat);
+      card.append(top, art, el('strong', 'v2-card-name', def.name), pips, text, stat);
     } else {
-      // Not found yet: what it does, and what the first card would give.
-      stat.append(el('span', 'v3-card-next', `First card: ${def.show(1)}`));
-      card.append(top, art, el('strong', 'v2-card-name', def.name), el('span', 'v2-card-text', def.blurb), stat);
+      card.append(top, art, el('strong', 'v2-card-name', def.name), text, stat);
     }
     return card;
   }
@@ -2868,7 +3850,7 @@ export class App {
   /** The result screen's Armory drop: the cards found (NEW for a card not
    *  held before; one held already pays Scrap) and the run's Scrap, line by
    *  line; or why there were no cards. */
-  private wonCards(cards: CardFind[], firstClear: boolean, scrap: ScrapEarned): HTMLElement {
+  private wonCards(cards: CardFind[], firstClear: boolean, scrap: ScrapEarned, bonus = false): HTMLElement {
     const box = el('div', 'v3-won');
     const p = this.progress;
     const lines: [string, number][] = [
@@ -2896,10 +3878,29 @@ export class App {
     row.append(
       ...cards.map((c, i) => {
         const lv = armoryLevel(p.armory, c.id);
-        const card = this.armoryCard(c.id, c.dup ? lv : 1, c.dup ? `+${SCRAP.duplicate} SCRAP` : 'NEW');
+        const card = this.armoryCard(c.id, c.dup ? lv : 1, c.dup ? 'OWNED' : 'NEW', undefined, true, c.dup);
         card.classList.toggle('dup', c.dup);
+        // Log v102: the last card of the boss rounds won is their card.
+        if (bonus && i === cards.length - 1) {
+          card.dataset.bonusCard = '1';
+          card.append(el('span', 'v3-bonus-tag', 'BOSS CARD'));
+        }
         card.tabIndex = -1;
         card.style.setProperty('--deal', `${i * 260}ms`);
+        if (c.dup) {
+          // The player, 2026-12-04: a card already held flips over and shows
+          // the Scrap it turned into (style.css: v3-flip, after it is dealt).
+          const back = el('span', 'v3-flip-back');
+          back.dataset.flipBack = String(SCRAP.duplicate);
+          back.append(
+            el('span', 'v3-flip-name', ARMORY[c.id].name),
+            el('b', 'v3-flip-amt', `+${SCRAP.duplicate}`),
+            el('span', 'v3-flip-unit', 'SCRAP'),
+            el('span', 'v3-flip-note', `Owned. ${ownedFindText(lv, ARMORY[c.id].max).held}.`),
+          );
+          card.append(back);
+          card.style.setProperty('--flip', `${i * 260 + 700}ms`);
+        }
         // Each card's sound lands as it is dealt in (style.css: the deal
         // starts at --deal).
         setTimeout(() => {
@@ -2910,7 +3911,11 @@ export class App {
         return card;
       }),
     );
-    box.append(el('span', 'v2-draft-eyebrow', `Armory card${cards.length > 1 ? 's' : ''} found${firstClear ? ' · first clear bonus' : ''}`), row, ledger);
+    // The result screen's section says "Cards found"; here only why more
+    // than one (text review round 1: boss rounds, never "bonus").
+    const why = [firstClear ? '+1 first clear' : '', bonus ? '+1 boss rounds' : ''].filter(Boolean).join(' · ');
+    if (why) box.append(el('span', 'v2-draft-eyebrow v3-won-why', why));
+    box.append(row, ledger);
     return box;
   }
 
@@ -2958,6 +3963,7 @@ export class App {
           },
           download: last ? () => downloadLog(last) : undefined,
           analytics: () => this.showMapLab(),
+          campaign: { on: this.toolsOn(), set: (on) => this.setTools(on) },
         },
         tools,
       ),
@@ -3141,6 +4147,7 @@ export class App {
       : undefined;
     this.showOverlay('v3-lab-verdict', [
       labVerdictSheet(run.card, stats, waves, ended, p, next, {
+        markDone: () => this.markLabDone(ended),
         save: (r, then) => {
           // The verdict is for this version of the card, in this round; it
           // joins the card's history (older versions' verdicts stay).
@@ -3194,6 +4201,33 @@ export class App {
       const panel = this.overlay.querySelector<HTMLElement>('.v2-panel');
       if (panel) panel.scrollTop = scroll;
     }
+  }
+
+  /** Log v74 (the player: "make me check 'done' when I finish the run or
+   *  when I am in the pause menu"): check the test's map Done and go back to
+   *  the list. No verdict is saved (that is Save's); the card is done at its
+   *  version, and the run's log says so (`labDone`). The run ends as won if
+   *  the map was cleared, as lost if the convoy was, else as a quit. */
+  private markLabDone(ended: 'done' | 'length' | 'lost' = 'done'): void {
+    const run = this.labRun;
+    const g = this.game;
+    if (!run || !g) return;
+    const p = this.labProgress;
+    markLabDone(p, run.card.id);
+    if (!p.session.ids.includes(run.card.id)) p.session.ids.push(run.card.id);
+    p.queue = p.queue.filter((id) => id !== run.card.id);
+    saveLabProgress(p);
+    this.paused = false;
+    this.pauseBtn.textContent = 'II';
+    if (this.rec) {
+      this.rec.log.labDone = true;
+      clearRun(this.rec.log.id);
+    }
+    const log = this.endRun(g.phase === 'won' ? 'won' : ended === 'lost' ? 'lost' : 'quit');
+    this.rec = null;
+    if (log) keepLabLog(run.card.id, log);
+    this.labDraft = null;
+    this.showLab();
   }
 
   /** A note on a moment of a test's run, from its end screen: it goes into
@@ -3304,7 +4338,7 @@ export class App {
         return line(
           `Weapon ${i + 1}`,
           // Prototypes (the weapons plan) are Free Play only, marked so.
-          select([['', '—'], ...ABILITY_ORDER.map((a): [string, string] => [a, `${ABILITIES[a].name}${isPrototype(a) ? ' · prototype' : ''}${ROSTER[a].cat === 'active' ? '' : ` (${ROSTER[a].cat})`}`])], w?.id ?? '', (v) => {
+          select([['', '—'], ...ABILITY_ORDER.map((a): [string, string] => [a, `${ABILITIES[a].name}${isPrototype(a) ? ' · prototype' : ''}${ROSTER[a].cat === 'active' ? '' : ` (${CAT_LABEL[ROSTER[a].cat].toLowerCase()})`}`])], w?.id ?? '', (v) => {
             fp.weapons[i] = v ? { id: v as AbilityId, level: w?.level ?? 1 } : null;
           }, `weapon${i}`),
           select([['1', 'LV 1'], ['2', 'LV 2'], ['3', 'MAX']], `${w?.level ?? 1}`, (v) => {
@@ -3373,22 +4407,46 @@ export class App {
     return head;
   }
 
+  /** The briefing's one-time "Rebuilt" line (the rollout, chapters 2-4, log
+   *  v97): a rolled-out map with a line in data/rebuilt.ts that the player
+   *  had played before (a best score or a clear), the first time its
+   *  briefing opens; kept while that briefing is redrawn. */
+  private rebuiltNote(id: MapId): string | null {
+    const line = REBUILT_NOTE[id];
+    if (!line || !rolledOut(id)) return null;
+    if (this.rebuiltShown === id) return line;
+    this.rebuiltShown = null;
+    const p = this.progress;
+    if (!p.best[id] && !p.cleared.includes(id)) return null;
+    const key: SeenId = `map:rebuilt-${id}`;
+    if (hasSeen(key) || !meet(key)) return null;
+    this.rebuiltShown = id;
+    return line;
+  }
+
   /** Before a run, the briefing (menus round): the map's picture, what it
    *  is about, the best so far, and the loadout (one Armory card from each
    *  bay that holds one). `brief` false (Try again): straight back in when
    *  there is no loadout to change. Watch mode and the dev gun override
    *  skip it. */
   private prepare(id: MapId, brief = true): void {
+    // The map the player picked from the menu (not Try again, not the way
+    // back from the Armory, not a developer's or a tool's run).
+    if (brief && !this.dev && !this.fromArmory) this.journal({ kind: 'map_chosen', map: id });
+    this.fromArmory = false;
     this.menuChapter = chapterOf(id);
     this.leaveRun();
     this.setBackdrop(id);
     const p = this.progress;
     const bays = BAY_ORDER.filter((b) => bayItems(b).some((a) => armoryLevel(p.armory, a) > 0));
     const watch = this.dev && this.devSettings.watch;
-    if ((!bays.length && !brief) || watch || (this.dev && this.devSettings.armory !== 'yours')) {
+    // (With the Test Lab's tools the briefing's loadout is not the Armory
+    // played, so straight in.)
+    if ((!bays.length && !brief) || watch || (this.dev && this.devSettings.armory !== 'yours') || (!this.dev && this.toolsOn())) {
       this.play(id);
       return;
     }
+    const rec = bays.length && recommendReady(p, id) && recommendOn() ? recommendedFor(id) : null;
     const tile = (bay: BayId, a: ArmoryId | null) => {
       const lv = a ? armoryLevel(p.armory, a) : 0;
       const on = p.equipped[bay] === a;
@@ -3409,13 +4467,30 @@ export class App {
         pips.setAttribute('aria-label', `level ${lv} of ${ARMORY[a].max}`);
         t.append(pips);
       }
+      const rank = rec && a ? rec.bays[bay].findIndex((c) => c.id === a) : -1;
+      if (rank >= 0) {
+        t.classList.add('v3-rec');
+        t.dataset.rec = String(rank + 1);
+        const star = el('span', 'v3-rec-chip v3-rec-star', '★');
+        star.setAttribute('aria-label', `recommended, top ${rank + 1}`);
+        t.append(star);
+      }
       return t;
     };
     const kit = el('div', 'v3-brief-kit');
     const kitHead = el('div', 'v3-kit-head');
     kitHead.append(el('span', 'v3-eyebrow', 'Loadout'));
+    // The Recommended switch (the Armory's, the same setting), once this map
+    // has been played and lost: on, the held cards the Armory recommends
+    // for it wear a star in the loadout.
+    if (bays.length && recommendReady(p, id)) {
+      kitHead.append(this.recSwitch(id, 'Recommended', () => {
+        this.fromArmory = true;
+        this.prepare(id, brief);
+      }));
+    }
     if (bays.length) {
-      const toArmory = button('', 'v3-text-btn', () => this.showArmory(() => this.prepare(id, brief)));
+      const toArmory = button('', 'v3-text-btn', () => this.showArmory(() => { this.fromArmory = true; this.prepare(id, brief); }, false, id));
       toArmory.innerHTML = `<span>Armory</span>${chromeSvg('arrow', 14)}`;
       kitHead.append(toArmory);
     }
@@ -3440,7 +4515,7 @@ export class App {
       // A new player's loadout is the base gun; this is where cards will go.
       const empty = el('div', 'v3-kit-empty');
       empty.innerHTML = chromeSvg('anchor', 26);
-      empty.append(el('strong', '', 'Base gun'), el('span', '', `Clear ${CARD_DROPS.minWaves} waves in a run to win an Armory card. Equip cards here.`));
+      empty.append(el('strong', '', 'Base gun'), el('span', '', 'No Armory cards yet. The ones you find are equipped here.'));
       kit.append(empty);
     }
     const m = MAPS[id];
@@ -3460,20 +4535,41 @@ export class App {
       });
     }
     pic.append(img);
+    // The rollout, chapters 2-4 (log v97): the first time the player opens
+    // a map they had played before the update, a light notice of what is new
+    // on it ("Rebuilt: ..."), once, as a caption over the foot of the map's
+    // picture (the briefing has no height to spare on a phone).
+    const rebuilt = this.rebuiltNote(id);
+    if (rebuilt) {
+      const note = el('span', 'v3-brief-rebuilt');
+      note.dataset.rebuilt = id;
+      note.append(el('b', '', 'Rebuilt:'), document.createTextNode(` ${rebuilt}`));
+      pic.classList.add('has-rebuilt');
+      pic.append(note);
+    }
     info.append(pic, el('p', 'v3-brief-blurb', m.blurb));
     // The map's special event, after its ten waves (its name only). Round
-    // 11: its runs are the map's boss rounds.
+    // 11: its runs are the map's boss rounds. A rolled-out map's run reads
+    // its own boss's name (Saltgate's Gatecrashers), as in play.
     const evId = EVENT_MAPS[id];
     if (evId) {
       const line = el('p', 'v3-brief-event');
       line.dataset.briefEvent = evId;
-      const last = lastEventWave();
-      line.append(el('b', '', last > EVENT_WAVE ? 'Boss rounds:' : 'Boss round:'), document.createTextNode(` ${EVENTS[evId].name}, ${last > EVENT_WAVE ? `waves ${EVENT_WAVE}–${last}` : `wave ${EVENT_WAVE}`}`));
+      // Log v102: the boss rounds come after the clear (wave 10); the boss
+      // intro says the rest. Text round 1 (the player's wording for The
+      // Strait: "Bonus round: Afterburner Rush", no waves; and one term,
+      // Boss round): the boss's name only.
+      line.append(el('b', '', 'Boss round:'), document.createTextNode(` ${eventName(evId, id, campaignSetup(id).encounters?.rev)}`));
       info.append(line);
     }
     if (best) {
       const b = el('span', 'v3-brief-best');
-      b.innerHTML = p.cleared.includes(id) ? `${chromeSvg('check', 13)} Cleared · best ${best.score.toLocaleString()}` : `Best: wave ${best.wave} · ${best.score.toLocaleString()}`;
+      // Log v102: a cleared map with boss rounds says whether they are beaten
+      // (the skull the map card shows, lit once they are).
+      const won = bonusWonOn(p, id);
+      const bossNote = EVENT_MAPS[id] ? ` · <span class="v3-boss-mark${won ? ' won' : ''}">${chromeSvg('skull', 13)}</span>${won ? 'Boss rounds beaten' : 'Boss rounds not beaten yet'}` : '';
+      b.innerHTML = p.cleared.includes(id) ? `${chromeSvg('check', 13)} Cleared · best ${best.score.toLocaleString()}${bossNote}` : `Best: wave ${best.wave} · ${best.score.toLocaleString()}`;
+      if (p.cleared.includes(id) && EVENT_MAPS[id]) b.dataset.bonus = bonusWonOn(p, id) ? 'won' : 'not-yet';
       b.classList.toggle('cleared', p.cleared.includes(id));
       info.append(b);
     }
@@ -3490,40 +4586,92 @@ export class App {
     // the briefing names them, so a new chapter reads as new kit.
     const arrivals = newInChapter(chapterOf(id));
     const boxes: HTMLElement[] = [];
+    // The player's note (The Island, wave 1): the preview names only what
+    // has been seen in a game; the rest shows as a "?" (developer mode
+    // shows everything).
+    const showAll = this.dev;
+    const hiddenChip = (kind: 'weapon' | 'enemy', what: string): HTMLElement => {
+      const chip = el('span', `v3-new-chip v3-hidden-chip${kind === 'enemy' ? ' v3-foe-chip' : ''}`);
+      chip.dataset.hidden = `${kind}:${what}`;
+      chip.append(el('b', 'v3-hidden-mark', '?'), el('b', '', kind === 'weapon' ? 'New weapon' : 'New enemy'), el('i', '', kind === 'weapon' ? 'not used yet' : 'not met yet'));
+      return chip;
+    };
+    // Text round 1 (brief-panels, the player: "shouldn't they be aligned for
+    // player weapon pick ups too or a card? Rather I only see the enemy
+    // weapons here"): the player's side beside the enemy's, what this map
+    // offers: the weapon draft (and the chapter's new weapons), what kills
+    // drop, and the Armory cards a run here can find (data/armory.ts
+    // CARD_DROPS: a first clear only while the map is not cleared).
+    const yours = el('div', 'v3-brief-new v3-brief-yours');
+    yours.dataset.briefYours = id;
+    yours.append(el('span', 'v3-eyebrow', 'On your side'));
+    const facts = el('dl', 'v3-yours-list');
+    const fact = (key: string, label: string, ...what: (string | Node)[]) => {
+      const dt = el('dt', '', label);
+      const dd = el('dd', '');
+      dd.dataset.yours = key;
+      dd.append(...what);
+      facts.append(dt, dd);
+      return dd;
+    };
+    const pool = draftPool(chapterOf(id)).length;
+    // Plain words, not the game's own terms (CrazyGames resubmission: the
+    // review found "Draft", "Drops" and "Armory" read as jargon to a new
+    // player). The keys stay: tests and the review page read them.
+    const draft = fact('draft', 'New weapons', `Pick one after every wave, from ${pool}`);
+    fact('drops', 'Pickups', 'Downed enemies drop power-ups and weapons. Tap to collect');
+    const offer = [`${CARD_DROPS.run} for surviving ${CARD_DROPS.minWaves} waves`];
+    if (!p.cleared.includes(id)) offer.push(`+${CARD_DROPS.firstClear} for a first clear`);
+    if (EVENT_MAPS[id]) offer.push(`+${CARD_DROPS.bonus} for boss rounds`);
+    fact('armory', 'Upgrade cards', offer.join(' · '));
+    yours.append(facts);
+    boxes.push(yours);
     if (arrivals.length) {
-      const box = el('div', 'v3-brief-new');
-      box.dataset.newWeapons = arrivals.join(' ');
-      box.append(el('span', 'v3-eyebrow', `New weapons in ${CHAPTERS[chapterOf(id) - 1].name}`));
+      // The chapter's new weapons, under the draft they join.
+      const box = draft;
+      yours.dataset.newWeapons = arrivals.join(' ');
+      box.append(el('span', 'v3-yours-new', `New in ${CHAPTERS[chapterOf(id) - 1].name}:`));
       const list = el('div', 'v3-new-list');
       for (const a of arrivals) {
+        if (!showAll && !isRevealed(`weapon:${a}`)) {
+          list.append(hiddenChip('weapon', a));
+          continue;
+        }
         const chip = el('span', 'v3-new-chip');
         chip.style.setProperty('--card-color', ICON_COLOR[a]);
         chip.title = ABILITIES[a].levels[0];
-        chip.append(upgradeIcon(a, 16), el('b', '', ABILITIES[a].name), el('i', '', ROSTER[a].cat));
+        chip.append(upgradeIcon(a, 16), el('b', '', ABILITIES[a].name), el('i', '', CAT_LABEL[ROSTER[a].cat]));
         list.append(chip);
       }
       box.append(list);
-      boxes.push(box);
     }
     // The enemy build: the chapter's new enemies, the one this map leads
-    // with marked.
+    // with marked (its border, on the map that is its debut). A chip reads
+    // the enemy's name and kind, nothing more (the Dec 6 notes: "get rid of
+    // the first here text"). An enemy not met in one of the player's runs
+    // yet is a "?" (platform/seen.ts: met = it appeared in play).
     const foes = foesInChapter(chapterOf(id));
     if (foes.length) {
-      const first = mapDebut(id);
+      const lead = mapDebut(id);
+      const first = lead && MAP_ORDER.find((m) => mapDebut(m) === lead) === id ? lead : null;
       const box = el('div', 'v3-brief-new v3-brief-foes');
       box.dataset.newEnemies = foes.join(' ');
       box.append(el('span', 'v3-eyebrow', `New enemies in ${CHAPTERS[chapterOf(id) - 1].name}`));
       const list = el('div', 'v3-new-list');
       for (const f of foes) {
+        if (!showAll && !isRevealed(`threat:${FOES[f].kind}`)) {
+          list.append(hiddenChip('enemy', f));
+          continue;
+        }
         const chip = el('span', `v3-new-chip v3-foe-chip${f === first ? ' first' : ''}`);
         chip.title = FOES[f].blurb;
-        chip.append(el('b', '', FOES[f].name), el('i', '', f === first ? 'first here' : FOES[f].cat));
+        chip.append(el('b', '', FOES[f].name), el('i', '', FOES[f].cat));
         list.append(chip);
       }
       box.append(list);
       // Test Lab round 1: what red means, where the enemies that fire red
       // shots are listed.
-      if (foes.some((f) => RED_FOES.includes(f))) box.append(el('p', 'v3-brief-red', 'Red shots can\'t be stopped: hit the launcher.'));
+      if (foes.some((f) => RED_FOES.includes(f) && (showAll || isRevealed(`threat:${FOES[f].kind}`)))) box.append(el('p', 'v3-brief-red', 'Red shots can\'t be stopped: hit the launcher.'));
       boxes.push(box);
     }
     side.prepend(...boxes);
@@ -3548,13 +4696,21 @@ export class App {
       setNotesEnabled(on);
       this.root.classList.toggle('notes', on);
     });
+    const skipsRow = this.switchRow('campaign-tools', 'Campaign tools', 'Skip wave and Skip map on the pause menu, to speed up a playthrough. A skip pays nothing and is flagged in the log.', campaignToolsOn(), (on) => setCampaignTools(on));
     // Two columns that fit a phone held sideways: Audio and Playtest on the
     // left, Gameplay on the right.
-    const play = this.setCard('Playtest', [notes]);
+    // Reset progress, as the store and beta builds have it (the player, Dec 7:
+    // starting the rebuilt campaign over from chapter 1 found no way to).
+    // The journal and the play logs are kept.
+    const reset = this.infoRow('Reset progress', 'Locks every map but the first and clears scores and Armory cards. Your notes and logs stay.');
+    const resetBtn = button('Reset', 'v2-btn v3-set-btn v3-danger', () => this.confirmReset());
+    resetBtn.dataset.reset = '1';
+    reset.append(resetBtn);
+    const play = this.setCard('Playtest', [notes, reset]);
     const left = el('div', 'v3-set-col');
     left.append(this.setCard('Audio', this.soundRows()), play);
     const right = el('div', 'v3-set-col');
-    right.append(this.setCard('Gameplay', [this.calloutRow(), this.tipsRow()]));
+    right.append(this.setCard('Gameplay', [this.calloutRow(), this.tipsRow(), skipsRow]));
     const cards: HTMLElement[] = [left, right];
     const devRoute = new URLSearchParams(location.search).has('dev');
     if (this.dev || devRoute) {
@@ -3612,7 +4768,9 @@ export class App {
       sound.push(this.switchRow('haptics', 'Haptics', 'A tap on kills, a thud when a ship is lost, a buzz for a cleared map.', hapticsEnabled(), (on) => setHapticsEnabled(on)));
     }
     const game: HTMLElement[] = [this.calloutRow(), this.tipsRow()];
-    if (!ownsFullGame()) {
+    // The web beta's anonymous play logs: on by default, off here.
+    if (BETA_SHARE) game.push(this.switchRow('beta-share', 'Share play data', 'Anonymous run logs (no names or emails) help tune the beta. Feedback you write is sent either way.', shareOn(), (on) => setShare(on)));
+    if (!BETA && !ownsFullGame()) {
       const row = this.infoRow('Full game', `Chapter ${FREE_CHAPTERS} is free. One purchase opens chapters 2–4: fifteen more maps.`);
       row.append(button('Unlock', 'v2-btn primary v3-set-btn', () => this.showUnlock()));
       row.dataset.setting = 'unlock';
@@ -3638,15 +4796,18 @@ export class App {
       game.push(row);
     }
     const about: HTMLElement[] = [];
-    const privacy = this.infoRow('Privacy', 'Straitwatch collects no data. Your progress stays on this device.');
-    const link = el('a', 'v2-btn v3-set-btn v3-set-link', 'Policy');
-    link.href = PRIVACY_URL;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    privacy.append(link);
+    const privacy = this.infoRow('Privacy', CRAZYGAMES ? 'Straitwatch collects no data. Your progress stays in this browser.' : BETA ? 'Anonymous play logs if shared (above), and the feedback you send. Your progress stays in this browser.' : 'Straitwatch collects no data. Your progress stays on this device.');
+    // No link off the game on CrazyGames: it sends no data, so no policy page.
+    if (!CRAZYGAMES) {
+      const link = el('a', 'v2-btn v3-set-btn v3-set-link', 'Policy');
+      link.href = BETA ? './privacy.html' : PRIVACY_URL;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      privacy.append(link);
+    }
     about.push(privacy);
     about.push(this.infoRow('Credits', 'Made by Calvin Wampol. Sounds: CC0. Icons: Feather (MIT).'));
-    const reset = this.infoRow('Reset progress', 'Locks every map but the first and clears scores and cards. Purchases stay.');
+    const reset = this.infoRow('Reset progress', BETA ? 'Locks every map but the first and clears scores and cards.' : 'Locks every map but the first and clears scores and cards. Purchases stay.');
     const resetBtn = button('Reset', 'v2-btn v3-set-btn v3-danger', () => this.confirmReset());
     resetBtn.dataset.reset = '1';
     reset.append(resetBtn);
@@ -3678,7 +4839,9 @@ export class App {
     row.append(
       button('Cancel', 'v2-btn primary', () => this.showSettings()),
       button('Reset progress', 'v2-btn v3-danger', () => {
-        clearAll(['straitwatch.v3.progress', 'straitwatch.v3.seen', 'straitwatch.v3.tips', 'straitwatch.v3.freeplay']);
+        // The briefing's "?" chips come back too: what was met before a
+        // reset is not met in this campaign.
+        clearAll(['straitwatch.v3.progress', 'straitwatch.v3.seen', 'straitwatch.v3.tips', 'straitwatch.v3.freeplay', REVEALED_KEY]);
         this.progress = loadProgress();
         this.freeSetup = loadFreeSetup();
         this.menuChapter = 0;
@@ -3731,7 +4894,7 @@ export class App {
   /** The answer to a purchase restore, once the screen has settled (after a
    *  redraw): shown whatever the Call-outs setting. */
   private showBannerSoon(title: string, text: string, icon: CalloutIcon): void {
-    requestAnimationFrame(() => this.showBanner(title, text, { now: true, kind: 'alarm', icon }));
+    requestAnimationFrame(() => this.showBanner(title, text, { now: true, always: true, icon }));
   }
 
   /** A titled card of settings rows. */
@@ -3783,10 +4946,12 @@ export class App {
     }
   }
 
-  /** Settings → Sound: on/off, volume, music. Saved on this device. */
-  private soundRows(): HTMLElement[] {
+  /** Settings → Sound: on/off, volume, music. Saved on this device.
+   *  `redraw`: the screen to draw again once Sound is switched (Settings,
+   *  or the pause menu's Settings). */
+  private soundRows(redraw?: () => void): HTMLElement[] {
     const a = this.audio.settings;
-    const mute = this.switchRow('sound', 'Sound', 'Effects and music. The phone’s silent switch still applies.', !a.muted, (on) => this.audio.setSettings({ muted: !on }));
+    const mute = this.switchRow('sound', 'Sound', 'Effects and music. The phone’s silent switch still applies.', !a.muted, (on) => this.audio.setSettings({ muted: !on }), redraw);
     const slider = (id: string, title: string, value: number, set: (v: number) => void) => {
       const r = el('label', 'v2-setting v3-slider-row');
       const input = document.createElement('input');
@@ -3872,10 +5037,10 @@ export class App {
     return row;
   }
 
-  private switchRow(id: string, title: string, text: string, on: boolean, set: (on: boolean) => void): HTMLElement {
+  private switchRow(id: string, title: string, text: string, on: boolean, set: (on: boolean) => void, redraw: () => void = () => this.showSettings()): HTMLElement {
     const sw = button('', `v2-switch${on ? ' on' : ''}`, () => {
       set(!on);
-      this.showSettings();
+      redraw();
     });
     sw.setAttribute('role', 'switch');
     sw.setAttribute('aria-checked', String(on));
@@ -3935,6 +5100,7 @@ export class App {
   /** Start a run on `id`; with `free`, a Free Play run set up that way. */
   private play(id: MapId, free: FreeSetup | null = null, lab: LabSetup | null = null, convoy: ConvoySetup | null = null, encounters: EncounterSetup | null = null, jump?: { start: number; retry: NonNullable<PlayLog['retry']> }, armory?: ArmoryLevels, labWatch = false): void {
     if (this.askBeforeNew(() => this.play(id, free, lab, convoy, encounters, jump, armory))) return;
+    this.rebuiltShown = null;
     // Playtest knobs: ?wave=N starts at wave N, ?seed=N replays one seed.
     // Dev mode adds a run-length preset and a start wave.
     // A map card's full run in the Test Lab (round 10) is the campaign's own
@@ -3946,6 +5112,23 @@ export class App {
     // A Test Lab "Skip to boss" (round 12, `jump`) starts at the boss rounds.
     const start = jump ? jump.start : free ? free.wave : fullMap ? 1 : (!STORE && Number(params.get('wave'))) || (this.dev ? this.devSettings.wave : 1);
     const skip = tempo ? firstPlayedWave(start, tempo) : start;
+    // The rollout (log v79, data/rollout.ts): the campaign run of a map in a
+    // rolled-out chapter, from wave 1 at the real tempo, plays the map card's
+    // production setup (its encounters and convoy), and the log says so. Not
+    // Free Play, a test's own setup, a skip to the boss, or a dev preset.
+    const production = !free && !lab && !jump && !tempo && skip === 1;
+    const rolled = production ? campaignSetup(id) : null;
+    if (rolled) {
+      encounters = rolled.encounters;
+      convoy = rolled.convoy;
+    }
+    // The campaign with the Test Lab's tools (log v79): the same run, with
+    // the chapter's Test Lab Armory in place of the player's, notes on, a
+    // wave skip, and nothing banked. Off unless the player turned it on.
+    const toolsRun = !free && !lab && !jump && !this.dev && this.toolsOn() ? { chapter: chapterOf(id), auto: labArmoryIsAuto(loadLabArmory(), chapterOf(id)) } : null;
+    // The Campaign tools switch (Settings): a real campaign run, its progress
+    // saved, with the Skip keys on its pause menu. Not the lab-tools run above.
+    const skipsRun = !free && !lab && !jump && !this.dev && !toolsRun && campaignToolsOn();
     const seed = !STORE && params.has('seed') ? Number(params.get('seed')) : this.seedCounter++;
     // A Test Lab Watch run (log v65) plays the card's own setup, with the
     // "you" bot at the controls; the dev watch mode stays the dev's.
@@ -3956,8 +5139,12 @@ export class App {
     this.free = free ? structuredClone(free) : null;
     this.radarShown = false;
     this.redShown = false;
+    this.stashTipped = false;
+    this.storePress = null;
     const freePlay = free ? freePlaySetup(free) : undefined;
-    this.game = createGame(id, seed, skip, tempo, armory ?? (free ? freeArmory(free) : this.runArmory()));
+    // The carrier's paint: the skin picked in the Armory (data/skins.ts).
+    setCarrierSkin(carrierSkinOf(this.progress));
+    this.game = createGame(id, seed, skip, tempo, armory ?? (toolsRun ? labArmoryLevels(loadLabArmory(), toolsRun.chapter) : free ? freeArmory(free) : this.runArmory()));
     if (freePlay) applyFreePlay(this.game, freePlay);
     if (lab) applyLab(this.game, lab);
     // The Map & Convoy Lab: the map's authored encounters, then the convoy
@@ -3965,10 +5152,15 @@ export class App {
     if (encounters) applyEncounters(this.game, encounters);
     if (convoy) applyConvoy(this.game, convoy);
     if (!lab) this.endLabRun();
+    this.tools = toolsRun;
+    this.skips = skipsRun;
+    this.root.classList.toggle('tools-on', !!toolsRun);
     this.rec = new Recorder(this.game, {
       build: __BUILD__,
       startedAt: new Date().toISOString(),
       firstWave: skip,
+      ...(toolsRun ? { tools: { ...toolsRun } } : {}),
+      ...(skipsRun ? { skips: { waves: [] } } : {}),
       ...(freePlay ? { freePlay } : {}),
       ...(lab ? { lab } : {}),
       ...(encounters ? { encounters } : {}),
@@ -3979,6 +5171,14 @@ export class App {
       device: this.deviceInfo(),
     });
     this.lastTel = null;
+    // The campaign journal: a real campaign run (not Free Play, the Test Lab,
+    // a retry or a developer run) opens an entry with the Armory it took and
+    // the scrap banked.
+    this.journalRun = null;
+    if (!free && !lab && !jump && !this.dev && !toolsRun) {
+      this.journalRun = this.rec.log.id;
+      this.journal({ kind: 'run_started', runId: this.rec.log.id, map: id, armory: heldLevels(this.game.armory), held: heldLevels(this.progress.armory), scrap: this.progress.scrap, ...(skipsRun ? { tools: true as const } : {}) });
+    }
     // A skip is not a whole run: no Map & Convoy Lab telemetry for it.
     if (!jump && this.telWanted(!!lab)) {
       this.rec.telemetry(lab ? 'lab' : watch ? 'watch' : free ? 'freePlay' : 'campaign', watch ? botId : 'human', {
@@ -4060,10 +5260,10 @@ export class App {
     const lab = this.labWatch;
     if (who === 'you') {
       this.setSpeed(1);
-      this.showBanner('YOU HAVE CONTROL', lab ? 'Playing from here. Let the bot play hands it back.' : 'Tap BOT on the right to hand back.', { now: true, key: 'control', kind: 'ack' });
+      this.showBanner('YOU HAVE CONTROL', lab ? 'Playing from here. Let the bot play hands it back.' : 'Tap BOT on the right to hand back.', { now: true, key: 'control', kind: 'status' });
     } else {
       this.setSpeed(this.botSpeed);
-      this.showBanner('BOT HAS CONTROL', lab ? 'Tap Take over to play from here.' : 'Touch the battlefield to take over.', { now: true, key: 'control', kind: 'ack' });
+      this.showBanner('BOT HAS CONTROL', lab ? 'Tap Take over to play from here.' : 'Touch the battlefield to take over.', { now: true, key: 'control', kind: 'status' });
       if (this.game.phase === 'draft') this.botDraft(this.game);
     }
     this.syncControl();
@@ -4263,6 +5463,9 @@ export class App {
         startedAt: new Date().toISOString(),
         firstWave: log.firstWave,
         ...(log.tempo ? { tempo: log.tempo } : {}),
+        // (A rolled-out map's run carries its encounters and convoy.)
+        ...(log.encounters ? { encounters: log.encounters } : {}),
+        ...(log.convoy ? { convoy: log.convoy } : {}),
         dev: { preset: log.dev?.preset ?? 'full', retryOf: log.id, ...(log.dev?.watch ? { watch: true, ...(log.dev.bot ? { bot: log.dev.bot } : {}) } : {}) },
         device: log.device,
       },
@@ -4367,7 +5570,7 @@ export class App {
     if (!this.commandsTaught.has(id)) {
       this.commandsTaught.add(id);
       const def = COMMANDS[id];
-      this.showBanner(def.name.toUpperCase(), `${def.says} ${def.cost}`, { now: true, kind: 'ack', icon: 'wave' }, null);
+      this.showBanner(def.name.toUpperCase(), `${def.says} ${def.cost}`, { now: true, kind: 'status', icon: 'wave' }, null);
     }
   }
 
@@ -4396,6 +5599,16 @@ export class App {
       c.el.setAttribute('aria-disabled', String(!st.ready));
       c.el.setAttribute('aria-label', `${name}: ${def.says} ${def.cost} ${label.toLowerCase()}`);
     }
+  }
+
+  /** The player picks a draft card. A weapon picked has been used: the map
+   *  briefing may name it from now on (platform/seen.ts). Only a pick or a
+   *  load counts, not a card dealt (the Dec 6 notes: "not used yet"; #295
+   *  had counted every card dealt). */
+  private pickCard(g: Game, id: CardId, replace?: AbilityId): void {
+    if (!this.rec || g.phase !== 'draft' || !g.offer.includes(id)) return;
+    this.rec.pick(id, replace);
+    if (!this.playback && !isSpecialCard(id)) reveal(`weapon:${id}`);
   }
 
   /** The draft: three weapons. With all slots full a new one can still be
@@ -4428,7 +5641,7 @@ export class App {
       if (swapping && id) {
         const chip = button(label, 'v2-slot swap', () => {
           this.audio.ui('card.pick');
-          this.rec?.pick(swapping, id);
+          this.pickCard(g, swapping, id);
         });
         chip.dataset.sfx = 'card';
         chip.dataset.slot = id;
@@ -4468,7 +5681,7 @@ export class App {
           const wave = g.wave;
           setTimeout(() => {
             this.picking = false;
-            if (this.game === g && g.phase === 'draft' && g.wave === wave) this.rec?.pick(id);
+            if (this.game === g && g.phase === 'draft' && g.wave === wave) this.pickCard(g, id);
           }, PICK_BEAT_MS);
         } else if (swappable && !isSpecialCard(id)) {
           this.audio.ui('card.swap');
@@ -4488,6 +5701,7 @@ export class App {
       );
       const art = el('span', 'v2-card-art', '');
       art.innerHTML = cardArtSvg(id);
+      if (!special) art.append(cardKindChip(ROSTER[id].cat));
       // A weapon this chapter adds to the draft says so on its card: a band
       // across the card's top edge (the 2026-11-20 playtest: "on top of the
       // card and not overlapped on the middle of card").
@@ -4622,20 +5836,47 @@ export class App {
     });
   }
 
-  private showResult(g: Game, won: boolean): void {
+  /** Bank a finished campaign run (its records, unlocks, Scrap and Armory
+   *  cards) and journal its end; null for a run that banks nothing (dev,
+   *  Free Play, the Campaign tools). Log v102: a run that cleared its map
+   *  (wave 10) and then lost, or was left, in the bonus keeps the clear; one
+   *  that won the bonus finds one more card. */
+  private bankRun(g: Game, result: 'won' | 'lost' | 'quit'): RunResult | null {
     // Dev and Free Play runs never touch the real records, unlocks or cards.
-    const free = this.free;
+    if (this.dev || this.free || this.tools) return null;
     const wavesCleared = g.history.filter((h) => h.outcome === 'cleared').length;
     // Scrap: the map's waves and boss rounds cleared, won or lost; a cleared
     // map that went on into endless banked them at its win.
     const tally = scrapTally(g.history, RULES.wavesToClear, lastWave(g));
     const paid = this.banked.has(g);
-    const res = this.dev || free ? null : recordResult(this.progress, g.map.id, { score: g.score, wave: g.wave, cleared: g.cleared, wavesCleared, ...tally, paid, salvage: armoryLevel(g.armory, 'salvage') });
-    if (res) this.banked.add(g);
-    if (res) {
-      submitBest(g.map.id, g.score);
-      for (const a of earned(this.progress, g.endless ? g.wave : 0)) unlock(a);
+    const won = bonusWon(g);
+    const res = recordResult(this.progress, g.map.id, { score: g.score, wave: g.wave, cleared: g.cleared, wavesCleared, ...tally, paid, salvage: armoryLevel(g.armory, 'salvage'), bonus: won });
+    this.banked.add(g);
+    const bonus = won ? 'won' : g.cleared && !g.endless && bonusRule(g) && result !== 'won' ? 'lost' : undefined;
+    if (this.rec) {
+      this.journalRun = null;
+      this.journal({
+        kind: 'run_ended',
+        runId: this.rec.log.id,
+        map: g.map.id,
+        result,
+        wave: g.wave,
+        cards: res.cards.map((c) => ({ id: c.id, dup: c.dup, scrap: c.dup ? SCRAP.duplicate : 0 })),
+        firstClear: res.firstClear,
+        ...(bonusRule(g) ? { cleared: g.cleared } : {}),
+        ...(bonus ? { bonus } : {}),
+        scrapEarned: { ...res.scrap },
+        scrapAfter: this.progress.scrap,
+        ...skipsOf(this.rec.log),
+      });
     }
+    submitBest(g.map.id, g.score);
+    for (const a of earned(this.progress, g.endless ? g.wave : 0)) unlock(a);
+    return res;
+  }
+
+  private showResult(g: Game, won: boolean): void {
+    const res = this.bankRun(g, won ? 'won' : 'lost');
     const rec = this.rec;
     const log = this.endRun(won ? 'won' : 'lost');
     this.review = { g, won, res, best: res?.best ?? false, log, ghosted: false, rec };
@@ -4650,72 +5891,210 @@ export class App {
     const { g, won, res, best, log, rec } = view;
     const free = this.free;
     const idx = MAP_ORDER.indexOf(g.map.id);
-    const next = MAP_ORDER[idx + 1];
-    const stats = el('div', 'v2-stats');
+    // The portal look's last map (10) has no next: its clear is the end.
+    const next = nextShownMap(g.map.id);
+    // Log v102: the map cleared (wave 10), then lost in its boss rounds: a
+    // clear all the same, the boss rounds' card not won.
+    const bossAt = bonusLostAt(g);
+    const cleared = won || bossAt > 0;
+    const bossRuns = lastWave(g) - RULES.wavesToClear;
+    // Which of the three screens (and backdrops): lost, the map cleared, or
+    // the map cleared with its boss rounds beaten.
+    const kind: SceneKind = !cleared ? 'lost' : won && bonusRule(g) ? 'boss' : 'won';
+    const kills = Object.values(g.kills).reduce((a, b) => a + b, 0);
+
+    // ---- The head: what happened, in one line under the title.
+    const head = el('div', 'v3-res-head');
+    const kicker = kind === 'lost' ? g.map.name : kind === 'boss' ? 'Boss rounds beaten' : CHAPTERS[chapterOf(g.map.id) - 1].name;
+    const title = cleared ? `${g.map.name} cleared!` : g.endless ? `Endless run over: wave ${g.wave}` : `${capFirst(waveName(g.wave))} failed`;
+    const unlocked = next ? `Next map · ${MAPS[next].name}` : 'Every map cleared.';
+    const reason = g.carrierHp <= 0 ? 'Carrier down' : 'Convoy lost';
+    const sub = free ? `Free Play · ${cleared ? 'cleared' : reason}` : this.tools ? `Lab tools · ${cleared ? 'cleared, nothing banked' : reason}` : cleared ? unlocked : reason;
+    head.append(el('span', 'v3-res-kicker', kicker), el('h2', '', title), el('p', 'v2-sub', sub));
+    if (bossAt) head.append(el('span', 'v3-res-round', `Lost in boss round ${bossAt} of ${bossRuns}`));
+
+    // ---- Stats: a compact grid.
+    const stats = el('div', 'v2-stats v3-res-stats');
+    const stat = (n: string, label: string, cls = '') => `<span${cls ? ` class="${cls}"` : ''}><b>${n}</b>${label}</span>`;
+    // How far it got: the waves, or the boss rounds once past wave 10.
+    const inBoss = !g.endless && g.wave > RULES.wavesToClear;
+    const reached = g.endless ? `${g.wave}` : inBoss ? `${g.wave - RULES.wavesToClear}/${bossRuns}` : `${g.wave}/${RULES.wavesToClear}`;
     stats.innerHTML =
-      `<span><b>${g.score.toLocaleString()}</b>score${best ? ' · new best!' : ''}</span>` +
-      `<span><b>${g.delivered}</b>ships through</span>` +
-      `<span><b>${g.lost}</b>ships sunk${g.extraLives ? ` · ${g.extraLives} extra ${g.extraLives === 1 ? 'life' : 'lives'}` : ''}</span>` +
-      `<span><b>${Object.values(g.kills).reduce((a, b) => a + b, 0)}</b>shot down</span>` +
-      // The run's Scrap (the Armory overhaul), banked win or lose.
+      stat(g.score.toLocaleString(), best ? 'new best' : 'score', best ? 'best' : '') +
+      stat(reached, g.endless ? 'wave reached' : inBoss ? 'boss rounds' : 'waves') +
+      stat(String(g.delivered), 'ships through') +
+      stat(String(g.lost), 'ships sunk') +
+      stat(String(kills), 'shot down') +
       (res ? `<span class="v3-scrap-stat" data-scrap="${res.scrap.total}"><b>+${res.scrap.total.toLocaleString()}</b>scrap</span>` : '');
-    // The Armory cards this run found, at random, shown as cards, and the
-    // Scrap line by line.
-    const won_ = res ? this.wonCards(res.cards, res.firstClear, res.scrap) : null;
+    const statsSec = resultSection('stats', 'Stats', [stats]);
+
+    // ---- Debrief: what did it, and how the run went.
+    const debrief: HTMLElement[] = [];
+    if (g.extraLives) debrief.push(resultLine('Extra lives', String(g.extraLives)));
+    const top = topThreat(g);
+    if (top) {
+      const line = resultLine('Most losses', `${threatPlural(top.kind)} (${top.n} ${top.n === 1 ? 'ship' : 'ships'})`);
+      line.dataset.resultCulprit = top.kind;
+      debrief.push(line);
+    }
+    const moments = runMoments(g);
+    if (cleared && moments.best) debrief.push(resultLine('Best wave', `${capFirst(waveName(moments.best.wave))}: ${moments.best.kills} shot down`));
+    if (cleared && moments.close) debrief.push(resultLine('Closest call', `${capFirst(waveName(moments.close.wave))}: ${moments.close.lost} ${moments.close.lost === 1 ? 'ship' : 'ships'} lost`));
+    // The boss rounds (and a bonus event), one line: each round, how it went.
+    const met = g.eventLog.filter((e) => e.outcome !== 'rerun');
+    if (met.length) {
+      const ev = el('p', 'v3-res-line v3-result-event');
+      ev.dataset.resultEvent = met.map((e) => `${e.id}:${e.outcome}`).join(' ');
+      const whole = endingOutcome(g);
+      if (whole) ev.dataset.resultEnding = whole;
+      const boss = met.filter((e) => e.kind !== 'bonus' && e.runs);
+      const other = met.filter((e) => !(e.kind !== 'bonus' && e.runs));
+      if (boss.length) {
+        ev.append(el('i', '', 'Boss rounds'), el('b', '', eventName(boss[0].id, g.map.id, g.enc?.setup.rev)));
+        for (const e of boss) {
+          const chip = el('span', `v3-result-event-chip ${e.outcome}`);
+          chip.append(el('em', '', `${e.run} ${OUTCOME_NAME[e.outcome as EventOutcome]}`));
+          chip.title = `${bossRound(e.run!, e.runs!)}: ${OUTCOME_NAME[e.outcome as EventOutcome]}`;
+          ev.append(chip);
+        }
+      }
+      for (const e of other) {
+        const chip = el('span', `v3-result-event-chip ${e.outcome}`);
+        chip.append(el('b', '', e.kind === 'bonus' ? EVENTS[e.id].name : eventName(e.id, g.map.id, g.enc?.setup.rev)), el('em', '', OUTCOME_NAME[e.outcome as EventOutcome]));
+        ev.append(chip);
+      }
+      debrief.push(ev);
+    }
+    // The one-line read of the run; after the boss rounds, how they went
+    // (their card won, or the round that ended them).
+    const assess = el('p', `v3-res-assess${cleared && bonusRule(g) ? ` v3-result-bonus ${bossAt ? 'lost' : 'won'}` : ''}`, assessment(g, kind, top, best, bossAt, bossRuns));
+    assess.dataset.resultAssess = kind;
+    if (cleared && bonusRule(g)) assess.dataset.resultBonus = bossAt ? `lost:${bossAt}` : 'won';
+    debrief.push(assess);
+    const debriefSec = resultSection('debrief', 'Debrief', debrief);
+
+    // ---- Next run: only what the game can back up. After a loss, what
+    // answers the threat that did the most (its own advice line, as the
+    // result has always given it) and the Armory's measured picks for this
+    // map (armoryHints.ts); after a clear, the next map.
+    const nextEls: HTMLElement[] = [];
+    if (!cleared) {
+      const advice = top ? (SUNK_BY[top.kind] ?? '').split(': ').slice(1).join(': ') : '';
+      if (advice) {
+        const p = resultLine('Answer', capFirst(advice));
+        p.dataset.resultAdvice = top!.kind;
+        nextEls.push(p);
+      }
+      if (res && !g.endless && recommendReady(this.progress, g.map.id)) {
+        const picks = el('p', 'v3-res-line v3-rec-tip');
+        picks.dataset.recTip = g.map.id;
+        picks.append(el('i', '', 'Armory'));
+        recommendPicks(g.map.id, this.progress).forEach((c, i) => {
+          if (i) picks.append(document.createTextNode(' · '));
+          const b = el('b', '', ARMORY[c.id].name);
+          b.style.color = BAYS[c.bay].color;
+          b.dataset.recPick = c.id;
+          picks.append(b, el('small', '', ` ${c.how}`));
+        });
+        nextEls.push(picks);
+      }
+      if (!nextEls.length) nextEls.push(resultLine('Try', free ? 'another setup, or the same one again.' : 'again: every wave cleared banks Scrap for the Armory.'));
+    } else {
+      if (next) nextEls.push(resultLine('Next map', `${MAPS[next].name} (map ${idx + 2}), now open.`));
+      else nextEls.push(resultLine('Next', 'Every map cleared. Endless mode is open on each one.'));
+      if (bossAt) nextEls.push(resultLine('Boss rounds', `Play the map again and beat all ${bossRuns} for one more card.`));
+    }
+    // A carrier skin this run unlocked (clearing its chapter's last map).
+    const skins = res?.skins ?? [];
+    if (skins.length) {
+      const skinEl = resultLine('New skin', `${skins.map((id) => SKINS[id].name).join(', ')}. Apply it in the Armory's Paint tab.`);
+      skinEl.classList.add('v3-result-skin');
+      skinEl.dataset.resultSkin = skins.join(' ');
+      markSkinsSeen(this.progress, skins);
+      nextEls.push(skinEl);
+    }
+    const nextSec = resultSection('next', 'Next run', nextEls);
+
+    // ---- The reward: the Armory cards this run found and the Scrap.
+    const found = res?.cards.length ?? 0;
+    const rewards = res ? this.wonCards(res.cards, res.firstClear, res.scrap, res.bonus) : null;
+    const rewardSec = rewards ? resultSection('reward', found ? (found > 1 ? 'Cards found' : 'Card found') : 'Scrap', [rewards]) : null;
+    // No card: keep the Scrap breakdown in the full report.
+    rewardSec?.classList.toggle('slim', !found);
+    // Why more than one card, beside the heading.
+    const why = rewardSec?.querySelector('.v3-won-why');
+    if (why) rewardSec!.querySelector('.v3-res-h')?.append(why);
+
+    // ---- The buttons, always in view.
     const buttons: HTMLElement[] = [];
     if (free) {
       buttons.push(button('Play it again', 'v2-btn primary', () => this.play(g.map.id, free)));
       buttons.push(button('Change setup', 'v2-btn', () => this.showFreePlay()));
+    } else if (bossAt) {
+      if (next) buttons.push(button(`Next: ${MAPS[next].name}`, 'v2-btn primary', () => this.prepare(next)));
+      // The map again from its first wave: the boss rounds are never retried
+      // on their own outside the Test Lab (its jumps: labJumps).
+      const again = button('Play the map again', `v2-btn${next ? '' : ' primary'}`, () => this.prepare(g.map.id, false));
+      again.dataset.replayMap = '1';
+      buttons.push(again);
     } else if (won) {
-      // Short labels: five buttons fit one row on a small phone (playthrough
-      // round: they wrapped and Menu fell off the bottom).
+      // Short labels: five buttons fit one row on a small phone.
       buttons.push(button('Endless mode', 'v2-btn', () => this.rec?.endless()));
       if (next) buttons.push(button(`Next: ${MAPS[next].name}`, 'v2-btn primary', () => this.prepare(next)));
     } else {
-      if (this.dev && rec) buttons.push(button(`Retry wave ${g.wave}`, 'v2-btn primary v2-dev-retry', () => this.retryWave(rec)));
-      buttons.push(button(this.bot ? 'Watch a new run' : 'Try again', `v2-btn${this.dev ? '' : ' primary'}`, () => this.prepare(g.map.id, false)));
+      // Dev: the wave just lost, again (never a boss round: those are the
+      // Test Lab's to retry).
+      const retry = this.dev && !!rec && g.wave <= RULES.wavesToClear;
+      if (retry) buttons.push(button(`Retry wave ${g.wave}`, 'v2-btn primary v2-dev-retry', () => this.retryWave(rec!)));
+      buttons.push(button(this.bot ? 'Watch a new run' : 'Try again', `v2-btn${retry ? '' : ' primary'}`, () => this.prepare(g.map.id, false)));
     }
-    if (res) buttons.push(button('⚓ Armory', `v2-btn${res.cards.some((c) => !c.dup) || this.canLevel() ? ' v3-can-buy' : ''}`, () => this.showArmory()));
+    if (res) {
+      const armory = button('Armory', `v2-btn${res.cards.some((c) => !c.dup) || this.canLevel() ? ' v3-can-buy' : ''}`, () => this.showArmory(undefined, false, g.map.id));
+      armory.insertAdjacentHTML('afterbegin', chromeSvg('anchor', 16));
+      buttons.push(armory);
+    }
     if (this.notesOn && log) {
       const rated = !!log.rating;
-      buttons.push(button(rated ? '📝 Review ✓' : '📝 Review', `v2-btn v3-review-btn${rated ? '' : ' fresh'}`, () => this.showReview()));
+      buttons.push(button(rated ? 'Review ✓' : 'Review', `v2-btn v3-review-btn${rated ? '' : ' fresh'}`, () => this.showReview()));
     }
+    if (BETA_SHARE) buttons.push(button('Send feedback', 'v2-btn v3-beta-feedback', () => openFeedback(this.root, { where: 'result', map: g.map.id, wave: g.wave, runId: log?.id })));
     buttons.push(button('Menu', 'v2-btn', () => this.showMenu()));
-    const reason = g.carrierHp <= 0 ? 'The carrier went down.' : `${g.lost} ships sunk. ${culprit(g)}`;
-    const title = won
-      ? `${g.map.name} cleared!`
-      : g.endless
-        ? `Endless run over: wave ${g.wave}`
-        : `Convoy lost on ${waveName(g.wave)}`;
-    const sub = free ? `Free play · ${won ? 'cleared' : reason}` : won ? (next ? `${MAPS[next].name} unlocked.` : 'Every map cleared.') : reason;
-    const row = el('div', 'v2-btn-row');
+    const row = el('div', 'v2-btn-row v3-res-buttons');
     row.append(...buttons);
-    // The special events and how they went: a bonus event, and each run of
-    // the map's (round 7: three runs, and the worst of them as the whole).
-    const met = g.eventLog.filter((e) => e.outcome !== 'rerun');
-    const evLine = met.length ? el('p', 'v3-result-event') : null;
-    if (evLine) {
-      evLine.dataset.resultEvent = met.map((e) => `${e.id}:${e.outcome}`).join(' ');
-      for (const e of met) {
-        const o = e.outcome as EventOutcome;
-        const chip = el('span', `v3-result-event-chip ${o}`);
-        const label = e.kind === 'bonus' ? 'Bonus event' : e.runs ? bossRound(e.run!, e.runs) : 'Special event';
-        chip.append(el('i', '', label), el('b', '', e.kind === 'bonus' ? EVENTS[e.id].name : eventName(e.id, g.map.id, g.enc?.setup.rev)), el('em', '', OUTCOME_NAME[o]), ...(e.bonus ? [el('small', '', `+${e.bonus.toLocaleString()}`)] : []));
-        evLine.append(chip);
-      }
-      const whole = endingOutcome(g);
-      if (whole) {
-        evLine.dataset.resultEnding = whole;
-        const chip = el('span', `v3-result-event-chip ending ${whole}`);
-        chip.append(el('i', '', 'Boss rounds'), el('b', '', 'Worst round'), el('em', '', OUTCOME_NAME[whole]));
-        evLine.append(chip);
-      }
-    }
+
     // Dev ghost check: how bot-you does on this same seed, for any run you
     // played some of (a run the bot played alone needs no comparing).
     const ghost = !view.ghosted && this.dev && !free && log && !g.endless && !(log.dev?.watch && !log.commands.some((c) => c[1] === 'c'));
     const ghostLine = el('div', 'v2-ghost');
-    this.showOverlay('v2-result', [el('h2', '', title), el('p', 'v2-sub', sub), stats, ...(evLine ? [evLine] : []), ...(won_ ? [won_] : []), ...(ghost ? [ghostLine] : []), row, ...(STORE ? [] : [el('p', 'v2-log-status', 'Saving playtest log…')])]);
+
+    // Keep one set of cards, event details and log controls. Switching
+    // views must never re-bank a run, replay the deal or restart the scene.
+    const body = el('div', `v3-res-body${found ? ' with-cards' : ''}`);
+    body.id = 'run-report';
+    body.append(statsSec, debriefSec, nextSec, ...(rewardSec ? [rewardSec] : []), ...(ghost ? [ghostLine] : []));
+    if (!STORE) body.append(el('p', 'v2-log-status', 'Saving playtest log…'));
+    const report = button('Full report', 'v2-btn v3-report-toggle', () => {
+      const expanded = body.classList.toggle('expanded');
+      report.setAttribute('aria-expanded', String(expanded));
+      report.textContent = expanded ? 'Summary' : 'Full report';
+      body.scrollTop = 0;
+    });
+    report.setAttribute('aria-controls', body.id);
+    report.setAttribute('aria-expanded', 'false');
+    head.append(report);
+    const foot = el('div', 'v3-res-foot');
+    foot.append(row);
+    this.showOverlay('v2-result', [head, body, foot]);
+    this.overlay.querySelector('.v2-result')?.classList.add('v3-res', `res-${kind}`);
+    // The backdrop: the run's own sprites at work, behind the panel; the
+    // convoy sails in the open sea under it.
+    const overlay = this.overlay;
+    overlay.prepend(
+      resultScene(kind, () => {
+        const f = overlay.querySelector('.v3-res-foot');
+        return f ? f.getBoundingClientRect().bottom - overlay.getBoundingClientRect().top + 2 : Infinity;
+      }).el,
+    );
     if (ghost && log) {
       view.ghosted = true;
       this.startGhost(g, log, ghostLine);
@@ -4876,7 +6255,7 @@ export class App {
     this.syncConvoy();
     this.hideOverlay();
     this.pauseBtn.textContent = '■';
-    this.showBanner('REPLAY', `${stopWhen(pb.game)}: the moment is ${Math.round((step - from) / 60)} s in. Tap ■ on the right to stop.`, { now: true, kind: 'ack', icon: 'play' });
+    this.showBanner('REPLAY', `${stopWhen(pb.game)}: the moment is ${Math.round((step - from) / 60)} s in. Tap ■ on the right to stop.`, { now: true, kind: 'status', icon: 'play' });
   }
 
   /** Per frame while a replay runs: real time at 1×. */
@@ -4902,6 +6281,7 @@ export class App {
     this.pauseBtn.textContent = 'II';
     this.root.classList.remove('replaying');
     this.alerts.clear();
+    this.tips.queue.clear();
     // A replay opened from the Map Analytics screen goes back to it.
     if (p.after) {
       this.game = null;
@@ -5103,18 +6483,19 @@ function typingBox(e: EventTarget | Element | null): e is HTMLTextAreaElement | 
   return e instanceof HTMLTextAreaElement || (e instanceof HTMLInputElement && e.type === 'text');
 }
 
-/** Round 4's new pickups get a one-line banner the first time one drops. */
+/** Round 4's new pickups get a New player tip the first time one drops,
+ *  the pickup glowing until it is taken. */
 const PICKUP_HINT: Partial<Record<PickupKind, [string, string]>> = {
-  timewarp: ['PICKUP: Time Warp', 'Tap it: every threat slows to a crawl for a few seconds.'],
-  shield: ['PICKUP: Shield', 'Tap it: the convoy and carrier shrug off every hit for a few seconds.'],
-  steam: ['PICKUP: Full Steam', 'Tap it: the convoy races ahead for a few seconds.'],
-  starshell: ['PICKUP: Star Shell', 'Tap it: a flare lights the whole strait for a few seconds.'],
-  nuke: ['PICKUP: Nuke', 'Tap it: everything in the air and on the water is destroyed. Rare.'],
+  timewarp: ['Tap the Time Warp', 'Every threat slows to a crawl for a few seconds.'],
+  shield: ['Tap the Shield', 'The convoy and carrier shrug off every hit for a few seconds.'],
+  steam: ['Tap the Full Steam', 'The convoy races ahead for a few seconds.'],
+  starshell: ['Tap the Star Shell', 'A flare lights the whole strait for a few seconds.'],
+  nuke: ['Tap the Nuke', 'Everything in the air and on the water is destroyed. Rare.'],
 };
 
-/** The first weapon drop's banner, with the run's seconds (Long Loads). */
+/** The first weapon drop's tip, with the run's seconds (Long Loads). */
 function weaponHint(seconds: number): [string, string] {
-  return ['WEAPON DROP', `Tap it: the gun fires that weapon for ${seconds} s. Each shot still uses a round.`];
+  return ['Tap the weapon drop', `Your gun fires that weapon for ${seconds} s.`];
 }
 
 const SUNK_BY: Partial<Record<ThreatKind, string>> = {
@@ -5128,7 +6509,7 @@ const SUNK_BY: Partial<Record<ThreatKind, string>> = {
   strafer: 'Strafing runs did the most damage: Air Strike the jet; frigates shoot jets down too.',
   bomber: 'Bomber missiles did the most damage: shoot bombers down before they reach the convoy (Air Strike).',
   mine: 'Mines did the most damage: one shot clears a mine; Flak or Shrapnel clear a drift of them.',
-  fastboat: 'Fast boats did the most damage: watch the coves for a white wake; Scattergun and Air Strike stop them short.',
+  fastboat: 'The Coves\' boats did the most damage: watch the coves for a white wake; sink a gunboat before it is alongside; the rocket boat itself, not its rockets, is what can be stopped.',
   sprinter: 'Sprint drones did the most damage: hit them before the booster flares; Flak or the Laser Cutter take a swarm.',
   hydra: 'Hydra darts did the most damage: kill the Hydra far out, or with Flak or Tesla to catch both darts.',
   dart: 'Hydra darts did the most damage: kill the Hydra far out, or with Flak or Tesla to catch both darts.',
@@ -5143,10 +6524,86 @@ const SUNK_BY: Partial<Record<ThreatKind, string>> = {
   cloud: 'Incendiary fire did the most damage: shoot the firebombs down far out, before they reach the lane.',
 };
 
-/** One line naming what sank the most ships, and what answers it. */
-function culprit(g: Game): string {
-  const top = (Object.keys(g.sunkBy) as ThreatKind[]).sort((a, b) => g.sunkBy[b] - g.sunkBy[a])[0];
-  return g.sunkBy[top] > 0 ? (SUNK_BY[top] ?? '') : '';
+/** The threat that sank the most ships this run, and how many. */
+function topThreat(g: Game): { kind: ThreatKind; n: number } | null {
+  const kinds = Object.keys(g.sunkBy) as ThreatKind[];
+  const kind = kinds.sort((a, b) => g.sunkBy[b] - g.sunkBy[a])[0];
+  return kind && g.sunkBy[kind] > 0 ? { kind, n: g.sunkBy[kind] } : null;
+}
+
+/** A threat's name, more than one of it ("Attack drones"). */
+function threatPlural(kind: ThreatKind): string {
+  const name = THREATS[kind]?.label ?? kind;
+  return /s$/.test(name) || /^The /.test(name) ? name : `${name}s`;
+}
+
+function capFirst(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** A section of the result screen: a small heading over its lines. */
+function resultSection(key: string, heading: string, children: HTMLElement[]): HTMLElement {
+  const sec = el('section', `v3-res-sec ${key}`);
+  sec.dataset.resultSection = key;
+  sec.append(el('h3', 'v3-res-h', heading), ...children);
+  return sec;
+}
+
+/** One line of a section: its label, then what it says. */
+function resultLine(label: string, text: string): HTMLElement {
+  const p = el('p', 'v3-res-line');
+  p.append(el('i', '', label), document.createTextNode(text));
+  return p;
+}
+
+/** The run's best wave (the most shot down) and its closest call (the most
+ *  ships lost), from its wave records (each holds the run's totals so far). */
+function runMoments(g: Game): { best?: { wave: number; kills: number }; close?: { wave: number; lost: number } } {
+  let best: { wave: number; kills: number } | undefined;
+  let close: { wave: number; lost: number } | undefined;
+  let prevKills = 0;
+  let prevLost = 0;
+  for (const h of g.history) {
+    const k = Object.values(h.kills).reduce((a, b) => a + b, 0);
+    const kills = k - prevKills;
+    // The convoy restored for the boss rounds: a fresh count.
+    const lost = Math.max(0, h.lost - prevLost);
+    if (kills > 0 && (!best || kills > best.kills)) best = { wave: h.wave, kills };
+    if (lost > 0 && (!close || lost > close.lost)) close = { wave: h.wave, lost };
+    prevKills = k;
+    prevLost = h.lost;
+  }
+  return { best, close };
+}
+
+/** The debrief's one-line read of the run, from what it holds. */
+function assessment(g: Game, kind: 'lost' | 'won' | 'boss', top: { kind: ThreatKind; n: number } | null, best: boolean, bossAt: number, bossRuns: number): string {
+  const ships = (n: number) => `${n} ${n === 1 ? 'ship' : 'ships'}`;
+  if (kind === 'boss') return `All ${bossRuns} boss rounds survived${g.lost ? `, ${ships(g.lost)} lost` : ' without losing a ship'}: one more card.`;
+  if (bossAt) return `Lost in boss round ${bossAt} of ${bossRuns}: the map stays cleared, no boss card this time.`;
+  if (kind === 'won') return g.lost ? `Cleared with ${ships(g.lost)} lost.` : 'Cleared without losing a ship.';
+  const share = top && g.lost ? top.n / g.lost : 0;
+  const how = g.carrierHp <= 0 ? 'The carrier went down' : share >= 0.5 ? `${threatPlural(top!.kind)} did most of the damage` : 'The losses came from several threats';
+  const done = g.history.filter((h) => h.outcome === 'cleared').length;
+  const far = g.endless ? `Endless wave ${g.wave} reached` : `${Math.min(done, RULES.wavesToClear)} of ${RULES.wavesToClear} waves cleared`;
+  return `${how}. ${far}${best ? ', your best score here yet' : ''}.`;
+}
+
+/** The Armory's measured picks for a map (armoryHints.ts recommendedFor):
+ *  one card a bay, a held one first when the top two include it, and what to
+ *  do with it: equip it, level it up, or find it. */
+function recommendPicks(map: MapId, p: Progress): { id: ArmoryId; bay: BayId; how: string }[] {
+  const r = recommendedFor(map);
+  const out: { id: ArmoryId; bay: BayId; how: string }[] = [];
+  for (const bay of BAY_ORDER) {
+    const top = r.bays[bay];
+    if (!top.length) continue;
+    const c = top.find((x) => armoryLevel(p.armory, x.id) > 0) ?? top[0];
+    const lv = armoryLevel(p.armory, c.id);
+    const how = !lv ? '(find it)' : p.equipped[bay] !== c.id ? '(equip it)' : lv < ARMORY[c.id].max ? '(level up)' : '(maxed)';
+    out.push({ id: c.id, bay, how });
+  }
+  return out;
 }
 
 /** A draft card's name at the level it brings. */
@@ -5184,9 +6641,19 @@ function speedButton(steps: readonly number[], initial: number, onChange: (step:
 
 /** What the screens need to put a saved run back (platform/runSave.ts):
  *  Free Play's form, a Test Lab card and its setup, the game speed. */
+/** The journal's record of what a run skipped (the Campaign tools), if it had them. */
+function skipsOf(log: PlayLog): { skips?: SkipRecord } {
+  const skips = skipRecord(log);
+  return skips ? { skips } : {};
+}
+
 interface RunUI {
   free?: FreeSetup;
   lab?: { card: string; setup: LabRunSetup };
+  /** The campaign with the Test Lab's tools (log v79). */
+  tools?: { chapter: number; auto: boolean };
+  /** The campaign with the Campaign tools (Skip keys, progress saved). */
+  skips?: boolean;
   speed?: number;
 }
 
@@ -5276,4 +6743,9 @@ function freePlaySetup(fp: FreeSetup): FreePlaySetup {
 function quietText(scale: number): string {
   if (scale === 1) return 'No authored encounter this wave: the shared wave plays as it is.';
   return `No authored encounter this wave: the shared wave at ${Math.round(scale * 100)}% of its drones and missiles${scale < 1 ? ' (a quiet wave)' : ''}.`;
+}
+
+/** How many different Armory cards the save holds (any level). */
+function cardKinds(levels: ArmoryLevels): number {
+  return ARMORY_ORDER.filter((id) => armoryLevel(levels, id) > 0).length;
 }

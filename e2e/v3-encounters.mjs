@@ -8,7 +8,7 @@
 //   in the telemetry, and the log replays to the same telemetry;
 // - the setup sheet offers the choice on the three reference maps only,
 //   and never on an event card;
-// - an ordinary campaign run has no encounter layer.
+// - an ordinary campaign run of a chapter-1 map plays the layer (the rollout, log v80).
 // Fails on any page error.
 //
 // Usage:  npm run build && npm run preview -- --port 4173 &  node e2e/v3-encounters.mjs
@@ -18,6 +18,7 @@ import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 // The authored data itself (type-only imports, so Node loads the .ts as is):
 // the checks expect the current encounter rev and what it plays, not a copy.
 const { ENCOUNTER_REV, encountersFor } = await import(new URL('../src/v3/data/encounters.ts', import.meta.url).href);
+const { TIDE_TURN } = await import(new URL('../src/v3/sim/tide.ts', import.meta.url).href);
 
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:4173';
 const OUT_DIR = process.env.OUT_DIR ?? 'e2e/shots/v3-encounters';
@@ -106,8 +107,11 @@ try {
   const s0 = await state(page);
   check(s0.wave === 5 && s0.enc?.rev === ENCOUNTER_REV && s0.log?.rev === ENCOUNTER_REV, `a map card opened with ?enc=1 carries the encounter layer at the current rev (${ENCOUNTER_REV}), and its log says so (wave ${s0.wave}; log ${JSON.stringify(s0.log)})`);
   check(s0.enc?.now.length === 1 && s0.enc.now[0] === strait5?.id && s0.queued.length > 0, `the wave has the map's encounter for it (${strait5?.id}), its launches in the queue (${s0.enc?.now.join()}: ${s0.queued.join(' ')})`);
-  const named = await page.waitForFunction(() => document.body.innerText.match(/ENCOUNTER: [^\n]*/)?.[0], null, { timeout: 10000 }).then((h) => h.jsonValue()).catch(() => '');
-  check(!!strait5 && named === `ENCOUNTER: ${strait5.name.toUpperCase()}`, `the encounter is named as the wave starts ("${named}")`);
+  // The notifications round: no "ENCOUNTER: <name>" card and premise as the
+  // wave starts (the player: "ain't no one reading all that"); the log still
+  // names it (below).
+  const named = await page.waitForFunction(() => document.body.innerText.match(/ENCOUNTER: [^\n]*/)?.[0], null, { timeout: 4000 }).then((h) => h.jsonValue()).catch(() => '');
+  check(!!strait5 && !named, `no encounter call-out as the wave starts ("${named}")`);
   await page.screenshot({ path: `${OUT_DIR}/strait-encounter-named.png` });
 
   // Played on with nobody shooting: its launches come, tagged, and the log
@@ -182,7 +186,8 @@ try {
   await page.screenshot({ path: `${OUT_DIR}/saltgate-script.png` });
   // Log v62: Skip to boss. The Gatecrashers are a parade of Missile Trucks
   // (no Rocket Truck) along the road behind the silos, west to east, never
-  // stopping, lobbing ballistic missiles at the locks on the move.
+  // stopping, lobbing ballistic missiles at the locks on the move. Log
+  // v71: the ordinary Missile Truck, a raider no shot hits.
   await page.evaluate(() => document.querySelector('.v2-pause-panel [data-lab-skip]').click());
   await page.waitForFunction(() => window.__v3.game()?.wave === 11 && !document.querySelector('.v2-overlay.open'), null, { timeout: 10000 });
   let parade = { trucks: 0, rockets: 0, lobs: 0, raised: 0 };
@@ -193,18 +198,18 @@ try {
     await page.waitForTimeout(20);
     parade = await page.evaluate(() => {
       const g = window.__v3.game();
-      const tr = g.threats.filter((t) => t.kind === 'missileTruck' && !t.dead);
+      const tr = g.raiders.filter((t) => t.kind === 'parade');
       const ids = new Set(tr.map((t) => t.id));
       return {
         trucks: tr.length,
         rockets: g.threats.filter((t) => t.kind === 'rocketTruck').length,
-        lobs: g.threats.filter((t) => t.kind === 'ballistic' && !t.dead && (ids.has(t.from) || (g.event?.sent.missileTruck ?? 0) > 0)).length,
-        raised: tr.filter((t) => t.foe?.state === 1).length,
+        lobs: g.threats.filter((t) => t.kind === 'ballistic' && !t.dead && (ids.has(t.from) || (g.event?.sent.ballistic ?? 0) > 0)).length,
+        raised: tr.filter((t) => t.state === 'raise').length,
       };
     });
   }
-  check(parade.trucks > 0 && parade.rockets === 0 && parade.lobs > 0, `the Gatecrashers' parade: Missile Trucks on the road lobbing ballistic missiles, no Rocket Truck (${JSON.stringify(parade)})`);
-  const along = () => page.evaluate(() => Object.fromEntries(window.__v3.game().threats.filter((t) => t.kind === 'missileTruck' && !t.dead).map((t) => [t.id, { a: t.foe?.along ?? 0, y: t.y }])));
+  check(parade.trucks > 0 && parade.rockets === 0 && parade.lobs > 0, `the Gatecrashers' parade: ordinary Missile Trucks on the road (raiders, not threats) lobbing ballistic missiles, no Rocket Truck (${JSON.stringify(parade)})`);
+  const along = () => page.evaluate(() => Object.fromEntries(window.__v3.game().raiders.filter((t) => t.kind === 'parade' && t.state !== 'reverse').map((t) => [t.id, { a: t.dist, y: t.y }])));
   const a0 = await along();
   await page.evaluate(() => window.__v3.advance(0.25));
   const a1 = await along();
@@ -227,7 +232,7 @@ try {
   // current, stealth bombers that sow them, and the Carpet Run ----
   await open(page, 'lab=map-sowers&seed=7');
   const sw = await page.evaluate(() => ({ map: window.__v3.game().map.id, rev: window.__v3.game().enc?.setup.rev, cmds: [...document.querySelectorAll('.v3-command')].map((b) => b.dataset.command) }));
-  check(sw.map === 'sowers' && sw.rev === ENCOUNTER_REV && sw.cmds.join() === 'hold', `Sowers' Reach's card opens with its encounters and Hold (${JSON.stringify(sw)})`);
+  check(sw.map === 'sowers' && sw.rev === ENCOUNTER_REV && sw.cmds.join() === '', `Sowers' Reach's card opens with its encounters and no Hold button (the Hold is automatic, log v68) (${JSON.stringify(sw)})`);
   await labMenu(page);
   const swArc = await page.evaluate(() => document.querySelector('.v3-enc-arc')?.textContent ?? '');
   check(/Boss rounds: Carpet Run/.test(swArc), `Sowers' Reach's script names its boss, the Carpet Run (${swArc})`);
@@ -408,38 +413,42 @@ try {
     await one.close();
   }
 
-  // ---- The Delta (log v57): chapter 4's second map, the fork's switch,
-  // incendiaries on the switch's branch, and the Burning Delta ----
+  // ---- The Delta (log v57; one long river, log v69): chapter 4's second
+  // map, one lane about three times the usual length, a truck on every
+  // bank, and the Sharra Bridge (log v80) ----
   await open(page, 'lab=map-delta&seed=7');
   const dl = await page.evaluate(() => ({ map: window.__v3.game().map.id, rev: window.__v3.game().enc?.setup.rev, cmds: document.querySelectorAll('.v3-command').length }));
   check(dl.map === 'delta' && dl.rev === ENCOUNTER_REV && dl.cmds === 0, `the Delta's card opens with its encounters and no command (${JSON.stringify(dl)})`);
   await labMenu(page);
   const dlArc = await page.evaluate(() => document.querySelector('.v3-enc-arc')?.textContent ?? '');
-  check(/Boss rounds: Burning Delta/.test(dlArc) && /Three ways/.test(dlArc), `the Delta's script names its first encounter and its boss, the Burning Delta (${dlArc.slice(0, 120)})`);
+  check(/Boss rounds: Sharra Bridge/.test(dlArc) && /The long river/.test(dlArc), `the Delta's script names its first encounter and its boss, the Sharra Bridge (${dlArc.slice(0, 120)})`);
   await page.screenshot({ path: `${OUT_DIR}/delta-script.png` });
   // Skip to the boss, at the phone's own size and one pixel a point (the
-  // record shot): a branch's mouth burning, the raid coming down the river.
+  // record shot): the bridge rolls out and a span is lit, then dropped across the
+    // river (e2e/v3-delta-bridge.mjs plays it through).
   {
     const one = await browser.newPage({ ...PHONE, deviceScaleFactor: 1 });
     await open(one, 'lab=map-delta&seed=7');
     await labMenu(one);
     await one.evaluate(() => document.querySelector('.v2-pause-panel [data-lab-skip]').click());
     await one.waitForFunction(() => window.__v3.game()?.wave === 11 && !document.querySelector('.v2-overlay.open'), null, { timeout: 10000 });
-    let burn = { fires: 0, raid: 0, event: '' };
-    for (let k = 0; k < 500 && !(burn.fires >= 1 && burn.raid >= 3); k++) {
+    let burn = { lit: 0, raid: 0, event: '', spans: 0, bridge: false };
+    for (let k = 0; k < 500 && !(burn.spans >= 1 && burn.raid >= 3); k++) {
       if (await one.evaluate(() => window.__v3.game().phase !== 'wave')) await one.mouse.click(437, 300);
       await one.evaluate(() => window.__v3.advance(0.1));
       await one.waitForTimeout(20);
       burn = await one.evaluate(() => {
         const g = window.__v3.game();
         return {
-          fires: g.foe.marks.filter((m) => m.kind === 'fire').length,
+          lit: g.fx.filter((f) => f.kind === 'launch' && f.r === 96).length,
           raid: g.threats.filter((t) => !t.dead && ['drone', 'guided', 'ballistic', 'cluster'].includes(t.kind)).length,
           event: g.event?.id ?? '',
+          spans: g.threats.filter((t) => !t.dead && t.kind === 'span').length,
+          bridge: !!g.bridge,
         };
       });
     }
-    check(burn.event === 'escort-run' && burn.fires >= 1 && burn.raid >= 3, `the Burning Delta: a branch burns at its mouth and the raid comes down the river (${JSON.stringify(burn)})`);
+    check(burn.event === 'escort-run' && burn.bridge && burn.spans >= 1 && burn.raid >= 3, `the Sharra Bridge: the bridge is built, a span drops across the river and the raid comes (${JSON.stringify(burn)})`);
     await one.screenshot({ path: `${OUT_DIR}/delta-boss.png` });
     await one.close();
   }
@@ -510,44 +519,61 @@ try {
     await one.screenshot({ path: `${OUT_DIR}/tide-boss.png` });
     await one.close();
   }
-  // The tide turning (log v61, the player: "the ships did not navigate off
-  // the low tide area"): wave 1 played through its ebb at the phone's own
-  // size, a shot at high water with ships on both lanes, one as the tide
-  // goes out (the flats ships crossing to the deep channel, the sand coming
-  // up from the shore), and one at low water (the flats dry, no ship on
-  // them).
+  // The tide turning (log v68, the player: "the whole water should pull back
+  // ... the ships left in the low tide are just stuck until the next high
+  // tide ... slower too"): wave 1 played through its ebb at the phone's own
+  // size, shots at high water with ships on both lanes, as the sea goes out
+  // (the sand showing along both shores), at low water (the whole sea back
+  // in the deep channel's bed, the carrier on sand, the ships on the flats
+  // aground) and as it floods back. No ship changes lane on the way.
   {
     const one = await browser.newPage({ ...PHONE, deviceScaleFactor: 1 });
     await open(one, 'lab=map-tide&seed=7');
     const tideAt = () =>
-      one.evaluate(() => {
-        const g = window.__v3.game();
-        const [a, b] = g.ebb ?? [Infinity, Infinity];
-        const t = g.waveT;
-        const phase = t < a - 4 ? 'high' : t < a ? 'falling' : t < b ? 'low' : t < b + 3 ? 'rising' : 'high';
-        const flats = g.map.channels.find((c) => c.tide);
-        const inBand = g.ships.filter((s) => s.y > flats.y - flats.halfWidth - 50 && s.y < flats.y + flats.halfWidth + 50).length;
-        return { wave: g.wave, phase, t: Math.round(t * 10) / 10, a, ships: g.ships.length, inBand, crossing: g.ships.filter((s) => s.cross).length };
-      });
+      one.evaluate(
+        ({ fall, rise }) => {
+          const g = window.__v3.game();
+          const [a, b] = g.ebb ?? [Infinity, Infinity];
+          const t = g.waveT;
+          const phase = t < a - fall ? 'high' : t < a ? 'falling' : t < b ? 'low' : t < b + rise ? 'rising' : 'high';
+          const flats = g.map.channels.findIndex((c) => c.tide);
+          const on = g.ships.filter((s) => s.channel === flats);
+          return { wave: g.wave, phase, t: Math.round(t * 10) / 10, a, b, ships: g.ships.length, onFlats: on.length, lanes: Object.fromEntries(g.ships.map((s) => [s.id, s.channel])), ds: on.map((s) => Math.round(s.d * 100) / 100) };
+        },
+        { fall: TIDE_TURN.fall, rise: TIDE_TURN.rise },
+      );
     const shots = {};
+    const lane = new Map();
+    let switched = 0;
     let st = await tideAt();
-    for (let k = 0; k < 900 && !shots.low; k++) {
+    for (let k = 0; k < 1500 && !shots.rising; k++) {
       if (await one.evaluate(() => window.__v3.game().phase !== 'wave')) await one.mouse.click(437, 300);
       await one.evaluate(() => window.__v3.advance(0.1));
       st = await tideAt();
       if (st.wave < 1) continue;
-      if (!shots.high && st.phase === 'high' && st.t > st.a - 8 && st.inBand > 0) {
+      for (const [id, ch] of Object.entries(st.lanes)) {
+        if (lane.has(id) && lane.get(id) !== ch) switched++;
+        lane.set(id, ch);
+      }
+      if (!shots.high && st.phase === 'high' && st.t > st.a - TIDE_TURN.fall - 6 && st.onFlats > 0) {
         await one.screenshot({ path: `${OUT_DIR}/tide-high.png` });
         shots.high = st;
-      } else if (shots.high && !shots.mid && st.phase === 'falling' && st.t >= st.a - 3.3) {
+      } else if (shots.high && !shots.mid && st.phase === 'falling' && st.t >= st.a - TIDE_TURN.fall / 2) {
         await one.screenshot({ path: `${OUT_DIR}/tide-falling.png` });
         shots.mid = st;
-      } else if (shots.mid && !shots.low && st.phase === 'low' && st.t >= st.a + 2) {
+      } else if (shots.mid && !shots.low && st.phase === 'low' && st.t >= st.a + 3) {
+        // Aground: the flats' hulls have not moved over the next second.
+        await one.evaluate(() => window.__v3.advance(1));
+        const later = await tideAt();
         await one.screenshot({ path: `${OUT_DIR}/tide-low.png` });
-        shots.low = st;
+        shots.low = { ...st, stuck: st.ds.length > 0 && st.ds.join() === later.ds.slice(0, st.ds.length).join() };
+      } else if (shots.low && !shots.rising && st.phase === 'rising' && st.t >= st.b + TIDE_TURN.rise / 2) {
+        await one.screenshot({ path: `${OUT_DIR}/tide-rising.png` });
+        shots.rising = st;
       }
     }
-    check(!!shots.high && !!shots.mid && !!shots.low && shots.low.inBand === 0, `the tide turns: ships on the flats at high water, crossing as it falls, none on the dry flats at low water (${JSON.stringify(shots)})`);
+    const brief = (x) => (x ? { phase: x.phase, t: x.t, onFlats: x.onFlats, stuck: x.stuck } : x);
+    check(!!shots.high && !!shots.mid && !!shots.low && !!shots.rising && shots.low.onFlats > 0 && shots.low.stuck && switched === 0, `the tide turns: ships on the flats at high water, none changing lane as it falls, aground and still at low water, the sea coming back (${JSON.stringify({ high: brief(shots.high), mid: brief(shots.mid), low: brief(shots.low), rising: brief(shots.rising), switched })})`);
     await one.close();
   }
 
@@ -613,7 +639,7 @@ try {
   await camp.tap('[data-start]');
   await camp.waitForSelector('.playing');
   const ordinary = await camp.evaluate(() => ({ enc: window.__v3.game().enc, log: 'encounters' in window.__v3.log(), queued: window.__v3.game().queue.filter((l) => l.enc).length }));
-  check(ordinary.enc === null && !ordinary.log && ordinary.queued === 0, `an ordinary campaign run, even with ?enc=1 in the link: no encounter layer (${JSON.stringify(ordinary)})`);
+  check(ordinary.enc?.setup.rev === 4 && ordinary.enc.setup.version === 'v1' && ordinary.log && ordinary.queued > 0, `an ordinary campaign run of the Strait (chapter 1, rolled out in log v80) plays the encounter layer, as its card does (${JSON.stringify(ordinary)})`);
   await camp.close();
 } catch (e) {
   fail(e.stack ?? String(e));

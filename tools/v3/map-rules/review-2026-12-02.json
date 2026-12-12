@@ -1,0 +1,32 @@
+{
+  "v3-note-20261202013131": {
+    "at": "2026-12-02T01:31:31Z",
+    "verdict": "change",
+    "note": "Menu note: “The sizes of all the armory upgrades should be the same size cards and you should just scroll to the side to see more.” (Building: Armory cards, no log number.)"
+  },
+  "v3-note-20261202015347": {
+    "at": "2026-12-02T01:53:47Z",
+    "verdict": "change",
+    "note": "Menu note: “Also when you are resizing the cards, do an audit to make sure the descriptions are logical and easy to read, and it is just one statement of what it is.” (Building: Armory cards.)"
+  },
+  "v3-note-20261202020157": {
+    "at": "2026-12-02T02:01:57Z",
+    "verdict": "change",
+    "note": "Menu note: card text is one statement for what the card is and does, then a second statement for what the current upgrade does; when the player hits the upgrade it shows what the new upgrade is and asks them to confirm spending scrap; applies to all Armory cards. (Building: Armory cards.)"
+  },
+  "strait-62505": {
+    "at": "2026-12-02T01:29:32Z",
+    "verdict": "change",
+    "note": "Campaign, The Strait, no Armory: lost at wave 10, 6 ships. Wave ratings (difficulty / fun / intensity): w1 1/2/1, w2 1/2/1, w3 2/3/1, w4 3/3/3, w5 2/3/2, w6 3/3/2, w7 4/4/3, w8 4/4/4, w9 5/5/4. 68 dry taps with an empty rack in waves 4, 5, 7, 8, 9, 10. No note typed."
+  },
+  "strait-62506": {
+    "at": "2026-12-02T01:49:45Z",
+    "verdict": "change",
+    "note": "Campaign, The Strait, Damage Control 2: lost at wave 10, 6 ships. Ratings w1 1/2/1 … w8 4/4/4, w9 5/4/5. Pause note (wave 5): the supersonic missile caused a glitch, normal shells fired wildly off course when the missile was sure to hit the cargo ship; also, tapping the water with no ammo, could not pick up a power-up. (Building: log v81.)"
+  },
+  "strait-68018": {
+    "at": "2026-12-02T04:19:13Z",
+    "verdict": "change",
+    "note": "Campaign, The Strait, Damage Control 2 and Long Loads 3: won, 7 ships lost, reached wave 13. Ratings w6 4/4/4, w7 4/5/3, w8 4/5/4, w9 5/5/5, w10 5/5/5. Pause notes: wave 6 “It just did the weird supersonic missile thing” (log v81); wave 9 “Hard for a new player, might need to tone down wave 9 and 10 as I don’t want a new player to quit too early” (building, log v82)."
+  }
+}

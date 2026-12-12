@@ -32,6 +32,7 @@ import {
   targetable,
   type Game,
   type Launch,
+  type Raider,
   type Ship,
   type Threat,
   aimBeat,
@@ -39,7 +40,13 @@ import {
   switchLane,
   atLock,
   lobBallistic,
+  onCarrier,
+  rulesFrom,
+  truckClose,
 } from './game';
+import { ROCKET_SCALE } from './overlap';
+import { TRUCK_RETRY, driveStep, roadPose, startClear } from './trucks';
+import { popupPath, roadsOf } from './roadShape';
 
 /** Something a foe fires that no interceptor can stop (en-unstoppable: the
  *  source always has a tell and can always be shot). It flies from (sx, sy)
@@ -114,6 +121,11 @@ export interface FoeMark {
   /** A sub that fires its spread one by one (every sub's from round 8, not
    *  the Wolf Pack's): seconds between its torpedoes. */
   stagger?: number;
+  /** Log v90: a boss sub (the Wolf Pack's, the Behemoth Run's boss): 1 a
+   *  pack's, 2 the round's larger lead sub (both drawn as boss subs: render
+   *  only), and its torpedoes' speed × (a fast one's stays its own). */
+  boss?: number;
+  boost?: number;
   /** A shell's damage when not a siege gun's (the Fire Mission's barrage). */
   dmg?: number;
   /** A shell from a battery off the map (round 8: the Spotter's call, the
@@ -144,6 +156,12 @@ export interface FoeData {
   link: number;
   /** A truck's road and how far along it. */
   path?: Point[];
+  /** Log v76: out in the lane beside the road (px), and the seconds it has
+   *  waited for the way to clear (sim/trucks.ts). */
+  lat?: number;
+  held?: number;
+  /** Log v95: its nose's turn off the road while it steers across (rad). */
+  yaw?: number;
   along?: number;
   /** Its own velocity (the helicopter's flight). */
   vx?: number;
@@ -155,6 +173,10 @@ export interface FoeData {
    *  the dive bomber's point off screen). */
   sx?: number;
   sy?: number;
+  /** Log v86: a torpedo's bend (the corner it runs to first, round a shore
+   *  that is in the way, before the run to its mark). */
+  wx?: number;
+  wy?: number;
   // ---- Special events (sim/events.ts): how one behaves in an event ----
   /** A Rocket Truck: where along its road it stops, seconds it waits there
    *  before raising, seconds it stands stalled, and its speed driving in
@@ -174,11 +196,6 @@ export interface FoeData {
   clusters?: number;
   stall?: number;
   drive?: number;
-  /** A Missile Truck in the Gatecrashers' parade (log v62): its launches
-   *  (wave seconds, and the lock its ship is held at, -1 any), and the
-   *  seconds it raises its missile before each. */
-  fires?: { at: number; lock: number }[];
-  lift?: number;
   /** An Attack Helicopter: the wave second it may open fire, that it holds
    *  its spot, and its volleys before it leaves. */
   hold?: number;
@@ -200,6 +217,12 @@ export interface FoeData {
    *  the ships it has fired at so far (ids, in order). */
   stagger?: number;
   aimedAt?: number[];
+  /** Log v92: the torpedoes a sub has put in the water (laneShot). */
+  fired?: number;
+  /** Log v90: a boss sub (FoeMark `boss`, `boost`); a torpedo from one
+   *  carries its `boss` (render only). */
+  boss?: number;
+  boost?: number;
   /** An Armored Drone in a block: its place in it (px off the block's
    *  aim), and no bank of its own (the block banks together). */
   ox?: number;
@@ -213,8 +236,8 @@ export interface FoeData {
    *  spotter (in, paint, call the barrage, out the way it came). */
   prev?: number;
   mission?: boolean;
-  /** Where it leaves to (a Fire Mission spotter, a Supply Raid scavenger:
-   *  the way it came). */
+  /** Where it leaves to (a Fire Mission spotter, a Supply Raid scavenger,
+   *  log v98 a Gunship Wall helicopter: the way it came). */
   ex?: number;
   ey?: number;
   /** A guard: its orbit, the guards in its ring, and which ring. A Lure
@@ -331,7 +354,7 @@ export function isFoe(kind: ThreatKind): boolean {
 /** Foes whose movement is their own (the missiles among them fly the shared
  *  steering code in game.ts). */
 const OWN_MOVES = new Set<ThreatKind>([
-  'sprinter', 'rocketTruck', 'missileTruck',
+  'sprinter', 'rocketTruck',
   'attackHeli', 'torpedoSub', 'torpedo', 'armored', 'scavenger',
   'diveBomber', 'siege', 'spotter',
   'tender', 'guard', 'lure', 'cloud',
@@ -366,17 +389,29 @@ export function launchFoe(g: Game, l: Launch, at?: Point): void {
       return;
     }
     case 'rocketTruck': {
-      const roads = g.map.roads.popups;
+      const roads = roadsOf(g).popups;
       if (!roads.length) return;
       // Log v42 (Saltgate Canal): an encounter's truck takes its own road,
       // its own salvos and its aim.
-      const road = l.road !== undefined ? roads[l.road % roads.length] : rng.pick(roads);
+      let road = l.road !== undefined ? roads[l.road % roads.length] : rng.pick(roads);
+      // Log v76: not on top of another truck: by another road if a wave's
+      // truck finds its own taken at the start, or a moment later.
+      if (!startClear(g, popupPath(road), true, true)) {
+        const other = l.road !== undefined || l.enc ? undefined : roads.find((r) => startClear(g, popupPath(r), true, true));
+        if (!other) {
+          g.queue.push({ ...l, at: g.waveT + TRUCK_RETRY });
+          g.queue.sort((a, b) => a.at - b.at);
+          return;
+        }
+        road = other;
+      }
+      const path = popupPath(road);
       const th = spawnThreat(g, 'rocketTruck', road.from.x, road.from.y, 'truck');
       th.target = CARRIER_TARGET;
       if (l.enc) th.enc = l.enc;
       const n = l.salvos ?? FOE.rocketTruck.salvos;
-      th.foe = data({ path: [road.from, road.to], along: 0, n, ...(l.salvos !== undefined ? { full: n } : {}), ...(l.aim ? { aim: l.aim } : {}), ...(l.drive !== undefined ? { drive: l.drive } : {}) });
-      th.heading = Math.atan2(road.to.y - road.from.y, road.to.x - road.from.x);
+      th.foe = data({ path, along: 0, n, ...(l.salvos !== undefined ? { full: n } : {}), ...(l.aim ? { aim: l.aim } : {}), ...(l.drive !== undefined ? { drive: l.drive } : {}) });
+      th.heading = Math.atan2(path[1].y - road.from.y, path[1].x - road.from.x);
       return;
     }
     case 'attackHeli': {
@@ -579,7 +614,10 @@ export function siegeSpotAt(g: Game, b: Point, inward: 1 | -1 = 1): Point {
 function waterSpot(g: Game, rng: RNG): Point {
   if (g.map.subSpots.length) return rng.pick(g.map.subSpots);
   const y = g.map.bomberLines.length ? rng.pick(g.map.bomberLines) : VIEW.height * 0.3;
-  return { x: rng.range(260, VIEW.width - 260), y };
+  // Log v86: never on the carrier (a sub's torpedoes would start inside it).
+  let p = { x: rng.range(260, VIEW.width - 260), y };
+  for (let k = 0; k < 8 && onCarrier(g, p.x, p.y, 120); k++) p = { x: rng.range(260, VIEW.width - 260), y };
+  return p;
 }
 
 /** Round 12 (the player: "sometimes they kinda overlap on the land and
@@ -636,6 +674,51 @@ export function subSite(g: Game, p: Point): boolean {
   return subClear(g, p) && subLaneSight(g, p) >= SUB_SIGHT;
 }
 
+/** Is `p` in a lane's water (where the ships sail)? */
+function laneWater(g: Game, p: Point): boolean {
+  for (const ch of g.map.channels) {
+    const L = laneLength(ch);
+    for (let d = 0; d <= L; d += 40) {
+      const o = laneAt(ch, d, 0);
+      if (dist(o.x, o.y, p.x, p.y) < ch.halfWidth * 0.9) return true;
+    }
+  }
+  return false;
+}
+
+/** Log v92 (the player, Saltgate's boss, wave 11: "the attack submarines
+ *  on this boss ... are still overlapping on the land, so make sure they're
+ *  placed in an area that not overlap with the land"): room for a surfaced
+ *  sub at `p`, or the nearest place to it that has room (its whole shadow
+ *  and a margin on open water: subClear), on the screen, out of the lanes
+ *  and off the carrier, searched in rings 6 px apart out to 180 px; null
+ *  with none that near. */
+export function subRoomAt(g: Game, p: Point): Point | null {
+  if (subClear(g, p)) return p;
+  for (let r = 6; r <= 180; r += 6) {
+    const n = Math.max(12, Math.round((Math.PI * 2 * r) / 12));
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const q = { x: Math.round(p.x + Math.cos(a) * r), y: Math.round(p.y + Math.sin(a) * r) };
+      if (q.x < 100 || q.x > VIEW.width - 100 || q.y < 60 || q.y > VIEW.height - 60) continue;
+      if (onLand(g, q.x, q.y) || onCarrier(g, q.x, q.y, 120) || laneWater(g, q) || !subClear(g, q)) continue;
+      return q;
+    }
+  }
+  return null;
+}
+
+/** Log v92: these spots, each moved to room for a sub (subRoomAt), the
+ *  ones with none near left out. */
+export function subRooms(g: Game, spots: Point[]): Point[] {
+  const out: Point[] = [];
+  for (const p of spots) {
+    const q = subRoomAt(g, p);
+    if (q && !out.some((o) => o.x === q.x && o.y === q.y)) out.push(q);
+  }
+  return out;
+}
+
 /** Where a Torpedo Sub surfaces (round 8): a water spot with a straight
  *  run of open water to some stretch of a lane, so its torpedoes have ships
  *  to go for without crossing land (on Saltgate Canal some of the open
@@ -643,7 +726,13 @@ export function subSite(g: Game, p: Point): boolean {
  *  a good site (subSite: its shadow clear of land, a torpedo line to a
  *  lane) while the map has one. */
 export function subSpot(g: Game, rng: RNG): Point {
-  const all = g.map.subSpots.length ? rng.shuffle([...g.map.subSpots]) : Array.from({ length: 6 }, () => waterSpot(g, rng));
+  const drawn = g.map.subSpots.length ? rng.shuffle([...g.map.subSpots]) : Array.from({ length: 6 }, () => waterSpot(g, rng));
+  // Log v92 (the player, Saltgate's boss: "the attack submarines ... are
+  // still overlapping on the land"): never with land under its shadow; a
+  // spot that has is moved to the nearest one clear (subRoomAt; all of
+  // them as drawn if none has room near).
+  const rooms = rulesFrom(g, 92) ? subRooms(g, drawn) : [];
+  const all = rooms.length ? rooms : drawn;
   const good = all.filter((p) => subSite(g, p));
   const cands = good.length ? good : all;
   // The spot with the most ships in reach over open water now; with none
@@ -862,9 +951,6 @@ export function updateFoe(g: Game, th: Threat, dt: number, aim: (th: Threat) => 
     case 'rocketTruck':
       updateTruck(g, th, f, dt);
       return;
-    case 'missileTruck':
-      updateMissileTruck(g, th, f, dt);
-      return;
     case 'attackHeli':
       updateHeli(g, th, f, dt);
       return;
@@ -882,6 +968,8 @@ export function updateFoe(g: Game, th: Threat, dt: number, aim: (th: Threat) => 
         f.state = 1;
         if (f.spread) fireSpread(g, th, f.spread, f.fast ?? -1, f.aimed ?? f.spread, f.fan ?? S.fan);
         else fireTorpedo(g, th);
+        // Log v92: a sub that surfaces fires, whatever was in reach.
+        if (rulesFrom(g, 92) && !f.fired) laneShot(g, th, false);
       }
       if (f.t >= (f.up ?? S.up)) {
         // It dives: gone from reach, not a kill.
@@ -895,12 +983,34 @@ export function updateFoe(g: Game, th: Threat, dt: number, aim: (th: Threat) => 
       // Straight down its line; anything in the way is hit.
       th.x += Math.cos(th.heading) * th.speed * dt;
       th.y += Math.sin(th.heading) * th.speed * dt;
+      // Log v86 (the 2026-12-04 playtest, The Island: "they did not hit my
+      // carrier. They just overlapped and crossed over it. They should
+      // explode it"): the carrier is hit like any hull.
+      if (onCarrier(g, th.x, th.y, FOE.torpedoSub.carrierPad)) {
+        th.dead = true;
+        addFx(g, 'splash', th.x, th.y, { life: 0.8, r: 34 });
+        cue(g, 'impact.splash', th.x, th.y);
+        damageCarrier(g, THREATS.torpedo.damage, 'torpedoSub', g.tel?.impact(th.id, th.x, th.y));
+        return;
+      }
       const hull = g.ships.find((s) => dist(s.x, s.y, th.x, th.y) <= FOE.torpedoSub.hitRadius);
       if (hull) {
         th.dead = true;
         addFx(g, 'splash', th.x, th.y, { life: 0.8, r: 34 });
         cue(g, 'impact.splash', th.x, th.y);
         damageShip(g, hull, THREATS.torpedo.damage, 'torpedoSub', true, g.tel?.impact(th.id, th.x, th.y));
+        return;
+      }
+      // Round its bend: at the corner it turns on to its mark.
+      if (f.wx !== undefined && f.wy !== undefined && dist(th.x, th.y, f.wx, f.wy) <= th.speed * dt + 1) {
+        th.x = f.wx;
+        th.y = f.wy;
+        th.heading = Math.atan2(f.py - f.wy, f.px - f.wx);
+        f.sx = f.wx;
+        f.sy = f.wy;
+        f.along = wetReach(g, { x: f.wx, y: f.wy }, th.heading, dist(f.wx, f.wy, f.px, f.py) + FOE.torpedoSub.run);
+        f.wx = undefined;
+        f.wy = undefined;
         return;
       }
       if (dist(th.x, th.y, f.sx ?? th.x, f.sy ?? th.y) >= (f.along ?? 0)) th.dead = true;
@@ -1525,9 +1635,10 @@ function updateHeli(g: Game, th: Threat, f: FoeData, dt: number): void {
   let wx = f.px;
   let wy = f.py;
   if (f.state === 3) {
-    // Leaving: off the nearer side.
-    wx = th.x < VIEW.width / 2 ? -200 : VIEW.width + 200;
-    wy = th.y;
+    // Leaving: off the nearer side (log v98: a Gunship Wall's, the way it
+    // came, `ex`, `ey`).
+    wx = f.ex ?? (th.x < VIEW.width / 2 ? -200 : VIEW.width + 200);
+    wy = f.ey ?? th.y;
   }
   // Arrive: full speed far off, easing into the hover.
   const dx = wx - th.x;
@@ -1589,7 +1700,7 @@ function updateHeli(g: Game, th: Threat, f: FoeData, dt: number): void {
     f.py = next.y;
     f.state = 0;
     f.t = 0;
-  } else if (f.state === 3 && (th.x < -120 || th.x > VIEW.width + 120)) {
+  } else if (f.state === 3 && (th.x < -120 || th.x > VIEW.width + 120 || (f.ey !== undefined && (th.y < -120 || th.y > VIEW.height + 120)))) {
     th.dead = true;
   }
 }
@@ -1623,9 +1734,10 @@ function torpedoMeet(g: Game, sub: Point, s: Ship, speed: number): Point {
 }
 
 /** A torpedo's speed: its own, a little more with the wave, and a fast
- *  one's. */
-function torpedoSpeed(g: Game, fast: boolean): number {
-  return THREATS.torpedo.speed * (1 + (g.waveSpeed - 1) * 0.3) * (fast ? FOE.torpedoSub.fastSpeed : 1);
+ *  one's. Log v90: a boss sub's (`boost`, the Wolf Pack's) runs faster;
+ *  a fast one stays as fast as any sub's. */
+function torpedoSpeed(g: Game, fast: boolean, sub?: Threat): number {
+  return THREATS.torpedo.speed * (1 + (g.waveSpeed - 1) * 0.3) * (fast ? FOE.torpedoSub.fastSpeed : (sub?.foe?.boost ?? 1));
 }
 
 /** How far a torpedo can run from `from` on `heading` before a shore (at
@@ -1652,37 +1764,133 @@ export function torpedoWet(g: Game, from: Point, to: Point): boolean {
   return wetReach(g, from, Math.atan2(to.y - from.y, to.x - from.x), d) >= d;
 }
 
+/** What a torpedo can be aimed at: a ship (`id` its own), or the carrier
+ *  (`id` CARRIER_TARGET, log v86: the subs used to look for ships only), `at`
+ *  where it is now, `p` where the torpedo meets it, `via` a corner to run to
+ *  first when a shore is in the way. */
+interface TorpedoMark {
+  id: number;
+  at: Point;
+  p: Point;
+  via?: Point;
+}
+
 /** Launch a torpedo from `sub` toward `p` (its X), `target` the ship it
  *  is at (or the carrier's mark for none), running `run` px past it at
- *  most and never onto land. */
-function launchTorpedo(g: Game, sub: Threat, p: Point, target: number, speed: number, fast: boolean, over: number): number {
-  const heading = Math.atan2(p.y - sub.y, p.x - sub.x);
-  const along = wetReach(g, sub, heading, dist(sub.x, sub.y, p.x, p.y) + over);
+ *  most and never onto land. `via`: round a corner first (log v86). */
+function launchTorpedo(g: Game, sub: Threat, p: Point, target: number, speed: number, fast: boolean, over: number, via?: Point): number {
+  const first = via ?? p;
+  const heading = Math.atan2(first.y - sub.y, first.x - sub.x);
+  const along = via ? dist(sub.x, sub.y, via.x, via.y) + 20 : wetReach(g, sub, heading, dist(sub.x, sub.y, p.x, p.y) + over);
   const m = spawnThreat(g, 'torpedo', sub.x, sub.y, 'sub');
   m.src = sub.id;
   m.speed = speed;
   m.heading = heading;
   m.target = target;
-  m.foe = data({ sx: sub.x, sy: sub.y, along, px: p.x, py: p.y, ...(fast ? { fast: 1 } : {}) });
+  m.foe = data({ sx: sub.x, sy: sub.y, along, px: p.x, py: p.y, ...(via ? { wx: via.x, wy: via.y } : {}), ...(fast ? { fast: 1 } : {}), ...(sub.foe?.boss ? { boss: sub.foe.boss } : {}) });
   cue(g, 'foe.torpedo', sub.x, sub.y);
   if (g.event) g.event.sent.torpedo = (g.event.sent.torpedo ?? 0) + 1;
+  if (sub.foe && rulesFrom(g, 92)) sub.foe.fired = (sub.foe.fired ?? 0) + 1;
   return heading;
 }
 
-/** The ships a torpedo from `sub` can be aimed at: those it meets down a
- *  line of open water (round 8), with where it meets each. */
-function torpedoTargets(g: Game, sub: Point, speed: number): { s: Ship; p: Point }[] {
-  return targetable(g)
+/** Log v92 (the player, Saltgate Canal, wave 3: "an attack submarine ...
+ *  showed up and didn't shoot any torpedo"): a torpedo for a sub with no
+ *  ship and no carrier down open water when it fires (on Saltgate the
+ *  convoy had gone on through the first lock, out of the west sub spot's
+ *  sight, while its periscope was up). It goes across the lane instead: at
+ *  the point of a lane's middle it can reach over open water nearest a
+ *  ship (the convoy's next ship to come by it), or nearest the sub with
+ *  no ship on the water; with no lane in reach at all, down its longest
+ *  run of open water. So a sub that surfaces always fires. */
+export function laneShot(g: Game, sub: Threat, fast: boolean): void {
+  const S = FOE.torpedoSub;
+  const speed = torpedoSpeed(g, fast, sub);
+  const ships = targetable(g);
+  let best: Point | null = null;
+  let bd = Infinity;
+  for (const ch of g.map.channels) {
+    const L = laneLength(ch);
+    for (let d = 0; d <= L; d += 30) {
+      const o = laneAt(ch, d, 0);
+      if (o.x < 0 || o.x > VIEW.width || o.y < 0 || o.y > VIEW.height || !torpedoWet(g, sub, o)) continue;
+      const score = ships.length ? Math.min(...ships.map((s) => dist(s.x, s.y, o.x, o.y))) : dist(sub.x, sub.y, o.x, o.y);
+      if (score < bd) {
+        bd = score;
+        best = o;
+      }
+    }
+  }
+  if (best) {
+    launchTorpedo(g, sub, best, CARRIER_TARGET, speed, fast, S.run);
+    return;
+  }
+  let bh = 0;
+  let br = -1;
+  for (let k = 0; k < 32; k++) {
+    const h = (k / 32) * Math.PI * 2;
+    const r = wetReach(g, sub, h, 600);
+    if (r > br) {
+      br = r;
+      bh = h;
+    }
+  }
+  const reach = Math.max(br, 40);
+  launchTorpedo(g, sub, { x: sub.x + Math.cos(bh) * reach, y: sub.y + Math.sin(bh) * reach }, CARRIER_TARGET, speed, fast, 0);
+}
+
+/** Log v86 (the 2026-12-04 playtest: "make sure those attack submarines
+ *  are aware where the carrier is and aiming for it though aiming around it
+ *  if they need"): how a torpedo gets from `from` to `to` over open water:
+ *  straight if it can, else round the nearest corner on a 100 px grid with
+ *  open water both ways; null when there is none. */
+export function torpedoRoute(g: Game, from: Point, to: Point): { via?: Point } | null {
+  if (torpedoWet(g, from, to)) return {};
+  let best: Point | null = null;
+  let bl = Infinity;
+  for (let x = 50; x < VIEW.width; x += 100) {
+    for (let y = 50; y < VIEW.height; y += 100) {
+      const L = dist(from.x, from.y, x, y) + dist(x, y, to.x, to.y);
+      if (L >= bl || onLand(g, x, y)) continue;
+      const w = { x, y };
+      if (torpedoWet(g, from, w) && torpedoWet(g, w, to)) {
+        bl = L;
+        best = w;
+      }
+    }
+  }
+  return best ? { via: best } : null;
+}
+
+/** The carrier as a mark for a torpedo from `sub` (it does not move: no
+ *  lead needed), or null with no water to it (`direct`: no corner). */
+function carrierMark(g: Game, sub: Point, direct = false): TorpedoMark | null {
+  const c = g.map.carrier;
+  const p = { x: c.x, y: c.y };
+  const route = direct ? (torpedoWet(g, sub, p) ? {} : null) : torpedoRoute(g, sub, p);
+  return route ? { id: CARRIER_TARGET, at: p, p, via: route.via } : null;
+}
+
+/** The marks a torpedo from `sub` can be aimed at: the ships it meets down
+ *  a line of open water (round 8), with where it meets each, and the
+ *  carrier (log v86). */
+function torpedoTargets(g: Game, sub: Point, speed: number): TorpedoMark[] {
+  const out: TorpedoMark[] = targetable(g)
     .map((s) => ({ s, p: torpedoMeet(g, sub, s, speed) }))
-    .filter(({ p }) => torpedoWet(g, sub, p));
+    .filter(({ p }) => torpedoWet(g, sub, p))
+    .map(({ s, p }) => ({ id: s.id, at: { x: s.x, y: s.y }, p }));
+  const c = carrierMark(g, sub);
+  if (c) out.push(c);
+  return out;
 }
 
 /** The lone torpedo (a sub with no spread): at a ship it can reach over
  *  water, or (`aim`) at this ship or down this heading. Returns its
  *  heading, or null when it had nowhere to go over water (not fired). */
-function fireTorpedo(g: Game, sub: Threat, aim?: { ship?: Ship | null; heading?: number }, fast = false): number | null {
+function fireTorpedo(g: Game, sub: Threat, aim?: { ship?: Ship | null; mark?: TorpedoMark; heading?: number }, fast = false): number | null {
   const S = FOE.torpedoSub;
-  const speed = torpedoSpeed(g, fast);
+  const speed = torpedoSpeed(g, fast, sub);
+  if (aim?.mark) return launchTorpedo(g, sub, aim.mark.p, aim.mark.id, speed, fast, S.run, aim.mark.via);
   if (aim?.heading !== undefined && !aim.ship) {
     // Down a heading: as far as a torpedo at a ship would run, short of
     // any shore.
@@ -1695,48 +1903,73 @@ function fireTorpedo(g: Game, sub: Threat, aim?: { ship?: Ship | null; heading?:
   }
   const pool = torpedoTargets(g, sub, speed);
   if (!pool.length) return null;
-  const { s, p } = g.rng.foes.pick(pool);
-  return launchTorpedo(g, sub, p, s.id, speed, fast, S.run);
+  const m = g.rng.foes.pick(pool);
+  return launchTorpedo(g, sub, m.p, m.id, speed, fast, S.run, m.via);
 }
 
-/** A sub's next torpedo, one by one (round 8): at the ship it has fired at
+/** A sub's next torpedo, one by one (round 8): at the mark it has fired at
  *  least at so far, of those it can reach over water (the nearest of those
  *  breaking a tie), so a spread goes round the convoy before it comes back
- *  to a ship. None reachable: that torpedo isn't fired. */
+ *  to a ship. The carrier counts as one of them (log v86). None reachable:
+ *  that torpedo isn't fired. */
 function fireAimed(g: Game, sub: Threat, f: FoeData, fast: boolean): void {
-  const pool = torpedoTargets(g, sub, torpedoSpeed(g, fast));
-  if (!pool.length) return;
+  const pool = torpedoTargets(g, sub, torpedoSpeed(g, fast, sub));
+  // Log v92: none reachable, it goes across the lane (laneShot); before 92
+  // it wasn't fired, and a sub could dive having fired none.
+  if (!pool.length) {
+    if (rulesFrom(g, 92)) laneShot(g, sub, fast);
+    return;
+  }
   const used = (f.aimedAt ??= []);
   const times = (id: number) => used.filter((o) => o === id).length;
-  const pick = pool.reduce((m, o) => (times(o.s.id) < times(m.s.id) || (times(o.s.id) === times(m.s.id) && dist(o.s.x, o.s.y, sub.x, sub.y) < dist(m.s.x, m.s.y, sub.x, sub.y)) ? o : m));
-  used.push(pick.s.id);
-  launchTorpedo(g, sub, pick.p, pick.s.id, torpedoSpeed(g, fast), fast, FOE.torpedoSub.run);
+  // Log v86 ("make sure those attack submarines are aware where the carrier
+  // is and aiming for it"): the last torpedo of a sub within `carrierReach`
+  // of the carrier goes for it, if none has yet.
+  const carrier = pool.find((o) => o.id === CARRIER_TARGET);
+  const last = f.spread !== undefined && f.n === f.spread - 1;
+  if (carrier && last && !used.includes(CARRIER_TARGET) && dist(sub.x, sub.y, carrier.p.x, carrier.p.y) <= FOE.torpedoSub.carrierReach) {
+    used.push(CARRIER_TARGET);
+    launchTorpedo(g, sub, carrier.p, CARRIER_TARGET, torpedoSpeed(g, fast, sub), fast, FOE.torpedoSub.run, carrier.via);
+    return;
+  }
+  const pick = pool.reduce((m, o) => (times(o.id) < times(m.id) || (times(o.id) === times(m.id) && dist(o.at.x, o.at.y, sub.x, sub.y) < dist(m.at.x, m.at.y, sub.x, sub.y)) ? o : m));
+  used.push(pick.id);
+  launchTorpedo(g, sub, pick.p, pick.id, torpedoSpeed(g, fast, sub), fast, FOE.torpedoSub.run, pick.via);
 }
 
 /** A sub's spread, all at once (the Wolf Pack's, Test Lab round 6: "shoot
  *  multiple torpedoes each in different directions"): `n` torpedoes; the
- *  first `aimed` each at a different ship where one lies on a heading clear
- *  of the others (`fan` rad) down open water, the rest (and any with no
- *  such ship) fanned out round the first, over water; the `fast`th of them
- *  is a fast one. A heading with no open water left to fan onto isn't
- *  fired (round 8: never up a beach). */
+ *  first `aimed` each at a different ship (or the carrier, log v86) where
+ *  one lies on a heading clear of the others (`fan` rad) down open water,
+ *  the rest (and any with no such mark) fanned out round the first, over
+ *  water; the `fast`th of them is a fast one. A heading with no open water
+ *  left to fan onto isn't fired (round 8: never up a beach). */
 function fireSpread(g: Game, sub: Threat, n: number, fast: number, aimed: number, fan: number): void {
-  const pool = g.rng.foes.shuffle([...targetable(g)]);
+  const pool: (Ship | 'carrier')[] = g.rng.foes.shuffle([...targetable(g)] as (Ship | 'carrier')[]);
+  if (carrierMark(g, sub, true)) pool.splice(g.rng.foes.int(pool.length + 1), 0, 'carrier');
   const gap = (a: number, b: number) => Math.abs(angleDiff(a, b));
   const used: number[] = [];
   for (let k = 0; k < n; k++) {
     // (A hair under `fan`: a heading fanned exactly `fan` off another can
     // come out a rounding error short of it.)
     const clear = (h: number) => used.every((u) => gap(u, h) >= fan - 1e-6);
-    const speed = torpedoSpeed(g, k === fast);
-    const ship = k < aimed ? pool.find((o) => clear(Math.atan2(o.y - sub.y, o.x - sub.x)) && torpedoWet(g, sub, torpedoMeet(g, sub, o, speed))) : undefined;
-    if (ship) {
-      pool.splice(pool.indexOf(ship), 1);
-      const h = fireTorpedo(g, sub, { ship }, k === fast);
+    const speed = torpedoSpeed(g, k === fast, sub);
+    const markOf = (o: Ship | 'carrier'): TorpedoMark | null => {
+      if (o === 'carrier') return carrierMark(g, sub, true);
+      const p = torpedoMeet(g, sub, o, speed);
+      return torpedoWet(g, sub, p) ? { id: o.id, at: { x: o.x, y: o.y }, p } : null;
+    };
+    const found = k < aimed ? pool.find((o) => {
+      const m = markOf(o);
+      return m !== null && clear(Math.atan2(m.p.y - sub.y, m.p.x - sub.x));
+    }) : undefined;
+    if (found) {
+      pool.splice(pool.indexOf(found), 1);
+      const h = found === 'carrier' ? fireTorpedo(g, sub, { mark: carrierMark(g, sub, true)! }, k === fast) : fireTorpedo(g, sub, { ship: found }, k === fast);
       if (h !== null) used.push(h);
       continue;
     }
-    // No ship on a clear heading: fanned out round the first, on the
+    // No mark on a clear heading: fanned out round the first, on the
     // nearest heading clear of the others that runs over water to its mark
     // (round 7: a fan of five off a sub by the shore sent some up the beach).
     const h0 = used[0] ?? Math.atan2(g.map.carrier.y - sub.y, g.map.carrier.x - sub.x);
@@ -1908,7 +2141,7 @@ export function updateFoeMarks(g: Game, dt: number): void {
       const S = FOE.torpedoSub;
       // One by one (round 8): up until `after` s past its last torpedo.
       const up = m.fireAt === undefined ? undefined : m.stagger !== undefined ? m.fireAt + ((m.spread ?? 1) - 1) * m.stagger + S.after : m.fireAt + S.up - S.fireAt;
-      th.foe = data(m.fireAt !== undefined ? { fireAt: m.fireAt, up, spread: m.spread, fast: m.fast, aimed: m.aimed, fan: m.fan, ...(m.stagger !== undefined ? { stagger: m.stagger, aimedAt: [] } : {}) } : {});
+      th.foe = data(m.fireAt !== undefined ? { fireAt: m.fireAt, up, spread: m.spread, fast: m.fast, aimed: m.aimed, fan: m.fan, ...(m.stagger !== undefined ? { stagger: m.stagger, aimedAt: [] } : {}), ...(m.boss ? { boss: m.boss } : {}), ...(m.boost ? { boost: m.boost } : {}) } : {});
       addFx(g, 'spray', m.x, m.y, { life: 0.7, r: 22 });
     } else if (m.kind === 'dive') {
       // The plane sets off from off the screen (Test Lab round 4: "it
@@ -1993,7 +2226,7 @@ function updateTruck(g: Game, th: Threat, f: FoeData, dt: number): void {
   if (f.state === 0) {
     // A Rocket Convoy truck stands while the wreck ahead blocks the road.
     if ((f.stall ?? 0) > 0) f.stall = Math.max(0, f.stall! - dt);
-    else f.along = Math.min(end, (f.along ?? 0) + th.speed * (f.drive ?? 1) * dt);
+    else f.along = driveStep(g, th.id, 'rocketTruck', path, f.along ?? 0, Math.min(end, (f.along ?? 0) + th.speed * (f.drive ?? 1) * dt), f, ROCKET_SCALE, dt, end);
     if (f.along! >= end) {
       f.state = 1;
       f.t = 0;
@@ -2021,7 +2254,9 @@ function updateTruck(g: Game, th: Threat, f: FoeData, dt: number): void {
         // Log v42 (Saltgate Canal): at the ship it marked (still afloat),
         // else the one held at the lock nearest it now; its first salvos a
         // cluster missile if it carries one (that one can be shot down).
-        if ((f.clusters ?? 0) > 0) {
+        // Log v92 (game.ts truckPayload): with a ship within TRUCK.close,
+        // no cluster missile: its ripple of rockets instead.
+        if ((f.clusters ?? 0) > 0 && !(rulesFrom(g, 92) && truckClose(g, th.x, th.y))) {
           f.clusters! -= 1;
           const c = spawnThreat(g, 'cluster', th.x, th.y, 'truck');
           c.from = th.id;
@@ -2059,81 +2294,94 @@ function updateTruck(g: Game, th: Threat, f: FoeData, dt: number): void {
   } else {
     // Done: it drives off at its own speed (round 12's fixes: an event's
     // trucks drive in faster, but leave at the speed any truck drives).
-    f.along = Math.max(0, (f.along ?? 0) - th.speed * R.leave * dt);
+    f.along = driveStep(g, th.id, 'rocketTruck', path, f.along ?? 0, Math.max(0, (f.along ?? 0) - th.speed * R.leave * dt), f, ROCKET_SCALE, dt, 0);
     // Back off the shore and gone (not a kill).
     if (f.along <= 0) th.dead = true;
   }
-  const p = alongPath(path, f.along ?? 0);
+  const p = roadPose(path, f.along ?? 0, f.lat ?? 0);
   th.x = p.x;
   th.y = p.y;
-  th.heading = p.heading + (f.state === 4 ? Math.PI : 0);
+  th.heading = p.heading + (f.yaw ?? 0) + (f.state === 4 ? Math.PI : 0);
 }
 
-/** Log v62 (Saltgate Canal's Gatecrashers, the parade): the Missile Truck,
- *  a TEL that never stops. It drives its road west to east at its speed x
- *  `drive`; for each launch on its list (`fires`: wave seconds, and the
- *  lock its ship is held at) it raises its missile over the last `lift` s
- *  (the ring and the mark line), fires it at the top on the move (an
- *  ordinary ballistic missile, lobbed high, that can be shot down), and
- *  brings the empty rail down (`lower`). Off the road's far end it is
- *  gone. States: 0 driving, 1 raising, 2 the rail coming down. `n`: the
- *  missiles it still has. */
-function updateMissileTruck(g: Game, th: Threat, f: FoeData, dt: number): void {
-  const M = FOE.missileTruck;
-  const path = f.path!;
-  const lift = f.lift ?? M.raise;
-  f.along = (f.along ?? 0) + th.speed * (f.drive ?? 1) * dt;
-  const next = f.fires?.[0];
-  if (next && f.state !== 1 && g.waveT >= next.at - lift) {
-    f.state = 1;
-    f.t = g.waveT - (next.at - lift);
-    cue(g, 'truck.raise', th.x, th.y);
-    markShip(g, th, f, next.lock);
+/** Log v71 (Saltgate Canal's Gatecrashers, the parade): the ordinary
+ *  Missile Truck, a raider no shot can hit, that never stops. It drives its
+ *  road west to east at its `speed`; for each launch on its list (`fires`:
+ *  wave seconds, and the lock its ship is held at) it raises its missile
+ *  over the last `lift` s (the ring and the mark line), fires it at the top
+ *  on the move (an ordinary ballistic missile, lobbed high, that can be shot
+ *  down), and brings the empty rail down (`lower`). Off the road's far end it
+ *  is gone. States: drive, raise, lower. */
+export function updateParadeTruck(g: Game, r: Raider, dt: number): void {
+  const M = FOE.parade;
+  const lift = r.lift ?? 2.4;
+  r.dist += (r.speed ?? 0) * dt;
+  const next = r.fires?.[0];
+  if (next && r.state !== 'raise' && g.waveT >= next.at - lift) {
+    r.state = 'raise';
+    r.t = g.waveT - (next.at - lift);
+    cue(g, 'truck.raise', r.x, r.y);
+    r.mark = paradeMark(g, r, next.lock);
   }
-  if (f.state === 1 && next && g.waveT >= next.at) {
+  if (r.state === 'raise' && next && g.waveT >= next.at) {
     // Away: at the ship it marked (still afloat), else one held at a lock.
-    const s = targetable(g).find((o) => o.id === f.mark) ?? lockShip(g, th, next.lock);
-    const b = spawnThreat(g, 'ballistic', th.x + Math.cos(th.heading) * 14, th.y + Math.sin(th.heading) * 14, 'truck');
-    b.from = th.id;
-    if (th.enc) b.enc = th.enc;
+    const s = targetable(g).find((o) => o.id === r.mark) ?? lockShip(g, r, next.lock);
+    const b = spawnThreat(g, 'ballistic', r.x + Math.cos(r.heading) * 14, r.y + Math.sin(r.heading) * 14, 'truck');
+    b.from = r.id;
+    if (r.enc) b.enc = r.enc;
     lobBallistic(g, b, s ? s.id : b.target, { flight: M.flight, apex: M.apex });
-    cue(g, 'truck.fire', th.x, th.y);
-    addFx(g, 'launch', th.x, th.y, { life: 0.7, r: 18 });
-    f.fires!.shift();
-    f.n -= 1;
-    f.mark = undefined;
-    f.state = 2;
-    f.t = 0;
-  } else if (f.state === 2 && f.t >= M.lower) {
-    f.state = 0;
-    f.t = 0;
+    cue(g, 'truck.fire', r.x, r.y);
+    addFx(g, 'launch', r.x, r.y, { life: 0.7, r: 18 });
+    r.fires!.shift();
+    r.left = (r.left ?? 1) - 1;
+    if (g.event) g.event.sent.ballistic = (g.event.sent.ballistic ?? 0) + 1;
+    r.mark = undefined;
+    r.state = 'lower';
+    r.t = 0;
+  } else if (r.state === 'lower' && r.t >= M.lower) {
+    r.state = 'drive';
+    r.t = 0;
   }
-  if (f.along >= pathLength(path)) {
-    th.dead = true;
+  if (r.dist >= r.length) {
+    // Off the road's far end: gone.
+    r.state = 'reverse';
+    r.dist = 0;
     return;
   }
-  const p = alongPath(path, f.along);
-  th.x = p.x;
-  th.y = p.y;
-  th.heading = p.heading;
+  const p = alongPath(r.path, r.dist);
+  r.x = p.x;
+  r.y = p.y;
+  r.heading = p.heading;
 }
 
-/** How far a Missile Truck's erector is up (0 flat, 1 upright), for the
- *  drawing and the bots. */
-export function erectorUp(th: Threat): number {
-  const f = th.foe;
-  if (th.kind !== 'missileTruck' || !f) return 0;
-  const M = FOE.missileTruck;
-  if (f.state === 1) return Math.min(1, f.t / (f.lift ?? M.raise));
-  if (f.state === 2) return Math.max(0, 1 - f.t / M.lower);
-  return 0;
+/** The ship a parade truck's launch is marked on while it raises (drawn as
+ *  a red line from the truck). */
+export function paradeShip(g: Game, r: Raider): Ship | undefined {
+  if (r.kind !== 'parade' || r.state !== 'raise' || r.mark === undefined) return undefined;
+  return g.ships.find((s) => s.id === r.mark);
+}
+
+/** The ship a parade truck's next launch goes for: it spreads the parade's
+ *  launches over the ships held at the locks (at its launch's lock, when it
+ *  names one): the one fewest other parade trucks have marked, the nearest of
+ *  those. */
+function paradeMark(g: Game, r: Raider, lock: number): number | undefined {
+  const held = targetable(g).filter((s) => atLock(g, s));
+  const at = lock >= 0 ? held.filter((s) => heldAt(g, s) === lock) : [];
+  const pool = at.length ? at : held;
+  if (pool.length) {
+    const marks = (s: Ship) => g.raiders.filter((o) => o !== r && o.kind === 'parade' && o.mark === s.id).length;
+    const score = (s: Ship) => marks(s) * 10000 + dist(s.x, s.y, r.x, r.y);
+    return pool.reduce((a, b) => (score(b) < score(a) ? b : a)).id;
+  }
+  return lockShip(g, r, lock)?.id;
 }
 
 /** The ship a lock-aimed truck goes for (log v42, Saltgate Canal): one
  *  held at the lock nearest it (in its chamber or queued at its gate), else
  *  the ship nearest it. Log v62: with `lock` (0 the west, 1 the east), one
  *  held at that lock first. */
-function lockShip(g: Game, th: Threat, lock = -1): Ship | undefined {
+function lockShip(g: Game, th: { x: number; y: number }, lock = -1): Ship | undefined {
   const pool = targetable(g);
   if (!pool.length) return undefined;
   const held = pool.filter((s) => atLock(g, s));
@@ -2147,23 +2395,9 @@ function heldAt(g: Game, s: Ship): number {
   return (g.map.locks ?? []).findIndex((l) => s.x >= l.x0 - 120 && s.x <= l.x1);
 }
 
-/** A lock-aimed truck marks the ship its next salvo goes for. A Missile
- *  Truck (log v62: the parade) spreads the parade's launches over the
- *  ships held at the locks (at its launch's lock, when it names one): the
- *  one fewest other Missile Trucks have marked, the nearest of those. */
+/** A lock-aimed truck marks the ship its next salvo goes for. */
 function markShip(g: Game, th: Threat, f: FoeData, lock = -1): void {
   if (!f.aim) return;
-  if (th.kind === 'missileTruck') {
-    const held = targetable(g).filter((s) => atLock(g, s));
-    const at = lock >= 0 ? held.filter((s) => heldAt(g, s) === lock) : [];
-    const pool = at.length ? at : held;
-    if (pool.length) {
-      const marks = (s: Ship) => g.threats.filter((o) => o !== th && !o.dead && o.kind === 'missileTruck' && o.foe?.mark === s.id).length;
-      const score = (s: Ship) => marks(s) * 10000 + dist(s.x, s.y, th.x, th.y);
-      f.mark = pool.reduce((a, b) => (score(b) < score(a) ? b : a)).id;
-      return;
-    }
-  }
   f.mark = lockShip(g, th, lock)?.id;
 }
 
@@ -2171,12 +2405,6 @@ function markShip(g: Game, th: Threat, f: FoeData, lock = -1): void {
  *  from the truck): raising, or up between salvos. */
 export function truckMark(g: Game, th: Threat): Ship | undefined {
   const f = th.foe;
-  // Log v46: a Missile Truck's, while it raises its missile (v62: on the
-  // move).
-  if (th.kind === 'missileTruck') {
-    if (!f?.aim || f.mark === undefined || f.state !== 1 || f.n <= 0) return undefined;
-    return g.ships.find((s) => s.id === f.mark);
-  }
   if (th.kind !== 'rocketTruck' || !f?.aim || f.mark === undefined || (f.state !== 1 && f.state !== 2) || (f.wait ?? 0) > 0 || f.n <= 0) return undefined;
   return g.ships.find((s) => s.id === f.mark);
 }
@@ -2286,9 +2514,17 @@ export function nukeFoes(g: Game): void {
     }
     if (m.kind === 'hatch' && m.spawn) addFx(g, 'boom', m.x, m.y, { life: 0.9, r: 34 });
   }
-  // A Torpedo Sub's periscope stays: the sub is under water, out of reach
-  // (log v34).
-  g.foe.marks = g.foe.marks.filter((m) => m.kind === 'periscope');
+  // A Torpedo Sub's periscope stayed: the sub is under water, out of reach
+  // (log v34). Log v92 (the player: "the nuke should destroy it whether to
+  // platform or not"): the sub under it goes too.
+  if (rulesFrom(g, 92)) {
+    for (const m of g.foe.marks) {
+      if (m.kind !== 'periscope') continue;
+      addFx(g, 'sink', m.x, m.y, { life: 2, r: 40 });
+      cue(g, 'sub.destroyed', m.x, m.y);
+    }
+    g.foe.marks = [];
+  } else g.foe.marks = g.foe.marks.filter((m) => m.kind === 'periscope');
   g.foe.shots = [];
 }
 
@@ -2353,12 +2589,6 @@ export function foeEta(g: Game, th: Threat): number | null {
       if (f.state === 0) return (Math.min(pathLength(f.path!), f.stop ?? Infinity) - (f.along ?? 0)) / (th.speed * (f.drive ?? 1)) + R.raise + (f.stall ?? 0) + (f.wait ?? 0);
       if (f.state === 1) return Math.max(0.2, R.raise - f.t + (f.wait ?? 0));
       return f.state === 2 ? 0.4 : 30;
-    }
-    case 'missileTruck': {
-      if (!f) return null;
-      // Log v62: until its next launch (none left: it is only driving off).
-      const next = f.fires?.[0];
-      return next ? Math.max(0.2, next.at - g.waveT) : 30;
     }
     case 'siege': {
       if (!f) return null;
@@ -2439,8 +2669,6 @@ export function foeHarmed(th: Threat): boolean {
   switch (th.kind) {
     case 'rocketTruck':
       return f.n < (f.full ?? FOE.rocketTruck.salvos);
-    case 'missileTruck':
-      return f.n < (f.full ?? FOE.missileTruck.missiles);
     case 'diveBomber':
     case 'torpedoSub':
       return f.state >= 1;

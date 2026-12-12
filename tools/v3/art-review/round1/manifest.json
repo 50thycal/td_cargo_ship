@@ -1,0 +1,162 @@
+[
+  {
+    "id": "cargo-ship",
+    "name": "Cargo Ship",
+    "group": "Your fleet",
+    "where": "The Strait (Home Waters, map 1)",
+    "when": "Every run: the convoy sails in from the left down the shipping lanes, a group at a time.",
+    "what": "The container ship you escort across the map; every ship that gets through scores, and too many sunk ends the run.",
+    "source": "src/v3/ui/render.ts:drawShip",
+    "close": "close/cargo-ship.png",
+    "context": "context/cargo-ship.jpg",
+    "mark": {
+      "x": 0.375,
+      "y": 0.469,
+      "r": 0.042
+    }
+  },
+  {
+    "id": "carrier",
+    "name": "The Carrier",
+    "group": "Your fleet",
+    "where": "The Strait (Home Waters, map 1)",
+    "when": "Always on screen, holding station near the bottom of the map; every shot you fire leaves from it.",
+    "what": "Your base ship: it launches your interceptors and weapons, and loses hull (the green bar) when enemies hit it.",
+    "source": "src/v3/ui/render.ts:drawCarrier",
+    "close": "close/carrier.png",
+    "context": "context/carrier.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.772,
+      "r": 0.084
+    }
+  },
+  {
+    "id": "weapon-pickup",
+    "name": "Weapon Pickup",
+    "group": "Pickups",
+    "where": "The Strait (Home Waters, map 1), from wave 2 once you hold a weapon",
+    "when": "Dropped on the water where an enemy is shot down, once you hold a weapon; tap it before it fades to load that weapon.",
+    "what": "A hexagon crate with your weapon's icon and name that loads it into the main gun when tapped (shown: Airstrike).",
+    "source": "src/v3/ui/render.ts:drawWeaponPickup",
+    "close": "close/weapon-pickup.png",
+    "context": "context/weapon-pickup.jpg",
+    "mark": {
+      "x": 0.495,
+      "y": 0.428,
+      "r": 0.052
+    }
+  },
+  {
+    "id": "attack-heli",
+    "name": "Attack Helicopter",
+    "group": "Enemies",
+    "where": "Debuts on The Island (chapter 2, The Narrows)",
+    "when": "Flies in from the map edge, hovers beside the lane and fires missile pairs at any ship in range, then moves on.",
+    "what": "Fires missile pairs at the convoy as soon as a ship is in range, hovers beside the lane, and moves.",
+    "source": "src/v3/ui/foes.ts:drawAttackHeli",
+    "close": "close/attack-heli.png",
+    "context": "context/attack-heli.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.248,
+      "r": 0.033
+    }
+  },
+  {
+    "id": "torpedo-sub",
+    "name": "Torpedo Sub",
+    "group": "Enemies",
+    "where": "Debuts on The Behemoth Run (chapter 2, The Narrows)",
+    "when": "Surfaces to periscope depth in open water, fires two torpedoes down a line at a ship, then dives away.",
+    "what": "Stays under water, its periscope up, out of reach: fires two torpedoes one by one, each at a ship down a line on the water, now and then a fast one, and dives away. Only the torpedoes can be shot.",
+    "source": "src/v3/ui/foes.ts:drawTorpedoSub",
+    "close": "close/torpedo-sub.png",
+    "context": "context/torpedo-sub.jpg",
+    "mark": {
+      "x": 0.162,
+      "y": 0.767,
+      "r": 0.056
+    }
+  },
+  {
+    "id": "armored-drone",
+    "name": "Armored Drone",
+    "group": "Enemies",
+    "where": "Debuts on The Needle of Bosk (chapter 2, The Narrows)",
+    "when": "Launched from an enemy base on the far shore in a wave, flying straight at a ship with its armour plate forward.",
+    "what": "A plate on its nose. Hit it as it banks, or go round with a blast.",
+    "source": "src/v3/ui/foes.ts:drawArmored",
+    "close": "close/armored-drone.png",
+    "context": "context/armored-drone.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.334,
+      "r": 0.023
+    }
+  },
+  {
+    "id": "rocket-truck",
+    "name": "Rocket Truck",
+    "group": "Enemies",
+    "where": "Debuts on The Gauntlet (chapter 1, Home Waters)",
+    "when": "Drives along the shore road, stops, raises its launcher and fires red rockets at the convoy.",
+    "what": "Raises a launcher, then fires salvos of red rockets you can't stop. Kill the truck.",
+    "source": "src/v3/ui/foes.ts:drawRocketTruck",
+    "close": "close/rocket-truck.png",
+    "context": "context/rocket-truck.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.144,
+      "r": 0.028
+    }
+  },
+  {
+    "id": "stealth-bomber",
+    "name": "Stealth Bomber",
+    "group": "Enemies",
+    "where": "Debuts on Sowers' Reach (chapter 3, Dark Water)",
+    "when": "Sweeps across the map with no warning, three missiles under its wings, until it is shot down (six hits).",
+    "what": "A flying wing, no warning, six hits, three missiles.",
+    "source": "src/v3/ui/foes.ts:drawStealthBomber",
+    "close": "close/stealth-bomber.png",
+    "context": "context/stealth-bomber.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.767,
+      "r": 0.056
+    }
+  },
+  {
+    "id": "enemy-missile",
+    "name": "Ballistic Missile",
+    "group": "Projectiles",
+    "where": "The Strait (Home Waters, map 1)",
+    "when": "From the first waves: launched from an enemy base on the far shore, it arcs over the water at a ship and can be shot down in flight.",
+    "what": "An enemy missile on a high arc trailing smoke; shoot it before it lands on the convoy.",
+    "source": "src/v3/ui/render.ts:drawThreat (ballistic) + missile",
+    "close": "close/enemy-missile.png",
+    "context": "context/enemy-missile.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.41,
+      "r": 0.026
+    }
+  },
+  {
+    "id": "player-shot",
+    "name": "Interceptor Shot",
+    "group": "Projectiles",
+    "where": "The Strait (Home Waters, map 1)",
+    "when": "Every time you tap a threat: the carrier fires an interceptor that flies to where you tapped and bursts.",
+    "what": "Your main gun's interceptor round in flight, from the carrier to the tap point.",
+    "source": "src/v3/ui/render.ts:drawFrame (the interceptors loop)",
+    "close": "close/player-shot.png",
+    "context": "context/player-shot.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.624,
+      "r": 0.023
+    }
+  }
+]

@@ -1,0 +1,1972 @@
+[
+  {
+    "id": "menu-title",
+    "name": "Main menu: title and chapters",
+    "group": "Main menu",
+    "where": "The main menu, the first screen of every visit.",
+    "when": "Every time the game opens, and on the way back from any run or screen.",
+    "source": [
+      "src/v3/ui/app.ts:3188",
+      "src/v3/ui/app.ts:3143",
+      "src/v3/data/maps.ts:291"
+    ],
+    "strings": [
+      {
+        "label": "Title",
+        "text": "STRAITWATCH"
+      },
+      {
+        "label": "Subtitle",
+        "text": "Convoy defence · combat information centre",
+        "caps": true
+      },
+      {
+        "label": "Status line",
+        "text": "CIC",
+        "caps": true
+      },
+      {
+        "label": "Status line",
+        "text": "SECTOR 1 · Home Waters",
+        "caps": true
+      },
+      {
+        "label": "Chapter",
+        "text": "Home Waters"
+      },
+      {
+        "label": "Chapter",
+        "text": "The Narrows"
+      },
+      {
+        "label": "Chapter",
+        "text": "Dark Water"
+      },
+      {
+        "label": "Chapter",
+        "text": "Open War"
+      }
+    ],
+    "shots": [
+      {
+        "img": "context/menu-title.jpg",
+        "caption": "The main menu on a fresh save",
+        "boxes": [
+          {
+            "x": 0.2768,
+            "y": 0.2193,
+            "w": 0.5324,
+            "h": 0.204
+          },
+          {
+            "x": 0.0092,
+            "y": 0.0498,
+            "w": 0.2606,
+            "h": 0.0498
+          },
+          {
+            "x": 0.0092,
+            "y": 0.5132,
+            "w": 0.9817,
+            "h": 0.0945
+          }
+        ],
+        "strings": [
+          {
+            "label": "Title",
+            "text": "STRAITWATCH"
+          },
+          {
+            "label": "Subtitle",
+            "text": "Convoy defence · combat information centre",
+            "caps": true
+          },
+          {
+            "label": "Status line",
+            "text": "CIC",
+            "caps": true
+          },
+          {
+            "label": "Status line",
+            "text": "SECTOR 1 · Home Waters",
+            "caps": true
+          },
+          {
+            "label": "Chapter",
+            "text": "Home Waters"
+          },
+          {
+            "label": "Chapter",
+            "text": "The Narrows"
+          },
+          {
+            "label": "Chapter",
+            "text": "Dark Water"
+          },
+          {
+            "label": "Chapter",
+            "text": "Open War"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "brief-strait",
+    "name": "Map 1 briefing: The Strait",
+    "group": "Map briefing",
+    "where": "The briefing screen of map 1, The Strait (tap its card on the menu).",
+    "when": "Before every run of the first map, the first thing a new player reads.",
+    "source": [
+      "src/v3/data/maps.ts:52",
+      "src/v3/ui/app.ts:4335"
+    ],
+    "strings": [
+      {
+        "label": "Eyebrow",
+        "text": "Map 1 · Home Waters",
+        "caps": true
+      },
+      {
+        "label": "Map name",
+        "text": "The Strait",
+        "caps": true
+      },
+      {
+        "label": "Pitch",
+        "text": "Enemy on the north shore. Long warning times. Learn the threats."
+      },
+      {
+        "label": "Boss rounds line",
+        "text": "Bonus boss rounds: Afterburner Rush, waves 11–13"
+      },
+      {
+        "label": "Button",
+        "text": "Sail"
+      }
+    ],
+    "shots": [
+      {
+        "img": "context/brief-strait.jpg",
+        "caption": "The Strait's briefing, fresh save",
+        "boxes": [
+          {
+            "x": 0.4126,
+            "y": 0.0389,
+            "w": 0.1748,
+            "h": 0.0473
+          },
+          {
+            "x": 0.3964,
+            "y": 0.0688,
+            "w": 0.2073,
+            "h": 0.0849
+          },
+          {
+            "x": 0.0092,
+            "y": 0.6744,
+            "w": 0.4166,
+            "h": 0.1101
+          },
+          {
+            "x": 0.0092,
+            "y": 0.7795,
+            "w": 0.4166,
+            "h": 0.0572
+          },
+          {
+            "x": 0.0092,
+            "y": 0.8417,
+            "w": 0.4166,
+            "h": 0.1194
+          }
+        ],
+        "strings": [
+          {
+            "label": "Eyebrow",
+            "text": "Map 1 · Home Waters",
+            "caps": true
+          },
+          {
+            "label": "Map name",
+            "text": "The Strait",
+            "caps": true
+          },
+          {
+            "label": "Pitch",
+            "text": "Enemy on the north shore. Long warning times. Learn the threats."
+          },
+          {
+            "label": "Boss rounds line",
+            "text": "Bonus boss rounds: Afterburner Rush, waves 11–13"
+          },
+          {
+            "label": "Button",
+            "text": "Sail"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "brief-panels",
+    "name": "Briefing panels: new enemies and loadout",
+    "group": "Map briefing",
+    "where": "The right side of every map briefing.",
+    "when": "Before every run. On a fresh save every chapter-1 enemy is a \"?\" chip until met.",
+    "source": [
+      "src/v3/ui/app.ts:4400",
+      "src/v3/ui/app.ts:4367",
+      "src/v3/ui/app.ts:4292"
+    ],
+    "strings": [
+      {
+        "label": "Heading",
+        "text": "New enemies in Home Waters",
+        "caps": true
+      },
+      {
+        "label": "Chip",
+        "text": "New enemy"
+      },
+      {
+        "label": "Chip note",
+        "text": "not met yet",
+        "caps": true
+      },
+      {
+        "label": "Heading",
+        "text": "Loadout",
+        "caps": true
+      },
+      {
+        "label": "Gun",
+        "text": "Base gun"
+      },
+      {
+        "label": "Line",
+        "text": "Clear 3 waves in a run to win an Armory card. Equip cards here."
+      }
+    ],
+    "shots": [
+      {
+        "img": "context/brief-panels.jpg",
+        "caption": "The Strait's briefing, fresh save",
+        "boxes": [
+          {
+            "x": 0.4304,
+            "y": 0.1586,
+            "w": 0.5605,
+            "h": 0.2711
+          },
+          {
+            "x": 0.4304,
+            "y": 0.4347,
+            "w": 0.5605,
+            "h": 0.2848
+          }
+        ],
+        "strings": [
+          {
+            "label": "Heading",
+            "text": "New enemies in Home Waters",
+            "caps": true
+          },
+          {
+            "label": "Chip",
+            "text": "New enemy"
+          },
+          {
+            "label": "Chip note",
+            "text": "not met yet",
+            "caps": true
+          },
+          {
+            "label": "Heading",
+            "text": "Loadout",
+            "caps": true
+          },
+          {
+            "label": "Gun",
+            "text": "Base gun"
+          },
+          {
+            "label": "Line",
+            "text": "Clear 3 waves in a run to win an Armory card. Equip cards here."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "wave1-tip",
+    "name": "Wave 1 call-out and first tip",
+    "group": "In a run: call-outs",
+    "where": "The call-out stack, bottom right of the battlefield.",
+    "when": "Wave 1 of the first campaign run on a fresh save (the tip shows once a save; later waves say only \"WAVE N\").",
+    "source": [
+      "src/v3/ui/app.ts:265",
+      "src/v3/ui/app.ts:2289"
+    ],
+    "strings": [
+      {
+        "label": "Title",
+        "text": "WAVE 1"
+      },
+      {
+        "label": "Line",
+        "text": "Tap threats to shoot them down. Hold to keep firing."
+      }
+    ],
+    "shots": [
+      {
+        "img": "context/wave1-tip.jpg",
+        "caption": "The Strait, wave 1, as it starts",
+        "boxes": [
+          {
+            "x": 0.5351,
+            "y": 0.6187,
+            "w": 0.278,
+            "h": 0.1589
+          }
+        ],
+        "strings": [
+          {
+            "label": "Title",
+            "text": "WAVE 1"
+          },
+          {
+            "label": "Line",
+            "text": "Tap threats to shoot them down. Hold to keep firing."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "encounter-callout",
+    "name": "Encounter call-out (wave 1: Ranging Shots)",
+    "group": "In a run: call-outs",
+    "where": "The call-out stack, under the wave card.",
+    "when": "At the start of each wave that plays an authored encounter: its name and what it does. On the Strait, waves 1 to 4 at least.",
+    "source": [
+      "src/v3/ui/app.ts:2296",
+      "src/v3/data/encounters.ts:1643"
+    ],
+    "strings": [
+      {
+        "label": "Title",
+        "text": "ENCOUNTER: RANGING SHOTS"
+      },
+      {
+        "label": "Line",
+        "text": "The middle base lights up alone and lobs a single shell at the ship furthest along: the first look at where the threats come from."
+      }
+    ],
+    "shots": [
+      {
+        "img": "context/encounter-callout.jpg",
+        "caption": "The Strait, wave 1, as it starts",
+        "boxes": [
+          {
+            "x": 0.5351,
+            "y": 0.7677,
+            "w": 0.278,
+            "h": 0.2273
+          }
+        ],
+        "strings": [
+          {
+            "label": "Title",
+            "text": "ENCOUNTER: RANGING SHOTS"
+          },
+          {
+            "label": "Line",
+            "text": "The middle base lights up alone and lobs a single shell at the ship furthest along: the first look at where the threats come from."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "raid-swarm",
+    "name": "Raid warning: Swarm inbound",
+    "group": "In a run: warnings",
+    "where": "The call-out stack; the launch bases ring in the raid's colour at the same time.",
+    "when": "Before every raid, in every wave on every map (SWARM, BARRAGE, VOLLEY, AIR STRIKE; a repeat shows ×2, ×3).",
+    "source": [
+      "src/v3/ui/render.ts:467",
+      "src/v3/ui/app.ts:2584"
+    ],
+    "strings": [
+      {
+        "label": "Title",
+        "text": "SWARM INBOUND"
+      },
+      {
+        "label": "Line",
+        "text": "drones"
+      }
+    ],
+    "shots": [
+      {
+        "img": "context/raid-swarm.jpg",
+        "caption": "The Strait, wave 1, the first raid",
+        "boxes": [
+          {
+            "x": 0.6332,
+            "y": 0.8703,
+            "w": 0.18,
+            "h": 0.1247
+          }
+        ],
+        "strings": [
+          {
+            "label": "Title",
+            "text": "SWARM INBOUND"
+          },
+          {
+            "label": "Line",
+            "text": "drones"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "debut-drone",
+    "name": "New enemy: Attack drone",
+    "group": "In a run: warnings",
+    "where": "The call-out stack.",
+    "when": "The first time a drone flies in, wave 1 of the first run (once a save).",
+    "source": [
+      "src/v3/ui/app.ts:228",
+      "src/v3/ui/app.ts:2347"
+    ],
+    "strings": [
+      {
+        "label": "Title",
+        "text": "NEW: Attack drone"
+      },
+      {
+        "label": "Line",
+        "text": "Slow, in swarms. Tap each one, or hold on the swarm."
+      }
+    ],
+    "shots": [
+      {
+        "img": "context/debut-drone.jpg",
+        "caption": "The Strait, wave 1, the first drones",
+        "boxes": [
+          {
+            "x": 0.5351,
+            "y": 0.8391,
+            "w": 0.278,
+            "h": 0.1559
+          }
+        ],
+        "strings": [
+          {
+            "label": "Title",
+            "text": "NEW: Attack drone"
+          },
+          {
+            "label": "Line",
+            "text": "Slow, in swarms. Tap each one, or hold on the swarm."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "debut-ballistic",
+    "name": "New enemy: Ballistic missile",
+    "group": "In a run: warnings",
+    "where": "The call-out stack.",
+    "when": "The first time a ballistic missile is fired, wave 1 of the first run (once a save).",
+    "source": [
+      "src/v3/ui/app.ts:229",
+      "src/v3/ui/app.ts:2347"
+    ],
+    "strings": [
+      {
+        "label": "Title",
+        "text": "NEW: Ballistic missile"
+      },
+      {
+        "label": "Line",
+        "text": "Fast arc. The red circle is where it lands."
+      }
+    ],
+    "shots": [
+      {
+        "img": "context/debut-ballistic.jpg",
+        "caption": "The Strait, wave 1, the first barrage",
+        "boxes": [
+          {
+            "x": 0.5351,
+            "y": 0.8391,
+            "w": 0.278,
+            "h": 0.1559
+          }
+        ],
+        "strings": [
+          {
+            "label": "Title",
+            "text": "NEW: Ballistic missile"
+          },
+          {
+            "label": "Line",
+            "text": "Fast arc. The red circle is where it lands."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "weapon-drop",
+    "name": "Tip: Weapon drop",
+    "group": "In a run: tips",
+    "where": "The call-out stack; the drop itself is a crate on the water where the enemy went down.",
+    "when": "The first time a weapon drops in a run you hold a weapon in (from wave 2 of the first run, once a save).",
+    "source": [
+      "src/v3/ui/app.ts:6117"
+    ],
+    "strings": [
+      {
+        "label": "Title",
+        "text": "WEAPON DROP"
+      },
+      {
+        "label": "Line",
+        "text": "Tap it: the gun fires that weapon for 15 s. Each shot still uses a round."
+      }
+    ],
+    "shots": [
+      {
+        "img": "context/weapon-drop.jpg",
+        "caption": "The Strait, a drone shot down with the Railgun held",
+        "boxes": [
+          {
+            "x": 0.5351,
+            "y": 0.8391,
+            "w": 0.278,
+            "h": 0.1559
+          }
+        ],
+        "strings": [
+          {
+            "label": "Title",
+            "text": "WEAPON DROP"
+          },
+          {
+            "label": "Line",
+            "text": "Tap it: the gun fires that weapon for 15 s. Each shot still uses a round."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "draft-head",
+    "name": "Wave cleared and the draft's heading",
+    "group": "Weapon draft",
+    "where": "The stamp across the field as a wave ends, then the top and bottom of the weapon draft.",
+    "when": "After every wave of every run (the \"Rate wave\" screen between them, with playtest notes on, is skipped here).",
+    "source": [
+      "src/v3/ui/app.ts:2858",
+      "src/v3/ui/app.ts:5502",
+      "src/v3/ui/app.ts:5553"
+    ],
+    "strings": [
+      {
+        "label": "Stamp",
+        "text": "WAVE 1 CLEARED"
+      },
+      {
+        "label": "Stamp line",
+        "text": "+200 bonus"
+      },
+      {
+        "label": "Eyebrow",
+        "text": "Wave 1 cleared",
+        "caps": true
+      },
+      {
+        "label": "Heading",
+        "text": "Choose your weapon",
+        "caps": true
+      },
+      {
+        "label": "Label",
+        "text": "WEAPONS"
+      },
+      {
+        "label": "Slot",
+        "text": "Empty slot"
+      }
+    ],
+    "shots": [
+      {
+        "img": "context/draft-head.jpg",
+        "caption": "Wave 1 ends",
+        "boxes": [
+          {
+            "x": 0.1363,
+            "y": 0.2341,
+            "w": 0.7275,
+            "h": 0.3718
+          }
+        ],
+        "strings": [
+          {
+            "label": "Stamp",
+            "text": "WAVE 1 CLEARED"
+          },
+          {
+            "label": "Stamp line",
+            "text": "+200 bonus"
+          }
+        ]
+      },
+      {
+        "img": "context/draft-head-2.jpg",
+        "caption": "The draft after wave 1",
+        "boxes": [
+          {
+            "x": 0.2749,
+            "y": 0.0977,
+            "w": 0.4502,
+            "h": 0.1343
+          },
+          {
+            "x": 0.3027,
+            "y": 0.8202,
+            "w": 0.3946,
+            "h": 0.0821
+          }
+        ],
+        "strings": [
+          {
+            "label": "Eyebrow",
+            "text": "Wave 1 cleared",
+            "caps": true
+          },
+          {
+            "label": "Heading",
+            "text": "Choose your weapon",
+            "caps": true
+          },
+          {
+            "label": "Label",
+            "text": "WEAPONS"
+          },
+          {
+            "label": "Slot",
+            "text": "Empty slot"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "draft-point-defense",
+    "name": "Draft card: Point Defense",
+    "group": "Weapon draft",
+    "where": "A card of the weapon draft (shown: the first draft of a run, level 1).",
+    "when": "Between waves, when the draft deals it. Its line changes with each level.",
+    "source": [
+      "src/v3/data/abilities.ts:121",
+      "src/v3/data/abilities.ts:125",
+      "src/v3/ui/app.ts:5435"
+    ],
+    "strings": [
+      {
+        "label": "Good against",
+        "text": "vs Missiles",
+        "caps": true
+      },
+      {
+        "label": "Badge",
+        "text": "NEW"
+      },
+      {
+        "label": "Kind",
+        "text": "Auto",
+        "caps": true
+      },
+      {
+        "label": "Name",
+        "text": "Point Defense"
+      },
+      {
+        "label": "Level",
+        "text": "LV 1/3"
+      },
+      {
+        "label": "Description",
+        "text": "Every ship carries 1 interceptor that fires on its own at a missile, bomb or drone about to hit it (never at the aircraft)"
+      }
+    ],
+    "shots": [
+      {
+        "img": "context/draft-point-defense.jpg",
+        "caption": "The draft after wave 1",
+        "boxes": [
+          {
+            "x": 0.0137,
+            "y": 0.237,
+            "w": 0.3211,
+            "h": 0.5782
+          }
+        ],
+        "strings": [
+          {
+            "label": "Good against",
+            "text": "vs Missiles",
+            "caps": true
+          },
+          {
+            "label": "Badge",
+            "text": "NEW"
+          },
+          {
+            "label": "Kind",
+            "text": "Auto",
+            "caps": true
+          },
+          {
+            "label": "Name",
+            "text": "Point Defense"
+          },
+          {
+            "label": "Level",
+            "text": "LV 1/3"
+          },
+          {
+            "label": "Description",
+            "text": "Every ship carries 1 interceptor that fires on its own at a missile, bomb or drone about to hit it (never at the aircraft)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "draft-railgun",
+    "name": "Draft card: Railgun",
+    "group": "Weapon draft",
+    "where": "A card of the weapon draft (shown: the first draft of a run, level 1).",
+    "when": "Between waves, when the draft deals it. Its line changes with each level.",
+    "source": [
+      "src/v3/data/abilities.ts:157",
+      "src/v3/data/abilities.ts:161"
+    ],
+    "strings": [
+      {
+        "label": "Good against",
+        "text": "vs Heavies",
+        "caps": true
+      },
+      {
+        "label": "Badge",
+        "text": "NEW"
+      },
+      {
+        "label": "Kind",
+        "text": "Active",
+        "caps": true
+      },
+      {
+        "label": "Name",
+        "text": "Railgun"
+      },
+      {
+        "label": "Level",
+        "text": "LV 1/3"
+      },
+      {
+        "label": "Description",
+        "text": "Each shot is a beam that pierces everything in line, 1 hit each"
+      }
+    ],
+    "shots": [
+      {
+        "img": "context/draft-railgun.jpg",
+        "caption": "The draft after wave 1",
+        "boxes": [
+          {
+            "x": 0.3394,
+            "y": 0.237,
+            "w": 0.3211,
+            "h": 0.5782
+          }
+        ],
+        "strings": [
+          {
+            "label": "Good against",
+            "text": "vs Heavies",
+            "caps": true
+          },
+          {
+            "label": "Badge",
+            "text": "NEW"
+          },
+          {
+            "label": "Kind",
+            "text": "Active",
+            "caps": true
+          },
+          {
+            "label": "Name",
+            "text": "Railgun"
+          },
+          {
+            "label": "Level",
+            "text": "LV 1/3"
+          },
+          {
+            "label": "Description",
+            "text": "Each shot is a beam that pierces everything in line, 1 hit each"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "draft-supply-run",
+    "name": "Draft card: Supply Run",
+    "group": "Weapon draft",
+    "where": "A card of the weapon draft (shown: the first draft of a run, level 1).",
+    "when": "Between waves, when the draft deals it. Its line changes with each level.",
+    "source": [
+      "src/v3/data/abilities.ts:342",
+      "src/v3/data/abilities.ts:346"
+    ],
+    "strings": [
+      {
+        "label": "Good against",
+        "text": "vs Running dry",
+        "caps": true
+      },
+      {
+        "label": "Badge",
+        "text": "NEW"
+      },
+      {
+        "label": "Kind",
+        "text": "Boost",
+        "caps": true
+      },
+      {
+        "label": "Name",
+        "text": "Supply Run"
+      },
+      {
+        "label": "Level",
+        "text": "LV 1/3"
+      },
+      {
+        "label": "Description",
+        "text": "A cargo plane drops 3 crates: ammo, a repair and one of your weapons or boosts; kills drop 2× as much. Tap the crates you want"
+      }
+    ],
+    "shots": [
+      {
+        "img": "context/draft-supply-run.jpg",
+        "caption": "The draft after wave 1",
+        "boxes": [
+          {
+            "x": 0.6651,
+            "y": 0.237,
+            "w": 0.3211,
+            "h": 0.5782
+          }
+        ],
+        "strings": [
+          {
+            "label": "Good against",
+            "text": "vs Running dry",
+            "caps": true
+          },
+          {
+            "label": "Badge",
+            "text": "NEW"
+          },
+          {
+            "label": "Kind",
+            "text": "Boost",
+            "caps": true
+          },
+          {
+            "label": "Name",
+            "text": "Supply Run"
+          },
+          {
+            "label": "Level",
+            "text": "LV 1/3"
+          },
+          {
+            "label": "Description",
+            "text": "A cargo plane drops 3 crates: ammo, a repair and one of your weapons or boosts; kills drop 2× as much. Tap the crates you want"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "boss-intro",
+    "name": "Boss round intro (the bonus)",
+    "group": "Boss rounds",
+    "where": "The card in the middle of the field, four cards one after another.",
+    "when": "After wave 10 of any map with boss rounds: the map is cleared, and waves 11 to 13 are a bonus for one more card.",
+    "source": [
+      "src/v3/data/events.ts:607",
+      "src/v3/data/events.ts:608",
+      "src/v3/data/events.ts:609",
+      "src/v3/data/events.ts:610"
+    ],
+    "strings": [
+      {
+        "label": "Stamp",
+        "text": "MAP CLEARED"
+      },
+      {
+        "label": "Stamp line",
+        "text": "All 10 waves survived"
+      },
+      {
+        "label": "Title",
+        "text": "Map cleared",
+        "caps": true
+      },
+      {
+        "label": "Line",
+        "text": "Lives restored"
+      },
+      {
+        "label": "Note",
+        "text": "Win for a bonus card"
+      },
+      {
+        "label": "Title",
+        "text": "Boss round",
+        "caps": true
+      },
+      {
+        "label": "Line",
+        "text": "Bonus"
+      },
+      {
+        "label": "Eyebrow",
+        "text": "The boss",
+        "caps": true
+      },
+      {
+        "label": "Title",
+        "text": "Afterburner Rush",
+        "caps": true
+      },
+      {
+        "label": "Title",
+        "text": "Boss 1/3",
+        "caps": true
+      },
+      {
+        "label": "Line",
+        "text": "Survive 3 rounds for the bonus card"
+      }
+    ],
+    "shots": [
+      {
+        "img": "context/boss-intro.jpg",
+        "caption": "Wave 10 ends: the map is cleared",
+        "boxes": [
+          {
+            "x": 0.1913,
+            "y": 0.2403,
+            "w": 0.6175,
+            "h": 0.3592
+          }
+        ],
+        "strings": [
+          {
+            "label": "Stamp",
+            "text": "MAP CLEARED"
+          },
+          {
+            "label": "Stamp line",
+            "text": "All 10 waves survived"
+          }
+        ]
+      },
+      {
+        "img": "context/boss-intro-2.jpg",
+        "caption": "Boss intro, card 1 of 4",
+        "boxes": [
+          {
+            "x": 0.2465,
+            "y": 0.2399,
+            "w": 0.507,
+            "h": 0.3202
+          }
+        ],
+        "strings": [
+          {
+            "label": "Title",
+            "text": "Map cleared",
+            "caps": true
+          },
+          {
+            "label": "Line",
+            "text": "Lives restored"
+          },
+          {
+            "label": "Note",
+            "text": "Win for a bonus card"
+          }
+        ]
+      },
+      {
+        "img": "context/boss-intro-3.jpg",
+        "caption": "Boss intro, card 2 of 4",
+        "boxes": [
+          {
+            "x": 0.2454,
+            "y": 0.1817,
+            "w": 0.5092,
+            "h": 0.4365
+          }
+        ],
+        "strings": [
+          {
+            "label": "Title",
+            "text": "Boss round",
+            "caps": true
+          },
+          {
+            "label": "Line",
+            "text": "Bonus"
+          }
+        ]
+      },
+      {
+        "img": "context/boss-intro-4.jpg",
+        "caption": "Boss intro, card 3 of 4",
+        "boxes": [
+          {
+            "x": 0.2433,
+            "y": 0.2166,
+            "w": 0.5134,
+            "h": 0.3668
+          }
+        ],
+        "strings": [
+          {
+            "label": "Eyebrow",
+            "text": "The boss",
+            "caps": true
+          },
+          {
+            "label": "Title",
+            "text": "Afterburner Rush",
+            "caps": true
+          }
+        ]
+      },
+      {
+        "img": "context/boss-intro-5.jpg",
+        "caption": "Boss intro, card 4 of 4",
+        "boxes": [
+          {
+            "x": 0.2734,
+            "y": 0.2461,
+            "w": 0.4531,
+            "h": 0.3078
+          }
+        ],
+        "strings": [
+          {
+            "label": "Eyebrow",
+            "text": "Afterburner Rush",
+            "caps": true
+          },
+          {
+            "label": "Title",
+            "text": "Boss 1/3",
+            "caps": true
+          },
+          {
+            "label": "Line",
+            "text": "Survive 3 rounds for the bonus card"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "result-lost",
+    "name": "Run lost: stamp and result screen",
+    "group": "Result screens",
+    "where": "The stamp over the greyed field, then the result screen.",
+    "when": "Every lost run: too many ships sunk (shown) or the carrier down (\"CARRIER DOWN\").",
+    "source": [
+      "src/v3/ui/app.ts:2849",
+      "src/v3/ui/app.ts:5673",
+      "src/v3/ui/app.ts:5668",
+      "src/v3/ui/app.ts:5634"
+    ],
+    "strings": [
+      {
+        "label": "Stamp",
+        "text": "CONVOY LOST"
+      },
+      {
+        "label": "Heading",
+        "text": "Convoy lost on wave 3"
+      },
+      {
+        "label": "Why",
+        "text": "7 ships sunk. Drones did the most damage: Flak Cannon or Tesla Arc thin out swarms; Wide Warhead in the Armory helps."
+      },
+      {
+        "label": "Stat",
+        "text": "score · new best!"
+      },
+      {
+        "label": "Stat",
+        "text": "ships through"
+      },
+      {
+        "label": "Stat",
+        "text": "ships sunk"
+      },
+      {
+        "label": "Stat",
+        "text": "shot down"
+      },
+      {
+        "label": "Stat",
+        "text": "scrap"
+      },
+      {
+        "label": "Scrap",
+        "text": "+90 scrap"
+      },
+      {
+        "label": "Scrap",
+        "text": "waves 90"
+      },
+      {
+        "label": "Scrap",
+        "text": "banked 90"
+      },
+      {
+        "label": "No card",
+        "text": "No Armory card this time: clear 3 waves to find one."
+      },
+      {
+        "label": "Button",
+        "text": "Try again"
+      },
+      {
+        "label": "Button",
+        "text": "⚓ Armory"
+      },
+      {
+        "label": "Button",
+        "text": "📝 Review"
+      },
+      {
+        "label": "Button",
+        "text": "Menu"
+      }
+    ],
+    "shots": [
+      {
+        "img": "context/result-lost.jpg",
+        "caption": "The run ends",
+        "boxes": [
+          {
+            "x": 0.1897,
+            "y": 0.2687,
+            "w": 0.6206,
+            "h": 0.3026
+          }
+        ],
+        "strings": [
+          {
+            "label": "Stamp",
+            "text": "CONVOY LOST"
+          }
+        ]
+      },
+      {
+        "img": "context/result-lost-2.jpg",
+        "caption": "The result screen",
+        "boxes": [
+          {
+            "x": 0.3449,
+            "y": 0.2397,
+            "w": 0.3102,
+            "h": 0.092
+          },
+          {
+            "x": 0.0834,
+            "y": 0.3268,
+            "w": 0.8332,
+            "h": 0.0603
+          },
+          {
+            "x": 0.2885,
+            "y": 0.3822,
+            "w": 0.423,
+            "h": 0.107
+          },
+          {
+            "x": 0.0092,
+            "y": 0.4841,
+            "w": 0.9817,
+            "h": 0.1169
+          },
+          {
+            "x": 0.2851,
+            "y": 0.5961,
+            "w": 0.4297,
+            "h": 0.1144
+          }
+        ],
+        "strings": [
+          {
+            "label": "Heading",
+            "text": "Convoy lost on wave 3"
+          },
+          {
+            "label": "Why",
+            "text": "7 ships sunk. Drones did the most damage: Flak Cannon or Tesla Arc thin out swarms; Wide Warhead in the Armory helps."
+          },
+          {
+            "label": "Stat",
+            "text": "score · new best!"
+          },
+          {
+            "label": "Stat",
+            "text": "ships through"
+          },
+          {
+            "label": "Stat",
+            "text": "ships sunk"
+          },
+          {
+            "label": "Stat",
+            "text": "shot down"
+          },
+          {
+            "label": "Stat",
+            "text": "scrap"
+          },
+          {
+            "label": "Scrap",
+            "text": "+90 scrap"
+          },
+          {
+            "label": "Scrap",
+            "text": "waves 90"
+          },
+          {
+            "label": "Scrap",
+            "text": "banked 90"
+          },
+          {
+            "label": "No card",
+            "text": "No Armory card this time: clear 3 waves to find one."
+          },
+          {
+            "label": "Button",
+            "text": "Try again"
+          },
+          {
+            "label": "Button",
+            "text": "⚓ Armory"
+          },
+          {
+            "label": "Button",
+            "text": "📝 Review"
+          },
+          {
+            "label": "Button",
+            "text": "Menu"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "result-won",
+    "name": "Map cleared: stamp and result screen",
+    "group": "Result screens",
+    "where": "The gold stamp over the field, then the result screen with the cards found.",
+    "when": "Every won run: every wave and boss round survived (shown). Losing a boss round shows \"Bonus lost on boss round N\" instead.",
+    "source": [
+      "src/v3/ui/app.ts:2855",
+      "src/v3/ui/app.ts:5670",
+      "src/v3/ui/app.ts:5676",
+      "src/v3/ui/app.ts:5675"
+    ],
+    "strings": [
+      {
+        "label": "Stamp",
+        "text": "MAP CLEARED"
+      },
+      {
+        "label": "Stamp line",
+        "text": "Every wave and boss round survived"
+      },
+      {
+        "label": "Heading",
+        "text": "The Strait cleared!"
+      },
+      {
+        "label": "Unlocked",
+        "text": "The Kesh Hook unlocked."
+      },
+      {
+        "label": "Bonus line",
+        "text": "Bonus won: every boss round survived, one more card."
+      },
+      {
+        "label": "Stat",
+        "text": "score · new best!"
+      },
+      {
+        "label": "Stat",
+        "text": "ships through"
+      },
+      {
+        "label": "Stat",
+        "text": "ships sunk"
+      },
+      {
+        "label": "Stat",
+        "text": "shot down"
+      },
+      {
+        "label": "Stat",
+        "text": "scrap"
+      },
+      {
+        "label": "Cards heading",
+        "text": "Armory cards found · first clear bonus · bonus card",
+        "caps": true
+      },
+      {
+        "label": "Card note",
+        "text": "Owned. Still level 1."
+      },
+      {
+        "label": "Scrap",
+        "text": "+640 scrap"
+      },
+      {
+        "label": "Scrap",
+        "text": "boss rounds 60"
+      },
+      {
+        "label": "Scrap",
+        "text": "map cleared 175"
+      },
+      {
+        "label": "Scrap",
+        "text": "first clear 290"
+      },
+      {
+        "label": "Scrap",
+        "text": "repeat cards 115"
+      },
+      {
+        "label": "Scrap",
+        "text": "banked 640"
+      },
+      {
+        "label": "Button",
+        "text": "Endless mode"
+      },
+      {
+        "label": "Button",
+        "text": "Next: The Kesh Hook"
+      },
+      {
+        "label": "Button",
+        "text": "⚓ Armory"
+      },
+      {
+        "label": "Button",
+        "text": "📝 Review"
+      },
+      {
+        "label": "Button",
+        "text": "Menu"
+      }
+    ],
+    "shots": [
+      {
+        "img": "context/result-won.jpg",
+        "caption": "The last boss round ends",
+        "boxes": [
+          {
+            "x": 0.1913,
+            "y": 0.2403,
+            "w": 0.6175,
+            "h": 0.3592
+          }
+        ],
+        "strings": [
+          {
+            "label": "Stamp",
+            "text": "MAP CLEARED"
+          },
+          {
+            "label": "Stamp line",
+            "text": "Every wave and boss round survived"
+          }
+        ]
+      },
+      {
+        "img": "context/result-won-2.jpg",
+        "caption": "The result screen",
+        "boxes": [
+          {
+            "x": 0.3721,
+            "y": 0.0629,
+            "w": 0.2559,
+            "h": 0.092
+          },
+          {
+            "x": 0.4089,
+            "y": 0.15,
+            "w": 0.1821,
+            "h": 0.0603
+          },
+          {
+            "x": 0.2804,
+            "y": 0.2053,
+            "w": 0.4392,
+            "h": 0.0622
+          },
+          {
+            "x": 0.2815,
+            "y": 0.2625,
+            "w": 0.437,
+            "h": 0.107
+          },
+          {
+            "x": 0.0092,
+            "y": 0.3645,
+            "w": 0.9817,
+            "h": 0.4134
+          },
+          {
+            "x": 0.1666,
+            "y": 0.7729,
+            "w": 0.6668,
+            "h": 0.1144
+          }
+        ],
+        "strings": [
+          {
+            "label": "Heading",
+            "text": "The Strait cleared!"
+          },
+          {
+            "label": "Unlocked",
+            "text": "The Kesh Hook unlocked."
+          },
+          {
+            "label": "Bonus line",
+            "text": "Bonus won: every boss round survived, one more card."
+          },
+          {
+            "label": "Stat",
+            "text": "score · new best!"
+          },
+          {
+            "label": "Stat",
+            "text": "ships through"
+          },
+          {
+            "label": "Stat",
+            "text": "ships sunk"
+          },
+          {
+            "label": "Stat",
+            "text": "shot down"
+          },
+          {
+            "label": "Stat",
+            "text": "scrap"
+          },
+          {
+            "label": "Cards heading",
+            "text": "Armory cards found · first clear bonus · bonus card",
+            "caps": true
+          },
+          {
+            "label": "Card note",
+            "text": "Owned. Still level 1."
+          },
+          {
+            "label": "Scrap",
+            "text": "+640 scrap"
+          },
+          {
+            "label": "Scrap",
+            "text": "boss rounds 60"
+          },
+          {
+            "label": "Scrap",
+            "text": "map cleared 175"
+          },
+          {
+            "label": "Scrap",
+            "text": "first clear 290"
+          },
+          {
+            "label": "Scrap",
+            "text": "repeat cards 115"
+          },
+          {
+            "label": "Scrap",
+            "text": "banked 640"
+          },
+          {
+            "label": "Button",
+            "text": "Endless mode"
+          },
+          {
+            "label": "Button",
+            "text": "Next: The Kesh Hook"
+          },
+          {
+            "label": "Button",
+            "text": "⚓ Armory"
+          },
+          {
+            "label": "Button",
+            "text": "📝 Review"
+          },
+          {
+            "label": "Button",
+            "text": "Menu"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "armory-empty",
+    "name": "Armory: how cards are found",
+    "group": "Armory",
+    "where": "The Armory (the anchor button, top of the menu), Gun bay.",
+    "when": "Opening the Armory before any card is found: every card greyed, the line under them says how to get one.",
+    "source": [
+      "src/v3/ui/app.ts:3360",
+      "src/v3/ui/app.ts:3256"
+    ],
+    "strings": [
+      {
+        "label": "Bay",
+        "text": "Gun",
+        "caps": true
+      },
+      {
+        "label": "Count",
+        "text": "0/6"
+      },
+      {
+        "label": "Status",
+        "text": "No cards yet"
+      },
+      {
+        "label": "Name",
+        "text": "Quick Reload"
+      },
+      {
+        "label": "Line",
+        "text": "Loads each round faster"
+      },
+      {
+        "label": "First card",
+        "text": "First card: 1.24 s a round"
+      },
+      {
+        "label": "Explanation",
+        "text": "Clear 3 waves in a run to find a card (a first clear finds two). A card found again pays 115 scrap; spend scrap here to level the cards you hold."
+      }
+    ],
+    "shots": [
+      {
+        "img": "context/armory-empty.jpg",
+        "caption": "The Armory, fresh save",
+        "boxes": [
+          {
+            "x": 0.0092,
+            "y": 0.2276,
+            "w": 0.261,
+            "h": 0.1244
+          },
+          {
+            "x": 0.0126,
+            "y": 0.357,
+            "w": 0.2037,
+            "h": 0.4577
+          },
+          {
+            "x": 0.0769,
+            "y": 0.8246,
+            "w": 0.8463,
+            "h": 0.0547
+          }
+        ],
+        "strings": [
+          {
+            "label": "Bay",
+            "text": "Gun",
+            "caps": true
+          },
+          {
+            "label": "Count",
+            "text": "0/6"
+          },
+          {
+            "label": "Status",
+            "text": "No cards yet"
+          },
+          {
+            "label": "Name",
+            "text": "Quick Reload"
+          },
+          {
+            "label": "Line",
+            "text": "Loads each round faster"
+          },
+          {
+            "label": "First card",
+            "text": "First card: 1.24 s a round"
+          },
+          {
+            "label": "Explanation",
+            "text": "Clear 3 waves in a run to find a card (a first clear finds two). A card found again pays 115 scrap; spend scrap here to level the cards you hold."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "armory-paint",
+    "name": "Armory: Paint tab unlock line",
+    "group": "Armory",
+    "where": "The Armory's Paint tab, the locked Night Ops skin tapped.",
+    "when": "Until chapter 1 is cleared: the skin card and its bar say what unlocks it.",
+    "source": [
+      "src/v3/data/skins.ts:67",
+      "src/v3/ui/app.ts:3415",
+      "src/v3/data/skins.ts:23"
+    ],
+    "strings": [
+      {
+        "label": "Name",
+        "text": "Night Ops"
+      },
+      {
+        "label": "Line",
+        "text": "Dark charcoal, blue deck marks, red safety lines."
+      },
+      {
+        "label": "Unlock",
+        "text": "Unlock: Clear Chapter 1 (0/5)"
+      },
+      {
+        "label": "Status",
+        "text": "Locked · Clear every Chapter 1 (Home Waters) map: 0 of 5 cleared"
+      },
+      {
+        "label": "Button",
+        "text": "Locked"
+      }
+    ],
+    "shots": [
+      {
+        "img": "context/armory-paint.jpg",
+        "caption": "The Paint tab, Night Ops picked, fresh save",
+        "boxes": [
+          {
+            "x": 0.5,
+            "y": 0.3197,
+            "w": 0.2037,
+            "h": 0.4577
+          },
+          {
+            "x": 0.0263,
+            "y": 0.7873,
+            "w": 0.9474,
+            "h": 0.1294
+          }
+        ],
+        "strings": [
+          {
+            "label": "Name",
+            "text": "Night Ops"
+          },
+          {
+            "label": "Line",
+            "text": "Dark charcoal, blue deck marks, red safety lines."
+          },
+          {
+            "label": "Unlock",
+            "text": "Unlock: Clear Chapter 1 (0/5)"
+          },
+          {
+            "label": "Name",
+            "text": "Night Ops",
+            "caps": true
+          },
+          {
+            "label": "Status",
+            "text": "Locked · Clear every Chapter 1 (Home Waters) map: 0 of 5 cleared"
+          },
+          {
+            "label": "Button",
+            "text": "Locked"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "settings-gameplay",
+    "name": "Settings: Gameplay rows",
+    "group": "Settings",
+    "where": "Settings (the gear, top right of the menu), the Gameplay card.",
+    "when": "Whenever Settings is opened. The Call-outs line changes with the level picked.",
+    "source": [
+      "src/v3/ui/app.ts:273",
+      "src/v3/ui/app.ts:4763",
+      "src/v3/ui/app.ts:4440"
+    ],
+    "strings": [
+      {
+        "label": "Card",
+        "text": "Gameplay",
+        "caps": true
+      },
+      {
+        "label": "Row",
+        "text": "Call-outs"
+      },
+      {
+        "label": "Row",
+        "text": "Show tips again"
+      },
+      {
+        "label": "Row",
+        "text": "Campaign tools"
+      },
+      {
+        "label": "Option",
+        "text": "All"
+      },
+      {
+        "label": "Option",
+        "text": "Essential"
+      },
+      {
+        "label": "Option",
+        "text": "Off"
+      },
+      {
+        "label": "Line",
+        "text": "Every notice: waves, tips and each new threat the first time."
+      },
+      {
+        "label": "Line",
+        "text": "Each new type is explained once. None met yet."
+      },
+      {
+        "label": "Line",
+        "text": "Skip wave and Skip map on the pause menu, to speed up a playthrough. A skip pays nothing and is flagged in the log."
+      },
+      {
+        "label": "Button",
+        "text": "Show again"
+      }
+    ],
+    "shots": [
+      {
+        "img": "context/settings-gameplay.jpg",
+        "caption": "Settings, fresh save",
+        "boxes": [
+          {
+            "x": 0.5023,
+            "y": 0.1332,
+            "w": 0.4886,
+            "h": 0.6496
+          }
+        ],
+        "strings": [
+          {
+            "label": "Card",
+            "text": "Gameplay",
+            "caps": true
+          },
+          {
+            "label": "Row",
+            "text": "Call-outs"
+          },
+          {
+            "label": "Row",
+            "text": "Show tips again"
+          },
+          {
+            "label": "Row",
+            "text": "Campaign tools"
+          },
+          {
+            "label": "Option",
+            "text": "All"
+          },
+          {
+            "label": "Option",
+            "text": "Essential"
+          },
+          {
+            "label": "Option",
+            "text": "Off"
+          },
+          {
+            "label": "Line",
+            "text": "Every notice: waves, tips and each new threat the first time."
+          },
+          {
+            "label": "Line",
+            "text": "Each new type is explained once. None met yet."
+          },
+          {
+            "label": "Line",
+            "text": "Skip wave and Skip map on the pause menu, to speed up a playthrough. A skip pays nothing and is flagged in the log."
+          },
+          {
+            "label": "Button",
+            "text": "Show again"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "settings-reset",
+    "name": "Settings: Reset progress",
+    "group": "Settings",
+    "where": "Settings, the Playtest card; then the confirm screen.",
+    "when": "Whenever Settings is opened; the confirm after tapping Reset.",
+    "source": [
+      "src/v3/ui/app.ts:4446",
+      "src/v3/ui/app.ts:4590",
+      "src/v3/ui/app.ts:4590"
+    ],
+    "strings": [
+      {
+        "label": "Row",
+        "text": "Reset progress"
+      },
+      {
+        "label": "Line",
+        "text": "Locks every map but the first and clears scores and Armory cards. Your notes and logs stay."
+      },
+      {
+        "label": "Button",
+        "text": "Reset"
+      },
+      {
+        "label": "Heading",
+        "text": "Reset progress?"
+      },
+      {
+        "label": "Warning",
+        "text": "Every map but the first locks again, and best scores and Armory cards are cleared. This cannot be undone."
+      },
+      {
+        "label": "Button",
+        "text": "Cancel"
+      }
+    ],
+    "shots": [
+      {
+        "img": "context/settings-reset.jpg",
+        "caption": "Settings, the Playtest card",
+        "boxes": [
+          {
+            "x": 0.0263,
+            "y": 0.7689,
+            "w": 0.4542,
+            "h": 0.195
+          }
+        ],
+        "strings": [
+          {
+            "label": "Row",
+            "text": "Reset progress"
+          },
+          {
+            "label": "Line",
+            "text": "Locks every map but the first and clears scores and Armory cards. Your notes and logs stay."
+          },
+          {
+            "label": "Button",
+            "text": "Reset"
+          }
+        ]
+      },
+      {
+        "img": "context/settings-reset-2.jpg",
+        "caption": "After tapping Reset",
+        "boxes": [
+          {
+            "x": 0.3596,
+            "y": 0.3234,
+            "w": 0.2809,
+            "h": 0.1095
+          },
+          {
+            "x": 0.1979,
+            "y": 0.4378,
+            "w": 0.6041,
+            "h": 0.1045
+          },
+          {
+            "x": 0.3489,
+            "y": 0.5473,
+            "w": 0.3021,
+            "h": 0.1294
+          }
+        ],
+        "strings": [
+          {
+            "label": "Heading",
+            "text": "Reset progress?"
+          },
+          {
+            "label": "Warning",
+            "text": "Every map but the first locks again, and best scores and Armory cards are cleared. This cannot be undone."
+          },
+          {
+            "label": "Button",
+            "text": "Cancel"
+          },
+          {
+            "label": "Button",
+            "text": "Reset progress"
+          }
+        ]
+      }
+    ]
+  }
+]

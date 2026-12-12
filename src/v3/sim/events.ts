@@ -29,14 +29,16 @@ import { BONUS_EVENTS, EV, EVENT, EVENTS, EVENT_MAPS, EVENT_WAVE, endingRuns, gr
 import { ROSTER } from '../data/roster';
 import { FOE } from '../data/foes';
 import { PLANE, RULES, SUB, THREATS, VIEW, isStructure, type PickupKind, type ThreatKind } from '../data/config';
-import { bossTune, paradeBeats, type BossFire, type BossRound } from '../data/encounters';
+import { BATTERY_PASS, bossTune, paradeBeats, type BossFire, type BossRound, type JetEntry } from '../data/encounters';
+import { buildBridge, dropSpans, guardVolley, liftSpans, lightSpans } from './bridge';
 import { layBeat, paradeCalls, paradeSpacing, paradeSpawns, type ParadeCall } from './parade';
 import { makeRng } from '../../sim/rng';
 import type { AbilityId } from '../data/abilities';
 import type { Point } from '../data/maps';
+import { popupPath, roadsOf } from './roadShape';
 import { laneAt, laneLength } from './lanes';
-import { crossingSpot, foeData, launchFoe, spotterLife, offMapGun, onLand, seesLane, siegeSpotAt, subSite, subSpot, wetRun } from './foes';
-import { CARRIER_TARGET, launchBoss, addFx, addPickup, branchMouth, raiseShield, callCargoPlane, clamp, cue, dist, launchPlane, pathLength, pickBase, raiseRig, rigAt, rigStations, shipAhead, sowMines, spawnThreat, targetable, type Game, type Ship, type Threat } from './game';
+import { crossingSpot, foeData, launchFoe, spotterLife, offMapGun, onLand, seesLane, siegeSpotAt, subRooms, subSite, subSpot, wetRun } from './foes';
+import { CARRIER_TARGET, launchBoss, addFx, branchMouth, raiseShield, callCargoPlane, clamp, cue, dist, launchPlane, pathLength, pickBase, raiseRig, rigAt, rigStations, rulesFrom, shipAhead, sowMines, sowOut, sowVee, spawnThreat, targetable, type Game, type Ship, type Threat } from './game';
 
 /** One step of an event's script: at `at` s into the event, do `op`
  *  (the event's own), the `k`th of them. */
@@ -234,13 +236,14 @@ export function startBonus(g: Game, id: EventId): void {
 /** Round 7's experiment: right before the ending's first run, the convoy
  *  and the carrier are restored to full. The ships lost so far stop
  *  counting against the run's limit (they stay in its tally), every ship
- *  afloat is mended, and the carrier's hull is full. */
-export function restoreConvoy(g: Game): void {
+ *  afloat is mended, and the carrier's hull is full. Log v95: also after a
+ *  Siren Field survived (`bonus`, game.ts finishWave). */
+export function restoreConvoy(g: Game, bonus?: EventId): void {
   g.lossBase = g.lost;
   if (g.tel) g.tel.healAll(g, (s) => Math.max(s.hp, g.stats.shipHp), Math.max(g.carrierHp, g.stats.carrierHp), 'restore');
   g.carrierHp = Math.max(g.carrierHp, g.stats.carrierHp);
   for (const s of g.ships) s.hp = Math.max(s.hp, g.stats.shipHp);
-  g.events.push({ kind: 'restore' });
+  g.events.push(bonus ? { kind: 'restore', bonus } : { kind: 'restore' });
   cue(g, 'tanker.home', g.map.carrier.x, g.map.carrier.y);
 }
 
@@ -357,6 +360,8 @@ export function endEvent(g: Game, mapLost: boolean): void {
     else if (outcome === 'held') s.held = (s.held ?? 0) + 1;
     else s.broken = (s.broken ?? 0) + 1;
   }
+  // Log v80: the Sharra Bridge's spans are lifted clear at the round's end.
+  liftSpans(g);
   g.event = null;
 }
 
@@ -385,6 +390,7 @@ export function rerunEvent(g: Game): void {
   const id = ev?.id ?? eventFor(g);
   if (!id) return;
   if (ev) record(g, ev, 'rerun', 0);
+  liftSpans(g);
   flush(g);
   g.queue = [];
   g.raiderQueue = [];
@@ -424,14 +430,14 @@ export function beaconMark(g: Game, th: Threat): Ship | undefined {
   return id === undefined || id < 0 ? undefined : g.ships.find((s) => s.id === id);
 }
 
-/** The drop table under an event's rules: no ammo (the Drone Storm), a
- *  star shell in the dark (Blackout); and in every event, no Nuke (Test Lab
- *  round 6: "no nukes for these special events"). */
-export function eventDropWeights(g: Game, w: Record<string, number>, starshell: number): void {
+/** The drop table under an event's rules: no ammo (the Drone Storm); and in
+ *  every event, no Nuke (Test Lab round 6: "no nukes for these special
+ *  events"). Log v67: no star shell in the dark either (Blackout is always
+ *  dark). */
+export function eventDropWeights(g: Game, w: Record<string, number>): void {
   if (!g.event) return;
   w.nuke = 0;
   if (hasRule(g, 'noAmmo') || openingDry(g)) w.ammo = 0;
-  if (hasRule(g, 'night')) w.starshell = Math.max(w.starshell ?? 0, starshell);
 }
 
 // ---------------------------------------------------------------------------
@@ -451,7 +457,9 @@ function convoyRound(ev: EventRun): { trucks: number; swarms: number; size: numb
 /** This run's numbers from the map's boss tuning (encounters rev 4, lab
  *  only: MAP_BOSS `rounds`), if it has any. */
 function bossRound(g: Game, ev: EventRun): BossRound | undefined {
-  const r = bossTune(g.map.id, g.enc?.setup.rev)?.rounds;
+  const t = bossTune(g.map.id, g.enc?.setup.rev);
+  // Log v93: a log before a map's new rounds plays its old ones (`was`).
+  const r = t?.was && !rulesFrom(g, t.was.before) ? t.was.rounds : t?.rounds;
   return r ? r[clamp(ev.run, 1, r.length) - 1] : undefined;
 }
 
@@ -460,14 +468,32 @@ function bossRound(g: Game, ev: EventRun): BossRound | undefined {
 function gunshipRound(g: Game, ev: EventRun) {
   const E = EV['gunship-wall'];
   const R = bossRound(g, ev);
-  return { ...E, helis: R?.helis ?? E.helis, hp: R?.heliHp ?? E.hp, volleys: R?.volleys ?? E.volleys, swarms: R?.swarms ?? E.swarms, size: R?.size ?? E.size };
+  // Log v98: the rows' volleys and turn (EV `rowVolleys`, `rowTurn`).
+  const v98 = rulesFrom(g, 98);
+  return { ...E, helis: R?.helis ?? E.helis, hp: R?.heliHp ?? E.hp, volleys: R?.volleys ?? (v98 ? E.rowVolleys : E.volleys), turn: v98 ? E.rowTurn : E.turn, swarms: R?.swarms ?? E.swarms, size: R?.size ?? E.size };
+}
+
+/** Log v98: how the Gunship Wall's helicopter `k` of `n` (its station, left
+ *  to right) comes in: the outer floor((n - 1) / 2) on each side off the
+ *  left or right edge along their row, the rest straight in off the edge
+ *  beyond the wall ('far'); `order` is its place in the line-up (left,
+ *  right and far in turn, from the outside in), so each comes on
+ *  EV['gunship-wall'].enter s after the one before. */
+export function wallEntry(n: number, k: number): { edge: 'left' | 'right' | 'far'; order: number } {
+  const s = Math.floor((n - 1) / 2);
+  const left = Array.from({ length: s }, (_, i) => i);
+  const right = Array.from({ length: s }, (_, i) => n - 1 - i);
+  const mid = Array.from({ length: n - 2 * s }, (_, i) => s + i);
+  const seq: number[] = [];
+  for (let i = 0; seq.length < n; i++) for (const q of [left, right, mid]) if (i < q.length) seq.push(q[i]);
+  return { edge: k < s ? 'left' : k >= n - s ? 'right' : 'far', order: seq.indexOf(k) };
 }
 
 /** The Wolf Pack's numbers this run (the same). */
 function wolfRound(g: Game, ev: EventRun) {
   const E = EV['wolf-pack'];
   const R = bossRound(g, ev);
-  return { ...E, packs: R?.packs ?? E.packs, fast: R?.fast ?? E.fast };
+  return { ...E, packs: R?.packs ?? E.packs, fast: R?.fast ?? E.fast, lead: R?.lead ?? E.lead[clamp(ev.run, 1, E.lead.length) - 1] };
 }
 
 /** Run the Canal's numbers this run (Saltgate Canal's boss tuning over the
@@ -500,6 +526,45 @@ function fireSteps(R: BossRound | undefined): EventStep[] {
   return out;
 }
 
+/** Log v94: does this Blackout round send its jets on `passes` (Battery
+ *  Point's, from log 94)? */
+function passesOn(g: Game, R: BossRound | undefined): boolean {
+  return !!R?.passes?.length && rulesFrom(g, 94);
+}
+
+/** Log v94: plan a Blackout pass as its warning goes up. A 'side' pass
+ *  flies the line with the most ships on it (as any jet's), from `side`; a
+ *  'dive' comes on over the top edge at random and turns onto that line,
+ *  east or west at random (an east-bound one comes on in BATTERY_PASS.diveX,
+ *  a west-bound one in its mirror), so its run takes in a good stretch of
+ *  the convoy; a 'drop' comes down over where a ship picked at random will
+ *  be as it crosses (a little either way), or anywhere with no ship out. */
+function planPass(g: Game, entry: JetEntry, side: number): { entry: JetEntry; x: number; y: number; dir: number } {
+  const rng = g.rng.threats;
+  const P = BATTERY_PASS;
+  const ch = g.map.channels[0];
+  let y = ch.y;
+  let most = 0;
+  for (const s of g.ships) {
+    const n = g.ships.filter((o) => Math.abs(o.y - s.y) <= PLANE.band).length;
+    if (n > most) {
+      most = n;
+      y = s.y;
+    }
+  }
+  if (entry === 'side') return { entry, x: side > 0 ? 0 : VIEW.width, y, dir: side };
+  if (entry === 'dive') {
+    const dir = rng.chance(0.5) ? 1 : -1;
+    const east = rng.range(P.diveX[0], P.diveX[1]);
+    return { entry, x: dir > 0 ? east : VIEW.width - east, y, dir };
+  }
+  const ship = g.ships.length ? rng.pick(g.ships) : undefined;
+  const speed = THREATS.stealthJet.speed;
+  let x = rng.range(P.edge, VIEW.width - P.edge);
+  if (ship) x = shipAhead(g, ship, P.warn + (ship.y + 60) / speed).x + rng.range(-P.dropMiss, P.dropMiss);
+  return { entry, x: clamp(x, P.edge, VIEW.width - P.edge), y: ch.y, dir: 1 };
+}
+
 /** Launch step k of a round's added launches: out of its base (or the live
  *  bases that fire its kind, in turn), aimed as its beat says. */
 function fireStep(g: Game, ev: EventRun, k: number): void {
@@ -515,10 +580,18 @@ function fireStep(g: Game, ev: EventRun, k: number): void {
     sent(ev, f.kind);
     return;
   }
+  // Log v96 (the Black Strait's Bombardment): a stealth strafer or a
+  // stealth bomber, no warning (as the Blackout's and the Carpet Run's), in
+  // from the edges in turn.
+  if (f.kind === 'stealthJet' || f.kind === 'stealthBomber') {
+    launchPlane(g, { at: g.waveT, kind: f.kind, base: -1, side: k % 2 ? -1 : 1 });
+    sent(ev, f.kind);
+    return;
+  }
   const kb = liveBases(g, f.kind);
   const b = f.base !== undefined && !g.baseDown[f.base] ? f.base : kb[k % kb.length];
   if (b === undefined) return;
-  g.queue.push({ at: g.waveT, kind: f.kind, base: b, ...(f.aim ? { aim: f.aim } : {}) });
+  g.queue.push({ at: g.waveT, kind: f.kind, base: b, ...(f.aim ? { aim: f.aim } : {}), ...(f.boat ? { boat: f.boat } : {}) });
   g.queue.sort((x, y) => x.at - y.at);
   sent(ev, f.kind);
 }
@@ -670,7 +743,7 @@ function lowWater(g: Game, ev: EventRun, s: EventStep): void {
     return;
   }
   for (const f of up) {
-    for (let i = 0; i < f.count; i++) g.queue.push({ at: g.waveT + i * (f.gap ?? 0.35), kind: f.kind, base: f.base, aim: 'crowd' });
+    for (let i = 0; i < f.count; i++) g.queue.push({ at: g.waveT + i * (f.gap ?? 0.35), kind: f.kind, base: f.base, aim: f.aim ?? 'crowd' });
     sent(ev, f.kind, f.count);
   }
   g.queue.sort((a, b) => a.at - b.at);
@@ -731,8 +804,10 @@ function plan(g: Game, ev: EventRun): EventStep[] {
     case 'gunship-wall': {
       // Encounters rev 4 (lab only; docs/design/v3-ch2-island.md): the
       // Island's boss rounds rise, each run its own numbers (MAP_BOSS).
+      // Log v98: each comes on at its own moment (wallEntry).
       const E = gunshipRound(g, ev);
-      return [...steps(E.helis, () => 0, 'heli'), ...steps(E.swarms, (k) => 2 + k * 5, 'swarm'), ...fireSteps(bossRound(g, ev))];
+      const v98 = rulesFrom(g, 98);
+      return [...steps(E.helis, (k) => (v98 ? wallEntry(E.helis, k).order * E.enter : 0), 'heli'), ...steps(E.swarms, (k) => 2 + k * 5, 'swarm'), ...fireSteps(bossRound(g, ev))];
     }
     case 'wolf-pack': {
       // Which subs carry a fast torpedo: `fast` of them, in all. Encounters
@@ -741,7 +816,8 @@ function plan(g: Game, ev: EventRun): EventStep[] {
       const E = wolfRound(g, ev);
       const all = E.packs.reduce((a, n) => a + n, 0);
       ev.fastAt = g.rng.foes.shuffle(Array.from({ length: all }, (_, k) => k)).slice(0, E.fast);
-      return [...steps(E.packs.length, (k) => k * E.gap, 'pack'), ...fireSteps(bossRound(g, ev))];
+      // Log v90: the round's lead sub(s) between the packs.
+      return [...steps(E.packs.length, (k) => k * E.gap, 'pack'), ...steps(E.lead, (k) => E.leadAt + k * E.gap, 'lead'), ...fireSteps(bossRound(g, ev))];
     }
     case 'shield-wall':
       // The rows set out (run plans each one's start so they join up).
@@ -769,7 +845,10 @@ function plan(g: Game, ev: EventRun): EventStep[] {
       const E = EV.blackout;
       const R = bossRound(g, ev);
       const every = R?.jetGap ?? E.every;
-      return [...steps(R?.jets ?? E.strafers, (k) => (R?.jetAt ?? 0) + k * every, 'jet'), ...steps(1, () => E.shellAt, 'shell'), ...fireSteps(R)];
+      // Log v94: a round with `passes` warns of each jet BATTERY_PASS.warn s
+      // ahead, so its step comes that much earlier and the jet is on time.
+      const early = passesOn(g, R) ? BATTERY_PASS.warn : 0;
+      return [...steps(R?.jets ?? E.strafers, (k) => Math.max(0, (R?.jetAt ?? 0) + k * every - early), 'jet'), ...fireSteps(R)];
     }
     case 'carpet-run': {
       // Encounters rev 4 (lab only; docs/design/v3-ch3-sowers.md): Sowers'
@@ -779,7 +858,8 @@ function plan(g: Game, ev: EventRun): EventStep[] {
       const E = EV['carpet-run'];
       const R = bossRound(g, ev);
       const gap = R?.veeGap ?? E.gap;
-      return [...steps(R?.vees ?? E.passes, (k) => (R?.veeAt ?? 0) + k * gap, 'vee'), ...fireSteps(R)];
+      // Log v93: stealth strafers between the vees (MAP_BOSS sowers `jets`).
+      return [...steps(R?.vees ?? E.passes, (k) => (R?.veeAt ?? 0) + k * gap, 'vee'), ...steps(R?.jets ?? 0, (k) => (R?.jetAt ?? 0) + k * (R?.jetGap ?? EV.blackout.every), 'jet'), ...fireSteps(R)];
     }
     case 'dive-circus': {
       // Encounters rev 4 (lab only; docs/design/v3-ch3-rigs.md): the Rig
@@ -837,13 +917,31 @@ function plan(g: Game, ev: EventRun): EventStep[] {
     }
     case 'escort-run': {
       // Encounters rev 4 (lab only; docs/design/v3-ch4-delta.md): the
-      // Delta's boss is the Burning Delta, burning oil across the fork's
-      // branches and a raid at the ships bunched on the way in (MAP_BOSS
-      // `burn`), in place of the guarded heavy.
+      // Delta's boss is the Sharra Bridge (log v80, MAP_BOSS `bridge`), in
+      // place of the guarded heavy. (Log v69's Long Gauntlet, the whole
+      // shore firing down the river silo by silo, MAP_BOSS `strikes`, is no
+      // longer the Delta's: the branch below stays for a round that has
+      // strikes. Log v57's Burning Delta, `burn`, went with the fork.)
       const R = bossRound(g, ev);
       if (R?.burn) {
         ev.burning = [];
         return [...R.burn.flatMap((b, k) => [{ at: B + Math.max(0, b.at - DELTA_BURN.warn), op: 'lit', k }, { at: B + b.at, op: 'burn', k }]), ...fireSteps(R)];
+      }
+      // Log v80: the bridge rises, its water is lit, its spans drop (one
+      // more a round), and its guards send drones off it while one stands.
+      if (R?.bridge) {
+        const Br = R.bridge;
+        return [
+          ...steps(1, () => 0, 'build'),
+          ...steps(1, () => Br.at - Br.warn, 'lit'),
+          ...steps(1, () => Br.at, 'drop'),
+          ...steps(Br.guard.volleys, (k) => Br.guard.first + k * Br.guard.every, 'guard'),
+          ...fireSteps(R),
+        ];
+      }
+      if (R?.strikes) {
+        const S = R.strikes;
+        return [...steps(S.length, (k) => S[k].at - S[k].warn, 'lit'), ...steps(S.length, (k) => S[k].at, 'strike'), ...fireSteps(R)];
       }
       const E = EV['escort-run'];
       return [...steps(1, () => 0, 'escort'), ...steps(E.swarms, (k) => 5 + k * 7, 'swarm')];
@@ -1110,8 +1208,28 @@ function run(g: Game, ev: EventRun, s: EventStep): void {
       }
       const ch = g.map.channels[0];
       const far = ch.y <= c.y ? -1 : 1;
-      const y = clamp(ch.y + far * (ch.halfWidth + E.off), 90, VIEW.height - 90);
+      const y0 = clamp(ch.y + far * (ch.halfWidth + E.off), 90, VIEW.height - 90);
       const x = VIEW.width * (0.2 + (0.6 * s.k) / Math.max(1, E.helis - 1));
+      if (rulesFrom(g, 98)) {
+        // Log v98 (the player: "they should come from multiple directions,
+        // and they overlap each other"): two staggered rows, each in off
+        // its own edge (wallEntry), and out the way it came.
+        const w = wallEntry(E.helis, s.k);
+        const back = y0 + far * E.rows;
+        const yRow = s.k % 2 === 0 ? y0 : back >= 90 && back <= VIEW.height - 90 ? back : y0 - far * E.rows;
+        const edge = w.edge === 'far' ? far : 0;
+        const from = w.edge === 'left' ? { x: -50, y: yRow } : w.edge === 'right' ? { x: VIEW.width + 50, y: yRow } : { x, y: edge < 0 ? -50 : VIEW.height + 50 };
+        const out = w.edge === 'left' ? { x: -200, y: yRow } : w.edge === 'right' ? { x: VIEW.width + 200, y: yRow } : { x, y: edge < 0 ? -200 : VIEW.height + 200 };
+        const heading = Math.atan2(yRow - from.y, x - from.x);
+        const th = spawnThreat(g, 'attackHeli', from.x, from.y, 'air');
+        th.target = CARRIER_TARGET;
+        th.heading = heading;
+        th.hp = th.maxHp = E.hp;
+        th.foe = foeData({ px: x, py: yRow, vx: Math.cos(heading) * 120, vy: Math.sin(heading) * 120, hold: g.waveT + E.hold - wallEntry(E.helis, s.k).order * E.enter, stay: true, volleys: E.volleys, wait: s.k * E.turn, ex: out.x, ey: out.y });
+        sent(ev, 'attackHeli');
+        return;
+      }
+      const y = y0;
       const side = x < VIEW.width / 2 ? 1 : -1;
       const th = spawnThreat(g, 'attackHeli', side > 0 ? -50 : VIEW.width + 50, y, 'air');
       th.target = CARRIER_TARGET;
@@ -1127,12 +1245,28 @@ function run(g: Game, ev: EventRun, s: EventStep): void {
       // a fast one in their spread.
       const E = wolfRound(g, ev);
       const S = FOE.torpedoSub;
+      if (s.op === 'lead') {
+        // Log v90 (the player: "maybe have one like larger attack submarine
+        // that shoots a lot of them"): the round's lead sub, at the best
+        // open water no periscope or sub of the pack has taken, firing a
+        // wide spread all at once.
+        const taken = [...g.foe.marks.filter((m) => m.kind === 'periscope'), ...g.threats.filter((t) => t.kind === 'torpedoSub' && !t.dead)];
+        const p = openWater(g, 12, 150, true).find((o) => taken.every((t) => dist(t.x, t.y, o.x, o.y) >= 150));
+        if (!p) return;
+        const fast = E.leadFast > 0 ? rng.int(E.leadSpread) : -1;
+        g.foe.marks.push({ id: g.nextId++, kind: 'periscope', x: p.x, y: p.y, t: 0, dur: S.warn, fireAt: S.fireAt + E.aim, spread: E.leadSpread, aimed: E.leadAimed, fast, fan: E.leadFan, boss: 2, boost: E.boost });
+        sent(ev, 'torpedoSub');
+        cue(g, 'sub.surface', p.x, p.y, { gain: 0.8 });
+        return;
+      }
       const spots = openWater(g, E.packs[s.k], 150, true);
       spots.forEach((p, k) => {
-        const spread = E.spread[0] + rng.int(E.spread[1] - E.spread[0] + 1);
+        // Log v90: a boss round's subs (a map's ending runs) fire wider.
+        const sp = ev.runs > 1 ? E.bossSpread : E.spread;
+        const spread = sp[0] + rng.int(sp[1] - sp[0] + 1);
         const fast = ev.fastAt.includes(ev.subs) ? rng.int(spread) : -1;
         ev.subs += 1;
-        g.foe.marks.push({ id: g.nextId++, kind: 'periscope', x: p.x, y: p.y, t: 0, dur: S.warn, fireAt: S.fireAt + E.aim + k * E.stagger, spread, fast, fan: E.fan });
+        g.foe.marks.push({ id: g.nextId++, kind: 'periscope', x: p.x, y: p.y, t: 0, dur: S.warn, fireAt: S.fireAt + E.aim + k * E.stagger, spread, fast, fan: E.fan, boss: 1, boost: E.boost });
         sent(ev, 'torpedoSub');
       });
       cue(g, 'sub.surface', VIEW.width / 2, VIEW.height / 2, { gain: 0.7 });
@@ -1176,8 +1310,18 @@ function run(g: Game, ev: EventRun, s: EventStep): void {
       return;
     }
     case 'blackout': {
-      if (s.op === 'shell') {
-        addPickup(g, 'starshell', c.x + rng.range(-170, 170), c.y - 190, undefined, 'event');
+      const R = bossRound(g, ev);
+      if (passesOn(g, R)) {
+        // Log v94: the pass is planned now and warned of; the jet comes on
+        // BATTERY_PASS.warn s later (game.ts launchPass).
+        const entry = R!.passes![s.k % R!.passes!.length];
+        const pass = planPass(g, entry, s.k % 2 ? -1 : 1);
+        g.queue.push({ at: g.waveT + BATTERY_PASS.warn, kind: 'stealthJet', base: -1, side: s.k % 2 ? -1 : 1, pass });
+        g.queue.sort((x, y) => x.at - y.at);
+        const at = entry === 'side' ? { x: pass.x, y: pass.y } : { x: pass.x, y: 0 };
+        if (g.tel) g.tel.warnAircraft(g, 'stealthJet', at.x, at.y, BATTERY_PASS.warn);
+        cue(g, 'aircraft.warn', at.x, at.y);
+        sent(ev, 'stealthJet');
         return;
       }
       launchPlane(g, { at: g.waveT, kind: 'stealthJet', base: -1, side: s.k % 2 ? -1 : 1 });
@@ -1185,6 +1329,12 @@ function run(g: Game, ev: EventRun, s: EventStep): void {
       return;
     }
     case 'carpet-run': {
+      // Log v93: a stealth strafer, as the Blackout's (no warning).
+      if (s.op === 'jet') {
+        launchPlane(g, { at: g.waveT, kind: 'stealthJet', base: -1, side: s.k % 2 ? 1 : -1 });
+        sent(ev, 'stealthJet');
+        return;
+      }
       // Three abreast across the lane, the middle one leading.
       const E = EV['carpet-run'];
       const R = bossRound(g, ev);
@@ -1192,13 +1342,17 @@ function run(g: Game, ev: EventRun, s: EventStep): void {
       const side = s.k % 2 ? -1 : 1;
       for (const lat of [-1, 0, 1]) {
         const id0 = g.nextId;
-        launchPlane(g, { at: g.waveT, kind: 'stealthBomber', base: -1, side, y: ch.y + lat * E.spread * ch.halfWidth });
+        // Log v99 (SOW_FAR): a sowing vee flies further up-current, sowing
+        // further ahead.
+        launchPlane(g, { at: g.waveT, kind: 'stealthBomber', base: -1, side, y: ch.y + lat * E.spread * ch.halfWidth + (R?.sow ? sowOut(g) : 0) });
         for (const t of since(g, id0, 'stealthBomber')) {
           t.hp = t.maxHp = R?.veeHp ?? E.hp;
           if (lat !== 0) t.x -= side * E.behind;
           // Log v48 (Sowers' Reach, lab only): the vee sows a carpet of
           // mines ahead of the convoy in place of its missiles.
-          if (R?.sow) sowMines(t, R.sow);
+          // (Log v99: the lead bomber also SOW_FAR.vee guided missiles for
+          // the ships its mines halt, sown far out; no more armor.)
+          if (R?.sow) sowMines(t, R.sow, lat === 0 ? sowVee(g) : 0, false);
         }
         sent(ev, 'stealthBomber');
       }
@@ -1302,6 +1456,20 @@ function run(g: Game, ev: EventRun, s: EventStep): void {
       return;
     }
     case 'escort-run': {
+      const Br = bossRound(g, ev)?.bridge;
+      if (Br) {
+        if (s.op === 'fire') fireStep(g, ev, s.k);
+        else if (s.op === 'build') buildBridge(g, Br);
+        else if (s.op === 'lit') lightSpans(g, Br);
+        else if (s.op === 'drop') sent(ev, 'span', dropSpans(g, Br));
+        else sent(ev, 'drone', guardVolley(g, Br, s.k));
+        return;
+      }
+      if (bossRound(g, ev)?.strikes) {
+        if (s.op === 'fire') fireStep(g, ev, s.k);
+        else lowWater(g, ev, s);
+        return;
+      }
       if (s.op === 'lit' || s.op === 'burn' || s.op === 'fire') {
         burningDelta(g, ev, s);
         return;
@@ -1389,7 +1557,12 @@ function run(g: Game, ev: EventRun, s: EventStep): void {
         // run of water to the canal, clear of the other sub.
         const S = FOE.torpedoSub;
         const taken = [...g.foe.marks.filter((m) => m.kind === 'periscope'), ...g.threats.filter((t) => t.kind === 'torpedoSub' && !t.dead)];
-        const p = openWater(g, 8, 150).find((o) => seesLane(g, o) && taken.every((q) => dist(q.x, q.y, o.x, o.y) >= 150)) ?? subSpot(g, rng);
+        // Log v92 (the player, wave 11: "The attack submarines on this boss
+        // man are still overlapping on the land"): the spots picked as for
+        // any sub (good sites first, the rest only with room for its hull:
+        // openWater `subs`); before 92 any open water, so a sub could come
+        // up against the canal's banks (Saltgate's (400, 610)).
+        const p = openWater(g, 8, 150, rulesFrom(g, 92)).find((o) => seesLane(g, o) && taken.every((q) => dist(q.x, q.y, o.x, o.y) >= 150)) ?? subSpot(g, rng);
         const fast = -1;
         g.foe.marks.push({ id: g.nextId++, kind: 'periscope', x: p.x, y: p.y, t: 0, dur: S.warn, fireAt: S.fireAt + E.aim, spread: E.spread, fast, stagger: S.stagger });
         sent(ev, 'torpedoSub');
@@ -1469,7 +1642,7 @@ function truck(g: Game, ev: EventRun, col: number, i: number, E: { trucks: numbe
 /** The Gatecrashers' road (log v62): the map's road behind the silos,
  *  west to east (its first runner, driven from its western end). */
 function paradeRoad(g: Game): Point[] {
-  const r = g.map.roads.runners[0] ?? [{ x: -60, y: 200 }, { x: VIEW.width + 60, y: 200 }];
+  const r = roadsOf(g).runners[0] ?? [{ x: -60, y: 200 }, { x: VIEW.width + 60, y: 200 }];
   return r[0].x <= r[r.length - 1].x ? r : [...r].reverse();
 }
 
@@ -1508,12 +1681,7 @@ function paradeTruck(g: Game, ev: EventRun): void {
   const R = bossRound(g, ev)?.parade;
   if (!T || !R || !ev.parade) return;
   const path = ev.parade.road;
-  const th = spawnThreat(g, 'missileTruck', path[0].x, path[0].y, 'truck');
-  th.target = CARRIER_TARGET;
-  th.heading = Math.atan2(path[1].y - path[0].y, path[1].x - path[0].x);
-  th.hp = th.maxHp = R.hp ?? T.hp;
-  th.foe = foeData({ path, along: 0, n: R.missiles, full: R.missiles, drive: T.drive, lift: T.lift, aim: 'lock', fires: [] });
-  sent(ev, 'missileTruck');
+  g.raiderQueue.push({ at: g.waveT, kind: 'parade', path, units: [], parade: { missiles: R.missiles, lift: T.lift, speed: T.speed } });
 }
 
 /** Call `k` of the parade: its pattern laid on the trucks driving now. */
@@ -1523,14 +1691,14 @@ function paradeBeat(g: Game, ev: EventRun, k: number): void {
   const P = ev.parade;
   if (!T || !R || !P) return;
   const call = P.calls[k];
-  const trucks = g.threats.filter((t) => t.kind === 'missileTruck' && !t.dead && t.foe?.fires);
-  const slots = trucks.map((t) => ({ id: t.id, along: t.foe!.along ?? 0, fires: t.foe!.fires!.map((f) => f.at), left: t.foe!.n - t.foe!.fires!.length }));
-  const speed = THREATS.missileTruck.speed * T.drive;
-  const shots = layBeat(call.beat >= 0 ? paradeBeats(R)[call.beat] : undefined, g.waveT, slots, { on: P.on, off: P.off, speed }, T.lift, paradeSpacing(T.lift, FOE.missileTruck.lower), paradeRng(g, ev, `call${k}`));
+  const trucks = g.raiders.filter((t) => t.kind === 'parade' && t.state !== 'reverse' && t.fires);
+  const slots = trucks.map((t) => ({ id: t.id, along: t.dist, fires: t.fires!.map((f) => f.at), left: (t.left ?? 0) - t.fires!.length }));
+  const speed = T.speed;
+  const shots = layBeat(call.beat >= 0 ? paradeBeats(R)[call.beat] : undefined, g.waveT, slots, { on: P.on, off: P.off, speed }, T.lift, paradeSpacing(T.lift, FOE.parade.lower), paradeRng(g, ev, `call${k}`));
   for (const s of shots) {
-    const f = trucks.find((t) => t.id === s.id)!.foe!;
-    f.fires!.push({ at: s.at, lock: s.lock });
-    f.fires!.sort((a, b) => a.at - b.at);
+    const r = trucks.find((t) => t.id === s.id)!;
+    r.fires!.push({ at: s.at, lock: s.lock });
+    r.fires!.sort((a, b) => a.at - b.at);
     P.shots.push({ at: s.at, id: s.id, lock: s.lock, beat: call.beat });
   }
 }
@@ -1711,7 +1879,12 @@ export function openWaterSpots(g: Game): Point[] {
 function openWater(g: Game, n: number, apart: number, subs = false): Point[] {
   const out: Point[] = [];
   const order = g.rng.foes.shuffle(openWaterSpots(g));
-  const passes = subs ? [order.filter((p) => subSite(g, p)), order.filter((p) => !subSite(g, p))] : [order];
+  // Log v92 (the player, Saltgate's boss: "the attack submarines on this
+  // boss ... are still overlapping on the land"): the rest, made up to the
+  // number, only where a sub has room (foes.ts subRoomAt moves a spot with
+  // land under its shadow to the nearest that has, or leaves it out).
+  const rest = order.filter((p) => !subSite(g, p));
+  const passes = subs ? [order.filter((p) => subSite(g, p)), rulesFrom(g, 92) ? subRooms(g, rest) : rest] : [order];
   for (const pass of passes) {
     for (const p of pass) {
       if (out.length >= n) break;
@@ -1724,10 +1897,9 @@ function openWater(g: Game, n: number, apart: number, subs = false): Point[] {
 /** A Rocket Convoy column's road: the map's shore roads in turn (with just
  *  one, every other column drives it from the far end). */
 function roadFor(g: Game, col: number): Point[] {
-  const runners = g.map.roads.runners;
+  const runners = roadsOf(g).runners;
   if (!runners.length) {
-    const r = g.map.roads.popups[col % g.map.roads.popups.length];
-    return [r.from, r.to];
+    return popupPath(roadsOf(g).popups[col % roadsOf(g).popups.length]);
   }
   const path = runners[col % runners.length];
   return runners.length === 1 && col % 2 === 1 ? [...path].reverse() : path;

@@ -1,0 +1,27 @@
+{
+ "date": "2026-12-08",
+ "source": "hub answers 01:21-01:22 UTC Dec 8",
+ "marks": {
+  "r40-ch2-bands": {
+   "at": "2026-12-08T01:22:02.004Z",
+   "choice": 0,
+   "note": ""
+  },
+  "r40-battery-shot": {
+   "at": "2026-12-08T01:22:11.981Z",
+   "choice": 0,
+   "note": ""
+  },
+  "r40-play-rebuilt": {
+   "at": "2026-12-08T01:22:17.131Z",
+   "verdict": "approve",
+   "note": ""
+  },
+  "r41-play-dec7": {
+   "at": "2026-12-08T01:21:42.429Z",
+   "verdict": "approve",
+   "note": ""
+  }
+ },
+ "art_round1_marks_so_far": "5 of 10 in the art review artifact (collection art), read Dec 8"
+}

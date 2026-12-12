@@ -20,6 +20,8 @@ export const KEYS = [
   // once, to convert it).
   'straitwatch.v3.seen',
   'straitwatch.v3.tips',
+  // The enemies and weapons the map briefing may name (platform/seen.ts).
+  'straitwatch.v3.revealed',
   'straitwatch.v3.freeplay',
   'straitwatch.v3.notes',
   'straitwatch.v3.dev',
@@ -39,6 +41,20 @@ export const KEYS = [
   'straitwatch.v3.lab.armory',
   // The run in progress, to continue after leaving (platform/runSave.ts).
   'straitwatch.v3.run',
+  // The campaign journal (platform/journal.ts).
+  'straitwatch.v3.journal',
+  // The save as it was before the one-time Armory rebase (platform/economy.ts).
+  'straitwatch.v3.progress.pre-economy2',
+  // The Armory's Recommended switch (platform/recommend.ts).
+  'straitwatch.v3.recommend',
+  // The web beta's sharing (platform/betaShare.ts): its install id, the
+  // Share play data setting, the consent line seen, records to resend.
+  'straitwatch.v3.beta.install',
+  'straitwatch.v3.beta.share',
+  'straitwatch.v3.beta.consent',
+  'straitwatch.v3.beta.pending',
+  // The iPhone full-screen tip shown (platform/betaShare.ts).
+  'straitwatch.v3.beta.homescreen',
 ] as const;
 
 /** Set once the localStorage → Preferences copy has run. */

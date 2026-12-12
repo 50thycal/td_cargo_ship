@@ -41,6 +41,7 @@ function render(id: MapId, w: number): string {
   calm(g);
   const h = Math.round((w * VIEW.height) / VIEW.width);
   const c = document.createElement('canvas');
+  c.dataset.thumbnail = '1';
   c.width = w;
   c.height = h;
   const ctx = c.getContext('2d');

@@ -28,7 +28,9 @@ const setup = (policy: ConvoyPolicy, obligation: ConvoySetup['obligation'] = 'fi
  *  back, sailed for `seconds`. */
 function lab(map: Parameters<typeof createGame>[0], policy: ConvoyPolicy, seconds = 20, obligation: ConvoySetup['obligation'] = 'fixed'): Game {
   const g = createGame(map, 4, 1);
-  applyConvoy(g, setup(policy, obligation));
+  // (Sowers' Reach's Hold is automatic since log v68, with no button: these tests
+  // of the command put it back with the lab's `tune.hold`.)
+  applyConvoy(g, { ...setup(policy, obligation), ...(map === 'sowers' ? { tune: { hold: true } } : {}) });
   logTelemetry(g, { id: 'convoy-test', build: 'test', v: LOG_VERSION, firstWave: 1, device: { w: 0, h: 0, dpr: 1, touch: false, ua: 'test' } }, 'sim', 'test');
   g.queue = [{ at: 1e9, kind: 'drone', base: 0 }];
   g.raids = [];
@@ -72,11 +74,10 @@ describe('a campaign run has no convoy layer', () => {
     expect(mapConvoy('rigs')).toMatchObject({ flow: DEFAULT_FLOW, formation: 'pairs' });
     // The Coves (docs/design/v3-ch4-coves.md, log v53): the same.
     expect(mapConvoy('coves')).toMatchObject({ flow: DEFAULT_FLOW, formation: 'pairs' });
-    // Chapter 4's Delta (docs/design/v3-ch4-delta.md, log v57): heavy river
-    // traffic, spread across the river (flow step 3, the Spread: the player's
-    // own habit in the campaign), and no command (the fork's switch is the
-    // map's own).
-    expect(mapConvoy('delta')).toMatchObject({ flow: 3, formation: 'spread', commands: [] });
+    // Chapter 4's Delta (docs/design/v3-ch4-delta.md, log v57; the long
+    // river, log v69): the campaign's own schedule in Pairs (about 24 ships
+    // on a river three times the usual length), and no command.
+    expect(mapConvoy('delta')).toMatchObject({ flow: DEFAULT_FLOW, formation: 'pairs', commands: [] });
     // Dunmar Crossing (docs/design/v3-ch4-crossing.md, log v58): heavy
     // two-way traffic, a ship every step-3 gap in a Spread.
     expect(mapConvoy('crossing')).toMatchObject({ flow: 3, formation: 'spread', commands: [] });
@@ -87,7 +88,9 @@ describe('a campaign run has no convoy layer', () => {
     // schedule in a Spread (the Citadel's shells and heavies land a breath
     // from its keep: one hull at half their splash), no command.
     expect(mapConvoy('citadel')).toMatchObject({ flow: DEFAULT_FLOW, formation: 'spread', commands: [] });
-    expect(mapConvoy('sowers').commands).toEqual(['hold']);
+    // Log v66: no button, an automatic Hold (a ship stops itself in front of a mine).
+    expect(mapConvoy('sowers')).toMatchObject({ commands: [], autoHold: true });
+    for (const id of MAP_ORDER) if (id !== 'sowers') expect(mapConvoy(id).autoHold, id).toBeUndefined();
     // Sowers' Reach keeps the campaign's own schedule and formation.
     expect(mapConvoy('sowers')).toMatchObject({ flow: DEFAULT_FLOW, formation: 'pairs' });
     expect(Object.keys(COMMANDS)).toEqual(['hold']);
@@ -237,7 +240,7 @@ describe('Hold (Sowers\' Reach, round 11)', () => {
     expect(refusalText(g, 'hold', 'none')).toBe('No ships afloat');
     expect(cmds(g).at(-1)).toMatchObject({ what: 'hold', ok: 0, why: 'none' });
     for (const [id, def] of Object.entries(MAP_CONVOY)) expect('stage' in def!, id).toBe(false);
-    expect(CONVOY_REV).toBe(3);
+    expect(CONVOY_REV).toBe(4);
   });
 
   it('never for long: it ends by itself after its seconds; the next ships wait at the entry meanwhile', () => {
@@ -291,7 +294,7 @@ describe('the gate: the same seed is the same game, and the log replays it', () 
   const spec = (over: Partial<TrialSpec>): TrialSpec => ({ map: 'strait', seed: 31, policy: 'tactical', obligation: 'fixed', pilot: 'sharp', persona: 'tryhard', armory: { warhead: 3 }, firstWave: 5, ...over });
 
   it('two trials of one spec are identical; the log carries its policy and its commands and replays to the same state, with telemetry on or off', () => {
-    for (const s of [spec({}), spec({ map: 'sowers', pilot: 'spam' }), spec({ map: 'gauntlet', policy: 'current', obligation: 'natural' })]) {
+    for (const s of [spec({}), spec({ map: 'sowers', pilot: 'spam', tune: { hold: true } }), spec({ map: 'gauntlet', policy: 'current', obligation: 'natural' })]) {
       const a = runTrial(s);
       const b = runTrial(s);
       const strip = ({ log: _l, ...t }: typeof a) => t;
@@ -311,7 +314,7 @@ describe('the gate: the same seed is the same game, and the log replays it', () 
   }, 60_000);
 
   it('the commands are in the telemetry with the ships they took and the reason for each refusal', () => {
-    const t = runTrial(spec({ map: 'sowers', pilot: 'spam' }));
+    const t = runTrial(spec({ map: 'sowers', pilot: 'spam', tune: { hold: true } }));
     const sc = replay(t.log, { telemetry: true }).tel!;
     const list = sc.events.filter((e): e is Extract<TelEvent, { k: 'cmd' }> => e.k === 'cmd' && e.what === 'hold');
     expect(list.filter((c) => c.ok).length).toBeGreaterThan(5);
@@ -328,9 +331,11 @@ describe('no command is a way round the fight', () => {
   // Eight seeds (four until round 11): a run is won or lost by a wave or two,
   // so four seeds' mean score swung 35% on The Gauntlet when the decoys left
   // the waves (spam 34,220 against 25,275 on 41 to 44; over 41 to 52 the two
-  // are within 4%).
-  const seeds = [41, 42, 43, 44, 45, 46, 47, 48];
-  const of = (map: TrialSpec['map'], policy: ConvoyPolicy, pilot: TrialSpec['pilot']) => cohort(`${policy}:${pilot}`, seeds.map((seed) => runTrial({ ...base, map, seed, policy, pilot })));
+  // are within 4%). Twelve since log v105 (the shots off the cruiser's
+  // mounts): on 41-48 alone Hold-spam delivered 0.79 of auto, on 41-52 0.87
+  // (by log v104's rules 0.90 and 0.86: the spread between seeds is wide).
+  const seeds = [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52];
+  const of = (map: TrialSpec['map'], policy: ConvoyPolicy, pilot: TrialSpec['pilot']) => cohort(`${policy}:${pilot}`, seeds.map((seed) => runTrial({ ...base, map, seed, policy, pilot, tune: { hold: true } })));
 
   it('on the map with a command, giving it the instant it is ready: no lane, queue or wave breaks, and nobody is made safe', () => {
     for (const map of ['sowers'] as const) {
@@ -357,7 +362,7 @@ describe('no command is a way round the fight', () => {
       // Not a score farm.
       expect(spam.m.score.mean, map).toBeLessThan(auto.m.score.mean * 1.15);
     }
-  }, 180_000);
+  }, 300_000);
 
   it('a comparison carries its denominators, seed by seed', () => {
     const a = of('strait', 'auto', 'never');

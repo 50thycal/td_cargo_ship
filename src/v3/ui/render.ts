@@ -1,20 +1,37 @@
 // Canvas renderer. Reads a Game, draws one frame, mutates nothing. Everything
 // is drawn in world units (VIEW is 1600×900); the caller sets the transform.
 
-import { BALLISTIC, CARRIER, PICKUPS, SHIP, SUPERSONIC, THREATS, VIEW, VIP, type PickupKind, type RaidTheme } from '../data/config';
+import { BALLISTIC, CARRIER, MINE, PICKUPS, SHIP, SUPERSONIC, THREATS, VIEW, VIP, type PickupKind, type RaidTheme } from '../data/config';
 import { FORMATIONS } from '../data/formations';
-import { type Landmass, type Point } from '../data/maps';
-import { CARRIER_TARGET, beatClock, domed, boostLevel, held, highTide, lanceCharge, pickupLife, raidWarning, reticleVisible, supersonicPace, warping, type Blade, type Bomb, type Launchers, type Escort, type Field, type Game, type Pickup, type Threat } from '../sim/game';
+import { type Landmass, type MapDef, type Point } from '../data/maps';
+import { CARRIER_TARGET, STASH_TAP, aground, beatClock, domed, boostLevel, focusBank, mineSight, held, highTide, lanceCharge, pickupLife, raidWarning, reticleVisible, supersonicPace, warping, type Blade, type Bomb, type Launchers, type Escort, type Field, type Fx, type Game, type Pickup, type Ship, type Threat } from '../sim/game';
 import { AB, ABILITY_MAX, SHORT_NAME, type AbilityId } from '../data/abilities';
 import { ICON_COLOR, iconImage } from './icons';
 import { isBoost } from '../data/roster';
 import { drawAlly, drawRoads, drawTunnels, drawPlane, drawPlaneWarnings, drawRaiders } from './vectors';
-import { drawMapUnder, drawNewThreat, drawNight, drawPosts, drawTracked } from './features';
+import { drawAground, drawMapUnder, drawNewThreat, drawNight, drawPosts, drawTideSea, drawTracked, lockLift } from './features';
 import { drawEventOver, drawEventUnder } from './events';
+import { drawSinking } from './sinking';
+import { LOOKS } from './looks';
+import { drawHeavyMissile } from './heavyMissile';
+import { drawHitRing, hpClock, type HpOwner, type Plate } from './hitRing';
+import { drawAttackDrone, drawMiniDrone, drawMotherDrone } from './drones';
+import { poly, stamp } from './art';
+import { CARRIER_DECK, CRUISER_HULL, SHIP_LOOKS, carrierHits, shipHull, shipStage } from './deck';
+import { cruiserOutline, drawCruiserMounts, paintCruiser, paintCruiserMountsAtRest, type AimPoint } from './cruiser';
+import { drawMends } from './mendFx';
+import type { Mend } from './mend';
+import { C130_BOX, C130_ENGINES, c130PropX, paintC130, propDisc } from './planes';
+import { B52_BAY, B52_BOX, B52_PODS, CARRIER_HITS, SCREEN_BOX, SCREEN_PROP, flame, paintB52, paintCarrierDamage, paintScreenDrone, paintShipDamage, rnd, shipHitSpots } from './art3';
+import { DESTROYER_BOX, TANKER_BOX, destroyerGun, paintDestroyer, paintSupertanker } from './hulls';
+import { drawBridge, drawSpanCut } from './bridge';
 import { drawFoe, drawFoeAir, drawFoeGround, drawFoeShots, drawLockedPickup, drawWarningMarks, isFoeAircraft } from './foes';
 import { pickupLocked } from '../sim/foes';
 import { laneSamples } from '../sim/lanes';
 import { holdable } from '../sim/convoy';
+import { ROAD_STYLE, backdropOf, paintBackdropGround, paintBackdropSea, paintRoads, type BackdropId, type Mk } from './backdrop';
+import { drawIce } from './ice';
+import { popupPath, roadsOf } from '../sim/roadShape';
 
 export const C = {
   waterDeep: '#0b2433',
@@ -60,19 +77,61 @@ export const DRY_LIFE = 0.7;
 
 /** `bannerUp`: the wave/new-threat banner is showing at the map's callout
  *  point, so a raid warning moves above it. */
-export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Ripple[], shake: number): void {
+/** `mends`: the heal and ammo animations playing (ui/mend.ts), drawn over
+ *  the hulls and the field's effects, under the aircraft. */
+/** Readability on a small screen (CrazyGames resubmission: at 800x450 the
+ *  ships and threats were ~25 px across). Below READ_SCALE screen px per
+ *  world unit, threats, aircraft and pickups are drawn larger, up to
+ *  READ_MAX, and the cargo ships part of that, so what the player must read
+ *  and tap stays readable. Drawing only: the sim, its hit boxes and the play
+ *  logs are untouched (taps already use a radius in screen px). */
+const READ_SCALE = 0.72;
+const READ_MAX = 1.5;
+let readK = 1;
+let readKShip = 1;
+/** The app's view scale (screen px per world unit), on every layout. */
+export function setReadScale(screenScale: number): void {
+  readK = Math.min(READ_MAX, Math.max(1, READ_SCALE / Math.max(0.01, screenScale)));
+  readKShip = 1 + (readK - 1) * 0.5;
+}
+/** Test hook and the app's tap ring: the factor in use. */
+export function readScale(): number {
+  return readK;
+}
+
+function grown(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, draw: () => void): void {
+  if (k === 1) return draw();
   ctx.save();
-  if (shake > 0) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+  ctx.translate(x, y);
+  ctx.scale(k, k);
+  ctx.translate(-x, -y);
+  draw();
+  ctx.restore();
+}
+
+export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Ripple[], shake: number, mends?: readonly Mend[]): void {
+  ctx.save();
+  hpClock(g.t);
+  if (shake > 0) {
+    // Shake in whole device pixels. Terrain and moving units stay aligned
+    // and the fixed layers keep their subpixel origin throughout a hit.
+    const m = ctx.getTransform?.();
+    const dx = (Math.random() - 0.5) * shake;
+    const dy = (Math.random() - 0.5) * shake;
+    if (m && !m.b && !m.c) ctx.setTransform(m.a, 0, 0, m.d, m.e + Math.round(dx * m.a), m.f + Math.round(dy * m.d));
+    else ctx.translate(dx, dy);
+  }
   drawWater(ctx, g);
-  for (const land of g.map.land) drawLand(ctx, land);
-  drawRoads(ctx, g);
+  drawIce(ctx, g);
+  if (g.map.tide) drawTideSea(ctx, g);
+  drawGround(ctx, g);
   drawLanes(ctx, g);
   drawMapUnder(ctx, g);
   drawBases(ctx, g);
   drawRaiders(ctx, g);
   drawTunnels(ctx, g);
   drawRaidWarning(ctx, g);
-  drawCarrier(ctx, g);
+  drawPlayerShip(ctx, g, ripples);
   drawLoaded(ctx, g);
   for (const th of g.threats) if (th.kind === 'ballistic') drawBallisticGround(ctx, g, th);
   drawFoeGround(ctx, g);
@@ -82,20 +141,41 @@ export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Rippl
   drawFields(ctx, g, 'well');
   drawFields(ctx, g, 'sun');
   drawFields(ctx, g, 'laser');
-  for (const s of g.ships) drawShip(ctx, s.x, s.y, s.hp, s.id, g.t, s.vip ? VIP.hp : g.stats.shipHp, false, s.heading, s.vip);
+  if (g.map.tide) for (const s of g.ships) drawAground(ctx, s.x, s.y, aground(g, s), s.id);
+  drawMineRings(ctx, g);
+  for (const s of g.ships) {
+    // In a lock (Saltgate, r38-saltgate-lock): a hull rising with the water
+    // looks a little bigger, one going down a little smaller.
+    const lift = g.map.locks ? lockLift(g, s.x, s.y) : null;
+    if (lift && lift.scale !== 1) {
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.scale(lift.scale, lift.scale);
+      ctx.translate(-s.x, -s.y);
+    }
+    grown(ctx, s.x, s.y, readKShip, () => drawShip(ctx, s.x, s.y, s.hp, s.id, g.t, s.vip ? VIP.hp : g.stats.shipHp, false, s.heading, s.vip, !!s.stash));
+    if (lift && lift.scale !== 1) ctx.restore();
+    seeShip(g, s);
+  }
+  // Supply Tanker (log v100): the gold crate over the ship that carries a
+  // stored drop.
+  for (const s of g.ships) if (s.stash) drawStash(ctx, g, s);
   drawHeldShips(ctx, g);
+  drawBridge(ctx, g);
   drawPosts(ctx, g);
   for (const e of g.escorts) drawEscort(ctx, e);
   if (g.shieldT > 0 || boostLevel(g, 'shield')) drawShields(ctx, g);
   drawAegis(ctx, g);
   for (const p of g.pickups) {
-    if (p.chute) drawChute(ctx, p.x, p.y, p.chute);
-    if (p.kind === 'weapon') drawWeaponPickup(ctx, g, p);
-    else drawPickup(ctx, p.kind, p.x, p.y, p.age, g.t, pickupLife(p));
-    // Locked by a Scavenger's ring (round 8).
-    if (pickupLocked(g, p)) drawLockedPickup(ctx, g, p);
+    grown(ctx, p.x, p.y, readK, () => {
+      if (p.chute) drawChute(ctx, p.x, p.y, p.chute);
+      if (p.kind === 'weapon') drawWeaponPickup(ctx, g, p);
+      else drawPickup(ctx, p.kind, p.x, p.y, p.age, g.t, pickupLife(p));
+      // Locked by a Scavenger's ring (round 8).
+      if (pickupLocked(g, p)) drawLockedPickup(ctx, g, p);
+    });
   }
-  for (const th of g.threats) if (th.kind !== 'strafer' && th.kind !== 'bomber' && !isFoeAircraft(th.kind)) drawThreat(ctx, g, th);
+  for (const th of g.threats) if (th.kind !== 'strafer' && th.kind !== 'bomber' && !isFoeAircraft(th.kind)) grown(ctx, th.x, th.y, readK, () => drawThreat(ctx, g, th));
   drawTracked(ctx, g);
   drawFields(ctx, g, 'flak');
   for (const it of g.interceptors) {
@@ -119,24 +199,36 @@ export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Rippl
     const col = it.twin ? ICON_COLOR.overdrive : it.weapon ? ICON_COLOR[it.weapon.id] : null;
     ctx.strokeStyle = col ?? 'rgba(127, 233, 255, 0.45)';
     ctx.globalAlpha = col ? 0.7 : 1;
-    ctx.lineWidth = 3;
+    // Heavy Shells (log v88): a bigger, darker round, a thicker and longer
+    // trail, a bright rim so it still reads over the sea.
+    const big = g.stats.shell;
+    ctx.lineWidth = big > 1 ? 3 + big * 1.6 : 3;
     ctx.beginPath();
-    ctx.moveTo(it.x - Math.cos(a) * 28, it.y - Math.sin(a) * 28);
+    ctx.moveTo(it.x - Math.cos(a) * 28 * (big > 1 ? 1.4 : 1), it.y - Math.sin(a) * 28 * (big > 1 ? 1.4 : 1));
     ctx.lineTo(it.x, it.y);
     ctx.stroke();
     ctx.globalAlpha = 1;
-    dot(ctx, it.x, it.y, col ? 6.5 : 5.5, col ?? C.interceptor);
+    if (big > 1) {
+      const r = 5.5 * big;
+      dot(ctx, it.x, it.y, r + 3.5, col ?? 'rgba(127, 233, 255, 0.95)');
+      dot(ctx, it.x, it.y, r, '#26394a');
+      dot(ctx, it.x, it.y, r * 0.62, '#0b1620');
+      dot(ctx, it.x + Math.cos(a) * r * 0.3, it.y + Math.sin(a) * r * 0.3, r * 0.25, col ?? C.interceptor);
+    } else dot(ctx, it.x, it.y, col ? 6.5 : 5.5, col ?? C.interceptor);
   }
   drawFoeShots(ctx, g);
   drawFx(ctx, g);
+  if (mends?.length) drawMends(ctx, g, mends);
   drawPlanWeapons(ctx, g);
   drawPassives(ctx, g);
   // Aircraft fly above everything else, their warnings on top of that.
   for (const th of g.threats) if (th.kind === 'strafer' || th.kind === 'bomber') {
-    drawPlane(ctx, g, th);
-    hpPips(ctx, th.x, th.y - 44, th.hp, th.maxHp ?? THREATS[th.kind].hp);
+    grown(ctx, th.x, th.y, readK, () => {
+      drawPlane(ctx, g, th);
+      hpPips(ctx, th.x, th.y - 44, th.hp, th.maxHp ?? THREATS[th.kind].hp, th);
+    });
   }
-  for (const th of g.threats) if (isFoeAircraft(th.kind)) drawFoeAir(ctx, g, th);
+  for (const th of g.threats) if (isFoeAircraft(th.kind)) grown(ctx, th.x, th.y, readK, () => drawFoeAir(ctx, g, th));
   for (const b of g.blades) drawBlade(ctx, b);
   for (const b of g.bombs) drawBomb(ctx, b);
   for (const a of g.allies) drawAlly(ctx, g, a);
@@ -199,24 +291,182 @@ export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Rippl
   ctx.restore();
 }
 
-function drawWater(ctx: CanvasRenderingContext2D, g: Game): void {
-  const grad = ctx.createLinearGradient(0, 0, 0, VIEW.height);
-  grad.addColorStop(0, C.waterShallow);
-  grad.addColorStop(0.5, C.waterDeep);
-  grad.addColorStop(1, C.waterShallow);
-  ctx.fillStyle = grad;
+/** A layer that never changes while a map is played (the sea's gradient, the
+ *  land and the roads), painted once into its own canvas at the screen's own
+ *  scale and then blitted: the vector paint of it was most of a frame's
+ *  raster cost on a phone (Harbor Mouth wave 13: "really slowed down").
+ *  Built only after the same scale has been drawn for a while, so a
+ *  thumbnail, a zoom or a resize paints directly as before; never in a
+ *  host without a DOM (the sim's tests). */
+interface StaticLayer {
+  owner: unknown;
+  canvas: HTMLCanvasElement | null;
+  /** The transform it was drawn under. It is built with that transform's
+   *  sub-pixel offset and blitted at the whole pixel, so it matches a direct
+   *  paint exactly. Only scale or fractional translation changes the pixels. */
+  lastKey: string;
+  stable: number;
+}
+const staticLayers: Record<string, StaticLayer> = {};
+const LAYER_STABLE_FRAMES = 20;
+let staticLayersOn = true;
+/** Test hook: paint the fixed layers directly again (to compare a frame
+ *  with and without the cache). */
+export function setStaticLayers(on: boolean): void {
+  staticLayersOn = on;
+}
+
+function drawStatic(ctx: CanvasRenderingContext2D, name: string, owner: unknown, paint: (c: CanvasRenderingContext2D) => void): void {
+  if (!staticLayersOn || typeof document === 'undefined' || typeof ctx.getTransform !== 'function') {
+    paint(ctx);
+    return;
+  }
+  // A one-shot thumbnail must not evict a live, already warm scene.
+  if (ctx.canvas?.dataset?.thumbnail) {
+    paint(ctx);
+    return;
+  }
+  const m = ctx.getTransform();
+  const fx = m.e - Math.floor(m.e);
+  const fy = m.f - Math.floor(m.f);
+  const key = `${m.a.toFixed(5)}:${m.d.toFixed(5)}:${fx.toFixed(4)}:${fy.toFixed(4)}`;
+  const L = (staticLayers[name] ??= { owner: null, canvas: null, lastKey: '', stable: 0 });
+  if (L.owner !== owner) {
+    L.owner = owner;
+    L.canvas = null;
+    L.stable = 0;
+  }
+  if (L.canvas && L.lastKey === key && m.b === 0 && m.c === 0) {
+    // A plain pixel copy at a whole-pixel position is far cheaper than a
+    // resampled draw.
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, Math.floor(m.e), Math.floor(m.f));
+    ctx.drawImage(L.canvas, 0, 0);
+    ctx.restore();
+    return;
+  }
+  paint(ctx);
+  if (L.lastKey !== key) {
+    L.lastKey = key;
+    L.canvas = null;
+    L.stable = 0;
+  } else if (!L.canvas && m.b === 0 && m.c === 0 && ++L.stable >= LAYER_STABLE_FRAMES && m.a > 0 && m.d > 0) {
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(VIEW.width * m.a + fx) + 1;
+    c.height = Math.ceil(VIEW.height * m.d + fy) + 1;
+    const cx = c.getContext('2d');
+    if (cx) {
+      cx.setTransform(m.a, 0, 0, m.d, fx, fy);
+      paint(cx);
+      L.canvas = c;
+    }
+  }
+}
+
+let seaGradient: CanvasGradient | null = null;
+
+/** The chapter backdrops (2026-12-11, ui/backdrop.ts): each map's sea and
+ *  its land with the roads painted once into a canvas of their own (at the
+ *  screen's scale, up to 2×), then copied, so their detail costs nothing a
+ *  frame. Map definitions live forever, so a WeakMap keyed by those
+ *  definitions would also retain every full-size preview indefinitely.
+ *  Reuse a pair of surfaces per scale, with a separate pair for small
+ *  previews so opening a briefing never evicts the active playfield. */
+const makeCanvas: Mk | null =
+  typeof document === 'undefined'
+    ? null
+    : (w, h) => {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        return c;
+      };
+const backdrops = new Map<string, { owner: object; canvas: HTMLCanvasElement }>();
+
+/** `roads`: the ones this game's trucks drive (roadsOf), painted on the ground. */
+function drawBackdrop(ctx: CanvasRenderingContext2D, map: MapDef, roads: MapDef['roads'], look: BackdropId, part: 'sea' | 'ground'): void {
+  if (!makeCanvas) return;
+  const a = typeof ctx.getTransform === 'function' ? Math.abs(ctx.getTransform()?.a ?? 1) : 1;
+  const scale = a <= 1 ? 1 : a <= 1.5 ? 1.5 : 2;
+  const key = `${part}:${scale}:${ctx.canvas?.dataset?.thumbnail ? 'preview' : 'play'}`;
+  const owner = part === 'sea' ? map : roads;
+  const cached = backdrops.get(key);
+  const canvas = cached?.canvas ?? makeCanvas(Math.ceil(VIEW.width * scale), Math.ceil(VIEW.height * scale));
+  if (cached?.owner !== owner) {
+    // Reset the context state as well as clearing transparent ground.
+    if (cached) canvas.width = canvas.width;
+    const c = canvas.getContext('2d');
+    if (c) {
+      c.scale(scale, scale);
+      if (part === 'sea') paintBackdropSea(c, map, look, makeCanvas);
+      else {
+        paintBackdropGround(c, map, look, makeCanvas);
+        paintRoads(c, [...roads.runners, ...roads.popups.map(popupPath)], ROAD_STYLE[look]);
+      }
+      backdrops.set(key, { owner, canvas });
+    }
+  }
+  ctx.drawImage(canvas, 0, 0, VIEW.width, VIEW.height);
+}
+
+/** The drifting wave lines' colour on each backdrop's water. */
+const WAVE_LINE: Record<BackdropId, string> = {
+  'c1-port': 'rgba(200,240,232,0.08)',
+  'c2-isles': 'rgba(198,241,242,0.08)',
+  'c3-pack': 'rgba(207,226,238,0.06)',
+  'c3-fjord': 'rgba(207,226,238,0.07)',
+  'c4-yards': 'rgba(200,220,216,0.08)',
+};
+
+function paintSea(ctx: CanvasRenderingContext2D): void {
+  // (One gradient, kept: not one per frame.)
+  if (!seaGradient) {
+    const grad = ctx.createLinearGradient(0, 0, 0, VIEW.height);
+    grad.addColorStop(0, C.waterShallow);
+    grad.addColorStop(0.5, C.waterDeep);
+    grad.addColorStop(1, C.waterShallow);
+    seaGradient = grad;
+  }
+  ctx.fillStyle = seaGradient;
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
-  ctx.strokeStyle = C.waveLine;
+}
+
+function drawWater(ctx: CanvasRenderingContext2D, g: Game): void {
+  const look = backdropOf(g.map.id);
+  if (look && makeCanvas) drawStatic(ctx, 'sea', g.map, (c) => drawBackdrop(c, g.map, g.map.roads, look, 'sea'));
+  else drawStatic(ctx, 'sea', null, paintSea);
+  ctx.strokeStyle = look ? WAVE_LINE[look] : C.waveLine;
   ctx.lineWidth = 2;
   const drift = (g.t * 12) % 120;
+  ctx.beginPath();
   for (let y = 40; y < VIEW.height; y += 46) {
-    ctx.beginPath();
     for (let x = -120 + drift + (y % 92 ? 60 : 0); x < VIEW.width; x += 120) {
       ctx.moveTo(x, y);
       ctx.quadraticCurveTo(x + 15, y - 5, x + 30, y);
     }
-    ctx.stroke();
   }
+  ctx.stroke();
+}
+
+/** The land and the truck roads: fixed for the map (see drawStatic). */
+function drawGround(ctx: CanvasRenderingContext2D, g: Game): void {
+  const look = backdropOf(g.map.id);
+  const roads = roadsOf(g);
+  drawStatic(ctx, 'ground', roads, (c) => {
+    if (look && makeCanvas) {
+      drawBackdrop(c, g.map, roads, look, 'ground');
+      return;
+    }
+    for (const land of g.map.land) drawLand(c, land);
+    drawRoads(c, g);
+  });
+  // What painting them directly leaves in the context, as the next layers
+  // were drawn after it.
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'butt';
+  ctx.setLineDash([]);
+  ctx.strokeStyle = 'rgba(30,22,16,0.35)';
+  ctx.lineWidth = 1.5;
 }
 
 function drawLand(ctx: CanvasRenderingContext2D, land: Landmass): void {
@@ -289,10 +539,31 @@ function drawLanes(ctx: CanvasRenderingContext2D, g: Game): void {
 
 /** While a Hold is on, every hull it stopped carries a pause mark. Rev 3
  *  (round 11): that is every ship afloat; there is no hold line. */
-function drawHeldShips(ctx: CanvasRenderingContext2D, g: Game): void {
-  if (!g.convoy?.holding) return;
+/** Log v93 (Sowers' Reach, the player: "a bubble around the cargo ships
+ *  for it to be detected"): the ring round each ship inside which a hidden
+ *  mine surfaces (MINE.detect), faint, dashed, under the hull. */
+function drawMineRings(ctx: CanvasRenderingContext2D, g: Game): void {
+  if (!mineSight(g) || g.phase !== 'wave') return;
   ctx.save();
-  for (const s of holdable(g)) {
+  ctx.setLineDash([6, 8]);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(190,225,255,0.22)';
+  for (const s of g.ships) {
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, MINE.detect + (s.vip ? 24 : 0), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawHeldShips(ctx: CanvasRenderingContext2D, g: Game): void {
+  // Log v66: a ship the map's own Hold has stopped in front of a mine
+  // (sim/game.ts minePace) wears the same mark.
+  const held = new Set<Ship>(g.convoy?.holding ? holdable(g) : []);
+  for (const s of g.ships) if (s.mineHold) held.add(s);
+  if (!held.size) return;
+  ctx.save();
+  for (const s of held) {
     const x = s.x;
     const y = s.y - 34;
     ctx.fillStyle = 'rgba(7,13,18,0.85)';
@@ -309,7 +580,7 @@ function drawHeldShips(ctx: CanvasRenderingContext2D, g: Game): void {
   ctx.restore();
 }
 
-/** Each raid's colour and call-out (the tray card in app.ts uses it too). */
+/** Each raid's colour and name (the notes sheet names a raid by it). */
 export const RAID_LOOK: Record<RaidTheme, { color: string; name: string; tip: string }> = {
   swarm: { color: '255,255,255', name: 'SWARM', tip: 'drones' },
   barrage: { color: '255,180,80', name: 'BARRAGE', tip: 'splash' },
@@ -407,7 +678,458 @@ function hatchOpen(g: Game, i: number): number {
   return Math.min(1, open);
 }
 
-function drawCarrier(ctx: CanvasRenderingContext2D, g: Game): void {
+/** The carrier's paint. Art round 1 (the player: "skins that allow the
+ *  player to change the look of their carrier", for later): every colour of
+ *  the flight deck comes from one of these, so a skin is a new entry here
+ *  (and the sprite cache keys on its id). */
+export interface CarrierSkin {
+  id: string;
+  deck: string;
+  /** The landing area's wear, laid over the deck. */
+  landing: string;
+  edge: string;
+  island: string;
+  islandTop: string;
+  /** White deck markings. */
+  marks: string;
+  /** Yellow safety lines. */
+  lines: string;
+  jets: string;
+  /** Painted camouflage over the deck (concept round 2026-12-08's dazzle):
+   *  polygons in the deck's own units (CARRIER_DECK), each [colour, x, y, ...]. */
+  camo?: [string, ...number[]][];
+  /** The missile cruiser's own colours (ui/cruiser.ts ShipPaint): its side
+   *  plating, superstructure and upper decks, and gunhouses. The same skin
+   *  paints both hulls (the player, choosing the cruiser: carrier looks
+   *  carry over). */
+  hull?: string;
+  house?: string;
+  houseTop?: string;
+  gun?: string;
+}
+export const CARRIER_SKINS = {
+  navy: {
+    id: 'navy',
+    deck: C.carrierDeck,
+    landing: 'rgba(0,0,0,0.12)',
+    edge: C.hullEdge,
+    island: '#6c7681',
+    islandTop: '#808a95',
+    marks: 'rgba(255,255,255,0.62)',
+    lines: 'rgba(240,200,70,0.75)',
+    jets: '#8e979f',
+    hull: '#4b545e',
+    house: '#8e99a3',
+    houseTop: '#a7b1bb',
+    gun: '#9aa5b0',
+  },
+  // Concept round 2026-12-08 (the player: "are we still going to make
+  // skins for the carrier so the player can customize?"): three examples.
+  // The player picked Night Ops, unlocked by clearing chapter 1
+  // (data/skins.ts, picked in the Armory's Paint tab). Desert and Dazzle are
+  // kept here but not offered; the playtest build's ?skin=<id> shows any.
+  night: {
+    id: 'night',
+    deck: '#2f3640',
+    landing: 'rgba(0,0,0,0.2)',
+    edge: '#4f5a66',
+    island: '#3b434d',
+    islandTop: '#48515c',
+    marks: 'rgba(150,200,255,0.5)',
+    lines: 'rgba(255,90,80,0.7)',
+    jets: '#5b636c',
+    hull: '#22272e',
+    house: '#48515b',
+    houseTop: '#59636e',
+    gun: '#66707b',
+  },
+  desert: {
+    id: 'desert',
+    deck: '#8f8268',
+    landing: 'rgba(60,40,20,0.16)',
+    edge: '#b3a483',
+    island: '#a8996f',
+    islandTop: '#bcae86',
+    marks: 'rgba(255,250,235,0.6)',
+    lines: 'rgba(120,70,30,0.75)',
+    jets: '#9c9a84',
+    hull: '#6f6450',
+    house: '#b4a57e',
+    houseTop: '#c8bb96',
+    gun: '#a69a78',
+  },
+  dazzle: {
+    id: 'dazzle',
+    deck: '#7b858f',
+    landing: 'rgba(0,0,0,0.1)',
+    edge: '#cfd6dc',
+    island: '#e6eaee',
+    islandTop: '#2a323b',
+    marks: 'rgba(255,255,255,0.7)',
+    lines: 'rgba(240,200,70,0.8)',
+    jets: '#aab3bb',
+    hull: '#3a434c',
+    house: '#e3e8ec',
+    houseTop: '#c9d0d6',
+    gun: '#c3cad1',
+    camo: [
+      ['#2a323b', -86, -22, -60, -22, -84, 22, -86, 22],
+      ['#2a323b', -48, -22, -30, -22, -52, 22, -70, 22],
+      ['#d9dee3', -30, -22, -14, -22, -38, 22, -52, 22],
+      ['#2a323b', 6, -22, 26, -22, 4, 22, -14, 22],
+      ['#4d5964', 26, -22, 44, -22, 64, 22, 40, 22],
+      ['#d9dee3', 60, -22, 72, -22, 96, 22, 84, 22],
+      ['#2a323b', 76, -22, 96, -22, 96, 0],
+    ],
+  },
+} satisfies Record<string, CarrierSkin>;
+function skinById(id: string | null | undefined): CarrierSkin | undefined {
+  return id ? (CARRIER_SKINS as Record<string, CarrierSkin>)[id] : undefined;
+}
+let CARRIER_SKIN: CarrierSkin = skinById(LOOKS.skin) ?? CARRIER_SKINS.navy;
+
+/** Paint the carrier in this skin from now on (the save's pick, set as a
+ *  run starts). The playtest build's ?skin= wins over it. */
+export function setCarrierSkin(id: string): void {
+  CARRIER_SKIN = skinById(LOOKS.skin) ?? skinById(id) ?? CARRIER_SKINS.navy;
+}
+
+/** The skin the carrier is painted in now. */
+export function carrierSkinId(): string {
+  return CARRIER_SKIN.id;
+}
+
+/** A skin on the player's ship (the cruiser: its hull and its guns at rest),
+ *  bow right, filling a canvas (the Armory's Paint cards): `css` wide in CSS pixels at the screen's pixel ratio. */
+export function carrierSkinPreview(id: string, css: number): HTMLCanvasElement {
+  const S = skinById(id) ?? CARRIER_SKINS.navy;
+  const L = CARRIER.halfLength;
+  const B = CARRIER.halfBeam;
+  const w = 2 * L + 20;
+  const h = 2 * B + 10;
+  const k = css / w;
+  const dpr = Math.min(3, (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1);
+  const c = document.createElement('canvas');
+  c.width = Math.round(css * dpr);
+  c.height = Math.round(h * k * dpr);
+  c.style.width = `${css}px`;
+  c.style.height = `${Math.round(h * k)}px`;
+  const x = c.getContext('2d');
+  if (!x) return c;
+  x.scale(k * dpr, k * dpr);
+  x.translate(w / 2, h / 2);
+  if (LOOKS.hull === 'carrier') paintCarrierDeck(x, S);
+  else {
+    paintCruiser(x, S);
+    paintCruiserMountsAtRest(x, S);
+  }
+  return c;
+}
+
+/** The deck-edge lifts: x, y, width, height (the platforms in the outline). */
+const CARRIER_LIFTS: readonly [number, number, number, number][] = [[26, 17, 10, 4], [10, 17, 10, 4], [-40, 17, 12, 4], [-74, -21, 12, 3.5]];
+/** The angled landing deck's centreline, stern to its forward port corner
+ *  (canted about 9 degrees to port), and its half width. */
+const LANDING = { ax: -86, ay: 3, bx: 30, by: -16, half: 7 };
+/** The island: its block on the starboard deck edge, a little aft of
+ *  midships (x0, y0, x1, y1). */
+const ISLAND = [-22, 9, 4, 16.8] as const;
+
+function carrierOutline(c: CanvasPath): void {
+  const sx = CARRIER.halfLength / 86;
+  const sy = CARRIER.halfBeam / 22;
+  const p = CARRIER_DECK.map((v, i) => v * (i % 2 ? sy : sx));
+  poly(c, p);
+}
+
+/** A parked strike fighter from above (folded wings, twin tails). */
+function parkedJet(c: CanvasRenderingContext2D, x: number, y: number, a: number, fill: string): void {
+  c.save();
+  c.translate(x, y);
+  c.rotate(a);
+  c.scale(1.2, 1.2);
+  c.fillStyle = fill;
+  c.beginPath();
+  poly(c, [5, 0, 3, -0.9, 0.5, -1.1, -0.6, -3.2, -2, -3.2, -2, -1.1, -3, -1.1, -4.3, -2.4, -5, -2.4, -4.7, -0.5], true);
+  c.fill();
+  c.strokeStyle = 'rgba(20,24,28,0.7)';
+  c.lineWidth = 0.4;
+  c.stroke();
+  c.fillStyle = '#26323c';
+  c.fillRect(1.6, -0.45, 1.8, 0.9);
+  c.restore();
+}
+
+/** A helicopter on its spot from above: the body, tail boom and rotor. */
+function parkedHelo(c: CanvasRenderingContext2D, x: number, y: number, fill: string): void {
+  c.fillStyle = fill;
+  c.beginPath();
+  c.ellipse(x, y, 2.8, 1.3, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillRect(x - 7, y - 0.4, 5, 0.8);
+  c.strokeStyle = 'rgba(20,24,28,0.6)';
+  c.lineWidth = 0.6;
+  c.beginPath();
+  c.moveTo(x - 4, y - 4);
+  c.lineTo(x + 4, y + 4);
+  c.moveTo(x - 4, y + 4);
+  c.lineTo(x + 4, y - 4);
+  c.stroke();
+}
+
+function paintCarrierDeck(c: CanvasRenderingContext2D, S: CarrierSkin): void {
+  const sx = CARRIER.halfLength / 86;
+  const sy = CARRIER.halfBeam / 22;
+  c.save();
+  c.scale(sx, sy);
+  c.lineJoin = 'miter';
+  // The hull's shadow on the water, then the catwalks and gun sponsons round
+  // the deck edge (a dark rim just outside it).
+  c.fillStyle = 'rgba(0,0,0,0.28)';
+  c.save();
+  c.translate(1.5, 2.5);
+  c.beginPath();
+  poly(c, CARRIER_DECK);
+  c.fill();
+  c.restore();
+  c.fillStyle = '#2b333b';
+  for (const [x0, y0, w, h] of [[-84, 16.5, 7, 3], [-84, -16.5, 5, 3], [60, 9.6, 6, 2.6], [70, -12.4, 7, 2.6], [-12, 16, 8, 2.8]] as const) c.fillRect(x0, y0, w, h);
+  c.strokeStyle = '#2b333b';
+  c.lineWidth = 2.6;
+  c.beginPath();
+  poly(c, CARRIER_DECK);
+  c.stroke();
+  // The flight deck.
+  c.fillStyle = S.deck;
+  c.beginPath();
+  poly(c, CARRIER_DECK);
+  c.fill();
+  c.save();
+  c.clip();
+  if (S.camo)
+    for (const [col, ...pts] of S.camo) {
+      c.fillStyle = col;
+      c.beginPath();
+      poly(c, pts);
+      c.fill();
+    }
+  // The non-skid: plates a shade lighter or darker, then faint seams.
+  for (let i = 0; i < 60; i++) {
+    const px = -86 + Math.floor(rnd(i, 31) * 22) * 8;
+    const py = -22 + Math.floor(rnd(i, 32) * 8) * 5.5;
+    c.fillStyle = rnd(i, 33) < 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.05)';
+    c.fillRect(px, py, 8, 5.5);
+  }
+  c.strokeStyle = 'rgba(0,0,0,0.08)';
+  c.lineWidth = 0.5;
+  c.beginPath();
+  for (let px = -78; px < 92; px += 8) {
+    c.moveTo(px, -22);
+    c.lineTo(px, 22);
+  }
+  c.stroke();
+  // The angled landing deck: worn darker, a tyre streak where the jets come
+  // down, a white round-down at the stern, white edge lines with the
+  // runway's bars, the dashed centreline and the arresting wires.
+  const { ax, ay, bx, by, half } = LANDING;
+  const len = Math.hypot(bx - ax, by - ay);
+  const ux = (bx - ax) / len, uy = (by - ay) / len;
+  const nx = -uy, ny = ux;
+  const at = (t: number, s: number): [number, number] => [ax + (bx - ax) * t + nx * s, ay + (by - ay) * t + ny * s];
+  c.fillStyle = S.landing;
+  c.beginPath();
+  poly(c, [...at(0, -half), ...at(1.05, -half), ...at(1.05, half), ...at(0, half)]);
+  c.fill();
+  c.save();
+  c.translate(...at(0.33, 0));
+  c.rotate(Math.atan2(uy, ux));
+  c.fillStyle = 'rgba(0,0,0,0.1)';
+  c.fillRect(-14, -1.6, 28, 3.2);
+  c.restore();
+  c.fillStyle = S.marks;
+  c.fillRect(-86, -6, 1.6, 15);
+  c.strokeStyle = S.marks;
+  c.lineWidth = 0.8;
+  c.beginPath();
+  for (const s of [-1, 1]) {
+    c.moveTo(...at(0, half * s));
+    c.lineTo(...at(1.05, half * s));
+  }
+  c.stroke();
+  c.lineWidth = 1.6;
+  c.beginPath();
+  for (let t = 0.08; t < 1; t += 0.13)
+    for (const s of [-1, 1]) {
+      c.moveTo(...at(t, half * s));
+      c.lineTo(...at(t + 0.025, half * s));
+    }
+  c.stroke();
+  c.strokeStyle = S.lines;
+  c.lineWidth = 0.9;
+  c.setLineDash([5, 4]);
+  c.beginPath();
+  c.moveTo(...at(0.02, 0));
+  c.lineTo(...at(1, 0));
+  c.stroke();
+  c.setLineDash([]);
+  c.strokeStyle = 'rgba(20,24,28,0.55)';
+  c.lineWidth = 0.6;
+  c.beginPath();
+  for (const t of [0.13, 0.17, 0.21, 0.25]) {
+    c.moveTo(...at(t, -half + 1));
+    c.lineTo(...at(t, half - 1));
+  }
+  c.stroke();
+  // The foul line: yellow, along the landing area's starboard side.
+  c.strokeStyle = S.lines;
+  c.lineWidth = 0.7;
+  c.setLineDash([3, 2]);
+  c.beginPath();
+  c.moveTo(...at(0, half + 3));
+  c.lineTo(...at(1.05, half + 3));
+  c.stroke();
+  c.setLineDash([]);
+  // The catapults: two down the bow, two in the waist along the angled
+  // deck, each with its blast deflector behind it.
+  const cats: [number, number, number, number][] = [
+    [50, -6, 89, -6],
+    [44, 1, 90, 1],
+    [-22, -11, 22, -18],
+    [-36, -15.5, 8, -20.5],
+  ];
+  c.lineCap = 'round';
+  for (const [x0, y0, x1, y1] of cats) {
+    c.strokeStyle = 'rgba(20,24,28,0.6)';
+    c.lineWidth = 1.1;
+    c.beginPath();
+    c.moveTo(x0, y0);
+    c.lineTo(x1, y1);
+    c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.32)';
+    c.lineWidth = 0.4;
+    c.stroke();
+    const a = Math.atan2(y1 - y0, x1 - x0);
+    c.save();
+    c.translate(x0 - Math.cos(a) * 3, y0 - Math.sin(a) * 3);
+    c.rotate(a);
+    c.fillStyle = '#3d454e';
+    c.fillRect(-1, -3, 2, 6);
+    c.restore();
+  }
+  c.lineCap = 'butt';
+  // The bow's white edge line, and the hull number on the stern, read from
+  // astern by a pilot coming in to land.
+  c.strokeStyle = S.marks;
+  c.lineWidth = 0.6;
+  c.beginPath();
+  c.moveTo(40, -10.5);
+  c.lineTo(87, -9.3);
+  c.lineTo(90, -7.6);
+  c.lineTo(90, 4.6);
+  c.lineTo(87.6, 6.8);
+  c.lineTo(58, 8.8);
+  c.stroke();
+  c.save();
+  c.translate(-77, 2);
+  c.rotate(Math.PI / 2);
+  c.fillStyle = S.marks;
+  c.font = 'bold 7px sans-serif';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText('88', 0, 0);
+  c.restore();
+  c.restore();
+  // The lifts: platforms at the deck edge, their seams.
+  c.strokeStyle = 'rgba(20,24,28,0.55)';
+  c.lineWidth = 0.6;
+  for (const [x0, y0, w, h] of CARRIER_LIFTS) c.strokeRect(x0 + 0.5, y0 < 0 ? y0 + 0.5 : y0 - 2.5, w - 1, h + 2);
+  // Parked aircraft: a row up the bow's starboard side, more forward of the
+  // island and aft of it, a helicopter forward to port.
+  for (const [jx, jy] of [[60, 6.5], [68, 6], [76, 5.2], [84, 4.2]] as const) parkedJet(c, jx, jy, -2.3, S.jets);
+  for (const [jx, jy] of [[12, 12.5], [20, 12.2], [30, 11.8]] as const) parkedJet(c, jx, jy, -2.4, S.jets);
+  for (const [jx, jy] of [[-48, 13.2], [-56, 13.2], [-64, 13.4], [-72, 13.4]] as const) parkedJet(c, jx, jy, -2.5, S.jets);
+  parkedHelo(c, 44, -7, S.jets);
+  // The island to starboard: its shadow cast forward across the deck, the
+  // block (its aft end chamfered), the bridge windows facing the deck, the
+  // mast and the radar domes.
+  const [i0, j0, i1, j1] = ISLAND;
+  c.save();
+  c.beginPath();
+  poly(c, CARRIER_DECK);
+  c.clip();
+  c.fillStyle = 'rgba(0,0,0,0.3)';
+  c.beginPath();
+  poly(c, [i0 + 2, j0, i0 + 6, j0 - 3.5, i1 + 5, j0 - 3.5, i1 + 5, j1 - 4, i1, j1, i0 + 2, j1]);
+  c.fill();
+  c.restore();
+  c.fillStyle = S.island;
+  c.beginPath();
+  poly(c, [i0 + 2.5, j0, i1, j0, i1, j1, i0, j1, i0, j0 + 2.5]);
+  c.fill();
+  c.strokeStyle = 'rgba(20,24,28,0.75)';
+  c.lineWidth = 0.6;
+  c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,0.3)';
+  c.lineWidth = 0.5;
+  c.beginPath();
+  c.moveTo(i0 + 0.4, j1 - 0.4);
+  c.lineTo(i0 + 0.4, j0 + 2.6);
+  c.lineTo(i0 + 2.6, j0 + 0.4);
+  c.lineTo(i1 - 0.4, j0 + 0.4);
+  c.stroke();
+  c.fillStyle = S.islandTop;
+  c.fillRect(i0 + 3, j0 + 1.5, 9, 3.5);
+  c.fillRect(i1 - 7, j0 + 1.5, 5, 4);
+  c.fillStyle = '#1b2530';
+  c.fillRect(i0 + 2.5, j0 + 0.2, i1 - i0 - 3, 0.9);
+  c.fillRect(i0 + 14, j0 + 2, 3, 3.5);
+  c.strokeStyle = '#1b2530';
+  c.lineWidth = 0.7;
+  c.beginPath();
+  c.moveTo(i0 + 12, j0 + 3.75);
+  c.lineTo(i0 + 19, j0 + 3.75);
+  c.stroke();
+  c.fillStyle = '#d8dde2';
+  for (const [rx, ry, r] of [[i1 - 3.5, j0 + 3.4, 1.6], [i0 + 6, j0 + 3.2, 1.2]] as const) {
+    c.beginPath();
+    c.arc(rx, ry, r, 0, Math.PI * 2);
+    c.fill();
+  }
+  // The deck edge.
+  c.strokeStyle = S.edge;
+  c.lineWidth = 1.2;
+  c.beginPath();
+  poly(c, CARRIER_DECK);
+  c.stroke();
+  c.restore();
+}
+
+/** The player's ship: the missile cruiser (since 2026-12-11), or with the
+ *  playtest build's ?hull=carrier the carrier it replaced (kept for a later
+ *  "armed carrier" look: data/skins.ts PLAYER_HULLS). */
+function drawPlayerShip(ctx: CanvasRenderingContext2D, g: Game, ripples: readonly Ripple[]): void {
+  if (LOOKS.hull === 'carrier') drawCarrier(ctx, g, null);
+  else drawCarrier(ctx, g, aimOf(g, ripples));
+}
+
+/** Where the cruiser's guns look this frame: a finger held on the water (a
+ *  gesture weapon's press), else a tap made this frame (the newest ripple,
+ *  the bot's too in Watch mode). Null: nothing new (they keep their aim a
+ *  while, then turn back to rest: ui/cruiser.ts). */
+function aimOf(g: Game, ripples: readonly Ripple[]): AimPoint {
+  if (g.finger && g.press) return { x: g.press.x, y: g.press.y };
+  let best: Ripple | null = null;
+  for (const r of ripples) if (!r.impact && r.age < 0.2 && (!best || r.age < best.age)) best = r;
+  return best ? { x: best.x, y: best.y } : NO_AIM;
+}
+const NO_AIM: AimPoint = { x: NaN, y: NaN };
+
+/** The player's ship, its glow, damage, smoke and fire, its hull bar and
+ *  rack. `aim` null: the carrier's deck (the old look); else the cruiser,
+ *  its guns turned toward `aim` (NaN: no new aim this frame). */
+function drawCarrier(ctx: CanvasRenderingContext2D, g: Game, aim: AimPoint | null): void {
+  const cruiser = !!aim;
+  const OUTLINE = cruiser ? CRUISER_HULL : CARRIER_DECK;
   const { x, y } = g.map.carrier;
   const L = CARRIER.halfLength;
   const B = CARRIER.halfBeam;
@@ -416,7 +1138,7 @@ function drawCarrier(ctx: CanvasRenderingContext2D, g: Game): void {
   // Overdrive: the whole ship glows and pulses, ringed by a timer that
   // drains as it runs out (round 3: "some type of hue or glow on the
   // carrier when that is active").
-  const od = g.overdriveT > 0 ? Math.min(1, g.overdriveT / PICKUPS.overdriveTime) : 0;
+  const od = g.overdriveT > 0 ? Math.min(1, g.overdriveT / (PICKUPS.overdriveTime * g.stats.powerTime)) : 0;
   if (od > 0) {
     const pulse = 0.5 + 0.5 * Math.sin(g.t * 10);
     const halo = ctx.createRadialGradient(0, 0, B, 0, 0, L + 48);
@@ -432,43 +1154,92 @@ function drawCarrier(ctx: CanvasRenderingContext2D, g: Game): void {
     ctx.ellipse(0, 0, L + 30, B + 24, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * od);
     ctx.stroke();
   }
-  // Wake
-  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  // The wash along the hull and the wake churned up off the stern.
+  ctx.save();
+  ctx.scale(L / 86, B / 22);
+  ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+  ctx.lineWidth = 7;
+  ctx.lineJoin = 'round';
   ctx.beginPath();
-  ctx.ellipse(0, 0, L + 16, B + 10, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // Hull: blunt stern on the left, bow to the right.
-  ctx.beginPath();
-  ctx.moveTo(-L, -B);
-  ctx.lineTo(L - 24, -B);
-  ctx.lineTo(L + 6, 0);
-  ctx.lineTo(L - 24, B);
-  ctx.lineTo(-L, B);
-  ctx.closePath();
-  ctx.fillStyle = C.carrierDeck;
-  ctx.fill();
-  ctx.strokeStyle = od > 0 ? '#7dd3fc' : C.hullEdge;
-  ctx.lineWidth = od > 0 ? 3 : 2;
+  poly(ctx, OUTLINE);
   ctx.stroke();
+  const wake = ctx.createLinearGradient(-86, 0, -128, 0);
+  wake.addColorStop(0, 'rgba(255,255,255,0.12)');
+  wake.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = wake;
+  ctx.beginPath();
+  poly(ctx, [-85, -8, -128, -13, -128, 15, -85, 10]);
+  ctx.fill();
+  ctx.strokeStyle = wake;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (const s of [-1, 1]) {
+    ctx.moveTo(-86, 1 + s * 4);
+    ctx.lineTo(-124, 1 + s * (7 + Math.sin(g.t * 2 + s) * 1.2));
+  }
+  ctx.stroke();
+  ctx.restore();
+  // Art round 1 (the player: "I would like this to resemble a US modern
+  // aircraft carrier"): the flight deck from the sprite cache (carrierDeck),
+  // in the skin's colours.
+  // The missile cruiser (2026-12-11, the player's pick c10-ship): its hull
+  // and everything on it that doesn't move from the sprite cache, in the
+  // skin's colours; its guns and missile cells drawn live (ui/cruiser.ts).
+  const ksx = L / 86;
+  const ksy = B / 22;
+  if (cruiser) {
+    stamp(ctx, `cruiser:${CARRIER_SKIN.id}`, 2 * L + 20, 2 * B + 6, L + 6, B + 3, (c) => {
+      c.scale(ksx, ksy);
+      paintCruiser(c, CARRIER_SKIN);
+    });
+    ctx.save();
+    ctx.scale(ksx, ksy);
+    drawCruiserMounts(ctx, g, CARRIER_SKIN, x, y, Number.isNaN(aim.x) ? null : aim);
+    ctx.restore();
+  } else stamp(ctx, `carrier:${CARRIER_SKIN.id}`, 2 * L + 20, 2 * B + 6, L + 6, B + 3, (c) => paintCarrierDeck(c, CARRIER_SKIN));
+  // Art round 3 (the player: "add more detail for the carrier to actually
+  // look damaged too"): the hits show on the deck as the hull drops, one
+  // more for each fifth of it gone (art3.ts paintCarrierDamage: soot, holes
+  // with the plating curled back and embers in them, a lifted deck plate),
+  // dark soot and light metal so they read on either paint; smoke rises off
+  // every hit, and from under half its hull the worst ones burn.
+  const hurt = 1 - g.carrierHp / g.stats.carrierHp;
+  const hits = carrierHits(g.carrierHp, g.stats.carrierHp, CARRIER_HITS.length);
+  if (hits) {
+    stamp(ctx, `${cruiser ? 'cruiserdmg' : 'carrierdmg'}:${hits}`, 2 * L + 20, 2 * B + 6, L + 6, B + 3, (c) => {
+      c.scale(ksx, ksy);
+      paintCarrierDamage(c, hits, (p) => poly(p, OUTLINE));
+    });
+  }
   if (od > 0) {
+    ctx.beginPath();
+    if (cruiser) {
+      ctx.save();
+      ctx.scale(ksx, ksy);
+      cruiserOutline(ctx);
+      ctx.restore();
+    } else carrierOutline(ctx);
     ctx.fillStyle = `rgba(56,189,248,${0.18 + 0.12 * Math.sin(g.t * 10)})`;
     ctx.fill();
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 3;
+    ctx.stroke();
   }
-  // Angled flight deck line + centerline
-  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-  ctx.lineWidth = 1.5;
-  ctx.setLineDash([8, 7]);
-  ctx.beginPath();
-  ctx.moveTo(-L + 10, 2);
-  ctx.lineTo(L - 10, 2);
-  ctx.moveTo(-L + 20, B - 6);
-  ctx.lineTo(L - 50, -B + 6);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  // Island superstructure on the starboard side.
-  ctx.fillStyle = '#3c454f';
-  ctx.fillRect(10, B - 12, 26, 9);
   ctx.restore();
+  CARRIER_HITS.slice(0, hits).forEach((h, i) => {
+    const hx = x + h.x * ksx;
+    const hy = y + h.y * ksy;
+    const fire = hurt >= 0.5 && i < hits - 1;
+    for (let k = 0; k < 4; k++) {
+      const p = (g.t * 0.7 + k / 4 + i * 0.37) % 1;
+      const r = 4 + p * (fire ? 16 : 12);
+      ctx.fillStyle = fire ? `rgba(38,34,34,${(0.62 * (1 - p)).toFixed(3)})` : `rgba(140,140,140,${(0.42 * (1 - p)).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(hx - p * 40 + Math.sin(p * 5 + i) * 3, hy - p * 30, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (fire) flame(ctx, hx, hy + 1, 3.6, 0.5 + 0.5 * Math.sin(g.t * 15 + i * 1.9));
+  });
 
   // HP bar and ammo rack, right where the player looks when firing.
   const hpFrac = g.carrierHp / g.stats.carrierHp;
@@ -504,13 +1275,264 @@ function drawRack(
   }
 }
 
-/** A hull's half length and half beam as drawn: the supertanker twice the
- *  length of a freighter. */
-export function shipHull(vip = false): { L: number; B: number } {
-  return vip ? { L: 70, B: 16 } : { L: 34, B: 10 };
+export { shipHull };
+
+/** Art round 1 (the player: "needs just a little more detail and variety
+ *  between ships"): each freighter takes one of SHIP_LOOKS looks from its id:
+ *  its hull paint, its line's funnel colours, five or six bays of containers
+ *  stacked two across (now and then a slot empty), deck cranes on some, and
+ *  on all a forecastle with its windlass and a white house aft with the
+ *  bridge wings, its windows and the funnel. */
+const HULL_PAINT = ['#2d3640', '#3a2c2a', '#233638', '#2c2f44', '#36383a'];
+const FUNNELS: [string, string][] = [
+  ['#c2523d', '#f4f1e8'],
+  ['#3f7cac', '#f4f1e8'],
+  ['#d39b3a', '#1f2a33'],
+  ['#5b9a5b', '#f4f1e8'],
+  ['#f4f1e8', '#3f7cac'],
+];
+const lookRand = (v: number, k: number) => {
+  const r = Math.sin(v * 91.7 + k * 47.3 + 3.1) * 43758.5453;
+  return r - Math.floor(r);
+};
+
+function paintFreighter(c: CanvasRenderingContext2D, v: number, armored: boolean, supply = false): void {
+  const { L, B } = shipHull(false);
+  c.lineJoin = 'round';
+  // The hull: a square stern, a raked bow.
+  const hull = (p: CanvasPath) => {
+    p.moveTo(-L, -B + 1.5);
+    p.quadraticCurveTo(-L, -B, -L + 1.5, -B);
+    p.lineTo(L - 12, -B);
+    p.quadraticCurveTo(L - 3, -B + 1, L, 0);
+    p.quadraticCurveTo(L - 3, B - 1, L - 12, B);
+    p.lineTo(-L + 1.5, B);
+    p.quadraticCurveTo(-L, B, -L, B - 1.5);
+    p.closePath();
+  };
+  c.fillStyle = supply ? '#26333d' : HULL_PAINT[v % HULL_PAINT.length];
+  c.beginPath();
+  hull(c);
+  c.fill();
+  c.save();
+  c.clip();
+  // The far side in shade; a deck walk inside the rail.
+  c.fillStyle = 'rgba(0,0,0,0.18)';
+  c.fillRect(-L, 0, 2 * L, B);
+  c.restore();
+  c.strokeStyle = 'rgba(255,255,255,0.12)';
+  c.lineWidth = 1;
+  c.beginPath();
+  c.moveTo(-L + 2, -B + 1.6);
+  c.lineTo(L - 13, -B + 1.6);
+  c.quadraticCurveTo(L - 5, -B + 2.4, L - 2.5, 0);
+  c.stroke();
+  // Armored Hulls: a heavy steel-blue edge.
+  c.strokeStyle = armored ? '#a3b8cc' : C.hullEdge;
+  c.lineWidth = armored ? 3 : 1.5;
+  c.beginPath();
+  hull(c);
+  c.stroke();
+  // The forecastle: a raised deck, the windlass, the foremast.
+  c.fillStyle = 'rgba(255,255,255,0.08)';
+  c.beginPath();
+  c.moveTo(L - 12, -B + 2);
+  c.quadraticCurveTo(L - 4.5, -B + 2.5, L - 2.5, 0);
+  c.quadraticCurveTo(L - 4.5, B - 2.5, L - 12, B - 2);
+  c.closePath();
+  c.fill();
+  c.fillStyle = '#9aa3ab';
+  for (const s of [-1, 1]) {
+    c.beginPath();
+    c.arc(L - 7, s * 3.2, 1.1, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.fillStyle = '#e8e4da';
+  c.fillRect(L - 11.5, -0.7, 1.4, 1.4);
+  // A breakwater across the deck behind the forecastle.
+  c.strokeStyle = 'rgba(232,228,218,0.55)';
+  c.lineWidth = 0.9;
+  c.beginPath();
+  c.moveTo(L - 13.5, -B + 1.8);
+  c.quadraticCurveTo(L - 10.5, 0, L - 13.5, B - 1.8);
+  c.stroke();
+  if (supply) {
+    supplyDeck(c, L, B);
+    return;
+  }
+  // The containers: five or six bays, four rows of boxes across each, laid
+  // fore and aft. A line's ships carry mostly its own colour (how much
+  // varies), the rest mixed; now and then a row is empty, its hatch cover
+  // showing; some ships sail half loaded, the forward bays bare.
+  const bays = lookRand(v, 1) < 0.5 ? 5 : 6;
+  const x0 = -L + 11;
+  const x1 = L - 14;
+  const bw = (x1 - x0) / bays;
+  const cranes = lookRand(v, 2) < 0.4;
+  const own = Math.floor(lookRand(v, 4) * CONTAINER_TINTS.length);
+  const loyal = 0.25 + 0.6 * lookRand(v, 5);
+  const light = lookRand(v, 6) < 0.25 ? 2 : 0;
+  const rows = 4;
+  const rh = (2 * B - 4.4) / rows;
+  for (let i = 0; i < bays; i++) {
+    const bx = x0 + i * bw + 0.5;
+    const w = bw - 1;
+    const bare = i >= bays - light;
+    for (let j = 0; j < rows; j++) {
+      const by = -B + 2.2 + j * rh;
+      const r = lookRand(v, 10 + i * rows + j);
+      if (bare || r < 0.07) {
+        c.fillStyle = '#48515a';
+        c.fillRect(bx, by + 0.15, w, rh - 0.3);
+        c.strokeStyle = 'rgba(0,0,0,0.3)';
+        c.lineWidth = 0.4;
+        c.beginPath();
+        c.moveTo(bx + w / 2, by + 0.3);
+        c.lineTo(bx + w / 2, by + rh - 0.3);
+        c.stroke();
+        continue;
+      }
+      const tint = r < loyal ? own : Math.floor(lookRand(v, 50 + i * rows + j) * CONTAINER_TINTS.length);
+      c.fillStyle = CONTAINER_TINTS[tint];
+      c.fillRect(bx, by + 0.15, w, rh - 0.3);
+      // The light along the top of each box, its doors' end darker.
+      c.fillStyle = 'rgba(255,255,255,0.2)';
+      c.fillRect(bx, by + 0.15, w, 0.6);
+      c.fillStyle = 'rgba(0,0,0,0.22)';
+      c.fillRect(bx, by + 0.15, 0.8, rh - 0.3);
+    }
+    // The far side of the stack in shade.
+    c.fillStyle = 'rgba(0,0,0,0.12)';
+    c.fillRect(bx, 0, w, B - 2.2);
+  }
+  if (cranes) {
+    // Two deck cranes between the bays, their jibs swung fore and aft.
+    for (const i of [1, bays - 2]) {
+      const cx = x0 + (i + 1) * bw;
+      c.strokeStyle = '#d6b23a';
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.moveTo(cx, B - 1.8);
+      c.lineTo(cx + (i === 1 ? -bw * 1.3 : bw * 1.3), -B + 3);
+      c.stroke();
+      c.fillStyle = '#e3c04a';
+      c.fillRect(cx - 1.5, B - 3.4, 3, 3);
+      c.strokeStyle = '#1b1b1b';
+      c.lineWidth = 0.5;
+      c.strokeRect(cx - 1.5, B - 3.4, 3, 3);
+    }
+  }
+  // The house aft: the bridge wings out to the rail, the windows along its
+  // front, the funnel in the line's colours.
+  c.fillStyle = '#e8e4da';
+  c.fillRect(-L + 2, -B + 2, 7, 2 * B - 4);
+  c.fillStyle = '#d4d0c4';
+  c.fillRect(-L + 7, -B + 0.6, 2.4, 2 * B - 1.2);
+  c.fillStyle = 'rgba(0,0,0,0.12)';
+  c.fillRect(-L + 2, 0, 7.4, B - 0.6);
+  c.fillStyle = '#26323c';
+  c.fillRect(-L + 9, -B + 1.5, 0.9, 2 * B - 3);
+  const [band, top] = FUNNELS[Math.floor(lookRand(v, 3) * FUNNELS.length)];
+  c.fillStyle = band;
+  c.beginPath();
+  c.roundRect(-L + 3, -2.2, 3.4, 4.4, 1.2);
+  c.fill();
+  c.fillStyle = top;
+  c.fillRect(-L + 4, -1.2, 1.4, 2.4);
+  c.fillStyle = '#1b1b1b';
+  c.fillRect(-L + 3, -0.5, 1, 1);
 }
 
-function drawShip(ctx: CanvasRenderingContext2D, x: number, y: number, hp: number, id: number, t: number, maxHp: number = SHIP.hp, armored = false, heading = 0, vip = false): void {
+/** Art round 2 (the player on the Supply Tanker: "just upgrade the look of
+ *  this cargo ship with the new update"): the round-1 freighter's hull,
+ *  forecastle and house, fitted out as a supply ship: a gold band along the
+ *  rail (nothing else on the water is gold), product tanks and their pipes
+ *  forward, the gold-rimmed hold amidships where the crate rides, a crane
+ *  either side of it, and the house aft with a gold funnel. */
+function supplyDeck(c: CanvasRenderingContext2D, L: number, B: number): void {
+  // The gold band inside the rail.
+  c.strokeStyle = 'rgba(245,197,66,0.8)';
+  c.lineWidth = 0.9;
+  c.beginPath();
+  c.moveTo(-L + 9.5, -B + 1.4);
+  c.lineTo(L - 13, -B + 1.4);
+  c.moveTo(-L + 9.5, B - 1.4);
+  c.lineTo(L - 13, B - 1.4);
+  c.stroke();
+  // Forward: product tanks under round domes, their pipes and valves.
+  for (const tx of [L - 16.5, 11]) {
+    c.fillStyle = '#5b6670';
+    c.beginPath();
+    c.arc(tx, 0, 4.6, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#8b97a2';
+    c.beginPath();
+    c.arc(tx - 0.8, -0.8, 3.2, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.35)';
+    c.beginPath();
+    c.arc(tx - 1.6, -1.6, 1.1, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.strokeStyle = '#d8c7a0';
+  c.lineWidth = 0.7;
+  c.beginPath();
+  c.moveTo(4, -6.4);
+  c.lineTo(L - 14, -6.4);
+  c.moveTo(4, 6.4);
+  c.lineTo(L - 14, 6.4);
+  c.stroke();
+  c.fillStyle = '#2f6f4f';
+  for (const s of [-1, 1]) c.fillRect(L - 13.4, s * 6.4 - 0.8, 1.6, 1.6);
+  // Amidships: the hold, rimmed in gold, where the crate rides.
+  c.fillStyle = '#3c4650';
+  c.fillRect(-15, -B + 2.4, 22, 2 * B - 4.8);
+  c.strokeStyle = '#c89b2c';
+  c.lineWidth = 0.9;
+  c.strokeRect(-15, -B + 2.4, 22, 2 * B - 4.8);
+  c.strokeStyle = 'rgba(0,0,0,0.3)';
+  c.lineWidth = 0.4;
+  c.beginPath();
+  for (const hx of [-9.5, -4, 1.5]) {
+    c.moveTo(hx, -B + 2.6);
+    c.lineTo(hx, B - 2.6);
+  }
+  c.stroke();
+  // Two deck cranes, either side of the hold, jibs swung over it.
+  for (const [cx, cy, jx, jy] of [
+    [-19, B - 3, -9, -B + 3.4],
+    [-19, -B + 3, -26, -2],
+  ]) {
+    c.strokeStyle = '#d6b23a';
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.moveTo(cx, cy);
+    c.lineTo(jx, jy);
+    c.stroke();
+    c.fillStyle = '#e3c04a';
+    c.fillRect(cx - 1.5, cy - 1.5, 3, 3);
+    c.strokeStyle = '#1b1b1b';
+    c.lineWidth = 0.5;
+    c.strokeRect(cx - 1.5, cy - 1.5, 3, 3);
+  }
+  // The house aft, as every freighter's, its funnel in gold.
+  c.fillStyle = '#e8e4da';
+  c.fillRect(-L + 2, -B + 2, 7, 2 * B - 4);
+  c.fillStyle = '#d4d0c4';
+  c.fillRect(-L + 7, -B + 0.6, 2.4, 2 * B - 1.2);
+  c.fillStyle = 'rgba(0,0,0,0.12)';
+  c.fillRect(-L + 2, 0, 7.4, B - 0.6);
+  c.fillStyle = '#26323c';
+  c.fillRect(-L + 9, -B + 1.5, 0.9, 2 * B - 3);
+  c.fillStyle = STASH_GOLD;
+  c.beginPath();
+  c.roundRect(-L + 3, -2.2, 3.4, 4.4, 1.2);
+  c.fill();
+  c.fillStyle = '#1f2a33';
+  c.fillRect(-L + 4, -1.2, 1.4, 2.4);
+}
+
+function drawShip(ctx: CanvasRenderingContext2D, x: number, y: number, hp: number, id: number, t: number, maxHp: number = SHIP.hp, armored = false, heading = 0, vip = false, stash = false): void {
   // The supertanker: twice the length, a plain red deck.
   const { L, B } = shipHull(vip);
   ctx.save();
@@ -523,37 +1545,44 @@ function drawShip(ctx: CanvasRenderingContext2D, x: number, y: number, hp: numbe
   ctx.lineTo(-L, B);
   ctx.closePath();
   ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(-L, -B);
-  ctx.lineTo(L - 10, -B);
-  ctx.lineTo(L, 0);
-  ctx.lineTo(L - 10, B);
-  ctx.lineTo(-L, B);
-  ctx.closePath();
-  ctx.fillStyle = C.hull;
-  ctx.fill();
-  // Armored Hulls: a heavy steel-blue edge.
-  ctx.strokeStyle = armored ? '#a3b8cc' : C.hullEdge;
-  ctx.lineWidth = armored ? 3 : 1.5;
-  ctx.stroke();
-  // Container stacks (the tanker: a long red deck with pipework)
-  if (vip) {
-    ctx.fillStyle = '#7a2e26';
-    ctx.fillRect(-L + 14, -B + 4, L * 2 - 34, B * 2 - 8);
-    ctx.strokeStyle = 'rgba(255,220,160,0.6)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-L + 16, 0);
-    ctx.lineTo(L - 22, 0);
-    ctx.stroke();
-  } else
-  for (let i = 0; i < 5; i++) {
-    ctx.fillStyle = CONTAINER_TINTS[(id + i * 3) % CONTAINER_TINTS.length];
-    ctx.fillRect(-L + 9 + i * 9, -B + 3, 7, B * 2 - 6);
+  if (!vip) {
+    // Art round 1: the freighter's detail, from the sprite cache (one look
+    // per id mod SHIP_LOOKS).
+    // Art round 2: a Supply Tanker (it carries a stored drop) has a look of
+    // its own: supplyShip in paintFreighter.
+    const v = id % SHIP_LOOKS;
+    stamp(ctx, `ship:${stash ? 's' : v}:${armored ? 1 : 0}`, 2 * L + 8, 2 * B + 8, L + 4, B + 4, (c) => paintFreighter(c, v, armored, stash));
+  } else {
+    // Art round 2 (the player: "make it look more like a modern oil tanker"):
+    // a crude carrier from the sprite cache (hulls.ts): the red cargo deck
+    // with its tanks and hatches, the pipelines and the catwalk to the
+    // forecastle, the midship manifold with its hose cranes, the house aft.
+    const tb = TANKER_BOX;
+    stamp(ctx, `tanker:${armored ? 1 : 0}`, tb.w, tb.h, tb.ox, tb.oy, (c) =>
+      paintSupertanker(c, C.hull, armored ? '#a3b8cc' : C.hullEdge, armored ? 3 : 1.5),
+    );
   }
-  // Bridge at the stern
-  ctx.fillStyle = '#e8e4da';
-  ctx.fillRect(-L + 2, -B + 3, 5, B * 2 - 6);
+  // Art round 3 (the player: "show more physical damage to the cargo
+  // ship"): its hits on the hull, worse as it loses hit points (art3.ts
+  // paintShipDamage, from the sprite cache): soot, burnt and toppled
+  // containers, holes with the plating curled back, a breach in the side;
+  // on its last hit point it burns at every hole and lists, the sea
+  // lapping along its low side.
+  const stage = shipStage(hp, maxHp);
+  const spots = stage ? shipHitSpots(L, B, id % SHIP_LOOKS) : [];
+  if (stage) {
+    const seed = id % SHIP_LOOKS;
+    stamp(ctx, `shipdmg:${vip ? 1 : 0}:${seed}:${stage}`, 2 * L + 8, 2 * B + 8, L + 4, B + 4, (c) => paintShipDamage(c, L, B, stage, seed));
+    if (stage >= 3) {
+      const lap = 0.5 + 0.5 * Math.sin(t * 3 + id);
+      ctx.strokeStyle = `rgba(230,244,252,${(0.35 + 0.25 * lap).toFixed(3)})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-L + 2, B + 1.2);
+      ctx.quadraticCurveTo(0, B + 2.6 + lap, L - 10, B + 1.2);
+      ctx.stroke();
+    }
+  }
   ctx.restore();
   if (vip) {
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -563,16 +1592,289 @@ function drawShip(ctx: CanvasRenderingContext2D, x: number, y: number, hp: numbe
     // No "TANKER" word over it (player: keep the water clean); its size and
     // health bar mark it, and the map's first-wave hint names it.
   }
-  if (hp < maxHp) {
-    const puff = (k: number) => (t * 1.3 + k * 0.33) % 1;
-    for (let k = 0; k < 3; k++) {
-      const p = puff(k);
-      ctx.fillStyle = hp <= 1 ? `rgba(255,120,40,${0.6 * (1 - p)})` : `rgba(160,160,160,${0.45 * (1 - p)})`;
+  if (stage) {
+    // Smoke off each hit, drifting downwind (up and to the left): grey while
+    // it is only hurt, thick and black over orange fire on its last hit.
+    const ch = Math.cos(heading);
+    const sh = Math.sin(heading);
+    const n = stage >= 3 ? 4 : 3;
+    spots.slice(0, stage).forEach((s, i) => {
+      const ox = x + s.x * ch - s.y * sh;
+      const oy = y + s.x * sh + s.y * ch;
+      for (let k = 0; k < n; k++) {
+        const p = (t * (stage >= 3 ? 1.1 : 0.9) + k / n + i * 0.29) % 1;
+        const r = (3 + p * (stage >= 3 ? 11 : 8)) * (vip ? 1.4 : 1);
+        ctx.fillStyle =
+          stage >= 3
+            ? p < 0.18
+              ? `rgba(255,130,50,${(0.7 * (1 - p / 0.18)).toFixed(3)})`
+              : `rgba(34,30,30,${(0.7 * (1 - p)).toFixed(3)})`
+            : stage === 2
+              ? `rgba(70,66,64,${(0.6 * (1 - p)).toFixed(3)})`
+              : `rgba(150,150,150,${(0.45 * (1 - p)).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(ox - p * 30 + Math.sin(p * 6 + i) * 2, oy - p * 19, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Fire in the holes: at the worst one once it is badly hurt, at every
+      // one on its last hit point.
+      if (stage >= 3 || (stage === 2 && i === 0)) {
+        const f = 0.5 + 0.5 * Math.sin(t * 17 + i * 2.3 + id);
+        flame(ctx, ox, oy + 1, (stage >= 3 ? 3.4 : 2.4) * (vip ? 1.5 : 1), f);
+      }
+    });
+  }
+}
+
+/** Art round 3 (the player's cargo-ship-sinking mark): what each ship looked
+ *  like the last frame it was drawn, so its sinking ('sink' fx, put where it
+ *  was by the sim) can show that ship going down. Render-only, kept here. */
+interface SeenShip {
+  x: number;
+  y: number;
+  heading: number;
+  id: number;
+  vip: boolean;
+  stash: boolean;
+  t: number;
+}
+const seenShips = new Map<number, SeenShip>();
+const sinkOf = new WeakMap<Fx, SeenShip>();
+function seeShip(g: Game, s: Ship): void {
+  seenShips.set(s.id, { x: s.x, y: s.y, heading: s.heading, id: s.id, vip: !!s.vip, stash: !!s.stash, t: g.t });
+  if (seenShips.size > 64) {
+    for (const [k, v] of seenShips) if (g.t - v.t > 2 || v.t > g.t) seenShips.delete(k);
+  }
+}
+
+const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const smooth = (u: number, a: number, b: number) => {
+  const v = clamp01((u - a) / (b - a));
+  return v * v * (3 - 2 * v);
+};
+const SINK_SEA = '10,34,52';
+const CRATE_COLS = ['#c2523d', '#3f7cac', '#d39b3a', '#5b9a5b', '#8a5a9e', '#d0d4d8'];
+
+/** A cargo ship going down (about 2.2 s): a blast on deck, fire at its hits
+ *  and black smoke; it lists onto its side and settles by the stern, the
+ *  sea closing over it from aft to the bow (which tips up and shortens), a
+ *  ring of foam; containers spill and float off, an oil slick spreads with
+ *  its sheen, and bubbles boil up where it went. */
+function drawShipSink(ctx: CanvasRenderingContext2D, g: Game, f: Fx): void {
+  let ship = sinkOf.get(f);
+  if (!ship) {
+    let best: SeenShip | undefined;
+    let bestD = 12;
+    for (const s of seenShips.values()) {
+      const d = Math.hypot(s.x - f.x, s.y - f.y);
+      if (d < bestD && g.t - s.t < 1 && s.t <= g.t) {
+        bestD = d;
+        best = s;
+      }
+    }
+    ship = best ?? { x: f.x, y: f.y, heading: 0, id: Math.floor(Math.abs(f.x * 7 + f.y * 13)), vip: false, stash: false, t: g.t };
+    sinkOf.set(f, ship);
+  }
+  const u = f.age / f.life;
+  const { L, B } = shipHull(ship.vip);
+  const v = ship.id % SHIP_LOOKS;
+  const list = smooth(u, 0.05, 0.45);
+  const settle = smooth(u, 0.22, 0.92);
+  const gone = 1 - smooth(u, 0.86, 1);
+  const fire = smooth(u, 0, 0.06) * (1 - smooth(u, 0.45, 0.75));
+  const k = ship.vip ? 1.6 : 1;
+
+  ctx.save();
+  ctx.translate(f.x, f.y);
+  ctx.rotate(ship.heading);
+
+  // The oil slick spreading round it: dark in the middle, soft at its edge,
+  // a few rainbow streaks of sheen on it.
+  const slick = smooth(u, 0.12, 0.6) * (1 - smooth(u, 0.9, 1));
+  if (slick > 0) {
+    const sx = L * (0.8 + 0.5 * u);
+    const sy = B * (1.4 + 1.6 * u);
+    ctx.save();
+    ctx.translate(-L * 0.15, B * 0.3);
+    ctx.scale(1, sy / sx);
+    const oil = ctx.createRadialGradient(0, 0, 0, 0, 0, sx);
+    oil.addColorStop(0, `rgba(6,6,8,${(0.62 * slick).toFixed(3)})`);
+    oil.addColorStop(0.7, `rgba(8,8,10,${(0.45 * slick).toFixed(3)})`);
+    oil.addColorStop(1, 'rgba(8,8,10,0)');
+    ctx.fillStyle = oil;
+    ctx.beginPath();
+    ctx.arc(0, 0, sx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 5; i++) {
+      const a0 = rnd(i, 14) * Math.PI * 2;
+      ctx.strokeStyle = i % 2 ? `rgba(120,190,200,${(0.4 * slick).toFixed(3)})` : `rgba(200,140,210,${(0.36 * slick).toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(x - 6 - p * 26, y - 4 - p * 16, 4 + p * 7, 0, Math.PI * 2);
+      ctx.arc(0, 0, sx * (0.45 + 0.4 * rnd(i, 15)), a0, a0 + 0.5 + 0.6 * rnd(i, 16));
+      ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+    ctx.restore();
+  }
+
+  // The hull: listing onto its side (it narrows and slides to the low
+  // side), the bow tipping up as the stern goes (it shortens), darker as
+  // it goes under.
+  if (gone > 0) {
+    ctx.save();
+    ctx.globalAlpha = gone;
+    ctx.translate(L * 0.12 * settle, B * 0.35 * list);
+    ctx.scale(1 - 0.18 * settle, 1 - 0.38 * list);
+    ctx.transform(1, 0.05 * list, 0, 1, 0, 0);
+    const hb = { w: 2 * L + 8, h: 2 * B + 8, ox: L + 4, oy: B + 4 };
+    if (ship.vip) {
+      const tb = TANKER_BOX;
+      stamp(ctx, 'tanker:0', tb.w, tb.h, tb.ox, tb.oy, (c) => paintSupertanker(c, C.hull, C.hullEdge, 1.5));
+    } else {
+      stamp(ctx, `ship:${ship.stash ? 's' : v}:0`, hb.w, hb.h, hb.ox, hb.oy, (c) => paintFreighter(c, v, false, ship.stash));
+    }
+    stamp(ctx, `shipdmg:${ship.vip ? 1 : 0}:${v}:3`, hb.w, hb.h, hb.ox, hb.oy, (c) => paintShipDamage(c, L, B, 3, v));
+    // Its bottom showing on the high side as it rolls: the red antifouling.
+    if (list > 0.05) {
+      ctx.fillStyle = `rgba(150,48,36,${(0.85 * list).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(-L, -B);
+      ctx.lineTo(L - 12, -B);
+      ctx.quadraticCurveTo(L - 4, -B + 1, L - 1, -B + 4 * list);
+      ctx.lineTo(-L, -B + 4 * list);
+      ctx.closePath();
       ctx.fill();
     }
+    // The sea closing over it, from the stern to the bow, foam on its edge.
+    if (settle > 0) {
+      const front = -L - 6 + (2 * L + 14) * settle;
+      const w = ctx.createLinearGradient(front, 0, front - 26, 0);
+      w.addColorStop(0, `rgba(${SINK_SEA},0)`);
+      w.addColorStop(1, `rgba(${SINK_SEA},0.97)`);
+      ctx.fillStyle = w;
+      ctx.fillRect(-L - 8, -B - 6, 2 * L + 16, 2 * B + 12);
+      ctx.strokeStyle = `rgba(235,248,255,${(0.75 * (1 - settle * 0.6)).toFixed(3)})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(front - 2, -B - 2);
+      ctx.bezierCurveTo(front + 3, -B * 0.4, front - 3, B * 0.4, front - 2, B + 2);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
+
+  // Containers spilling off the low side and drifting away, rocking.
+  const spill = smooth(u, 0.18, 0.5);
+  if (spill > 0) {
+    const fade = 1 - smooth(u, 0.85, 1);
+    for (let i = 0; i < (ship.vip ? 5 : 7); i++) {
+      const drift = spill * (8 + 22 * rnd(i, 1)) + u * 6;
+      const cx = (rnd(i, 2) - 0.5) * L * 1.5 - u * 6;
+      const cy = B * 0.6 + drift * (0.6 + 0.4 * rnd(i, 3)) * (i % 3 === 0 ? -1.6 : 1);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rnd(i, 4) * 3 + Math.sin(g.t * 2 + i) * 0.12);
+      ctx.globalAlpha = fade * (0.85 - 0.3 * settle * rnd(i, 5));
+      ctx.fillStyle = ship.vip ? '#6b625a' : CRATE_COLS[i % CRATE_COLS.length];
+      ctx.fillRect(-2.6, -1.5, 5.2, 3);
+      ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+      ctx.lineWidth = 0.6;
+      ctx.strokeRect(-2.6, -1.5, 5.2, 3);
+      ctx.strokeStyle = `rgba(235,248,255,0.35)`;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 4.2, 2.8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    // Scraps of wreckage: dark planks and a life ring.
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = `rgba(40,30,24,${(0.8 * fade * spill).toFixed(3)})`;
+      ctx.save();
+      ctx.translate((rnd(i, 6) - 0.5) * L * 1.8, (rnd(i, 7) - 0.4) * B * 3.2 * (0.6 + spill));
+      ctx.rotate(rnd(i, 8) * 3);
+      ctx.fillRect(-2.5, -0.6, 5, 1.2);
+      ctx.restore();
+    }
+    ctx.strokeStyle = `rgba(255,110,60,${(0.9 * fade * spill).toFixed(3)})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(-L * 0.4, B * (1.6 + 1.2 * spill), 2, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Foam round it as it goes under, then the boil of bubbles where it went.
+  for (let i = 0; i < 2; i++) {
+    const w = (u - 0.5 - i * 0.16) / 0.42;
+    if (w < 0 || w > 1) continue;
+    ctx.strokeStyle = `rgba(235,248,255,${(0.38 * (1 - w)).toFixed(3)})`;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.ellipse(L * 0.1, B * 0.3, L * (0.55 + 0.35 * w), B * (1 + 1.2 * w), 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1.2;
+  for (let i = 0; i < 18; i++) {
+    const w = (u - (0.42 + 0.45 * rnd(i, 9))) / 0.18;
+    if (w < 0 || w > 1) continue;
+    const bx = (rnd(i, 10) - 0.4) * L * 1.4;
+    const by = (rnd(i, 11) - 0.5) * B * 2.2;
+    const r = (1.2 + 2.4 * rnd(i, 12)) * (1 + w * 0.7) * k;
+    ctx.strokeStyle = `rgba(225,245,255,${(0.85 * (1 - w)).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(bx, by, r, 0, Math.PI * 2);
+    ctx.stroke();
+    if (w > 0.75) {
+      // It pops: a few drops.
+      ctx.fillStyle = `rgba(235,248,255,${(0.8 * (1 - w) * 4).toFixed(3)})`;
+      for (let d = 0; d < 3; d++) ctx.fillRect(bx + Math.cos(d * 2.1) * r * 1.4, by + Math.sin(d * 2.1) * r * 1.4, 0.9, 0.9);
+    }
+  }
+  ctx.restore();
+
+  // Fire at its hits and the first blast, then black smoke downwind (in
+  // the field's frame: up and to the left).
+  const ch = Math.cos(ship.heading);
+  const sh = Math.sin(ship.heading);
+  const spots = shipHitSpots(L, B, v);
+  if (u < 0.16) {
+    const s = u / 0.16;
+    const bl = ctx.createRadialGradient(f.x, f.y, 1, f.x, f.y, (14 + 30 * s) * k);
+    bl.addColorStop(0, `rgba(255,250,220,${(1 - s).toFixed(3)})`);
+    bl.addColorStop(0.4, `rgba(255,160,60,${(0.85 * (1 - s)).toFixed(3)})`);
+    bl.addColorStop(1, 'rgba(255,80,30,0)');
+    ctx.fillStyle = bl;
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, (14 + 30 * s) * k, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const smokeA = smooth(u, 0.02, 0.15) * (1 - smooth(u, 0.7, 1));
+  spots.forEach((s, i) => {
+    const ox = f.x + (s.x * ch - s.y * sh) * (1 - 0.18 * settle);
+    const oy = f.y + s.x * sh + s.y * ch + B * 0.35 * list;
+    for (let j = 0; j < 4; j++) {
+      const p = (j / 4 + u * 1.6 + i * 0.21) % 1;
+      ctx.fillStyle = `rgba(58,54,54,${(0.62 * (1 - p) * smokeA).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(ox - p * 34 + Math.sin(p * 5 + i) * 3, oy - p * 26, (5 + p * 16) * k, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (fire > 0.02) flame(ctx, ox, oy, 3.8 * fire * k, 0.5 + 0.5 * Math.sin(g.t * 19 + i * 2));
+  });
+}
+
+/** The result screens' backdrop (resultScene.ts): a freighter as the run
+ *  draws one, at (x, y), nose along `heading`, hurt down to `hp`. */
+export function drawFreighter(ctx: CanvasRenderingContext2D, x: number, y: number, id: number, t: number, heading = 0, hp: number = SHIP.hp): void {
+  drawShip(ctx, x, y, hp, id, t, SHIP.hp, false, heading);
+}
+
+/** The same freighter going down, as the run's sinking draws it: `u` (0..1)
+ *  how far through. Reads nothing of a game. */
+export function drawFreighterSinking(ctx: CanvasRenderingContext2D, x: number, y: number, id: number, u: number, t: number, heading = 0): void {
+  const f: Fx = { kind: 'sink', x, y, x2: x, y2: y, r: 34, age: Math.max(0, Math.min(1, u)), life: 1 };
+  sinkOf.set(f, { x, y, heading, id, vip: false, stash: false, t });
+  drawShipSink(ctx, { t } as Game, f);
 }
 
 /** Full Steam: a white bow wave and speed streaks behind every hull. */
@@ -673,6 +1975,12 @@ function drawFields(ctx: CanvasRenderingContext2D, g: Game, kind: Field['kind'])
         }
         ctx.stroke();
       }
+      // Its pull radius, faint (the haze alone faded out before an edge).
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = `rgba(216,180,254,${0.35 * a})`;
+      ctx.beginPath();
+      ctx.arc(f.x1, f.y1, f.hw, 0, Math.PI * 2);
+      ctx.stroke();
       dot(ctx, f.x1, f.y1, 5, `rgba(250,245,255,${a})`);
     }
   }
@@ -765,32 +2073,13 @@ function drawEscort(ctx: CanvasRenderingContext2D, e: Escort): void {
   ctx.beginPath();
   ctx.ellipse(4, 10, 76, 14, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#3f4a55';
-  ctx.strokeStyle = ICON_COLOR.frigate;
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(-74, -12);
-  ctx.lineTo(52, -12);
-  ctx.lineTo(78, 0);
-  ctx.lineTo(52, 12);
-  ctx.lineTo(-74, 12);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#8796a3';
-  ctx.fillRect(-40, -8, 44, 16);
-  ctx.fillRect(-18, -4, 12, 8);
-  // The gun: a turret forward, its barrel toward the last target.
-  ctx.fillStyle = '#e2e8f0';
-  ctx.beginPath();
-  ctx.arc(30, 0, 8, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#e2e8f0';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(30, 0);
-  ctx.lineTo(30 + Math.cos(e.aim - e.heading) * 24, Math.sin(e.aim - e.heading) * 24);
-  ctx.stroke();
+  // Art round 2 (the player: "needs a lot more detail and look like a
+  // modern destroyer"): an Arleigh Burke-style destroyer from the sprite
+  // cache (hulls.ts), in our grey with the weapon's steel outline; the gun
+  // mount turns live to its last target.
+  const b = DESTROYER_BOX;
+  stamp(ctx, 'destroyer', b.w, b.h, b.ox, b.oy, (c) => paintDestroyer(c, ICON_COLOR.frigate));
+  destroyerGun(ctx, e.aim - e.heading);
   ctx.restore();
 }
 
@@ -905,28 +2194,167 @@ function drawWeaponPickup(ctx: CanvasRenderingContext2D, g: Game, p: Pickup): vo
   ctx.restore();
 }
 
+/** The Supply Tanker (Armory, log v100): a ship carrying a stored weapon
+ *  drop. A gold crate on its deck with the weapon's icon, the weapon's short
+ *  name over it, and a slow gold pulse the size of the tap that fires it
+ *  (STASH_TAP): it reads as something to tap, and nothing else on the water
+ *  is gold. A soaked hit to come (level 3+) is a small shield pip. */
+export const STASH_GOLD = '#f5c542';
+function drawStash(ctx: CanvasRenderingContext2D, g: Game, s: Ship): void {
+  const st = s.stash!;
+  const id = st.weapon;
+  const pulse = 0.5 + 0.5 * Math.sin(g.t * 4 + s.id);
+  ctx.save();
+  ctx.translate(s.x, s.y);
+  // The tap ring.
+  ctx.strokeStyle = `rgba(245,197,66,${0.35 + 0.35 * pulse})`;
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([7, 6]);
+  ctx.lineDashOffset = -g.t * 24;
+  ctx.beginPath();
+  ctx.arc(0, 0, STASH_TAP - 10 + pulse * 5, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // The crate, upright whatever the ship's heading: bigger than the ship is
+  // wide, so it reads on a phone. Art round 2: a touch smaller (34 to 28)
+  // so the supply ship under it shows fore and aft.
+  const w = 28;
+  // Art round 2: a steel-framed crate sitting on the deck (its shadow on
+  // it), the far side and lid edge in shade, corner brackets and straps.
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fillRect(-w / 2 + 4, -w / 2, w, w);
+  ctx.fillStyle = STASH_GOLD;
+  ctx.strokeStyle = '#7a5a12';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.rect(-w / 2, -w / 2 - 4, w, w);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(122,90,18,0.28)';
+  ctx.fillRect(w / 2 - 5, -w / 2 - 4, 5, w);
+  ctx.fillRect(-w / 2, w / 2 - 8, w, 4);
+  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  ctx.fillRect(-w / 2 + 1, -w / 2 - 3, w - 2, 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(122,90,18,0.55)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (const sx of [-w / 2 + 7, w / 2 - 7]) {
+    ctx.moveTo(sx, -w / 2 - 4);
+    ctx.lineTo(sx, w / 2 - 4);
+  }
+  ctx.stroke();
+  ctx.fillStyle = '#9a7418';
+  for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    const px = (cx * w) / 2;
+    const py = (cy * w) / 2 - 4;
+    ctx.fillRect(cx > 0 ? px - 6 : px, cy > 0 ? py - 2 : py, 6, 2);
+    ctx.fillRect(cx > 0 ? px - 2 : px, cy > 0 ? py - 6 : py, 2, 6);
+  }
+  ctx.strokeStyle = '#7a5a12';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-w / 2, -4);
+  ctx.lineTo(w / 2, -4);
+  ctx.stroke();
+  const img = iconImage(id);
+  if (img) {
+    ctx.fillStyle = 'rgba(10,20,28,0.85)';
+    ctx.beginPath();
+    ctx.arc(0, -4, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.drawImage(img, -9.5, -13.5, 19, 19);
+  }
+  // The weapon's name over it (the level it will fire at: one up from
+  // level 2 of the card).
+  const lv = Math.min(ABILITY_MAX, (g.levels[id] ?? 1) + g.stats.tankerUp);
+  const label = SHORT_NAME[id][lv >= ABILITY_MAX ? 1 : 0] + (g.stats.tankerUp ? ' +1' : '');
+  // Kept on screen while the ship is still coming in at the edge.
+  ctx.font = '900 20px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  const half = ctx.measureText(label).width / 2 + 6;
+  const lx = Math.min(VIEW.width - half - s.x, Math.max(half - s.x, 0));
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(7,13,18,0.9)';
+  ctx.strokeText(label, lx, -w / 2 - 14);
+  ctx.fillStyle = STASH_GOLD;
+  ctx.fillText(label, lx, -w / 2 - 14);
+  if (st.guard > 0) {
+    ctx.fillStyle = '#7dd3fc';
+    ctx.beginPath();
+    ctx.moveTo(w / 2 + 4, -12);
+    ctx.lineTo(w / 2 + 12, -9);
+    ctx.lineTo(w / 2 + 12, -2);
+    ctx.quadraticCurveTo(w / 2 + 12, 4, w / 2 + 8, 6);
+    ctx.quadraticCurveTo(w / 2 + 4, 4, w / 2 + 4, -2);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** The Supply Tanker's long press (log v100): a gold ring filling round the
+ *  finger on a weapon drop, `k` from 0 to 1 (full: stored). */
+export function drawStorePress(ctx: CanvasRenderingContext2D, x: number, y: number, k: number): void {
+  const r = PICKUPS.radius * 1.3 + 26;
+  ctx.save();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(7,13,18,0.7)';
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = STASH_GOLD;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, Math.min(1, k)));
+  ctx.stroke();
+  ctx.font = '900 19px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(7,13,18,0.9)';
+  const ly = y - r - 12 < 24 ? y + r + 26 : y - r - 12;
+  ctx.strokeText('HOLD TO STORE', x, ly);
+  ctx.fillStyle = STASH_GOLD;
+  ctx.fillText('HOLD TO STORE', x, ly);
+  ctx.restore();
+}
+
 /** A weapon loaded: a ring in its colour around the carrier, draining with
  *  the seconds left (as Overdrive's does), and blinking in the last two. */
 function drawLoaded(ctx: CanvasRenderingContext2D, g: Game): void {
   // Dual Wield: the second weapon's ring sits outside the first; a boost's
   // ring outside both.
-  if (g.weapon2) drawLoadedRing(ctx, g, g.weapon2.id, g.weapon2.t, 14);
-  if (g.boost) drawLoadedRing(ctx, g, g.boost.id, g.boost.t, g.weapon2 ? 28 : 14, true);
-  if (g.weapon) drawLoadedRing(ctx, g, g.weapon.id, g.weapon.t, 0);
+  if (g.weapon2) drawLoadedRing(ctx, g, g.weapon2, 14);
+  if (g.boost) drawLoadedRing(ctx, g, g.boost, g.weapon2 ? 28 : 14);
+  if (g.weapon) drawLoadedRing(ctx, g, g.weapon, 0);
 }
 
-function drawLoadedRing(ctx: CanvasRenderingContext2D, g: Game, id: AbilityId, t: number, out: number, boost = false): void {
+/** How full a loaded weapon's or boost's clock is, 0 to 1 (the ring around
+ *  the carrier and the right rail's chip). A boost runs for its own time
+ *  (Overdrive 8, 11 and 15 s of the plain 15, log v89; Dual Wield, Full Steam, Shield
+ *  their own), so its full length is what it has run plus what is left:
+ *  measured against the plain weapon time, the ring sat full for the first
+ *  fifth of an 18 s Overdrive and then drained too fast (2026-12-04). */
+export function loadedFill(g: Game, w: { t: number; age?: number }): number {
+  // Dual Wield: both hands run on the boost's clock (updateWeapons), so their
+  // full length is the boost's too.
+  const own = g.boost && (g.boost === w || (g.boost.id === 'dualWield' && (g.weapon === w || g.weapon2 === w)));
+  const full = own && g.boost ? g.boost.t + g.boost.age : g.stats.weaponTime;
+  return full > 0 ? Math.max(0, Math.min(1, w.t / full)) : 0;
+}
+
+function drawLoadedRing(ctx: CanvasRenderingContext2D, g: Game, w: { id: AbilityId; t: number; age?: number }, out: number): void {
+  const { id, t } = w;
   if (t < 2 && Math.floor(g.t * 8) % 2) return;
   const { x, y } = g.map.carrier;
   const col = ICON_COLOR[id];
   const rx = CARRIER.halfLength + 34 + out;
   const ry = CARRIER.halfBeam + 30 + out;
-  const w = { t };
+  const fill = loadedFill(g, w);
   // The dash is set inside save() so restore() clears it. Set before save(),
   // restore() put the dash back and every outline drawn after it (the
   // ships, the carrier) came out dotted while a boost was loaded (round 11).
   ctx.save();
-  if (boost) ctx.setLineDash([10, 6]);
+  if (g.boost === w) ctx.setLineDash([10, 6]);
   ctx.strokeStyle = col;
   ctx.globalAlpha = 0.25;
   ctx.lineWidth = 6;
@@ -935,7 +2363,7 @@ function drawLoadedRing(ctx: CanvasRenderingContext2D, g: Game, id: AbilityId, t
   ctx.stroke();
   ctx.globalAlpha = 0.95;
   ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, Math.min(1, w.t / g.stats.weaponTime)));
+  ctx.ellipse(x, y, rx, ry, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fill);
   ctx.stroke();
   ctx.restore();
 }
@@ -984,7 +2412,7 @@ function drawBoosts(ctx: CanvasRenderingContext2D, g: Game): void {
   }
   // Focus: the bank of slow motion, a bar over the carrier.
   if (g.boost?.id === 'focus') {
-    const full = AB.focus.bank[g.boost.level - 1];
+    const full = focusBank(g, g.boost.level);
     const u = g.boost.bank / full;
     const w = 120;
     const y = c.y - CARRIER.halfBeam - 34;
@@ -1030,14 +2458,46 @@ function drawPlanWeapons(ctx: CanvasRenderingContext2D, g: Game): void {
     ctx.lineTo(c.x + Math.cos(ha) * (r + 9), c.y + Math.sin(ha) * (r + 9));
     ctx.stroke();
     if (p.mode === 'charge') {
-      ctx.setLineDash([10, 8]);
-      ctx.strokeStyle = full ? 'rgba(255,251,230,0.85)' : 'rgba(255,216,77,0.55)';
-      ctx.lineWidth = full ? 4 : 2.5;
+      // The aim runs from the carrier through the finger all the way to the
+      // edge of the sea, where the lance goes (the Dec 5 playtest, Saltgate:
+      // "a full line of where it goes", so the thumb needn't reach the
+      // screen's edge to see it). A dark under-stroke keeps it readable on
+      // pale water and land; past the finger it is a little fainter.
+      const dx = p.x - c.x;
+      const dy = p.y - c.y;
+      const d = Math.hypot(dx, dy);
+      const ux = d > 1e-6 ? dx / d : 0;
+      const uy = d > 1e-6 ? dy / d : -1;
+      const tx = ux > 0 ? (VIEW.width - c.x) / ux : ux < 0 ? -c.x / ux : Infinity;
+      const ty = uy > 0 ? (VIEW.height - c.y) / uy : uy < 0 ? -c.y / uy : Infinity;
+      const len = Math.max(d, Math.min(tx, ty));
+      const ex = c.x + ux * len;
+      const ey = c.y + uy * len;
+      const lw = full ? 4 : 3;
+      ctx.lineCap = 'round';
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(10,16,28,0.4)';
+      ctx.lineWidth = lw + 4;
+      ctx.beginPath();
+      ctx.moveTo(c.x, c.y);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      ctx.setLineDash([14, 10]);
+      ctx.lineWidth = lw;
+      ctx.strokeStyle = full ? 'rgba(255,251,230,0.9)' : 'rgba(255,216,77,0.75)';
       ctx.beginPath();
       ctx.moveTo(c.x, c.y);
       ctx.lineTo(p.x, p.y);
       ctx.stroke();
+      ctx.lineDashOffset = d % 24;
+      ctx.strokeStyle = full ? 'rgba(255,251,230,0.6)' : 'rgba(255,216,77,0.5)';
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      ctx.lineDashOffset = 0;
       ctx.setLineDash([]);
+      ctx.lineCap = 'butt';
       ctx.fillStyle = full ? '#fffbe6' : '#ffd84d';
       ctx.font = '800 22px system-ui, sans-serif';
       ctx.textAlign = 'center';
@@ -1146,26 +2606,50 @@ function drawPlanWeapons(ctx: CanvasRenderingContext2D, g: Game): void {
  *  bombers and the silos they silenced, Orbital Strike's laser dots. */
 function drawPassives(ctx: CanvasRenderingContext2D, g: Game): void {
   ctx.save();
-  // Drones: small cyan chevrons with a short trail.
+  // Drones. Art round 3 (the player: "give this little drone more details"):
+  // a small delta-wing loitering drone in our cyan from the sprite cache
+  // (art3.ts), its pusher prop turning, a faint exhaust trail and its shadow
+  // on the water.
   for (const d of g.wings) {
-    ctx.strokeStyle = 'rgba(125,211,252,0.45)';
-    ctx.lineWidth = 3;
+    const ch = Math.cos(d.heading);
+    const sh = Math.sin(d.heading);
+    const grad = ctx.createLinearGradient(d.x - ch * 32, d.y - sh * 32, d.x - ch * 10, d.y - sh * 10);
+    grad.addColorStop(0, 'rgba(125,211,252,0)');
+    grad.addColorStop(1, 'rgba(186,230,253,0.5)');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(d.x - Math.cos(d.heading) * 26, d.y - Math.sin(d.heading) * 26);
-    ctx.lineTo(d.x, d.y);
+    ctx.moveTo(d.x - ch * 32, d.y - sh * 32);
+    ctx.lineTo(d.x - ch * 10, d.y - sh * 10);
     ctx.stroke();
-    ctx.save();
-    ctx.translate(d.x, d.y);
-    ctx.rotate(d.heading);
-    ctx.fillStyle = '#7dd3fc';
-    ctx.beginPath();
-    ctx.moveTo(12, 0);
-    ctx.lineTo(-8, -9);
-    ctx.lineTo(-3, 0);
-    ctx.lineTo(-8, 9);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
+    ctx.lineCap = 'butt';
+    const sb = SCREEN_BOX;
+    for (const shadow of [true, false]) {
+      ctx.save();
+      ctx.translate(d.x + (shadow ? 7 : 0), d.y + (shadow ? 11 : 0));
+      ctx.rotate(d.heading);
+      ctx.scale(1.15, 1.15);
+      if (shadow) ctx.globalAlpha = 0.25;
+      stamp(ctx, shadow ? 'screen:s' : 'screen', sb.w, sb.h, sb.ox, sb.oy, (c) => paintScreenDrone(c, shadow));
+      if (!shadow) {
+        // The pusher prop, edge-on across the tail: a pale blur and the
+        // blade sweeping round in it.
+        const { x: px, r: pr } = SCREEN_PROP;
+        ctx.fillStyle = 'rgba(224,244,255,0.28)';
+        ctx.beginPath();
+        ctx.ellipse(px, 0, 1.1, pr, 0, 0, Math.PI * 2);
+        ctx.fill();
+        const sweep = Math.cos(g.t * 47 + d.id) * pr;
+        ctx.strokeStyle = 'rgba(224,244,255,0.85)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(px, -sweep);
+        ctx.lineTo(px, sweep);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
   // Gunships: a ship-sized helicopter (the phone check: a strong silhouette
   // and a rotor disc), its shadow on the water. The nose points along
@@ -1227,34 +2711,44 @@ function drawPassives(ctx: CanvasRenderingContext2D, g: Game): void {
   }
   // Supply Run: a big four-engine cargo plane crossing, its shadow far below.
   for (const pl of g.planes) drawCargoPlane(ctx, g, pl);
-  // Bombers: a heavy bomber crossing, its shadow below.
+  // Bombers: a heavy bomber crossing, its shadow below. Art round 3 (the
+  // player: "def needs some more work and details"): a B-52 in our pale blue
+  // from the sprite cache (art3.ts): swept wings with four twin-engine pods,
+  // drop tanks, roundels, the glazed nose, the fin edge-on; heat off the
+  // engines, and the bomb bay open over its target.
   for (const b of g.sorties) {
+    const bb = B52_BOX;
     for (const shadow of [true, false]) {
       ctx.save();
       ctx.translate(b.x + (shadow ? 22 : 0), b.y + (shadow ? 34 : 0));
       if (b.vx < 0) ctx.scale(-1, 1);
       ctx.globalAlpha = shadow ? 0.3 : 1;
-      ctx.fillStyle = shadow ? '#000' : '#9ca3af';
-      ctx.beginPath();
-      ctx.moveTo(46, 0);
-      ctx.lineTo(30, -6);
-      ctx.lineTo(-40, -6);
-      ctx.lineTo(-46, 0);
-      ctx.lineTo(-40, 6);
-      ctx.lineTo(30, 6);
-      ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(10, -6);
-      ctx.lineTo(-12, -52);
-      ctx.lineTo(-24, -52);
-      ctx.lineTo(-14, -6);
-      ctx.moveTo(10, 6);
-      ctx.lineTo(-12, 52);
-      ctx.lineTo(-24, 52);
-      ctx.lineTo(-14, 6);
-      ctx.fill();
-      ctx.fillRect(-46, -16, 8, 32);
+      if (!shadow) {
+        const glow = 0.32 + 0.14 * Math.sin(g.t * 30 + b.id);
+        ctx.fillStyle = `rgba(255,214,160,${glow.toFixed(3)})`;
+        ctx.beginPath();
+        for (const p of B52_PODS) for (const s of [-1, 1]) for (const e of [-1.7, 1.7]) {
+          ctx.moveTo(p.x - 13 + 0.5, s * p.y + e);
+          ctx.ellipse(p.x - 16, s * p.y + e, 3.5, 1.1, 0, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
+      stamp(ctx, shadow ? 'b52:s' : 'b52', bb.w, bb.h, bb.ox, bb.oy, (c) => paintB52(c, shadow));
+      if (!shadow && !b.hit && Math.abs(b.x - b.tx) < 140) {
+        // The doors swung out, the bay dark, the bombs racked inside.
+        const B = B52_BAY;
+        ctx.fillStyle = '#1b2633';
+        ctx.fillRect(B.x0, -B.y, B.x1 - B.x0, 2 * B.y);
+        ctx.fillStyle = '#7d93ab';
+        ctx.fillRect(B.x0, -B.y - 1.4, B.x1 - B.x0, 1.4);
+        ctx.fillRect(B.x0, B.y, B.x1 - B.x0, 1.4);
+        ctx.fillStyle = '#56626f';
+        for (let k = 0; k < 4; k++) for (const e of [-1.6, 1.6]) {
+          ctx.beginPath();
+          ctx.ellipse(B.x0 + 2.6 + k * 4.5, e, 1.9, 1.1, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
       ctx.restore();
     }
   }
@@ -1569,8 +3063,9 @@ function drawThreat(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
     case 'supersonic':
       return drawSupersonic(ctx, g, th, heading);
     case 'heavy':
-      missile(ctx, th.x, th.y, heading, 64, 17, '#5d5a52', '#c9a26b');
-      return hpPips(ctx, th.x, th.y - 32, th.hp, th.maxHp ?? THREATS.heavy.hp);
+      // The boosted heavy rocket (concept heavy-c, picked 2026-12-08).
+      drawHeavyMissile(ctx, th.x, th.y, heading, g.t, th.id);
+      return hpPips(ctx, th.x, th.y - 32, th.hp, th.maxHp ?? THREATS.heavy.hp, th);
     case 'cluster': {
       const pulse = 0.5 + 0.5 * Math.sin(g.t * 9);
       ctx.strokeStyle = `rgba(255,210,74,${0.35 + 0.4 * pulse})`;
@@ -1599,10 +3094,10 @@ function drawThreat(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
       ctx.stroke();
       return;
     case 'mothership':
-      deltaWing(ctx, th.x, th.y, heading, 2, '#9fd0a8');
-      return hpPips(ctx, th.x, th.y - 40, th.hp, th.maxHp ?? THREATS.mothership.hp);
+      drawMotherDrone(ctx, th.x, th.y, heading, 2, '#9fd0a8', g.t + th.id);
+      return hpPips(ctx, th.x, th.y - 40, th.hp, th.maxHp ?? THREATS.mothership.hp, th);
     case 'minidrone':
-      deltaWing(ctx, th.x, th.y, heading, 0.7, '#cfe8d2');
+      drawMiniDrone(ctx, th.x, th.y, heading, 0.7, '#cfe8d2', g.t + th.id);
       return;
   }
   if (th.kind === 'ballistic') {
@@ -1646,39 +3141,18 @@ function drawThreat(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
     missile(ctx, th.x, th.y, heading, 28, 6, th.hp > 1 ? C.missile : '#ffb0a8', C.danger);
     return;
   }
-  // Shahed-style delta wing, with a shadow on the water below it.
-  deltaWing(ctx, th.x, th.y, heading, 1, C.drone);
+  // A Shahed-style loitering munition (ui/drones.ts), with a shadow on the
+  // water below it.
+  drawAttackDrone(ctx, th.x, th.y, heading, 1, C.drone, g.t + th.id);
 }
 
-export function deltaWing(ctx: CanvasRenderingContext2D, x: number, y: number, heading: number, k: number, fill: string): void {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(heading);
-  ctx.scale(k, k);
-  for (const [dx, dy, f] of [
-    [7, 12, 'rgba(0,0,0,0.35)'],
-    [0, 0, fill],
-  ] as const) {
-    ctx.beginPath();
-    ctx.moveTo(18 + dx, dy);
-    ctx.lineTo(-13 + dx, -16 + dy);
-    ctx.lineTo(-8 + dx, dy);
-    ctx.lineTo(-13 + dx, 16 + dy);
-    ctx.closePath();
-    ctx.fillStyle = f;
-    ctx.fill();
-  }
-  ctx.strokeStyle = '#1b1b1b';
-  ctx.lineWidth = 2 / k;
-  ctx.stroke();
-  ctx.fillStyle = '#1b1b1b';
-  ctx.fillRect(-9, -2, 14, 4);
-  ctx.restore();
-}
-
-/** Remaining hits over an armoured threat: one pip per hit, in a bar of
- *  fixed width so an 8-hit heavy stays as compact as a 5-hit mothership. */
-export function hpPips(ctx: CanvasRenderingContext2D, x: number, y: number, hp: number, max: number): void {
+/** A multi-hit enemy's hits left. With its threat (`who`), the hit ring
+ *  (ui/hitRing.ts, the player's pick of 2026-12-08): nothing until it is
+ *  hit. Without one (the siege battery's gun pit, a boss part), or with the
+ *  playtest build's ?hp=pips, the row of pips over it, in a bar of fixed
+ *  width so an 8-hit heavy stays as compact as a 5-hit mothership. */
+export function hpPips(ctx: CanvasRenderingContext2D, x: number, y: number, hp: number, max: number, who?: HpOwner, plate?: Plate): void {
+  if (LOOKS.hp === 'ring' && who) return drawHitRing(ctx, who, y, hp, max, plate);
   const width = 66;
   const gap = 2;
   const w = (width - (max - 1) * gap) / max;
@@ -1876,6 +3350,40 @@ function drawFx(ctx: CanvasRenderingContext2D, g: Game): void {
   for (const f of g.fx) {
     const u = f.age / f.life;
     switch (f.kind) {
+      case 'fireball': {
+        // Log v69: a speedboat's end, a ball of fire that rolls up and out.
+        const r = f.r * (0.35 + 0.9 * Math.min(1, u * 1.5));
+        const a = 1 - u;
+        ctx.fillStyle = `rgba(255,96,24,${0.75 * a})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255,190,70,${0.9 * a})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y - r * 0.12, r * 0.62, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255,248,200,${a})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y - r * 0.2, r * 0.3 * (1 - u * 0.6), 0, Math.PI * 2);
+        ctx.fill();
+        // Flames licking up, and smoke rising off it.
+        ctx.fillStyle = `rgba(255,130,30,${0.8 * a})`;
+        for (let k = 0; k < 5; k++) {
+          const ang = -Math.PI / 2 + (k - 2) * 0.5;
+          const l = r * (0.9 + 0.5 * Math.sin(k * 3.1 + u * 8)) * (0.6 + u * 0.8);
+          ctx.beginPath();
+          ctx.moveTo(f.x + Math.cos(ang - 0.25) * r * 0.5, f.y + Math.sin(ang - 0.25) * r * 0.5);
+          ctx.lineTo(f.x + Math.cos(ang) * (r * 0.5 + l * 0.6), f.y + Math.sin(ang) * (r * 0.5 + l * 0.6));
+          ctx.lineTo(f.x + Math.cos(ang + 0.25) * r * 0.5, f.y + Math.sin(ang + 0.25) * r * 0.5);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.fillStyle = `rgba(40,40,40,${0.4 * Math.max(0, u - 0.2)})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y - r * (0.6 + u * 1.2), r * (0.4 + u * 0.5), 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
       case 'boom':
         ctx.fillStyle = `rgba(255,160,60,${0.8 * (1 - u)})`;
         ctx.beginPath();
@@ -1884,11 +3392,88 @@ function drawFx(ctx: CanvasRenderingContext2D, g: Game): void {
         break;
       case 'burst':
         ctx.strokeStyle = `rgba(127,233,255,${0.8 * (1 - u)})`;
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = f.size ? 2.5 + f.size * 1.6 : 2.5;
         ctx.beginPath();
         ctx.arc(f.x, f.y, Math.max(2, f.r * Math.min(1, u * 1.6)), 0, Math.PI * 2);
         ctx.stroke();
+        if (f.size) {
+          // A heavy shell's flash: a short white core that collapses.
+          ctx.fillStyle = `rgba(255,248,220,${0.8 * Math.max(0, 1 - u * 3)})`;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, 5 * f.size * (1 - u * 0.6), 0, Math.PI * 2);
+          ctx.fill();
+        }
         break;
+      case 'prox': {
+        // Proximity Fuse: the shell's own flash where the fuse tripped, a
+        // dashed amber ring and four spokes, and a thin line to what it popped.
+        const a = 1 - u;
+        ctx.strokeStyle = `rgba(255,214,90,${0.9 * a})`;
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, Math.max(8, f.r * (0.7 + u * 0.5)), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const s0 = 6 + u * 8;
+        const s1 = 18 + u * 12;
+        ctx.beginPath();
+        for (let k = 0; k < 4; k++) {
+          const an = Math.PI / 4 + (k * Math.PI) / 2;
+          ctx.moveTo(f.x + Math.cos(an) * s0, f.y + Math.sin(an) * s0);
+          ctx.lineTo(f.x + Math.cos(an) * s1, f.y + Math.sin(an) * s1);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(255,214,90,${0.5 * a})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(f.x, f.y);
+        ctx.lineTo(f.x2, f.y2);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(255,248,210,${a})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, 5 * a + 2, 0, Math.PI * 2);
+        ctx.fill();
+        break;
+      }
+      case 'pierce': {
+        // Armor Piercing: a ring and sparks thrown out of the hit along the
+        // shell's line, a bright trail to the threat behind it, and a head that
+        // runs down the trail.
+        const a = 1 - u;
+        const ang = Math.atan2(f.y2 - f.y, f.x2 - f.x);
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = `rgba(150,225,255,${0.9 * a})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, 10 + u * 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(220,245,255,${a})`;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        for (const off of [-0.6, 0, 0.6]) {
+          const an = ang + off;
+          const l0 = 8 + u * 8;
+          const l1 = (off === 0 ? 40 : 26) + u * 18;
+          ctx.moveTo(f.x + Math.cos(an) * l0, f.y + Math.sin(an) * l0);
+          ctx.lineTo(f.x + Math.cos(an) * l1, f.y + Math.sin(an) * l1);
+        }
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(120,215,255,${0.85 * a})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(f.x, f.y);
+        ctx.lineTo(f.x2, f.y2);
+        ctx.stroke();
+        const hx = f.x + (f.x2 - f.x) * Math.min(1, u * 2);
+        const hy = f.y + (f.y2 - f.y) * Math.min(1, u * 2);
+        ctx.fillStyle = `rgba(245,252,255,${a})`;
+        ctx.beginPath();
+        ctx.arc(hx, hy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineCap = 'butt';
+        break;
+      }
       case 'splash':
         ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - u)})`;
         ctx.lineWidth = 4;
@@ -1901,6 +3486,11 @@ function drawFx(ctx: CanvasRenderingContext2D, g: Game): void {
         ctx.fill();
         break;
       case 'sink':
+        // Art round 3: a cargo ship's end (r 34; a sub's is r 40, below).
+        if (f.r === 34) {
+          drawShipSink(ctx, g, f);
+          break;
+        }
         ctx.fillStyle = `rgba(20,20,20,${0.5 * (1 - u)})`;
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r * (0.5 + u), 0, Math.PI * 2);
@@ -1909,6 +3499,12 @@ function drawFx(ctx: CanvasRenderingContext2D, g: Game): void {
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r * 0.5 * (1 - u), 0, Math.PI * 2);
         ctx.fill();
+        break;
+      case 'wreck':
+        drawSinking(ctx, f);
+        break;
+      case 'spancut':
+        drawSpanCut(ctx, f);
         break;
       case 'launch':
         ctx.fillStyle = `rgba(255,77,61,${0.7 * (1 - u)})`;
@@ -1924,6 +3520,47 @@ function drawFx(ctx: CanvasRenderingContext2D, g: Game): void {
         ctx.lineTo(f.x2, f.y2);
         ctx.stroke();
         break;
+      case 'rounds': {
+        // Log v91: an Air Strike jet's burst (the player: "shooting out ammo
+        // like the strafing run"): the enemy strafer's tracer yellow, three
+        // slugs streaming from the nose to the threat, a fading streak
+        // behind them, then a spark where they hit.
+        const fly = Math.max(0.06, f.life - 0.12);
+        const k = Math.min(1, f.age / fly);
+        const dx = f.x2 - f.x;
+        const dy = f.y2 - f.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const ux = dx / len;
+        const uy = dy / len;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = `rgba(255,224,120,${0.45 * (1 - u)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(f.x, f.y);
+        ctx.lineTo(f.x + dx * k, f.y + dy * k);
+        ctx.stroke();
+        if (k < 1) {
+          ctx.strokeStyle = 'rgba(255,240,170,0.95)';
+          ctx.lineWidth = 4;
+          for (const back of [0, 26, 52]) {
+            const s = Math.max(0, len * k - back);
+            if (s <= 0) continue;
+            ctx.beginPath();
+            ctx.moveTo(f.x + ux * s, f.y + uy * s);
+            ctx.lineTo(f.x + ux * Math.max(0, s - 14), f.y + uy * Math.max(0, s - 14));
+            ctx.stroke();
+          }
+        } else {
+          const a = 1 - (f.age - fly) / Math.max(0.01, f.life - fly);
+          ctx.fillStyle = `rgba(255,240,170,${0.95 * Math.max(0, a)})`;
+          ctx.beginPath();
+          ctx.arc(f.x2, f.y2, 4 + 6 * (1 - Math.max(0, a)), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        break;
+      }
       case 'frag': {
         // A fragment (Shrapnel) or a pellet (Scattergun, r = 1): a bright
         // streak from where it left to where it stopped, running out along
@@ -2147,6 +3784,31 @@ function drawFx(ctx: CanvasRenderingContext2D, g: Game): void {
         ctx.arc(f.x, f.y, f.r * u, 0, Math.PI * 2);
         ctx.stroke();
         break;
+      case 'implode': {
+        // Gravity Well closing: the core it hits, drawn at that size and
+        // pulled in on itself as it fades (it was a thick ring snapping
+        // out past the core).
+        ctx.fillStyle = `rgba(216,180,254,${0.2 * (1 - u)})`;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r * (1 - 0.6 * u), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(233,213,255,${0.8 * (1 - u)})`;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        break;
+      }
+      case 'ripple':
+        // Log v93: mines laid unseen: rings spreading on the water.
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 3; i++) {
+          const v = Math.min(1, u * 1.3 + i * 0.18);
+          if (v >= 1) continue;
+          ctx.strokeStyle = `rgba(190,225,255,${0.65 * (1 - v)})`;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r * (0.2 + v), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        break;
       case 'text':
         ctx.fillStyle = `rgba(244,241,232,${1 - u})`;
         ctx.font = 'bold 22px system-ui, sans-serif';
@@ -2199,67 +3861,20 @@ function drawChute(ctx: CanvasRenderingContext2D, x: number, y: number, left: nu
 }
 
 /** Supply Run's cargo plane: a high wing with four turning props, a fat
- *  fuselage and a high tail, its shadow on the water. */
+ *  fuselage and a high tail, its shadow on the water. Art round 2 (the
+ *  player: "can the props on the plane have animations to make it look
+ *  spinning"): a C-130 from the sprite cache (planes.ts), and each prop a
+ *  blur disc with its four blades going round, drawn live every frame. */
 function drawCargoPlane(ctx: CanvasRenderingContext2D, g: Game, pl: { x: number; y: number; vx: number }): void {
+  const b = C130_BOX;
   for (const shadow of [true, false]) {
     ctx.save();
     ctx.translate(pl.x + (shadow ? 30 : 0), pl.y + (shadow ? 54 : 0));
     if (pl.vx < 0) ctx.scale(-1, 1);
     ctx.globalAlpha = shadow ? 0.25 : 1;
-    const hull = shadow ? '#000' : '#8a9478';
-    ctx.fillStyle = hull;
-    // Fuselage, nose to the right.
-    ctx.beginPath();
-    ctx.moveTo(70, 0);
-    ctx.quadraticCurveTo(66, -12, 50, -13);
-    ctx.lineTo(-56, -10);
-    ctx.lineTo(-76, -3);
-    ctx.lineTo(-76, 3);
-    ctx.lineTo(-56, 10);
-    ctx.lineTo(50, 13);
-    ctx.quadraticCurveTo(66, 12, 70, 0);
-    ctx.fill();
-    // Wing and tailplane.
-    ctx.beginPath();
-    ctx.moveTo(18, -12);
-    ctx.lineTo(4, -86);
-    ctx.lineTo(-10, -86);
-    ctx.lineTo(-6, -12);
-    ctx.moveTo(18, 12);
-    ctx.lineTo(4, 86);
-    ctx.lineTo(-10, 86);
-    ctx.lineTo(-6, 12);
-    ctx.moveTo(-58, -8);
-    ctx.lineTo(-70, -32);
-    ctx.lineTo(-78, -32);
-    ctx.lineTo(-74, -6);
-    ctx.moveTo(-58, 8);
-    ctx.lineTo(-70, 32);
-    ctx.lineTo(-78, 32);
-    ctx.lineTo(-74, 6);
-    ctx.fill();
+    stamp(ctx, shadow ? 'c130:s' : 'c130', b.w, b.h, b.ox, b.oy, (c) => paintC130(c, shadow));
     if (!shadow) {
-      // Engines and props.
-      for (const ey of [-62, -34, 34, 62]) {
-        ctx.fillStyle = '#5f6852';
-        ctx.fillRect(4 + Math.abs(ey) * -0.12, ey - 4, 20, 8);
-        ctx.strokeStyle = 'rgba(235,240,230,0.55)';
-        ctx.lineWidth = 2;
-        const a = g.t * 40 + ey;
-        ctx.beginPath();
-        ctx.moveTo(25 + Math.abs(ey) * -0.12, ey + Math.cos(a) * 11);
-        ctx.lineTo(25 + Math.abs(ey) * -0.12, ey - Math.cos(a) * 11);
-        ctx.stroke();
-      }
-      // Cockpit glass and a cargo door line.
-      ctx.fillStyle = '#c9e3ff';
-      ctx.fillRect(54, -6, 8, 12);
-      ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(-50, -9);
-      ctx.lineTo(-50, 9);
-      ctx.stroke();
+      for (const ey of C130_ENGINES) propDisc(ctx, c130PropX(ey) + 1.5, ey, 13, g.t * 13 + ey * 0.37, 4);
     }
     ctx.restore();
   }

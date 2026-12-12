@@ -1,0 +1,8 @@
+{
+  "read": "2026-12-04",
+  "label": "Campaign V1: first full playthrough of chapter 1",
+  "doc": "docs/design/v3-campaign-v1.md",
+  "logs": ["v3-20261203035846-37674 kesh won", "v3-20261203171129-53802 marrow won", "v3-20261204022231-91721 gauntlet won", "v3-20261204023938-91722 harbor won", "v3-20261204030804-72090 island quit w10"],
+  "menuNotes": ["v3-note-20261204022213", "v3-note-20261204023627", "v3-note-20261204023935"],
+  "note": "Bot reads Marrow as 96% (easy); the player rated Marrow waves 8-10 difficulty 4 and lost 7 ships: the ramp is even for the player."
+}

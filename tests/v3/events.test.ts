@@ -135,7 +135,7 @@ describe('the event after the ten waves as they were (round 7: three runs)', () 
     g.threats = [];
     step(g, DT);
     expect(g.phase).toBe('draft');
-    expect(g.cleared).toBe(false);
+    expect(g.cleared).toBe(true); // (log v102: wave 10 survived clears the map; tests/v3/freshStart102.test.ts)
     pickUpgrade(g, g.offer.find((id) => id === 'resupply' || canTake(g.levels, id))!);
     expect(g.phase).toBe('wave');
     expect(g.wave).toBe(11);
@@ -201,7 +201,8 @@ describe('each event sends what it should', () => {
     // Its first boss round (phase 4: it builds up round by round).
     'rocket-convoy': { rocketTruck: 6, drone: 5 },
     'gunship-wall': { attackHeli: 4 },
-    'wolf-pack': { torpedoSub: 7 },
+    // (Log v90: and the first round's lead sub.)
+    'wolf-pack': { torpedoSub: 7 + EV['wolf-pack'].lead[0] },
     'shield-wall': { armored: 12 },
     'supply-raid': { scavenger: 6 },
     blackout: { stealthJet: 8 },
@@ -330,23 +331,23 @@ describe('event rules: on for the event, off after', () => {
     const g = eventGame('drone-storm');
     expect(hasRule(g, 'noAmmo')).toBe(true);
     const w: Record<string, number> = { ammo: 40, repair: 20 };
-    eventDropWeights(g, w, 16);
+    eventDropWeights(g, w);
     expect(w.ammo).toBe(0);
     expect(w.repair).toBe(20);
     g.event = null;
     const w2: Record<string, number> = { ammo: 40 };
-    eventDropWeights(g, w2, 16);
+    eventDropWeights(g, w2);
     expect(w2.ammo).toBe(40);
   });
 
-  it('Blackout: night (and star shells in the drops) while it runs, and a star shell drops', () => {
+  it('Blackout: night while it runs, always dark: no star shell in the drops, none drops (log v67)', () => {
     const g = eventGame('blackout');
     expect(hasRule(g, 'night')).toBe(true);
     const w: Record<string, number> = { starshell: 0 };
-    eventDropWeights(g, w, 16);
-    expect(w.starshell).toBe(16);
-    run(g, EVENT.breather + 8, () => g.pickups.some((p) => p.kind === 'starshell'));
-    expect(g.pickups.some((p) => p.kind === 'starshell')).toBe(true);
+    eventDropWeights(g, w);
+    expect(w.starshell).toBe(0);
+    run(g, EVENT.breather + 14);
+    expect(g.pickups.some((p) => p.kind === 'starshell')).toBe(false);
   });
 
   it('Siren Field: every helper chases a beacon, however far; not after the event', () => {
@@ -509,7 +510,7 @@ describe('the play log', () => {
       step(g, DT);
     }
     const log = rec.finish(g.phase === 'won' ? 'won' : 'quit');
-    expect(log.v).toBe(65);
+    expect(log.v).toBe(105);
     expect(log.events).toHaveLength(1);
     const e = log.events![0];
     expect(e.id).toBe('drone-storm');

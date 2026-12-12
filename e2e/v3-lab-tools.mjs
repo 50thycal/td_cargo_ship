@@ -87,7 +87,7 @@ try {
     };
   });
   check(tools.scrollTop === before && tools.fits, `Tools opens in place over the hub, not by scrolling, and fits the phone (${JSON.stringify({ scrollTop: tools.scrollTop, fits: tools.fits })})`);
-  check(tools.entries.join() === 'Armory,Call-outs,Session report,Send logs now,Download last log,Map Analytics,Feedback page ↗', `its entries: ${tools.entries.join(', ')}`);
+  check(tools.entries.join() === 'Armory,Call-outs,Campaign with Test Lab tools,Session report,Send logs now,Download last log,Map Analytics,Feedback page ↗', `its entries: ${tools.entries.join(', ')}`);
   check(tools.callouts === 'all*,essential,off' && tools.download && tools.expanded === 'true', `Call-outs (All on), Download greyed with no test yet (${JSON.stringify(tools)})`);
   check(tools.small.length === 0, `every Tools button is thumb-sized (${tools.small.join(', ')})`);
   await page.screenshot({ path: `${OUT_DIR}/tools-panel.png` });

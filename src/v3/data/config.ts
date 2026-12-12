@@ -57,6 +57,34 @@ export const CARRIER = {
   halfBeam: 22,
 } as const;
 
+/** The player's ship since the missile cruiser (2026-12-11, the player's
+ *  pick c10-ship of the Dec 10 concept round): where its mounts sit, as
+ *  offsets from the carrier's spot (world units, bow +x, port -y), inside
+ *  the same hit ellipse (CARRIER.halfLength by halfBeam, unchanged). From
+ *  log v105 a shot leaves from a mount (sim/game.ts gunAt): the guns take
+ *  turns, fore then aft, counted by Game.gun; a missile weapon (Seeker Pod)
+ *  leaves from the missile cells (VLS) of the end whose turn it is. Before
+ *  105 every shot left from the ship's centre. The renderer draws the mounts
+ *  at the same spots (ui/cruiser.ts). */
+export const CRUISER_MOUNTS = {
+  /** The 5-inch guns: fore, aft. */
+  guns: [
+    { x: 64, y: 0 },
+    { x: -70, y: 0 },
+  ],
+  /** The missile cell blocks (VLS): fore, aft. */
+  cells: [
+    { x: 46, y: 0 },
+    { x: -54, y: 0 },
+  ],
+} as const;
+
+/** The mount the `n`th shot leaves from (n counts from 1: Game.gun after
+ *  the shot is paid for): 0 fore, 1 aft, in turn. */
+export function mountTurn(n: number): 0 | 1 {
+  return (((n - 1) % 2) + 2) % 2 ? 1 : 0;
+}
+
 export const INTERCEPTOR = {
   speed: 520,
   rack: 6,
@@ -93,14 +121,17 @@ export type ThreatKind =
   | 'generator'
   | 'citadel'
   | 'dreadnought'
+  // Log v67 (Dreadnought Pass): one of the battleship's gun turrets, a
+  // target on its deck the player can shoot out.
+  | 'turret'
+  // Log v80 (Sharra Delta's boss): a stone span dropped across the river.
+  | 'span'
   // The enemy build (data/foes.ts): the new enemies, a chapter at a time,
   // and what some of them fire or carry.
   | 'sprinter' | 'hydra' | 'dart' | 'rocketTruck'
   | 'attackHeli' | 'heliRocket' | 'torpedoSub' | 'torpedo' | 'armored' | 'scavenger'
   | 'stealthJet' | 'stealthBomber' | 'diveBomber' | 'siege' | 'spotter'
-  | 'tender' | 'guard' | 'lure' | 'cloud'
-  // Log v46 (Saltgate Canal's boss): a boss-only enemy, the Missile Truck.
-  | 'missileTruck';
+  | 'tender' | 'guard' | 'lure' | 'cloud';
 
 /** The new enemies' kinds, as one list. */
 export const FOE_KINDS: ThreatKind[] = [
@@ -108,15 +139,14 @@ export const FOE_KINDS: ThreatKind[] = [
   'attackHeli', 'heliRocket', 'torpedoSub', 'torpedo', 'armored', 'scavenger',
   'stealthJet', 'stealthBomber', 'diveBomber', 'siege', 'spotter',
   'tender', 'guard', 'lure', 'cloud',
-  'missileTruck',
 ];
 
 /** Enemy structures: you can shoot them, they never strike anything
  *  themselves, and (bar the Dreadnought) a wave can end with them standing. */
-export const STRUCTURE_KINDS: ThreatKind[] = ['rig', 'generator', 'citadel', 'dreadnought'];
+export const STRUCTURE_KINDS: ThreatKind[] = ['rig', 'generator', 'citadel', 'dreadnought', 'turret', 'span'];
 
 export function isStructure(kind: ThreatKind): boolean {
-  return kind === 'rig' || kind === 'generator' || kind === 'citadel' || kind === 'dreadnought';
+  return kind === 'rig' || kind === 'generator' || kind === 'citadel' || kind === 'dreadnought' || kind === 'turret' || kind === 'span';
 }
 
 /** Threats a base launches (children excluded), in the order they debut. */
@@ -125,7 +155,7 @@ export const PRIMARY_KINDS: ThreatKind[] = ['drone', 'ballistic', 'guided', 'sup
 export function zeroCounts(): Record<ThreatKind, number> {
   const n = {
     drone: 0, ballistic: 0, guided: 0, supersonic: 0, heavy: 0, cluster: 0, mothership: 0, strafer: 0, bomber: 0, bomblet: 0, minidrone: 0,
-    mine: 0, fastboat: 0, rig: 0, generator: 0, citadel: 0, dreadnought: 0,
+    mine: 0, fastboat: 0, rig: 0, generator: 0, citadel: 0, dreadnought: 0, turret: 0, span: 0,
   } as Record<ThreatKind, number>;
   for (const k of FOE_KINDS) n[k] = 0;
   return n;
@@ -168,6 +198,10 @@ export const THREATS: Record<
   generator: { speed: 0, hp: 10, damage: 0, dropChance: 1, label: 'Shield generator' },
   citadel: { speed: 0, hp: 40, damage: 0, dropChance: 1, label: 'The Citadel' },
   dreadnought: { speed: 24, hp: 50, damage: 0, dropChance: 1, label: 'Dreadnought' },
+  /** Log v67: a gun turret on the Dreadnought's deck (TURRET). */
+  turret: { speed: 0, hp: 5, damage: 0, dropChance: 0.6, label: 'Gun turret' },
+  /** Log v80: a span of the Sharra Bridge (BRIDGE), dropped across the river. */
+  span: { speed: 0, hp: 6, damage: 0, dropChance: 0.5, label: 'Bridge span' },
   // The enemy build (data/foes.ts has their other numbers).
   sprinter: { speed: 70, hp: 1, damage: 1, dropChance: 0.1, label: 'Sprint drone' },
   // Round 7 ("about 25% slower before the split"): 150 → 112.5, 0.75×. The
@@ -178,10 +212,6 @@ export const THREATS: Record<
   hydra: { speed: 100, hp: 2, damage: 2, dropChance: 0.3, label: 'Hydra missile' },
   dart: { speed: 255, hp: 1, damage: 1, dropChance: 0.03, label: 'Hydra dart' },
   rocketTruck: { speed: 75, hp: 4, damage: 0, dropChance: 0.7, label: 'Rocket truck' },
-  // Log v46 (Saltgate Canal's boss, the Gatecrashers): a missile launcher
-  // truck (a TEL) that raises one long ballistic missile on its erector and
-  // fires it. Boss only (data/foes.ts BOSS_FOES).
-  missileTruck: { speed: 70, hp: 4, damage: 0, dropChance: 0.7, label: 'Missile truck' },
   attackHeli: { speed: 160, hp: 5, damage: 0, dropChance: 0.8, label: 'Attack helicopter' },
   heliRocket: { speed: 200, hp: 1, damage: 1, dropChance: 0.05, label: 'Helicopter missile' },
   torpedoSub: { speed: 0, hp: 3, damage: 0, dropChance: 0.5, label: 'Torpedo sub' },
@@ -234,18 +264,108 @@ export const LOCK = { stand: 44, inTime: 8, outTime: 6, gateway: 14, grace: 6 } 
  *  knocks it out. */
 export const POST = { radarSlow: 0.65, targetShare: 0.22, batteryGap: 1.3, batteryDown: 12, hitRadius: 30 } as const;
 
+/** Log v96 (the Black Strait; the player: "The enemy should be able to
+ *  attack the light tower"): the lighthouse is an allied post the enemy
+ *  shells. `share` of the shells launched at a ship (not an authored
+ *  launch's, which keeps its aim) go for the lighthouse instead while it is
+ *  lit; its first hit dims the beam (to `dim` of its reach and width, and
+ *  it flickers), the second puts it out for `dark` s, then it is relit
+ *  whole. Draw only: the sim's bots never see the dark. */
+export const LIGHTHOUSE = { share: 0.07, dim: 0.6, dark: 12, log: 96 } as const;
+
+/** Log v96 (the Rig Field in the campaign; the player: "way too easy
+ *  without the oil rigs being replaced"): with no encounter layer (the
+ *  campaign before the rollout, Free Play), each wave from `from` tows in a
+ *  relief rig (TOW) for every rig station down as the wave opens, at most
+ *  `most[wave - from]` (the last for later waves), `first` and then `gap`
+ *  of the wave's length apart. The Test Lab card's tows (the signature and
+ *  the encounters) are as they were. Since log v97 every campaign run has
+ *  the layer, so in the campaign this is replay-only (a v96 log or saved
+ *  run); Free Play still has it. */
+export const CAMPAIGN_TOWS = { from: 4, most: [1], first: 0.15, gap: 0.3, log: 96 } as const;
+
 /** Fast attack boats: how hard they turn onto a ship (rad/s). */
 export const FASTBOAT = { turnRate: 2.2, hitRadius: 26 } as const;
+
+/** Log v69 (the player, on the Coves: "overhaul the boats ... a speed boat
+ *  that rushes the cargo ships and explodes with fire; one with a small
+ *  cannon that locks on a cargo ship and sails with it until it sinks it;
+ *  the last kind shoots rockets like the rocket trucks but has a lot more
+ *  health, more range, and is slower"): the Coves' three attack boats. All
+ *  three are `fastboat` threats (THREATS.fastboat); `boat` tells which.
+ *
+ *  Speedboat (no `boat`): planes up out of its cove (`from` of its pace,
+ *  full at `plane` s), swings a little side to side while it is far, rams
+ *  for 2 and bursts into a `blast` px fireball (a picture; a fire ship's
+ *  burn is the one that stays on the water).
+ *  Gunboat (`gun`): runs to a station `stand` px beside the ship it has
+ *  locked (66 before log v72, 150 now: "increase the range of the enemy ship
+ *  with guns"), sails with it, and from `first` s alongside fires a `damage`
+ *  shell every `every` s until the ship is sunk (then it locks the next). No
+ *  boat but the speedboat comes within `keep` px of a hull (v72).
+ *  Rocket boat (`rocket`): `hp` hits, `speed` px/s, keeps `range` px from
+ *  its ship (330 before log v72; a Rocket Truck's fire from the road is about 200), raises its
+ *  launcher `raise` s, then `perSalvo` red rockets (as a truck's: they
+ *  can't be shot, one hit a salvo), `salvos` of them `gap` s apart, then it
+ *  turns for home. */
+export const BOATS = {
+  speed: { from: 0.55, plane: 1.1, weave: 0.2, weaveHz: 2.6, blast: 54 },
+  gun: { hp: 3, speed: 108, stand: 150, hold: 60, keep: 62, first: 1.6, every: 2.4, damage: 1, close: 80, turn: 3.2 },
+  rocket: { hp: 6, speed: 46, range: 440, slack: 70, keep: 84, raise: 2.2, gap: 5, perSalvo: 3, spread: 18, rocketSpeed: 520, salvos: 3, ripple: 0.12, turn: 1.1 },
+  /** Log v72 (the player: "boats come outta a cave ... clean up the entry
+   *  animation ... boats slightly go over land"): a boat surfaces at the
+   *  inner end of its cove's inlet over `emerge` s (the picture rises out of
+   *  the water in a ring of foam), sails out through the mouth at `out` of
+   *  its pace, and only then turns for its ship. `margin` px: how far
+   *  clear of the shore a hull's middle is kept (every boat, always). */
+  cove: { emerge: 1.1, out: 0.7, margin: 8 },
+} as const;
+
+/** Log v69: the mix of the Coves' own fast boats a wave sends (those that
+ *  are not an encounter's, a fire ship or the boss's): from `gunFrom` every
+ *  `gunEvery`th is a gunboat, from `rocketFrom` every `rocketEvery`th a
+ *  rocket boat. */
+export const BOAT_MIX = { gunFrom: 3, gunEvery: 3, rocketFrom: 6, rocketEvery: 4 } as const;
+
+/** Log v80 (the Sharra Delta's boss, MAP_BOSS `bridge`): a stone bridge
+ *  crosses the river, and in each boss round spans are dropped across the
+ *  water. A hull sails up to `stand` px short of a standing span and waits
+ *  there (the lock gate's stop, game.ts stopAt) until the span is cut. A span
+ *  counts shots, as the Rig Field's rigs (SHOT_RIGS): any weapon's shot is
+ *  one, the Charge Lance's charged shots count their whole weight (a half
+ *  charge `halfDmg` = 3, a full lance `fullDmg` = 6: one lance cuts a whole
+ *  span, and it cuts every span in the line it is fired along). `drop` s is
+ *  how long a span takes to lower into the water (the warning: its stone
+ *  hangs over the water first); `urgent` s is how urgent a span is to the bots
+ *  (timeToImpact: it is shot as soon as nothing is nearer than that); a span
+ *  reaches `reach` px either side of the lane (the river's width and the
+ *  piers), and the guard posts stand `post` px off it. */
+export const BRIDGE = { stand: 56, drop: 1.6, urgent: 3, reach: 96, post: 124 } as const;
 
 /** Mines: how near a hull sets one off, and their wobble on the current. */
 export const MINE = {
   hitRadius: 30,
   wobble: 6,
   /** Log v55 (round 15, HIDDEN_MINES): a hidden mine surfaces once a ship
-   *  would sail onto it within this many seconds (about 90-110 px of a
-   *  ship's way and the mine's drift): a tight but fair moment for a shot
-   *  or a Hold. */
-  surface: 2.5,
+   *  would sail onto it within this many seconds. Log v66 (the player:
+   *  "make mines spottable about 1.5 from what it is now"): 3.75 s, from
+   *  2.5 s, about 150-170 px of a ship's way and the mine's drift. */
+  surface: 3.75,
+  /** Log v66 (the player: "right before the ships collided with the mine,
+   *  about 1/3 the spotting distance, the ship in the path will pause until
+   *  that mine is gone or shot down"): a ship whose course would put it on a
+   *  mine within this share of `surface` pauses by itself (game.ts
+   *  minePace, on the maps whose convoy has `autoHold`). */
+  holdShare: 1 / 3,
+  /** Log v93 (the player on Sowers' Reach: "there's like a visible line ...
+   *  or a bubble around the cargo ships for it to be detected"): a hidden
+   *  mine surfaces once it drifts within `detect` px of a ship's middle (a
+   *  ring drawn faintly round each ship), whatever its course; the carrier
+   *  still by the `surface` rule. About where a mine on a ship's course
+   *  surfaced before (median 150 px of the nearest ship). A mine laid unseen
+   *  shows only a ripple and a word at the chute (`cue` s apart at most). */
+  detect: 150,
+  cue: 2.5,
 } as const;
 
 /** Log v48 (Sowers' Reach, MAP_SIGNATURE `sow`, and its Carpet Run under the
@@ -255,7 +375,23 @@ export const MINE = {
  *  the water the ship is about to sail through. Its own route runs `line` of
  *  the lane's half-width up-current of the lane's middle, so its mines drift
  *  across the whole lane. */
-export const SOW = { near: 110, far: 340, across: 190, every: 0.55, line: 0.6 } as const;
+export const SOW = { near: 60, far: 130, across: 190, every: 0.25, line: 0.6, rack: 3, armor: 1 } as const;
+
+/** Log v99 (hub r36-bomber-mines, "Sow further out"): on a map whose mines
+ *  stay hidden until a ship comes near (MINE.detect, Sowers' Reach), a
+ *  sowing bomber lays its mines `near` to `far` px ahead of a ship, not
+ *  SOW's 60-130 (inside the ring, so most surfaced as they landed), and
+ *  flies `out` px further up-current (its signature line and the Carpet
+ *  Run's vee alike), so a mine laid that far ahead still drifts onto the
+ *  ships' course as they reach it, unseen until it is inside the ring
+ *  (within `across` of its line: SOW's, plus the way out). Seen 150 px
+ *  out, a mine gives a ship more warning than one that surfaced as it
+ *  landed (and the ship holds for it), so to keep the waves as hard a
+ *  wave's sowing bomber carries `rack` more guided missiles for the ships
+ *  its mines have halted (SOW.rack + rack), and the lead bomber of each
+ *  of the Carpet Run's vees `vee` (none before, no added armor; all three
+ *  carrying one made the rounds about 0.35 ships harder than before). */
+export const SOW_FAR = { near: 200, far: 300, out: 120, across: 310, rack: 1, vee: 1 } as const;
 
 /** Log v49 (The Rig Field, MAP_SIGNATURE `kind: 'rig'`, lab only): a
  *  relief rig towed in along the rig line from the edge nearer its station,
@@ -284,7 +420,15 @@ export const RIG_SHOTS = { rig: 32 } as const;
  *  can't be shot while it is inside the dome (`r` px round the Citadel) and
  *  the shield stands. Before (the campaign), 10 hits of damage a generator
  *  and 40 the Citadel, and brought down they stayed down. */
-export const CITADEL = { generator: 3, citadel: 14 } as const;
+export const CITADEL = { generator: 3, citadel: 70 } as const;
+/* Log v67 (the player: "it was down in wave 4, it should really only be
+ * destroyed once, but it will come back for the boss wave"): the Citadel is
+ * destroyed once. Until it falls the shield still rises again every wave
+ * (a generator brought down stands again), and the Citadel keeps what it has
+ * been dealt from wave to wave: `citadel` shots in all (14 before, a few
+ * waves' work for the bot at 70, so the dome's fire still matters in the
+ * waves before it falls). Once it has fallen it and its generators stay down,
+ * its fire comes off the far silos, and only the boss rebuilds it. */
 
 /** Log v53 (The Coves, MAP_SIGNATURE `fireShips`, and its Fire Fleet; lab
  *  only): a fire ship is a fast boat set alight, `hp` hits, at `speed` × a
@@ -294,6 +438,31 @@ export const CITADEL = { generator: 3, citadel: 14 } as const;
  *  to each hull that sails through it); its own ram does `ram`, so it wants sinking far
  *  out, at the cove mouth, not on the lane. */
 export const FIRESHIP = { hp: 3, speed: 0.8, burn: 2.5, ram: 1 } as const;
+
+/** Log v67 (Dreadnought Pass, under the encounter layer; the player: "the ship
+ *  is lame, have it actually use the targets where the shot artillery and you
+ *  can take out the targets ... it can still launch missiles and drones too,
+ *  just make the missile look like it has a silo"): the battleship carries
+ *  three gun turrets on its centre line and fires its artillery shells from
+ *  them, one turret at a time, each on its own cycle, `slow` x the pass's
+ *  broadside cadence, the three staggered; a turret is shot out in `hp` hits
+ *  (its shells stop for the pass). Every other kind of a broadside (guided
+ *  missiles, drones...) launches from the silo aft, its hatches opening
+ *  `hatch` s before it fires. `slots` are the turrets' places along the hull
+ *  (px forward of the hull's middle), `silo` the silo's; `turn` how fast a
+ *  turret trains (rad/s); `len` and `beam` the hull's own. */
+export const TURRET = {
+  hp: 5,
+  slow: 1.5,
+  /** A boss round's battleship (it heaves to) fires this much faster. */
+  bossQuick: 0.75,
+  turn: 1.6,
+  hatch: 0.9,
+  slots: [104, 58, -122] as readonly number[],
+  silo: -66,
+  len: 340,
+  beam: 62,
+} as const;
 
 /** The Dreadnought: seconds between broadsides, and what each one fires. */
 export const BOSS = { firstShot: 6, every: 9, broadside: ['ballistic', 'ballistic', 'guided'] as ThreatKind[] } as const;
@@ -341,6 +510,9 @@ export const CLUSTER = {
   /** Bomblets look for ships within this range of the split. */
   spread: 300,
   bombletTurn: 5,
+  /** The fan (rad) between bomblets as they leave the split, each off the
+   *  line to its own ship from log v91 (the cluster's heading before). */
+  fan: 0.35,
 } as const;
 
 export const MOTHERSHIP = {
@@ -417,6 +589,8 @@ export const RAID_THEME: Record<ThreatKind, RaidTheme> = {
   generator: 'volley',
   citadel: 'volley',
   dreadnought: 'volley',
+  turret: 'volley',
+  span: 'volley',
   ballistic: 'barrage',
   heavy: 'barrage',
   cluster: 'barrage',
@@ -429,7 +603,6 @@ export const RAID_THEME: Record<ThreatKind, RaidTheme> = {
   hydra: 'volley',
   dart: 'volley',
   rocketTruck: 'barrage',
-  missileTruck: 'barrage',
   attackHeli: 'strike',
   heliRocket: 'strike',
   torpedoSub: 'barrage',
@@ -498,6 +671,21 @@ export const TRUCK = {
   lower: 0.45,
   /** Seconds between launches while the launcher is up. */
   gap: 0.45,
+  /** Log v92 (the player, Saltgate Canal: "it is unfair for them to shot
+   *  hydra, cluster bomb, big bombs, & hyper missile extremely close to the
+   *  cargo ships, they should only have ballistics missile or drones from
+   *  that range"): a truck with a ship nearer than this (px) fires only
+   *  ballistic missiles and drones; anything else it carries goes up as a
+   *  ballistic missile (its red landing circle the warning). 260 px is about
+   *  1.5 s of a cluster missile's flight, 2.6 s of a Hydra's and 1.2 s of a
+   *  supersonic's with its rail; the bots' trucks fire from 85 to 330 px
+   *  (Saltgate's pop-ups from about 100, Harbor Mouth's from 160 to 300).
+   *  Log v98 (hub r35-harbor-trucks, the player's OK: "shrink the range to
+   *  about 150 px"): 260 took Harbor Mouth's bot from 44% to 67% won, as
+   *  most of its trucks fire from 160-300 px; at 150 only a point-blank
+   *  truck changes what it fires. `closeOld` for a log of 92-97. */
+  close: 150,
+  closeOld: 260,
 } as const;
 
 /** From which wave each vector joins a map, and how many per wave. */
@@ -539,7 +727,7 @@ export const PICKUPS = {
    *  pick in the weapons review of 2026-11-06: "3 hits, not a kill"). */
   nukeFrom: 3,
   nukeStructure: 3,
-  /** A Star Shell's weight on a night map, and how long its light lasts. */
+  /** A Star Shell's weight on a night map, and how long its light lasts (log v67: never dropped, the sea stays dark). */
   starshellWeight: 16,
   starshellTime: 6,
   repairHp: 2,

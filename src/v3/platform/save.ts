@@ -13,6 +13,7 @@ import {
   BAY_ORDER,
   armoryLevel,
   bayItems,
+  CARD_DROPS,
   cardsFor,
   findCards,
   levelCost,
@@ -24,7 +25,9 @@ import {
   type ScrapEarned,
 } from '../data/armory';
 import { RULES } from '../data/config';
-import { MAP_ORDER, OLD_ORDER, type MapId } from '../data/maps';
+import { MAP_ORDER, OLD_ORDER, chapterOf, type MapId } from '../data/maps';
+import { DEFAULT_SKIN, isSkinId, skinUnlocked, skinsUnlockedBy, unlockedSkins, type SkinId } from '../data/skins';
+import { ECONOMY_VERSION, rebaseEconomy } from './economy';
 import { kv } from './store';
 
 export interface Best {
@@ -42,8 +45,13 @@ export interface Progress {
   armory: ArmoryLevels;
   /** The one upgrade a run takes from each bay (null: none; the base gun). */
   equipped: Record<BayId, ArmoryId | null>;
-  /** Maps cleared at least once (the first clear pays a bonus). */
+  /** Maps cleared at least once (the first clear pays a bonus). Since log
+   *  v102, a map is cleared once its wave 10 is survived. */
   cleared: MapId[];
+  /** Log v102: maps whose bonus (every boss round, after the clear) has
+   *  been won at least once. A save from before it counts every map it had
+   *  cleared (a clear then was every boss round too). */
+  bonus?: MapId[];
   /** Which Armory the levels belong to (ARMORY_VERSION). */
   armoryV: number;
   /** Scrap banked, to spend on levels in the Armory. */
@@ -55,6 +63,17 @@ export interface Progress {
   open?: MapId[];
   /** Which map order `unlocked` counts in (MAPS_VERSION). */
   mapsV?: number;
+  /** Which Armory economy the levels were earned under (ECONOMY_VERSION). A
+   *  save below it is rebased once, on load (platform/economy.ts). */
+  economyV?: number;
+  /** The rebase has happened and the menu has not said so yet. */
+  economyNotice?: boolean;
+  /** The carrier skin picked in the Armory (data/skins.ts); unset, or one
+   *  not unlocked, paints the default. */
+  skin?: SkinId;
+  /** Skins the player has been told are unlocked (the result screen or the
+   *  menu's toast says so once). */
+  skinsSeen?: SkinId[];
 }
 
 /** The map order's save version. 2: the 20-map plan's order. A save from
@@ -62,6 +81,11 @@ export interface Progress {
  *  open stays open, and the new count runs up the new order as far as the
  *  maps already cleared go. */
 export const MAPS_VERSION = 2;
+
+/** Log v102: has this map's bonus (every boss round) been won? */
+export function bonusWonOn(p: Progress, id: MapId): boolean {
+  return (p.bonus ?? []).includes(id);
+}
 
 /** Can this map be played yet? */
 export function isUnlocked(p: Progress, id: MapId): boolean {
@@ -82,7 +106,7 @@ const KEY = 'straitwatch.v3.progress';
 export const ARMORY_VERSION = 3;
 
 function fresh(): Progress {
-  return { unlocked: 1, best: {}, cards: 0, armory: {}, equipped: noneEquipped(), cleared: [], armoryV: ARMORY_VERSION, scrap: 0, scrapEarned: 0, open: [], mapsV: MAPS_VERSION };
+  return { unlocked: 1, best: {}, cards: 0, armory: {}, equipped: noneEquipped(), cleared: [], bonus: [], armoryV: ARMORY_VERSION, scrap: 0, scrapEarned: 0, open: [], mapsV: MAPS_VERSION, economyV: ECONOMY_VERSION };
 }
 
 function noneEquipped(): Record<BayId, ArmoryId | null> {
@@ -124,14 +148,23 @@ export function loadProgress(): Progress {
         armory,
         equipped,
         cleared,
+        bonus: Array.isArray(p.bonus) ? p.bonus.filter((m) => MAP_ORDER.includes(m)) : [...cleared],
         armoryV: ARMORY_VERSION,
         scrap: current ? scrapOf(p.scrap) : 0,
         scrapEarned: current ? scrapOf(p.scrapEarned) : 0,
         open,
         mapsV: MAPS_VERSION,
+        economyV: typeof p.economyV === 'number' ? p.economyV : undefined,
+        ...(p.economyNotice ? { economyNotice: true } : {}),
+        ...(isSkinId(p.skin) ? { skin: p.skin } : {}),
+        ...(Array.isArray(p.skinsSeen) ? { skinsSeen: p.skinsSeen.filter(isSkinId) } : {}),
       };
+      // The one-time Armory rebase to the economy round's numbers (never for a
+      // save already at the version, a fresh one, or the Test Lab's Armory).
+      const economy0 = loaded.economyV ?? 1;
+      const rebased = rebaseEconomy(loaded, raw);
       // An old Armory or map order is converted for good, not on every load.
-      if (!current || oldMaps) saveProgress(loaded);
+      if (!current || oldMaps || rebased || (loaded.economyV ?? 1) !== economy0) saveProgress(loaded);
       return loaded;
     }
   } catch {
@@ -181,14 +214,30 @@ export function saveProgress(p: Progress): void {
   }
 }
 
+/** Skip map (the Campaign tools): open the map after `map` so the campaign
+ *  can go on, and nothing else: the skipped map is not cleared, no first
+ *  clear, no card, no scrap, no best. Saved. True if it opened one. */
+export function unlockNext(p: Progress, map: MapId): boolean {
+  const n = Math.min(MAP_ORDER.length, MAP_ORDER.indexOf(map) + 2);
+  if (n <= p.unlocked) return false;
+  p.unlocked = n;
+  saveProgress(p);
+  return true;
+}
+
 export interface RunResult {
   best: boolean;
   /** The Armory cards this run found, in order: new ones join at level 1, a
    *  card already held pays Scrap. */
   cards: CardFind[];
   firstClear: boolean;
+  /** Log v102: the bonus card this run found for winning every boss round
+   *  (the last of `cards`), and whether it was the map's first bonus won. */
+  bonus: boolean;
   /** The Scrap this run banked, line by line. */
   scrap: ScrapEarned;
+  /** Carrier skins this run's clear unlocked (data/skins.ts). */
+  skins: SkinId[];
 }
 
 /** Fold a finished game into progress: records, unlocks, the Scrap it
@@ -202,7 +251,7 @@ export interface RunResult {
 export function recordResult(
   p: Progress,
   map: MapId,
-  run: { score: number; wave: number; cleared: boolean; wavesCleared: number; waves?: number; boss?: number; paid?: boolean; salvage?: number },
+  run: { score: number; wave: number; cleared: boolean; wavesCleared: number; waves?: number; boss?: number; paid?: boolean; salvage?: number; bonus?: boolean },
   pick: (k: number) => number = (k) => Math.floor(Math.random() * k),
 ): RunResult {
   const prev = p.best[map];
@@ -211,11 +260,16 @@ export function recordResult(
   if (better || !prev) p.best[map] = { score: Math.max(run.score, prev?.score ?? 0), wave: Math.max(run.wave, prev?.wave ?? 0) };
   else prev.wave = Math.max(prev.wave, run.wave);
   const firstClear = run.cleared && !p.cleared.includes(map);
+  const clearedBefore = [...p.cleared];
   if (run.cleared) {
     p.unlocked = Math.max(p.unlocked, Math.min(MAP_ORDER.length, MAP_ORDER.indexOf(map) + 2));
     if (firstClear) p.cleared.push(map);
   }
-  const cards = findCards(p.armory, cardsFor(run, firstClear), pick);
+  // Log v102: every boss round survived (the bonus, after the clear) finds
+  // one more card, on top of the run's own (never twice for one run).
+  const bonus = !!run.bonus && !run.paid;
+  if (bonus && !(p.bonus ??= []).includes(map)) p.bonus.push(map);
+  const cards = findCards(p.armory, cardsFor(run, firstClear) + (bonus ? CARD_DROPS.bonus : 0), pick, chapterOf(map));
   p.cards += cards.length;
   // A first card in a bay with nothing equipped goes straight in.
   for (const c of cards) if (!c.dup && !p.equipped[ARMORY[c.id].bay]) p.equipped[ARMORY[c.id].bay] = c.id;
@@ -224,8 +278,37 @@ export function recordResult(
   const scrap = scrapFor(tally, run.cleared && !run.paid, firstClear, cards.filter((c) => c.dup).length, run.salvage ?? 0);
   p.scrap = scrapOf(p.scrap) + scrap.total;
   p.scrapEarned = scrapOf(p.scrapEarned) + scrap.total;
+  const skins = skinsUnlockedBy(clearedBefore, p.cleared);
   saveProgress(p);
-  return { best: better, cards, firstClear, scrap };
+  return { best: better, cards, firstClear, bonus, scrap, skins };
+}
+
+/** The skin the carrier wears in a run: the one picked, if it is unlocked,
+ *  else the default. */
+export function carrierSkinOf(p: Progress): SkinId {
+  return p.skin && skinUnlocked(p.cleared, p.skin) ? p.skin : DEFAULT_SKIN;
+}
+
+/** Pick a skin for the carrier (the Armory's Paint tab). Only an unlocked
+ *  one can be picked. Saved. True if it was. */
+export function chooseSkin(p: Progress, id: SkinId): boolean {
+  if (!isSkinId(id) || !skinUnlocked(p.cleared, id)) return false;
+  p.skin = id;
+  saveProgress(p);
+  return true;
+}
+
+/** Unlocked skins (beyond the default) the player has not been told of. */
+export function skinNews(p: Progress): SkinId[] {
+  const seen = p.skinsSeen ?? [];
+  return unlockedSkins(p.cleared).filter((id) => id !== DEFAULT_SKIN && !seen.includes(id));
+}
+
+/** Mark skins as told of. Saved. */
+export function markSkinsSeen(p: Progress, ids: readonly SkinId[]): void {
+  if (!ids.length) return;
+  p.skinsSeen = [...new Set([...(p.skinsSeen ?? []), ...ids])];
+  saveProgress(p);
 }
 
 /** Buy the next level of a card held, if the Scrap is banked. */

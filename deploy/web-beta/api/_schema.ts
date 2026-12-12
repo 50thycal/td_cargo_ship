@@ -1,0 +1,127 @@
+// What the web beta's log endpoint (beta-log.ts) accepts, checked strictly:
+// anything else is rejected. Kept free of Vercel imports so tests can load
+// it (tests/webBetaSchema.test.ts). The leading underscore keeps Vercel from
+// serving this file as a function.
+//
+// Two kinds of record, both anonymous: a random install id (a v4 UUID made
+// in the browser), never a name, email or address.
+//   { kind: 'run', install, log }        a run's play log (PlayLog, src/v3/sim/playlog.ts)
+//   { kind: 'feedback', install, ... }   a tester's note from pause or the result screen
+
+/** Largest body taken (the playtest endpoint's cap). */
+export const MAX_BYTES = 1024 * 1024;
+/** Longest feedback text. */
+export const MAX_FEEDBACK = 2000;
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const ID_RE = /^[0-9A-Za-z-]{1,64}$/;
+const MAP_RE = /^[a-z0-9-]{1,32}$/;
+const BUILD_RE = /^[0-9A-Za-z:.\-T]{1,32}$/;
+const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/;
+/** The coarse device class the beta sends in place of a user agent. */
+export const UA_CLASSES = ['ios', 'android', 'mac', 'windows', 'linux', 'other'] as const;
+
+export interface RunRecord {
+  kind: 'run';
+  install: string;
+  log: { id: string; v: number; map: string; seed: number; commands: unknown[]; device: { w: number; h: number; dpr: number; touch: boolean; ua: string }; [k: string]: unknown };
+}
+export interface FeedbackRecord {
+  kind: 'feedback';
+  install: string;
+  at: string;
+  build: string;
+  where: 'pause' | 'result' | 'menu';
+  text: string;
+  map?: string;
+  wave?: number;
+  runId?: string;
+}
+export type BetaRecord = RunRecord | FeedbackRecord;
+
+const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+const num = (x: unknown, lo: number, hi: number) => typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi;
+const onlyKeys = (o: Record<string, unknown>, keys: string[]) => Object.keys(o).every((k) => keys.includes(k));
+
+/** A text in an object that must not carry personal data: the play log's
+ *  free-text fields are the playtest notes, which the beta never records. */
+const NOTE_FIELDS = ['notes', 'rating', 'notesOnly', 'dev', 'lab', 'tools', 'skips', 'control', 'campaign'];
+
+function validLog(l: unknown): l is RunRecord['log'] {
+  if (!obj(l)) return false;
+  if (typeof l.id !== 'string' || !ID_RE.test(l.id)) return false;
+  if (!num(l.v, 1, 10_000) || !num(l.seed, -(2 ** 53), 2 ** 53) || !num(l.firstWave ?? 1, 1, 99)) return false;
+  if (typeof l.map !== 'string' || !MAP_RE.test(l.map)) return false;
+  if (typeof l.build !== 'string' || !BUILD_RE.test(l.build)) return false;
+  if (!Array.isArray(l.commands) || l.commands.length > 200_000) return false;
+  if (!l.commands.every((c) => Array.isArray(c) && c.length <= 8 && typeof c[0] === 'number')) return false;
+  const d = l.device;
+  if (!obj(d) || !onlyKeys(d, ['w', 'h', 'dpr', 'touch', 'ua'])) return false;
+  if (!num(d.w, 1, 20_000) || !num(d.h, 1, 20_000) || !num(d.dpr, 0.1, 10) || typeof d.touch !== 'boolean') return false;
+  if (!(UA_CLASSES as readonly string[]).includes(d.ua as string)) return false;
+  // No playtest notes, ratings, dev or Test Lab parts: the beta has none.
+  if (NOTE_FIELDS.some((k) => k in l)) return false;
+  return true;
+}
+
+/** The record, or the reason it is rejected. `text` is the raw body. */
+export function parseRecord(text: string): { ok: true; record: BetaRecord } | { ok: false; status: number; error: string } {
+  if (text.length > MAX_BYTES) return { ok: false, status: 413, error: 'too large' };
+  let x: unknown;
+  try {
+    x = JSON.parse(text);
+  } catch {
+    return { ok: false, status: 400, error: 'not json' };
+  }
+  if (!obj(x)) return { ok: false, status: 400, error: 'not an object' };
+  if (typeof x.install !== 'string' || !UUID_RE.test(x.install)) return { ok: false, status: 400, error: 'bad install id' };
+  if (x.kind === 'run') {
+    if (!onlyKeys(x, ['kind', 'install', 'log'])) return { ok: false, status: 400, error: 'unknown fields' };
+    if (!validLog(x.log)) return { ok: false, status: 400, error: 'not a play log' };
+    return { ok: true, record: x as unknown as RunRecord };
+  }
+  if (x.kind === 'feedback') {
+    if (!onlyKeys(x, ['kind', 'install', 'at', 'build', 'where', 'text', 'map', 'wave', 'runId'])) return { ok: false, status: 400, error: 'unknown fields' };
+    if (typeof x.at !== 'string' || !ISO_RE.test(x.at)) return { ok: false, status: 400, error: 'bad time' };
+    if (typeof x.build !== 'string' || !BUILD_RE.test(x.build)) return { ok: false, status: 400, error: 'bad build' };
+    if (x.where !== 'pause' && x.where !== 'result' && x.where !== 'menu') return { ok: false, status: 400, error: 'bad where' };
+    if (typeof x.text !== 'string' || !x.text.trim() || x.text.length > MAX_FEEDBACK) return { ok: false, status: 400, error: 'bad text' };
+    if (x.map !== undefined && (typeof x.map !== 'string' || !MAP_RE.test(x.map))) return { ok: false, status: 400, error: 'bad map' };
+    if (x.wave !== undefined && !num(x.wave, 0, 999)) return { ok: false, status: 400, error: 'bad wave' };
+    if (x.runId !== undefined && (typeof x.runId !== 'string' || !ID_RE.test(x.runId))) return { ok: false, status: 400, error: 'bad run id' };
+    return { ok: true, record: x as unknown as FeedbackRecord };
+  }
+  return { ok: false, status: 400, error: 'bad kind' };
+}
+
+/** Where a record is kept in the beta's own Blob store. A run's log is
+ *  re-sent after each wave under one name (overwritten); feedback is one
+ *  file each. */
+export function recordPath(r: BetaRecord, now = Date.now(), rand = Math.random().toString(36).slice(2, 8)): string {
+  if (r.kind === 'run') return `beta/runs/${r.install}/${r.log.id}.json`;
+  return `beta/feedback/${r.install}/${new Date(now).toISOString().replace(/[:.]/g, '-')}-${rand}.json`;
+}
+
+/** A sliding-window limiter, per key, in memory (per function instance;
+ *  the Vercel Firewall rule on /api/beta-log backs it up per IP). */
+export class Limiter {
+  private hits = new Map<string, number[]>();
+  private limit: number;
+  private windowMs: number;
+  constructor(limit: number, windowMs: number) {
+    this.limit = limit;
+    this.windowMs = windowMs;
+  }
+  allow(key: string, now = Date.now()): boolean {
+    const since = now - this.windowMs;
+    const list = (this.hits.get(key) ?? []).filter((t) => t > since);
+    if (list.length >= this.limit) {
+      this.hits.set(key, list);
+      return false;
+    }
+    list.push(now);
+    this.hits.set(key, list);
+    if (this.hits.size > 10_000) for (const k of [...this.hits.keys()].slice(0, 5_000)) this.hits.delete(k);
+    return true;
+  }
+}

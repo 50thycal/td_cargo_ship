@@ -1,5 +1,8 @@
 import { Capacitor } from '@capacitor/core';
 import { App } from './ui/app';
+import { showConsentOnce, showHomeScreenHintOnce } from './platform/betaShare';
+import { betaStyles } from './ui/betaFeedback';
+import { initCrazyGames } from './platform/crazygames';
 
 // iOS Safari ignores user-scalable=no; the non-standard gesture events are the
 // only reliable way to stop pinch zoom from fighting the taps.
@@ -14,13 +17,24 @@ async function boot(el: HTMLElement): Promise<void> {
   // The iOS app: storage moves to Preferences before the game reads it.
   let app: App | null = null;
   let ready = (): void => undefined;
-  if (Capacitor.isNativePlatform()) {
+  // (Never in the web beta: its bundle carries no native code at all.)
+  if (!__BETA__ && Capacitor.isNativePlatform()) {
     const native = await import('./platform/native');
     await native.initNative(() => app?.background());
     ready = native.nativeReady;
   }
   app = new App(el);
   app.start();
+  // The web beta: one line on first launch about the anonymous play logs.
+  // The CrazyGames build: the portal's SDK, and none of the beta's sharing.
+  if (__CRAZYGAMES__) {
+    const live = app;
+    void initCrazyGames(() => live.inPlay());
+  } else if (__BETA__) {
+    betaStyles();
+    showConsentOnce(el);
+    showHomeScreenHintOnce(el);
+  }
   requestAnimationFrame(() => ready());
 }
 

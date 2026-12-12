@@ -3,14 +3,17 @@
 // tests pin both systems down.
 
 import { describe, expect, it } from 'vitest';
+import { laneLength } from '../../src/v3/sim/lanes';
 import { AB, ABILITIES, ABILITY_MAX, ABILITY_ORDER, MAX_SLOTS, WEAPON, abilityName, type AbilityId } from '../../src/v3/data/abilities';
 import { ARMORY, ARMORY_MAX, ARMORY_ORDER, BAY_ORDER, BAYS, CARD_DROPS, LEVEL_COST, armoryStats, bayItems, cardsFor, findCards, levelCost, scrapFor, scrapTally, spendScrap } from '../../src/v3/data/armory';
 import { CARRIER, INTERCEPTOR, PICKUPS, PICKUP_KINDS, SHIP, VIEW } from '../../src/v3/data/config';
 import { MAP_ORDER } from '../../src/v3/data/maps';
 import { ARMORY_VERSION, equipArmory, levelUp, loadProgress, recordResult, runLoadout, type Progress } from '../../src/v3/platform/save';
+import { ECONOMY_VERSION } from '../../src/v3/platform/economy';
 import { Bot, runBot, SKILLS } from '../../src/v3/sim/bot';
 import { playMimic } from '../../src/v3/sim/mimic';
 import { replay } from '../../src/v3/sim/playlog';
+import { popupPath } from '../../src/v3/sim/roadShape';
 import {
   CARRIER_TARGET,
   createGame,
@@ -88,6 +91,11 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
   const fresh = (): Progress => ({ unlocked: 1, best: {}, cards: 0, armory: {}, equipped: { gun: null, hull: null, supply: null }, cleared: [], armoryV: ARMORY_VERSION, scrap: 0, scrapEarned: 0 });
   /** A fixed card draw: always the k-th open upgrade. */
   const draw = (k: number) => (n: number) => Math.min(k, n - 1);
+  /** A pick that answers with each value in turn (clamped), then 0. */
+  const seq = (...vals: number[]) => {
+    let i = 0;
+    return (n: number) => Math.min(vals[i++] ?? 0, n - 1);
+  };
 
   it('with no levels it is exactly the base gun and the base drop rules', () => {
     const s = armoryStats({});
@@ -110,10 +118,10 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
     expect(s.glance).toBe(0);
   });
 
-  it('three bays (the overhaul, and the four new upgrades): Gun 4, Hull 5, Supply 6, Deep Magazine in Supply', () => {
+  it('three bays (the overhaul, and the four new upgrades): Gun 6, Hull 6, Supply 6, Deep Magazine in Supply', () => {
     expect(BAY_ORDER).toEqual(['gun', 'hull', 'supply']);
-    expect(GUN).toEqual(['reload', 'warhead', 'motor', 'fuse']);
-    expect(bayItems('hull')).toEqual(['plating', 'pointdef', 'repair', 'boilers', 'lifeboats']);
+    expect(GUN).toEqual(['reload', 'warhead', 'motor', 'fuse', 'pierce', 'heavy']);
+    expect(bayItems('hull')).toEqual(['plating', 'pointdef', 'repair', 'boilers', 'lifeboats', 'tanker']);
     expect(bayItems('supply')).toEqual(['magazine', 'longload', 'drops', 'stockpile', 'quartermaster', 'salvage']);
     expect(BAYS.supply.name).toBe('Supply');
     expect(new Set(BAY_ORDER.map((b) => BAYS[b].color)).size).toBe(3);
@@ -122,9 +130,9 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
   it('each upgrade makes only its own number better, level by level', () => {
     const base = armoryStats({});
     const field = {
-      reload: 'reload', warhead: 'blast', motor: 'interceptorSpeed', magazine: 'rack', fuse: 'contact',
+      reload: 'reload', warhead: 'blast', motor: 'interceptorSpeed', magazine: 'rack', fuse: 'contact', pierce: 'pierce',
       plating: 'glance', pointdef: 'pdRange', repair: 'repairEvery', longload: 'weaponTime', drops: 'dropShare', stockpile: 'powerShare',
-      boilers: 'convoySpeed', lifeboats: 'mendCarrier', quartermaster: 'rerolls', salvage: 'salvage',
+      boilers: 'convoySpeed', lifeboats: 'mendCarrier', quartermaster: 'rerolls', salvage: 'salvage', heavy: 'hitDamage', tanker: 'tankers',
     } as const;
     const fields = Object.values(field);
     for (const id of ARMORY_ORDER) {
@@ -138,7 +146,7 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
         prev = v;
         // Deck Guns also set their gap, Long Loads the rack refill.
         // (Lifeboats and Quartermaster, reworked in log 44, set several.)
-        const also: Partial<Record<string, string[]>> = { pointdef: ['pdGap'], drops: ['dropPity'], stockpile: ['powerTime'], longload: ['refill'], boilers: ['steamTime'], quartermaster: ['draftCards', 'goldBombs', 'freeLevels'], lifeboats: ['mendShips', 'lifeCard', 'startLives'] };
+        const also: Partial<Record<string, string[]>> = { heavy: ['interceptorSpeed', 'contact'], fuse: ['hitDamage'], pointdef: ['pdGap'], drops: ['dropPity'], stockpile: ['powerTime'], longload: ['refill'], boilers: ['steamTime'], quartermaster: ['draftCards', 'goldBombs', 'freeLevels'], lifeboats: ['mendShips', 'lifeCard', 'startLives'], tanker: ['tankerUp', 'tankerGuard', 'tankerRelay'] };
         for (const f of fields) if (f !== field[id] && !also[id]?.includes(f)) expect(s[f]).toBe(base[f]);
       }
     }
@@ -210,30 +218,66 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
     expect(g.ammo).toBe(INTERCEPTOR.rack + 2);
   });
 
-  it('cards are won at the end of a run: one for clearing enough waves, more for a clear and a first clear', () => {
+  it('cards are won at the end of a run: one for clearing enough waves, one more the first time a map is cleared', () => {
     expect(cardsFor({ wavesCleared: 0, cleared: false }, false)).toBe(0); // quit at once: nothing
     expect(cardsFor({ wavesCleared: CARD_DROPS.minWaves - 1, cleared: false }, false)).toBe(0);
     expect(cardsFor({ wavesCleared: CARD_DROPS.minWaves, cleared: false }, false)).toBe(1);
-    expect(cardsFor({ wavesCleared: 10, cleared: true }, false)).toBe(2);
-    expect(cardsFor({ wavesCleared: 10, cleared: true }, true)).toBe(3);
+    expect(cardsFor({ wavesCleared: 10, cleared: true }, false)).toBe(1); // a repeat clear: one card, as a loss
+    expect(cardsFor({ wavesCleared: 10, cleared: true }, true)).toBe(2); // a first clear: two
   });
 
-  it('a card found is a random upgrade: a new one joins at level 1, one already held is a duplicate (no level)', () => {
+  it('from chapter 3 a card found is a random upgrade: a new one joins at level 1, one already held is a duplicate (no level)', () => {
     const levels: Record<string, number> = {};
-    expect(findCards(levels, 1, draw(0))).toEqual([{ id: 'reload', dup: false }]);
-    expect(findCards(levels, 2, draw(0))).toEqual([{ id: 'reload', dup: true }, { id: 'reload', dup: true }]);
+    expect(findCards(levels, 1, draw(0), 3)).toEqual([{ id: 'reload', dup: false }]);
+    expect(findCards(levels, 2, draw(0), 3)).toEqual([{ id: 'reload', dup: true }, { id: 'reload', dup: true }]);
     expect(levels).toEqual({ reload: 1 });
     // A maxed card can still be found: it pays Scrap.
     levels.reload = 5;
-    expect(findCards(levels, 1, draw(0))).toEqual([{ id: 'reload', dup: true }]);
+    expect(findCards(levels, 1, draw(0), 4)).toEqual([{ id: 'reload', dup: true }]);
     expect(levels.reload).toBe(5);
     // Finds spread over the whole Armory.
     const many = {};
     let seed = 7;
     const rnd = (n: number) => ((seed = (seed * 16807) % 2147483647), seed % n);
-    findCards(many, 30, rnd);
+    findCards(many, 30, rnd, 3);
     expect(Object.keys(many).length).toBeGreaterThan(6);
     expect(Object.values(many).every((lv) => lv === 1)).toBe(true);
+  });
+
+  it('in chapters 1 and 2 a find is a NEW card only 1 time in 3; the rest pay Scrap as repeats, even with cards left to find', () => {
+    for (const ch of [1, 2]) {
+      const levels: Record<string, number> = { reload: 2, warhead: 1 };
+      // The roll (pick(3)) is 0: new, from the cards not held (the first of them).
+      const roll = (vals: number[]) => {
+        let i = 0;
+        return (k: number) => Math.min(vals[i++] ?? 0, k - 1);
+      };
+      expect(findCards(levels, 1, roll([0, 0]), ch)).toEqual([{ id: 'motor', dup: false }]);
+      expect(levels.motor).toBe(1);
+      // The roll is 1 or 2: a repeat of a card held, the level untouched.
+      expect(findCards(levels, 1, roll([1, 1]), ch)).toEqual([{ id: 'warhead', dup: true }]);
+      expect(findCards(levels, 1, roll([2, 0]), ch)).toEqual([{ id: 'reload', dup: true }]);
+      expect(levels).toEqual({ reload: 2, warhead: 1, motor: 1 });
+    }
+    // The very first card is always new (nothing to repeat).
+    const none: Record<string, number> = {};
+    expect(findCards(none, 1, draw(2), 1)).toEqual([{ id: 'motor', dup: false }]);
+    // Every card held: every find is a repeat.
+    const all: Record<string, number> = Object.fromEntries(ARMORY_ORDER.map((id) => [id, 1]));
+    expect(findCards(all, 3, draw(0), 2).every((f) => f.dup)).toBe(true);
+    // About one find in three is new while cards are missing (a seeded run).
+    let seed = 11;
+    const rnd = (n: number) => ((seed = (seed * 16807) % 2147483647), Math.floor(((seed / 2147483647) * n)));
+    let fresh = 0;
+    let n = 0;
+    for (let i = 0; i < 300; i++) {
+      const lv: Record<string, number> = { reload: 1 };
+      const f = findCards(lv, 1, rnd, 1)[0];
+      n++;
+      if (!f.dup) fresh++;
+    }
+    expect(fresh / n).toBeGreaterThan(0.25);
+    expect(fresh / n).toBeLessThan(0.42);
   });
 
   it('every finished run is recorded, and the cards it found go into the Armory, the first one in a bay equipped', () => {
@@ -241,41 +285,44 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
     const quit = recordResult(p, 'strait', { score: 300, wave: 2, cleared: false, wavesCleared: 1 }, draw(0));
     expect(quit.cards).toEqual([]);
     const lost = recordResult(p, 'strait', { score: 900, wave: 5, cleared: false, wavesCleared: 4 }, draw(5));
-    expect(lost.cards).toEqual([{ id: 'pointdef', dup: false }]);
-    expect(p.equipped.hull).toBe('pointdef');
-    const won = recordResult(p, 'strait', { score: 9000, wave: 10, cleared: true, wavesCleared: 10 }, draw(0));
+    expect(lost.cards).toEqual([{ id: 'plating', dup: false }]);
+    expect(p.equipped.hull).toBe('plating');
+    // A first clear in chapter 1: two cards. The first roll is new (a 0), the second a repeat (a 1).
+    const won = recordResult(p, 'strait', { score: 9000, wave: 10, cleared: true, wavesCleared: 10 }, seq(0, 0, 1, 0));
     expect(won.firstClear).toBe(true);
-    expect(won.cards).toEqual([{ id: 'reload', dup: false }, { id: 'reload', dup: true }, { id: 'reload', dup: true }]);
-    expect(p.armory).toEqual({ pointdef: 1, reload: 1 });
+    expect(won.cards).toEqual([{ id: 'reload', dup: false }, { id: 'reload', dup: true }]);
+    expect(p.armory).toEqual({ plating: 1, reload: 1 });
     expect(p.equipped.gun).toBe('reload');
-    expect(p.cards).toBe(4);
-    const again = recordResult(p, 'strait', { score: 9000, wave: 10, cleared: true, wavesCleared: 10 }, draw(0));
+    expect(p.cards).toBe(3);
+    // A repeat clear finds one card.
+    const again = recordResult(p, 'strait', { score: 9000, wave: 10, cleared: true, wavesCleared: 10 }, seq(1, 0));
     expect(again.firstClear).toBe(false);
-    expect(again.cards).toHaveLength(2);
+    expect(again.cards).toEqual([{ id: 'reload', dup: true }]);
     expect(p.unlocked).toBe(2);
   });
 
-  it('Scrap: 40 a wave (1-10), 50 a boss round, 150 a clear, 250 a first clear, 100 a duplicate; a lost run keeps all of it', () => {
+  it('Scrap: 45 a wave (1-10), 60 a boss round, 175 a clear, 290 a first clear, 115 a duplicate; a lost run keeps all of it', () => {
     const p = fresh();
     // Lost in wave 7: six waves cleared, one card (new), all its Scrap kept.
     const lost = recordResult(p, 'strait', { score: 900, wave: 7, cleared: false, wavesCleared: 6, waves: 6, boss: 0 }, draw(0));
-    expect(lost.scrap).toEqual({ waves: 240, boss: 0, clear: 0, firstClear: 0, duplicates: 0, salvage: 0, total: 240 });
-    expect(p.scrap).toBe(240);
+    expect(lost.scrap).toEqual({ waves: 270, boss: 0, clear: 0, firstClear: 0, duplicates: 0, salvage: 0, total: 270 });
+    expect(p.scrap).toBe(270);
     // Lost in the second boss round: 10 waves and one boss round.
-    const boss = recordResult(p, 'kesh', { score: 900, wave: 12, cleared: false, wavesCleared: 11, waves: 10, boss: 1 }, draw(0));
-    expect(boss.scrap.waves + boss.scrap.boss).toBe(450);
-    expect(boss.scrap.duplicates).toBe(100); // Quick Reload again
-    // A first clear of a map with an ending: 400 + 150 + 150 + 250, three cards (two duplicates).
-    const won = recordResult(p, 'marrow', { score: 9000, wave: 13, cleared: true, wavesCleared: 13, waves: 10, boss: 3 }, draw(0));
-    expect(won.scrap).toEqual({ waves: 400, boss: 150, clear: 150, firstClear: 250, duplicates: 300, salvage: 0, total: 1250 });
-    expect(p.scrap).toBe(240 + 550 + 1250);
+    const boss = recordResult(p, 'kesh', { score: 900, wave: 12, cleared: false, wavesCleared: 11, waves: 10, boss: 1 }, seq(1, 0));
+    expect(boss.scrap.waves + boss.scrap.boss).toBe(510);
+    expect(boss.scrap.duplicates).toBe(115); // Quick Reload again
+    // A first clear of a map with an ending: 450 + 180 + 175 + 290, two cards (both repeats).
+    const won = recordResult(p, 'marrow', { score: 9000, wave: 13, cleared: true, wavesCleared: 13, waves: 10, boss: 3 }, seq(1, 0, 1, 0));
+    expect(won.scrap).toEqual({ waves: 450, boss: 180, clear: 175, firstClear: 290, duplicates: 230, salvage: 0, total: 1325 });
+    expect(p.scrap).toBe(270 + 625 + 1325);
     expect(p.scrapEarned).toBe(p.scrap);
     // The same map again: no first-clear bonus.
-    const again = recordResult(p, 'marrow', { score: 9000, wave: 13, cleared: true, wavesCleared: 13, waves: 10, boss: 3 }, draw(0));
+    const again = recordResult(p, 'marrow', { score: 9000, wave: 13, cleared: true, wavesCleared: 13, waves: 10, boss: 3 }, seq(1, 0));
     expect(again.scrap.firstClear).toBe(0);
-    expect(again.scrap.total - again.scrap.duplicates).toBe(700);
+    expect(again.scrap.total - again.scrap.duplicates).toBe(805);
     // Played on into endless: the waves were banked at the win.
-    const endless = recordResult(p, 'marrow', { score: 9500, wave: 16, cleared: true, wavesCleared: 16, waves: 10, boss: 3, paid: true }, draw(0));
+    const endless = recordResult(p, 'marrow', { score: 9500, wave: 16, cleared: true, wavesCleared: 16, waves: 10, boss: 3, paid: true }, seq(1, 0));
+    expect(endless.scrap.duplicates).toBe(115);
     expect(endless.scrap.total).toBe(endless.scrap.duplicates);
   });
 
@@ -285,17 +332,17 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
     const full = Array.from({ length: 16 }, (_, k) => h(k + 1));
     expect(scrapTally(full, 10, 13)).toEqual({ waves: 10, boss: 3 });
     expect(scrapTally(full.slice(0, 10), 10, 10)).toEqual({ waves: 10, boss: 0 });
-    expect(scrapFor({ waves: 10, boss: 3 }, true, false).total).toBe(700);
+    expect(scrapFor({ waves: 10, boss: 3 }, true, false).total).toBe(805);
   });
 
-  it('levels 2-5 are bought with Scrap (150 / 300 / 500 / 800), only for a card held, with the Scrap banked', () => {
-    expect(LEVEL_COST.slice(1)).toEqual([150, 300, 500, 800]);
+  it('levels 2-5 are bought with Scrap (600 / 1200 / 2000 / 3200), only for a card held, with the Scrap banked', () => {
+    expect(LEVEL_COST.slice(1)).toEqual([600, 1200, 2000, 3200]);
     const p = fresh();
     p.armory = { reload: 1 };
-    p.scrap = 149;
+    p.scrap = 599;
     expect(levelUp(p, 'reload')).toBe(false); // short by 1
     expect(levelUp(p, 'warhead')).toBe(false); // not held
-    p.scrap = 1750;
+    p.scrap = 7000;
     for (const lv of [2, 3, 4, 5]) {
       expect(levelUp(p, 'reload')).toBe(true);
       expect(p.armory.reload).toBe(lv);
@@ -306,11 +353,11 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
     expect(p.scrap).toBe(5000);
     expect(levelCost('reload', 0)).toBeNull();
     expect(levelCost('reload', 5)).toBeNull();
-    expect(levelCost('reload', 3)).toBe(500);
+    expect(levelCost('reload', 3)).toBe(2000);
     // A tool's career: spend on the loadout first.
     const lv: Record<string, number> = { reload: 1, plating: 1 };
-    expect(spendScrap(lv, 500, ['plating', 'reload'])).toBe(50);
-    expect(lv).toEqual({ reload: 1, plating: 3 });
+    expect(spendScrap(lv, 2500, ['plating', 'reload'])).toBe(100);
+    expect(lv).toEqual({ reload: 2, plating: 3 });
   });
 
   it('a run takes ONE upgrade from each bay: only held cards can be equipped, nothing else rides along', () => {
@@ -364,7 +411,7 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
         expect(JSON.parse(store['straitwatch.v3.progress']).armoryV).toBe(ARMORY_VERSION); // cleared for good
       }
       // A current save keeps its cards and its Scrap.
-      store['straitwatch.v3.progress'] = JSON.stringify({ unlocked: 1, best: {}, cards: 1, armory: { reload: 1 }, equipped: { gun: 'reload', hull: null, supply: null }, cleared: [], armoryV: ARMORY_VERSION, scrap: 420, scrapEarned: 900 });
+      store['straitwatch.v3.progress'] = JSON.stringify({ unlocked: 1, best: {}, cards: 1, armory: { reload: 1 }, equipped: { gun: 'reload', hull: null, supply: null }, cleared: [], armoryV: ARMORY_VERSION, economyV: ECONOMY_VERSION, scrap: 420, scrapEarned: 900 });
       const p = loadProgress();
       expect(p.armory).toMatchObject({ reload: 1 });
       expect(runLoadout(p)).toEqual({ reload: 1 });
@@ -386,7 +433,7 @@ describe('the Armory (gun, hull and supply bays, set before a run)', () => {
       const best = { strait: { score: 9000, wave: 10 } };
       const armory = { reload: 5, warhead: 2, magazine: 3, repair: 4, stockpile: 5, drops: 1 };
       // The player's usual build: kept exactly.
-      store['straitwatch.v3.progress'] = JSON.stringify({ unlocked: 4, best, cards: 20, armory, equipped: { gun: 'reload', hull: 'repair', supply: 'stockpile' }, cleared: ['strait'], armoryV: 2, open: [], mapsV: 2 });
+      store['straitwatch.v3.progress'] = JSON.stringify({ unlocked: 4, best, cards: 20, armory, equipped: { gun: 'reload', hull: 'repair', supply: 'stockpile' }, cleared: ['strait'], armoryV: 2, economyV: ECONOMY_VERSION, open: [], mapsV: 2 });
       let p = loadProgress();
       expect(p.armory).toMatchObject(armory);
       expect(p.equipped).toEqual({ gun: 'reload', hull: 'repair', supply: 'stockpile' });
@@ -943,7 +990,10 @@ describe('what each weapon does with a tap', () => {
       // Measured along the lane they sail (map visual-check round: they
       // follow its bends), between frigates on the same line of it.
       let closest = Infinity;
-      for (let t = 0; t < WEAPON.time + 10; t += 0.1) {
+      // (A frigate sails off along the rest of the lane: the Delta's, three
+      // times the usual length, takes it longer: log v69.)
+      const sailOff = Math.max(0, laneLength(g.map.channels[0]) - 1700) / AB.frigate.speed;
+      for (let t = 0; t < WEAPON.time + 10 + sailOff; t += 0.1) {
         run(g, 0.1);
         for (const a of g.escorts)
           for (const b of g.escorts) if (a !== b && a.lane === b.lane && Math.abs(a.lat - b.lat) < 40) closest = Math.min(closest, Math.abs(a.d - b.d));
@@ -1033,10 +1083,13 @@ describe('what each weapon does with a tap', () => {
     expect(row[0].x1).toBeLessThan(0.01); // from the screen edge
     expect(row[row.length - 1].x2).toBeGreaterThanOrEqual(VIEW.width - AB.airstrike.dropGap);
     for (let i = 1; i < row.length; i++) expect(row[i].x1).toBeCloseTo(row[i - 1].x2, 0); // edge to edge
-    // A drone on the row, past the jet's pass, still burns.
-    const d = addThreat(g, { x: 800, y, speed: 0, hp: 1 });
+    // A mine on the row, past the jet's pass, still burns; a drone flying
+    // over it does not (log v86: napalm burns the ground and the water only).
+    const d = addThreat(g, { kind: 'mine', x: 800, y, speed: 0, hp: 1 });
+    const fly = addThreat(g, { x: 700, y, speed: 0, hp: 1 });
     run(g, 0.6);
     expect(d.dead).toBe(true);
+    expect(fly.dead).toBe(false);
     // A plain Air Strike drops nothing.
     const g1 = quietGame();
     load(g1, 'airstrike', 2);
@@ -1144,10 +1197,13 @@ describe('logs, bots and the curve', () => {
 
   it('weapons and the Armory each make a bot stronger than the bare gun', () => {
     const seeds = [21, 22, 23, 24];
+    // A run that clears the map counts 11, however far into the boss rounds
+    // it then got (log v105: a bare-gun run that survived wave 10 and fell in
+    // a boss round counted 13, more than a clear).
     const waves = (o: { abilities: boolean; armory: number }) =>
       seeds.reduce((s, seed) => {
         const r = runBot('gauntlet', seed, { ...SKILLS.average, noAbilities: !o.abilities }, { armory: Object.fromEntries(ARMORY_ORDER.map((id) => [id, o.armory])) });
-        return s + (r.won ? 11 : r.wave);
+        return s + (r.won ? 11 : Math.min(11, r.wave));
       }, 0);
     const bare = waves({ abilities: false, armory: 0 });
     expect(waves({ abilities: true, armory: 0 })).toBeGreaterThan(bare);
@@ -1200,7 +1256,7 @@ describe('V2 round 13 in V3: a fresh start each wave, strikes, roads, the Island
     };
     for (const map of ['strait', 'gauntlet', 'island', 'harbor', 'archipelago'] as const) {
       const m = createGame(map, 1).map;
-      const routes = [...m.roads.runners, ...m.roads.popups.map((p) => [p.from, p.to])];
+      const routes = [...m.roads.runners, ...m.roads.popups.map(popupPath)];
       for (const path of routes)
         for (const b of m.bases)
           for (let i = 1; i < path.length; i++) expect(segDist(b, path[i - 1], path[i]), `${map} road near base ${b.x},${b.y}`).toBeGreaterThan(36);
@@ -1260,7 +1316,9 @@ describe('card text matches the numbers', () => {
     expect(L('airstrike', 1)).toContain(`${AB.airstrike.cost} rounds a jet`);
     expect(L('airstrike', 2)).toBe(`Row ${up(AB.airstrike.band[0], AB.airstrike.band[1])} wider; hits for ${AB.airstrike.damage[1]}`);
     expect(L('airstrike', 3)).toContain(`Hits for ${AB.airstrike.damage[2]}; the row burns for ${AB.airstrike.burnTime} s`);
-    expect(L('railgun', 1)).toContain(`${AB.railgun.damage[0]} hit each`);
+    // Text round 1: the beam's 1 hit is not spelled out (the player: "remove one hit each").
+    expect(AB.railgun.damage[0]).toBe(1);
+    expect(L('railgun', 1)).toContain('pierces everything in one line');
     expect(L('railgun', 2)).toBe(`Beam hits for ${AB.railgun.damage[1]} and is ${up(AB.railgun.width[0], AB.railgun.width[1])} wider`);
     expect(L('railgun', 3)).toContain(`Beam hits for ${AB.railgun.damage[2]} and is ${up(AB.railgun.width[1], AB.railgun.width[2])} wider`);
     expect(AB.railgun.damage[2] * 2).toBeGreaterThanOrEqual(8); // "two bring down a heavy" (8 HP)
@@ -1276,22 +1334,25 @@ describe('card text matches the numbers', () => {
     expect(L('frigate', 2)).toBe(`Fire rate ${rate(AB.frigate.gap[0], AB.frigate.gap[1])}`);
     expect(AB.frigate.ships[2]).toBe(3); // "a third frigate"
     expect(L('frigate', 3)).toContain(`fire rate ${rate(AB.frigate.gap[1], AB.frigate.gap[2])}`);
-    expect(L('thermo', 1)).toContain(`${AB.thermo.damage[0]} hit on everything`);
+    expect(AB.thermo.damage[0]).toBe(1);
+    expect(L('thermo', 1)).toContain('hits everything in it');
     expect(L('thermo', 2)).toBe(`Blast ${up(AB.thermo.radius[0], AB.thermo.radius[1])} wider; hits for ${AB.thermo.damage[1]}`);
     expect(L('thermo', 3)).toBe(`Blast ${up(AB.thermo.radius[1], AB.thermo.radius[2])} wider again; hits for ${AB.thermo.damage[2]}`);
     expect(L('scatter', 1)).toContain(`${AB.scatter.pellets[0]} pellets`);
     expect(L('scatter', 2)).toBe(`${AB.scatter.pellets[1]} pellets, reaching ${up(AB.scatter.range[0], AB.scatter.range[1])} further`);
     expect(L('scatter', 3)).toContain(`${AB.scatter.pellets[2]} pellets`);
-    expect(L('boomerang', 1)).toContain(`${AB.boomerang.damage[0]} hit on everything`);
+    expect(AB.boomerang.damage[0]).toBe(1);
+    expect(L('boomerang', 1)).toContain('hitting everything it passes both ways');
     expect(L('boomerang', 2)).toBe(`Blade ${up(AB.boomerang.width[0], AB.boomerang.width[1])} wider; hits for ${AB.boomerang.damage[1]}`);
     expect(L('lance', 1)).toBe(`Tap: a normal shot. Hold ${AB.lance.half} s: a ${AB.lance.halfDmg}-hit bolt. Hold ${AB.lance.full} s: a ${AB.lance.fullDmg}-hit lance through everything in line`);
     expect(L('lance', 2)).toContain(`Charges ${up(1, AB.lance.rate[1])} faster`);
     expect(L('lance', 3)).toContain(`burns for ${AB.lance.burn} s`);
-    expect(L('cutter', 1)).toContain(`${AB.cutter.damage} hit on everything`);
+    expect(AB.cutter.damage).toBe(1);
+    expect(L('cutter', 1)).toContain('cut everything under your finger');
     expect(L('cutter', 1)).toContain(`1 round per ${AB.cutter.length[0]} px`);
     expect(L('cutter', 2)).toBe(`Each round cuts ${up(AB.cutter.length[0], AB.cutter.length[1])} further (${AB.cutter.length[1]} px)`);
     expect(L('cutter', 3)).toContain(`lit for ${AB.cutter.lit} s`);
-    expect(L('grapnel', 1)).toContain(`(${AB.grapnel.smack[0]} hits each)`);
+    expect(L('grapnel', 1)).toContain(`smash others for ${AB.grapnel.smack[0]} hits each`);
     expect(L('grapnel', 1)).toContain(`bursts for ${AB.grapnel.burst[0]}`);
     expect(L('grapnel', 2)).toBe(`Swings ${up(AB.grapnel.speed[0], AB.grapnel.speed[1])} faster; smashes hit for ${AB.grapnel.smack[1]}`);
     expect(L('grapnel', 3)).toBe(`The burst hits for ${AB.grapnel.burst[2]} and is ${up(AB.grapnel.burstR[1], AB.grapnel.burstR[2])} wider`);
@@ -1300,12 +1361,13 @@ describe('card text matches the numbers', () => {
     expect(L('cadence', 2)).toBe(`Beat window ${up(AB.cadence.window[0], AB.cadence.window[1])} longer`);
     expect(L('cadence', 3)).toContain(`${AB.cadence.run} beats in a row and the ${AB.cadence.run + 1}th fires a free broadside at ${AB.cadence.broadside} threats`);
     expect(L('droneScreen', 1)).toContain(`every ${AB.droneScreen.gap[0]} s`);
-    expect(L('droneScreen', 1)).toContain(`${AB.droneScreen.damage} hit`);
+    expect(AB.droneScreen.damage).toBe(1);
     expect(L('droneScreen', 2)).toBe(`Launch rate ${rate(AB.droneScreen.gap[0], AB.droneScreen.gap[1])} (a drone every ${AB.droneScreen.gap[1]} s)`);
     expect(L('droneScreen', 3)).toContain(`Launch rate ${rate(AB.droneScreen.gap[1], AB.droneScreen.gap[2])} (every ${AB.droneScreen.gap[2]} s)`);
     expect(AB.droneScreen.burst[2]).toBeGreaterThan(0);
     expect(AB.gunships.count[0]).toBe(2);
-    expect(L('gunships', 1)).toContain(`every ${AB.gunships.gap[0]} s, ${AB.gunships.damage[0]} hit`);
+    expect(L('gunships', 1)).toContain(`every ${AB.gunships.gap[0]} s`);
+    expect(AB.gunships.damage[0]).toBe(1);
     expect(L('gunships', 2)).toBe(`Fire rate ${rate(AB.gunships.gap[0], AB.gunships.gap[1])}`);
     expect(AB.gunships.count[2]).toBe(3);
     expect(L('gunships', 3)).toContain(`rockets hit for ${AB.gunships.damage[2]}`);
@@ -1315,21 +1377,23 @@ describe('card text matches the numbers', () => {
     expect(L('bomberWing', 3)).toContain(`every ${AB.bomberWing.gap[2]} s with ${AB.bomberWing.targets[2]} bombers`);
     expect(L('bomberWing', 3)).toContain(`silent ${AB.bomberWing.quiet[2]} s`);
     expect(L('orbital', 1)).toContain(`Every ${AB.orbital.gap[0]} s`);
-    expect(L('orbital', 1)).toContain(`for ${AB.orbital.damage} (1 to`);
+    expect(L('orbital', 1)).toContain(`for ${AB.orbital.damage}, and what is around it for 1`);
     expect(L('orbital', 2)).toBe(`A strike every ${AB.orbital.gap[1]} s`);
     expect(L('orbital', 3)).toContain(`every ${AB.orbital.gap[2]} s`);
     expect(L('supplyRun', 1)).toContain(`drops ${AB.supplyRun.crates[0]} crates`);
-    expect(L('supplyRun', 1)).toContain(`kills drop ${AB.supplyRun.mult[0]}×`);
-    expect(L('supplyRun', 2)).toContain(`${AB.supplyRun.crates[1]} crates (${AB.supplyRun.load.slice(0, AB.supplyRun.crates[1]).filter((c) => c === 'gear').length} of them gear); kills drop ${AB.supplyRun.mult[1]}×`);
+    expect(L('supplyRun', 1)).toContain(`Kills drop pickups ${AB.supplyRun.mult[0]}× as often`);
+    expect(AB.supplyRun.load.slice(0, AB.supplyRun.crates[0])).toEqual(['ammo', 'gear', 'repair']);
+    expect(L('supplyRun', 2)).toBe(`${AB.supplyRun.crates[1]} crates, ${AB.supplyRun.load.slice(0, AB.supplyRun.crates[1]).filter((c) => c === 'gear').length} of them weapons. Kills drop pickups ${AB.supplyRun.mult[1]}× as often`);
     expect(L('supplyRun', 3)).toContain(`Every ${AB.supplyRun.crate} s`);
     expect(L('dualWield', 1)).toContain(`Lasts ${T * AB.dualWield.time[0]} s`);
-    expect(L('dualWield', 2)).toBe(`Lasts ${T * AB.dualWield.time[1]} s`);
+    expect(L('dualWield', 2)).toBe(`Each weapon you pick up during it adds ${AB.dualWield.extend[1]} s, to it and both weapons`);
     expect(L('dualWield', 3)).toContain(`${AB.dualWield.drops[2]}× as often`);
     expect(L('wildCard', 2)).toContain(`for ${T * AB.wildCard.time} s; shots at level 2`);
     expect(AB.wildCard.passive[1]).toBe(1);
-    expect(L('wildCard', 3)).toContain(`the passive at level ${AB.wildCard.passive[2]}`);
-    expect(L('focus', 1)).toContain(`(${AB.focus.scale[0] * 100}% speed), up to ${AB.focus.bank[0]} s`);
-    expect(L('focus', 2)).toBe(`${AB.focus.bank[1]} s of slow motion, at ${AB.focus.scale[1] * 100}% speed`);
+    expect(L('wildCard', 3)).toContain(`the Auto weapon at level ${AB.wildCard.passive[2]}`);
+    expect(L('focus', 1)).toContain(`up to ${AB.focus.bank[0]} s of slow motion at ${AB.focus.scale[0] * 100}% speed`);
+    expect(L('focus', 2)).toBe(`Slow motion at ${AB.focus.scale[1] * 100}% speed; shots fired in it fly ${AB.focus.shotSpeed}× as fast`);
+    expect(AB.focus.bank[1]).toBe(AB.focus.bank[0]);
     expect(L('focus', 3)).toContain(`hit for ${AB.focus.damage}×`);
     expect(L('overdrive', 1)).toContain(`for ${T * AB.overdrive.time[0]} s`);
     expect(L('overdrive', 2)).toBe(`Lasts ${T * AB.overdrive.time[1]} s`);
@@ -1354,12 +1418,15 @@ describe('card text matches the numbers', () => {
     }
   });
 
-  it('every Armory blurb quotes its real per-level change', () => {
+  it('every Armory card\'s "now" line quotes the real number of its level', () => {
     const base = armoryStats({});
-    const pct = (a: number, b: number) => `${Math.round(Math.abs(a / b - 1) * 100)}%`;
-    expect(ARMORY.warhead.blurb).toContain(pct(armoryStats({ warhead: 1 }).blast, base.blast));
-    expect(ARMORY.motor.blurb).toContain(pct(armoryStats({ motor: 1 }).interceptorSpeed, base.interceptorSpeed));
-    expect(ARMORY.reload.blurb).toContain(pct(armoryStats({ reload: 1 }).reload, base.reload));
-    expect(armoryStats({ fuse: ARMORY_MAX }).hitDamage).toBe(2); // "level 5 hits for 2"
+    const pct = (a: number, b: number) => `${Math.round((a / b) * 100)}%`;
+    expect(ARMORY.warhead.show(1)).toContain(pct(armoryStats({ warhead: 1 }).blast, base.blast));
+    expect(ARMORY.motor.show(1)).toContain(pct(armoryStats({ motor: 1 }).interceptorSpeed, base.interceptorSpeed));
+    expect(ARMORY.reload.show(1)).toContain((armoryStats({ reload: 1 }).reload).toFixed(2));
+    // Proximity Fuse level 5 hits for 2: the card says so, in its line and in the sheet's detail.
+    expect(armoryStats({ fuse: ARMORY_MAX }).hitDamage).toBe(2);
+    expect(ARMORY.fuse.show(ARMORY_MAX)).toContain('2 damage');
+    expect(ARMORY.fuse.detail?.(ARMORY_MAX)).toContain('2 damage');
   });
 });

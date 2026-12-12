@@ -1,0 +1,214 @@
+<title>Straitwatch Concepts</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool in the game's own world: a design-board of options to choose between
+   IDEA the game's briefing panels: navy sea glass, cyan readouts, corner-bracket frames
+   PICTURE each concept drawn by the game itself, large, side by side with today's look
+   COLOUR sea navy #04080b ground, panel #0c1820, cyan #5fe1ff lead, green #4fe39a pick, amber #ffc857 maybe, coral #ff6b5a drop
+   TYPE Chakra Petch + Inter
+   LAYOUT tabs per topic; phone: today's look then one concept card per screen; laptop: three cards in a row */
+:root{color-scheme:dark;--bg:#04080b;--panel:#0c1820;--panel2:#10212b;--line:#1d3846;--ink:#e8f4f8;--mute:#8aa6b3;--cyan:#5fe1ff;--pick:#4fe39a;--maybe:#ffc857;--drop:#ff6b5a;--r:14px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(rgb(95 225 255/.035) 1px,transparent 1px) 0 0/100% 40px,linear-gradient(90deg,rgb(95 225 255/.035) 1px,transparent 1px) 0 0/40px 100%}
+.wrap{position:relative;max-width:1240px;margin:0 auto;padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+header{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;padding-bottom:10px}
+h1{font:700 clamp(24px,4.6vw,34px)/1.05 "Chakra Petch",sans-serif;letter-spacing:.06em;margin:0;text-transform:uppercase}
+.sub{color:var(--mute);font-size:14px;margin-top:4px}
+.tally{margin-left:auto;font:600 14px "Chakra Petch",sans-serif;color:var(--mute);display:flex;gap:14px;align-items:center}
+.save{font-size:13px}.save.ok{color:var(--pick)}.save.err{color:var(--drop)}
+nav{position:sticky;top:0;z-index:5;background:linear-gradient(var(--bg) 80%,rgb(4 8 11/0));padding:8px 0 12px;display:flex;gap:8px;overflow-x:auto}
+nav button{all:unset;cursor:pointer;white-space:nowrap;font:600 15px Inter;padding:9px 16px;border-radius:999px;border:1px solid var(--line);color:#c3d6de}
+nav button[aria-selected=true]{background:var(--cyan);color:#04121a;border-color:var(--cyan)}
+nav button .n{font-size:12px;opacity:.75;margin-left:6px}
+.note{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:10px;padding:12px 16px;margin:0 0 16px;color:#c3d6de}
+.note b{display:block;font:600 12px "Chakra Petch",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan);margin-bottom:2px}
+.today{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:18px}
+@media(min-width:760px){.today{grid-template-columns:260px minmax(0,1fr);align-items:center}}
+.lbl{font:700 18px "Chakra Petch",sans-serif}
+.extra p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.today p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.cards{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:980px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;transition:border-color .2s}
+.card.pick{border-color:var(--pick)}.card.maybe{border-color:var(--maybe)}.card.drop{opacity:.72}
+.pic{position:relative;aspect-ratio:16/10;background:#071017;cursor:zoom-in}
+.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pic .flip{position:absolute;right:10px;bottom:10px;font:600 12px Inter;background:rgb(4 8 11/.8);border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:#c3d6de}
+.corner{position:absolute;width:16px;height:16px;border:2px solid var(--cyan);opacity:.75}
+.c1{top:8px;left:8px;border-right:0;border-bottom:0}.c2{top:8px;right:8px;border-left:0;border-bottom:0}
+.body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
+.tag{font:600 12px "Chakra Petch",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan)}
+.card h3{font:700 22px/1.1 "Chakra Petch",sans-serif;margin:0}
+.pitch{margin:0;font-weight:500}
+.how{margin:0;color:#c3d6de;font-size:14.5px}
+.pc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;font-size:13.5px}
+.pc ul{margin:0;padding-left:16px;color:#c3d6de}.pc li{margin:2px 0}
+.pc b{display:block;font:600 12px "Chakra Petch";letter-spacing:.06em;text-transform:uppercase}
+.pc .p b{color:var(--pick)}.pc .c b{color:var(--drop)}
+.verdict{display:flex;gap:8px;margin-top:auto;padding-top:6px}
+.verdict button{all:unset;cursor:pointer;flex:1;text-align:center;font:600 15px Inter;padding:11px 0;border-radius:999px;border:1px solid var(--line);color:#c3d6de}
+.verdict button:focus-visible,nav button:focus-visible,.opt:focus-within{outline:2px solid var(--cyan);outline-offset:2px}
+.verdict [data-v=pick][aria-pressed=true]{background:var(--pick);color:#03170c;border-color:var(--pick)}
+.verdict [data-v=maybe][aria-pressed=true]{background:var(--maybe);color:#1d1400;border-color:var(--maybe)}
+.verdict [data-v=drop][aria-pressed=true]{background:var(--drop);color:#1a0603;border-color:var(--drop)}
+textarea{width:100%;min-height:64px;resize:vertical;background:#071017;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:16px/1.45 Inter,sans-serif}
+textarea:focus{outline:none;border-color:var(--cyan)}
+.q{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-top:18px}
+.q h3{font:700 19px/1.2 "Chakra Petch",sans-serif;margin:0 0 10px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:10px;border:1px solid var(--line);margin-bottom:8px;cursor:pointer}
+.opt input{accent-color:var(--cyan);width:18px;height:18px;margin-top:3px;flex:none}
+.opt:has(input:checked){border-color:var(--cyan);background:rgb(95 225 255/.06)}
+.lightbox{position:fixed;inset:0;z-index:20;background:rgb(2 5 7/.92);display:flex;align-items:center;justify-content:center;padding:16px}
+.lightbox[hidden]{display:none}
+.lightbox img{max-width:100%;max-height:100%;border-radius:10px}
+.extra{margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:center}
+@media(min-width:760px){.extra{grid-template-columns:360px minmax(0,1fr)}}
+.extra img{width:100%;border-radius:10px;border:1px solid var(--line);cursor:zoom-in}
+</style>
+
+<div class="wrap">
+  <header>
+    <div><h1>Concepts</h1><div class="sub" id="sub">Three options each, drawn by the game. Pick, maybe or drop each one, and answer the questions.</div></div>
+    <div class="tally"><span id="count"></span><span class="save" id="save"></span></div>
+  </header>
+  <nav id="tabs" role="tablist"></nav>
+  <main id="main"></main>
+  <section class="q" id="else"><h3>Anything else on this round?</h3><textarea id="elseNote" placeholder="Mix two concepts, a different idea, what to try next…"></textarea></section>
+</div>
+<div class="lightbox" id="lb" hidden><img id="lbImg" alt=""></div>
+
+<script id="data" type="application/json">{"round":"concepts-dec9","date":"2026-12-09","render":"tools/v3/concepts/dec9/render.mjs","subtitle":"The app icon, the carrier's looks, and the loading screen with a studio splash. All drawn in code, like the game. Pick, maybe or drop each one, and answer the questions.","topics":[{"id":"icon","title":"App icon","note":"Give me three options for the app logo: give it your best idea for matching the theme that we have, then slightly modify this existing one, and the third one do something off the cuff. Compare those three and I'll pick one.","baseline":{"close":"close/icon-base.png","context":"context/icon-base.jpg"},"todayText":"Today there are two icons: the iOS app has the older white boat on the radar (AppIcon-1024), the web build has the carrier on the radar (icons/icon-512). Each concept below is a full-bleed 1024 x 1024 icon (iOS rounds the corners); the picture shows it big, at 180, 120, 60 and 29 px, and on a light wallpaper. “Home screen” shows it in a row of apps at real size.","flip":{"close":"Sizes","context":"Home screen"},"extras":[{"img":"extra/icons-compare.png","title":"All five side by side","text":"Today's two icons and the three concepts at 180, 60 and 29 px (the size in Settings and Spotlight). The small sizes are where an icon is judged: what still reads at 60 px?"}],"concepts":[{"id":"icon-a","tag":"A · Best match","name":"Intercept","pitch":"The game in one frame: the carrier on the scope, its interceptor meeting an incoming missile over the convoy.","how":"The game's own carrier, large and bow up, glowing off the dark navy; three convoy freighters in column beside it; a cyan interceptor arc and a red missile trail meet in a white burst on the radar's sweep.","pros":["Shows what you do in the game (defend the convoy, shoot missiles down)","The burst is the brightest thing, so it reads first even at 60 px","Same navy, cyan and red as the game's UI"],"cons":["The most detail of the three: the deck markings turn to texture below 60 px","A grey carrier on navy is lower contrast than a white silhouette"],"close":"close/icon-a.png","context":"context/icon-a.jpg"},{"id":"icon-b","tag":"B · Today, refitted","name":"Today, refitted","pitch":"The icon on your phone now, changed only where it helps: the boat becomes the carrier.","how":"Same ring, sweep and red contact as today's iOS icon. The white boat is now a carrier side on (flat flight deck overhanging the hull, island and mast), the sweep has a bright leading edge, the contact pings with two rings, and a faint cyan waterline sits under the ship.","pros":["Keeps the icon players already know","The boldest at 29 px: a white shape in a cyan ring","Now matches the game (a carrier, not a generic boat)"],"cons":["Still says little about convoys or missiles","A side view, when the game is seen from above"],"close":"close/icon-b.png","context":"context/icon-b.jpg"},{"id":"icon-c","tag":"C · Off the cuff","name":"The eye of the strait","pitch":"Straitwatch, literally: the strait is an eye watching the water.","how":"The two shores from the game's maps (brown above, green below, cream shorelines) close round the water like eyelids. The iris is the radar scope, the pupil holds the carrier, a glint and a red contact catch the light, and a freighter sits in each corner of the eye.","pros":["Unlike anything else on a home screen: it stands out in a row","The eye shape reads at every size, even 29 px","A name-and-picture pun that sticks"],"cons":["Brown and green: further from the navy-and-cyan look of the menus","Says “watch” more than “defend”; the ships are tiny"],"close":"close/icon-c.png","context":"context/icon-c.jpg"}]},{"id":"looks","title":"Carrier: free looks","note":"Instead of “painted” say “apply paint”. Make three default ones players can use [free from the start], and all the other ones unlock as you complete chapters. The default ones should be simple, and they can also change the actual shape of the carrier too: it doesn't have to be just paint.","baseline":{"close":"close/look-base.png","context":"context/look-base.jpg"},"todayText":"Today's carrier (Navy Grey), in the same frozen frame of The Strait as the concepts. Tap a picture to see it bigger; “In play” shows the phone frame at game scale. Every look keeps the carrier's hit area: the shapes are cosmetic only (see the hit-area picture below).","concepts":[{"id":"free-cvn","tag":"Free · 1","name":"Supercarrier","pitch":"Today's carrier as the first free look: the angled deck, haze grey.","how":"Unchanged: the US-style supercarrier with its angled landing deck, four catapults, three lifts to starboard and the island aft of midships. It stays the look a new player starts with.","pros":["Already built and tested in play","The most recognisable carrier shape"],"cons":["The free set needs the other two to feel like a choice"],"close":"close/look-free-cvn.png","context":"context/look-free-cvn.jpg"},{"id":"free-lhd","tag":"Free · 2","name":"Assault Ship","pitch":"A new shape: an amphibious assault ship, a straight deck with helicopters on numbered spots.","how":"A straight, square-sterned flight deck (no angled landing area), six yellow-ringed landing spots down the port side with helicopters on two of them, tiltrotors parked forward, a long narrow island right out on the starboard edge, and a stern lift. Haze grey, a little bluer than the supercarrier.","pros":["Clearly a different silhouette (a long rectangle) even at game scale","Simple: few markings, big spots","Real ship type, fits the convoy-escort story"],"cons":["Its square stern's corners sit just outside the hit ellipse, as today's do","At game scale the spots read as a dotted line"],"close":"close/look-free-lhd.png","context":"context/look-free-lhd.jpg"},{"id":"free-cvs","tag":"Free · 3","name":"Ski-Jump","pitch":"A new shape: a light carrier with a ski-jump ramp on the bow and two islands.","how":"A straight take-off run down the port side ending in a lighter, ribbed ski-jump ramp that throws a shadow to starboard; two small islands to starboard (one drives the ship, one runs the flight deck); jets on yellow landing boxes aft. Paler grey than the others.","pros":["The ramp and twin islands are unique: no other look has them","Light paint stands out on the dark water","Still simple to draw and to read"],"cons":["The ramp is subtle at game scale (it reads as a pale bow)","Narrower bow: a little water inside the hit ellipse at the front"],"close":"close/look-free-cvs.png","context":"context/look-free-cvs.jpg"}],"extras":[{"img":"extra/armory-paint.png","title":"The Armory's Paint tab (mock)","text":"The real Armory with the eight looks on its cards: the three free ones first, then the unlocks (the row scrolls). The bar's button says “Apply paint” instead of “Painted”, and the worn look is badged “In use”. The cards show each hull's shape, not just its colour."},{"img":"extra/lineup.png","title":"Every look over the hit area","text":"All eight looks at the same scale with the carrier's collision ellipse (86 by 22, dashed pink). Every hull sits inside the same footprint as today's; the hit area and the gameplay do not change. Notes for the build: the damage marks (soot, holes, fires) and Overdrive's glow are clipped to today's deck outline, so each new hull needs its own outline for them; the sprite cache keys on the look."}]},{"id":"unlocks","title":"Carrier: unlocks","note":"…and all the other ones unlock as you complete chapters. (A ladder: one look for each chapter, and one for beating every boss round, mixing new paint and new hulls.)","baseline":{"close":"close/look-base.png","context":"context/look-base.jpg"},"todayText":"Today Night Ops unlocks on clearing Chapter 1; Desert and Dazzle are drawn in code but not offered. The ladder below keeps Night Ops for Chapter 1 and adds one look per chapter and one for every boss round. Hull changes are cosmetic only, as on the free looks.","concepts":[{"id":"ch1-night","tag":"Chapter 1 · Home Waters","name":"Night Ops","pitch":"Kept as it is: the supercarrier in dark charcoal with blue deck marks and red safety lines.","how":"The look already in the game (picked in the Dec 8 round), unlocked by clearing every Chapter 1 map. Paint only.","pros":["Already built and earned by players","A first unlock that is easy to see on the water"],"cons":["Paint only: the first unlock does not change the shape"],"close":"close/look-ch1-night.png","context":"context/look-ch1-night.jpg"},{"id":"ch2-desert","tag":"Chapter 2 · The Narrows","name":"Sandstorm","pitch":"The assault ship's hull in desert sand with a light splinter camouflage.","how":"The Assault Ship's straight deck in the Desert sand already in code, with four darker and lighter splinter patches across the deck, cream spot rings and brown safety lines.","pros":["Uses the Desert paint already drawn","Warm colour: the most visible look on the blue water"],"cons":["Shares its hull with a free look, so it feels like a repaint"],"close":"close/look-ch2-desert.png","context":"context/look-ch2-desert.jpg"},{"id":"ch3-ghost","tag":"Chapter 3 · Dark Water","name":"Ghost","pitch":"A new hull: a faceted stealth carrier, dark tiles, red edge lights and drones instead of jets.","how":"An arrowhead hull of flat planes that catch the light differently, a fine diagonal grid of radar-absorbent tiles, one chevron runway in dim cyan with red end lights, flying-wing drones parked along both edges, and a low pyramid island flush with the starboard side.","pros":["The most different silhouette: a dart, not a deck","Fits Dark Water's name and mood","Feels like a reward"],"cons":["Dark on dark water: lower contrast than the others","Pointed bow and stern leave water inside the hit ellipse at both ends"],"close":"close/look-ch3-ghost.png","context":"context/look-ch3-ghost.jpg"},{"id":"ch4-ww2","tag":"Chapter 4 · Open War","name":"Pacific 44","pitch":"A new hull: a 1944 straight-deck carrier, teak planking and a dazzle-painted hull.","how":"A narrow wooden flight deck planked lengthwise over a wider hull in black, grey and white dazzle that shows round the deck's edge; a big white 9 on the bow, white stern stripes, rows of propeller fighters with folded wings aft, and an island with a funnel.","pros":["Instantly different: the only wooden deck","A history-nerd reward for finishing the last chapter","Reads well at game scale (tan deck, striped edges)"],"cons":["Out of period next to the modern convoy and missiles","Busier than the others close up"],"close":"close/look-ch4-ww2.png","context":"context/look-ch4-ww2.jpg"},{"id":"boss-gold","tag":"Every boss round","name":"Admiral","pitch":"The prestige look: the supercarrier in gloss black, gold trim, lit cyan catapults.","how":"Today's supercarrier shape in near-black with a gold deck edge, gold deck marks and bow chevrons, cyan catapult tracks and deck-edge lights along the landing area, and a gold star on the island. Unlocked by beating every boss round.","pros":["Says “I beat everything” at a glance","Gold and cyan stand out on the water"],"cons":["Paint only (it keeps the supercarrier's shape)","Needs a clear rule for “every boss round” as maps change"],"close":"close/look-boss-gold.png","context":"context/look-boss-gold.jpg"}],"extras":[{"img":"extra/armory-paint-end.png","title":"The unlocks in the Armory (mock)","text":"The same row scrolled to its end: each locked card says what unlocks it (clear a chapter, or beat every boss round) and how far along you are."}]},{"id":"studio","title":"Studio splash","note":"We need a loading screen for our developer studio too, which we haven't established: a logo and name for the studio.","baseline":null,"todayText":"There is no studio splash today. “App Farm” is a working name taken from the app id (com.appfarm.straitwatch); none of the marks spells the name, so another name drops straight in (see the question below). Each splash plays for 1.5 s before the loading screen: the picture is the frame at 1.1 s; “1.5 s” shows it as five frames and a timeline.","aspect":"874/402","flip":{"close":"Frame","context":"1.5 s"},"concepts":[{"id":"studio-a","tag":"Studio A","name":"Tile Barn","pitch":"A red barn built out of app tiles; its door is a rounded app icon with the barn's white X.","how":"Twelve rounded red tiles drop in row by row, a gambrel roof with a hayloft tile lands on top, the cream door tile pops in, then the name slides in, bold cream capitals with GAMES under them in red. Warm charcoal ground. Fades to black at 1.25 s.","pros":["Says “apps” and “farm” in one picture","Warm and friendly: clearly a studio, not the game","Works as a small square logo too (the barn alone)"],"cons":["The red barn is the furthest from the game's navy look","Barn logos are common in farm games"],"close":"close/studio-a.png","context":"context/studio-a.jpg"},{"id":"studio-b","tag":"Studio B","name":"Sprout","pitch":"A seedling grows out of an app icon: something small that grows.","how":"A dark green app-icon tile with two furrows of soil scales in, a stem climbs out of the soil and two leaves unfold, then the name types in letter by letter in lower case beneath it. Near-black green ground.","pros":["The simplest and calmest of the three","The tile is a ready-made favicon or social avatar","Lower-case name feels friendly and indie"],"cons":["Green-on-black can read as a finance or eco app","Less personality than the barn"],"close":"close/studio-b.png","context":"context/studio-b.jpg"},{"id":"studio-c","tag":"Studio C","name":"Sunrise Furrows","pitch":"A round badge: the sun rising over ploughed furrows that run to the horizon.","how":"The badge's amber ring draws round, the sky warms as the sun climbs, green furrows draw out toward the horizon, then the name tracks in, wide capitals with an amber rule and GAMES under it. Deep navy ground, so it sits next to the game's colours.","pros":["Most polished, “established studio” feel","Navy ground: the hand-off to the game's loading screen is smooth","The badge works on merch and store pages"],"cons":["Furrows-and-sun badges are a familiar look","The badge has the most detail to keep crisp at small sizes"],"close":"close/studio-c.png","context":"context/studio-c.jpg"}]},{"id":"loading","title":"Loading screen","note":"Make the loading screen a bit more interesting.","baseline":{"close":"close/load-base.png","context":"context/load-base.jpg"},"todayText":"Today the iPhone shows its launch image (the small radar mark on navy, assets-src/splash-2732.png) and then goes straight to the menu. Each concept is a loading screen on a landscape phone (874 x 402) caught at 62%; “Launch image” shows its 2732 x 2732 still for iOS and how the phone crops it, so the hand-off into the moving screen is seamless.","aspect":"874/402","flip":{"close":"Loading screen","context":"Launch image"},"concepts":[{"id":"load-a","tag":"Loading A","name":"CIC Boot","pitch":"The Combat Information Centre comes online: the scope sweeps, the systems check in, a segmented bar fills.","how":"Left: a big radar scope with range rings, the carrier at its centre; the sweep turns with the progress and picks up the convoy (green blips) and then a red contact. Right: the STRAITWATCH wordmark, then a boot list in mono that ticks over (Radar online, Convoy link 4 ships, Interceptors armed, Strait chart loading…), a 24-segment cyan bar with the percentage, and a tip.","pros":["Pure CIC style: matches the menus exactly","Lots of small things moving, all cheap to draw","The tip line can rotate through useful hints"],"cons":["Busiest of the three; a short load may never show the later lines","The boot list is flavour, not real loading steps"],"close":"close/load-a.png","context":"context/load-a.jpg"},{"id":"load-b","tag":"Loading B","name":"Convoy Run","pitch":"The convoy is the progress bar: four freighters and the carrier steam across the strait as it loads.","how":"The game's own strait between its brown and green shores. The convoy (2 by 2) and the carrier escort move from left to right with the progress, white wakes behind them; behind the convoy the route is solid cyan, ahead it is dashed to a HARBOUR mark. The title sits on the brown shore; the percentage and a tip run along the bottom.","pros":["Says what the game is about before it starts","The progress is obvious and charming","Uses the game's map look, so the first map feels continuous"],"cons":["Map colours (brown, green) rather than the CIC navy","If loading jumps, the convoy jumps"],"close":"close/load-b.png","context":"context/load-b.jpg"},{"id":"load-c","tag":"Loading C","name":"Horizon at Dusk","pitch":"A side-on view: the carrier and the convoy as silhouettes on a dusk horizon, the radar's beam turning.","how":"Stars over a navy-to-teal sky with the last warm light on the horizon, the carrier side on with red deck-edge lights and a turning cyan radar beam from its mast, three container ships beyond it, their lights reflected in the sea. The progress is a thin cyan line along the horizon with a glowing head and the percentage under it.","pros":["The most atmospheric: a mood before the action","A new angle on the ships (the game is all top-down)","Calm, readable title"],"cons":["Less “game-like”; the least information on screen","Side-on art that exists nowhere else in the game"],"close":"close/load-c.png","context":"context/load-c.jpg"}]}],"questions":[{"id":"c9-studio-name","topic":"studio","text":"Studio name: App Farm, or something else?","options":["App Farm","Other (write the name in the note)"]},{"id":"c9-looks-mix","topic":"unlocks","text":"Carrier looks: fixed looks as drawn, or pick the hull and the paint separately?","options":["Fixed looks: each one is a hull and a paint together, as drawn","Separate: any unlocked paint on any unlocked hull"]}]}</script>
+<script>
+{
+  const D = JSON.parse(document.getElementById('data').textContent);
+  const KEY = 'concepts.' + D.round;
+  const st = { concepts: {}, answers: {} };
+  try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+  let db = null, tab = D.topics[0].id;
+  try { const h = location.hash.slice(1); if (D.topics.some((t) => t.id === h)) tab = h; } catch {}
+  const $ = (id) => document.getElementById(id);
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  function status(t, c) { const s = $('save'); s.textContent = t; s.className = 'save ' + (c || ''); }
+  const timers = {};
+  function queue(path, body) {
+    clearTimeout(timers[path]);
+    timers[path] = setTimeout(async () => {
+      if (!db) { status('Kept here'); return; }
+      status('Saving…');
+      try { await db.doc(path).set(body); status('Saved', 'ok'); } catch { status('Not saved', 'err'); }
+    }, 500);
+  }
+  function setConcept(id, patch) {
+    const c = Object.assign({ verdict: null, note: '' }, st.concepts[id], patch, { at: new Date().toISOString() });
+    st.concepts[id] = c; keep(); queue('concepts/' + id, { verdict: c.verdict, note: c.note || '', round: D.round, at: c.at }); tally();
+  }
+  function setAnswer(id, patch) {
+    const a = Object.assign({ choice: null, note: '' }, st.answers[id], patch, { at: new Date().toISOString() });
+    st.answers[id] = a; keep(); queue('answers/' + id, { choice: a.choice, note: a.note || '', round: D.round, at: a.at }); tally();
+  }
+  function tally() {
+    const all = D.topics.flatMap((t) => t.concepts);
+    const marked = all.filter((c) => st.concepts[c.id]?.verdict).length;
+    const qs = D.questions.filter((q) => st.answers[q.id]?.choice != null || st.answers[q.id]?.note).length;
+    $('count').textContent = marked + ' / ' + all.length + ' marked · ' + qs + ' / ' + D.questions.length + ' answered';
+    for (const b of $('tabs').children) { const t = D.topics.find((x) => x.id === b.dataset.id); b.querySelector('.n').textContent = t.concepts.filter((c) => st.concepts[c.id]?.verdict).length + '/' + t.concepts.length; }
+  }
+  function zoom(src) { $('lbImg').src = src; $('lb').hidden = false; }
+  $('lb').onclick = () => { $('lb').hidden = true; };
+
+  function pic(close, context, t) {
+    const p = el('div', 'pic'); const im = el('img'); im.src = close; im.alt = ''; p.append(im, el('span', 'corner c1'), el('span', 'corner c2'));
+    if (t && t.aspect) p.style.aspectRatio = t.aspect;
+    const fl = Object.assign({ close: 'Close-up', context: 'In play' }, t && t.flip);
+    let ctx = false; const f = el('span', 'flip', fl.context + ' ⇄');
+    f.onclick = (e) => { e.stopPropagation(); ctx = !ctx; im.src = ctx ? context : close; f.textContent = (ctx ? fl.close : fl.context) + ' ⇄'; };
+    p.onclick = () => zoom(im.src); p.append(f); return p;
+  }
+
+  function render() {
+    const tabs = $('tabs'); tabs.replaceChildren();
+    for (const t of D.topics) {
+      const b = el('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.id = t.id; b.setAttribute('aria-selected', String(t.id === tab));
+      b.append(document.createTextNode(t.title), el('span', 'n'));
+      b.onclick = () => { tab = t.id; try { history.replaceState(null, '', '#' + t.id); } catch {} render(); scrollTo({ top: 0 }); };
+      tabs.append(b);
+    }
+    const on = tabs.querySelector('[aria-selected=true]');
+    if (on && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = Math.max(0, on.offsetLeft - tabs.offsetLeft - 16);
+    const t = D.topics.find((x) => x.id === tab);
+    const m = $('main'); m.replaceChildren();
+    const n = el('div', 'note'); n.append(el('b', '', 'Your note'), document.createTextNode(t.note)); m.append(n);
+    if (t.baseline) {
+      const today = el('div', 'today'); const tp = pic(t.baseline.close, t.baseline.context, t);
+      const tl = el('div'); tl.append(el('div', 'lbl', 'Today'), el('p', '', t.todayText || 'How it looks now, in the same scene, for comparison. Tap a picture to see it bigger; “In play” shows the full frame.'));
+      today.append(tp, tl); m.append(today);
+    } else if (t.todayText) {
+      const today = el('div', 'today'); const tl = el('div'); tl.append(el('div', 'lbl', 'Today'), el('p', '', t.todayText)); today.append(tl); m.append(today);
+    }
+    const cards = el('div', 'cards');
+    t.concepts.forEach((c, i) => {
+      const mk = st.concepts[c.id] || {};
+      const card = el('article', 'card ' + (mk.verdict || ''));
+      card.append(pic(c.close, c.context, t));
+      const b = el('div', 'body');
+      b.append(el('span', 'tag', c.tag || 'Concept ' + String.fromCharCode(65 + i)), el('h3', '', c.name), el('p', 'pitch', c.pitch), el('p', 'how', c.how));
+      const pc = el('div', 'pc');
+      const pr = el('div', 'p'); pr.append(el('b', '', 'Good')); const ul1 = el('ul'); (c.pros || []).forEach((x) => ul1.append(el('li', '', x))); pr.append(ul1);
+      const co = el('div', 'c'); co.append(el('b', '', 'Watch out')); const ul2 = el('ul'); (c.cons || []).forEach((x) => ul2.append(el('li', '', x))); co.append(ul2);
+      pc.append(pr, co); b.append(pc);
+      const v = el('div', 'verdict');
+      for (const [k, label] of [['pick', 'Pick'], ['maybe', 'Maybe'], ['drop', 'Drop']]) {
+        const btn = el('button', '', label); btn.type = 'button'; btn.dataset.v = k; btn.setAttribute('aria-pressed', String(mk.verdict === k));
+        btn.onclick = () => { setConcept(c.id, { verdict: (st.concepts[c.id]?.verdict === k) ? null : k }); render(); };
+        v.append(btn);
+      }
+      const ta = el('textarea'); ta.id = 'n-' + c.id; ta.placeholder = 'What to keep, change or combine'; ta.value = mk.note || '';
+      ta.oninput = () => { st.concepts[c.id] = Object.assign({}, st.concepts[c.id], { note: ta.value }); setConcept(c.id, { note: ta.value }); };
+      b.append(v, ta); card.append(b); cards.append(card);
+    });
+    m.append(cards);
+    if (t.extra && t.extra.boss) {
+      const x = el('div', 'extra'); const im = el('img'); im.src = t.extra.boss; im.alt = ''; im.onclick = () => zoom(im.src);
+      const tx = el('div'); tx.append(el('div', 'lbl', 'Bosses'), el('p', '', 'The Dreadnought with concept B on: its big boss bar stays as it is. The question below decides what bosses do.'));
+      x.append(im, tx); m.append(x);
+    }
+    for (const xt of t.extras || []) {
+      const x = el('div', 'extra'); const im = el('img'); im.src = xt.img; im.alt = xt.title || ''; im.onclick = () => zoom(im.src);
+      const tx = el('div'); tx.append(el('div', 'lbl', xt.title || ''), el('p', '', xt.text || ''));
+      x.append(im, tx); m.append(x);
+    }
+    for (const q of D.questions.filter((q) => q.topic === t.id)) {
+      const a = st.answers[q.id] || {};
+      const box = el('section', 'q'); box.append(el('h3', '', q.text));
+      q.options.forEach((o, i) => {
+        const lab = el('label', 'opt'); const r = el('input'); r.type = 'radio'; r.name = q.id; r.id = q.id + '-' + i; r.checked = a.choice === i;
+        r.onchange = () => setAnswer(q.id, { choice: i }); lab.append(r, el('span', '', o)); box.append(lab);
+      });
+      const ta = el('textarea'); ta.id = 'q-' + q.id; ta.placeholder = 'Notes'; ta.value = a.note || ''; ta.oninput = () => setAnswer(q.id, { note: ta.value });
+      box.append(ta); m.append(box);
+    }
+    tally();
+  }
+  if (D.subtitle) $('sub').textContent = D.subtitle;
+  const elseId = D.round + '-else';
+  $('elseNote').value = st.answers[elseId]?.note || '';
+  $('elseNote').oninput = () => setAnswer(elseId, { note: $('elseNote').value });
+  render();
+
+  (async () => {
+    status('Connecting…');
+    try { db = await window.claude?.use?.('db'); } catch { db = null; }
+    if (!db) { status('Kept here'); return; }
+    try {
+      const [cs, as] = await Promise.all([db.collection('concepts').get(), db.collection('answers').get()]);
+      for (const d of cs.docs) { const v = d.data(); if (v && v.round === D.round) st.concepts[d.id] = Object.assign({}, v); }
+      for (const d of as.docs) { const v = d.data(); if (v && v.round === D.round) st.answers[d.id] = Object.assign({}, v); }
+      keep(); $('elseNote').value = st.answers[elseId]?.note || ''; render(); status('Saved', 'ok');
+    } catch { status('Not saved', 'err'); }
+  })();
+}
+</script>

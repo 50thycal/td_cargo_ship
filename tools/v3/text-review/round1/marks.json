@@ -1,0 +1,162 @@
+{
+ "armory-empty": {
+  "at": "2026-12-09T05:01:16.209Z",
+  "note": "So just need to clean up the text at the bottom there say clear waves to earn cards beat bonus round to earn more gain additional cards for first time clearing they wave just make it more concise don’t use parentheses and then on another line you can say a cart found again pace 115 scrap and then.\nSay Spencer scrap here to level up the cards you hold so just work on the presentation of this so it’s just not one string a text make a little more easier",
+  "round": 1,
+  "suggestion": "",
+  "tags": [],
+  "verdict": "fix"
+ },
+ "armory-paint": {
+  "at": "2026-12-09T05:02:15.085Z",
+  "note": "",
+  "round": 1,
+  "suggestion": "",
+  "tags": [],
+  "verdict": "good"
+ },
+ "boss-intro": {
+  "at": "2026-12-09T04:38:50.409Z",
+  "note": "Instead of saying win for a bonus card say beat the boss to earn an additional card reward something like that a little bit more clear there and then it seems like we’re using the word bonus round and boss interchangeably. Let’s just call it boss round around and make sure that that’s updated everywhere on these specific card and then like in the main menu and everything too.",
+  "round": 1,
+  "suggestion": "",
+  "tags": [],
+  "verdict": "fix"
+ },
+ "brief-panels": {
+  "at": "2026-12-09T04:27:53.199Z",
+  "note": "shouldn’t they be aligned for player weapon pick ups too or a card? Rather I only see the enemy weapons here.",
+  "round": 1,
+  "suggestion": "",
+  "tags": [],
+  "verdict": "fix"
+ },
+ "brief-strait": {
+  "at": "2026-12-09T04:26:16.980Z",
+  "note": "see how I edited the bonus round Texter make sure that’s applied for everything. You don’t need to have the wave like levied through 13 stayed at there and just save a bonus round and then whatever the name of that bonus round is.",
+  "round": 1,
+  "suggestion": "Map 1 · Home Waters\nThe Strait\nEnemy on the north shore. Long warning times. Learn the threats.\nBonus round: Afterburner Rush",
+  "tags": [],
+  "verdict": "fix"
+ },
+ "debut-ballistic": {
+  "at": "2026-12-09T04:32:35.761Z",
+  "note": "same comment",
+  "round": 1,
+  "suggestion": "",
+  "tags": [],
+  "verdict": "fix"
+ },
+ "debut-drone": {
+  "at": "2026-12-09T04:32:24.943Z",
+  "note": "yeah, so this goes back to the encounters I don’t care which one we do whether we just call it new or encounters, but it should just say attack drones. It doesn’t need to say the slow and swarms yada yada. Just have it say the name of the actual enemy attack their",
+  "round": 1,
+  "suggestion": "",
+  "tags": [],
+  "verdict": "fix"
+ },
+ "draft-head": {
+  "at": "2026-12-09T04:34:05.822Z",
+  "note": "",
+  "round": 1,
+  "suggestion": "",
+  "tags": [],
+  "verdict": "good"
+ },
+ "draft-point-defense": {
+  "at": "2026-12-09T04:35:17.277Z",
+  "note": "so I would have it say this every ship carries one interceptor that fires automatically at enemy attacks, and then parentheses says does not attack enemy aircraft",
+  "round": 1,
+  "suggestion": "",
+  "tags": [],
+  "verdict": "fix"
+ },
+ "draft-railgun": {
+  "at": "2026-12-09T04:35:51.656Z",
+  "note": "for this, I would say fires each shot fires a powerful beam that pierces everything in one line and then you just remove one hit each",
+  "round": 1,
+  "suggestion": "",
+  "tags": [],
+  "verdict": "fix"
+ },
+ "draft-supply-run": {
+  "at": "2026-12-09T04:37:17.547Z",
+  "note": "I would say further scription and say a cargo plane drops in three crates one ammo, one repair kit and one weapon from your loadout and then. And then add a period that is, and then say weapons dropped time to as much during the duration of the boost and then remove tap the creature you want like that’s obvious.",
+  "round": 1,
+  "suggestion": "",
+  "tags": [],
+  "verdict": "fix"
+ },
+ "encounter-callout": {
+  "at": "2026-12-09T04:30:45.340Z",
+  "note": "ain’t no one reading all that I think you can simplify this to an encounter category have its own icon too, and basically just needs to say whenever the first time that a player seen a new enemy attacked for the first time so like the drones or ballistic missiles and then you know as you work through the maps in chapters it’ll be new ones that pop-up we don’t display like range shots it like how they’re attacking don’t worry about that so I’ll be kind of a bigger overhaul for the notification system",
+  "round": 1,
+  "suggestion": "",
+  "tags": [],
+  "verdict": "fix"
+ },
+ "menu-title": {
+  "at": "2026-12-09T04:24:46.632Z",
+  "note": "",
+  "round": 1,
+  "suggestion": "",
+  "tags": [],
+  "verdict": "good"
+ },
+ "raid-swarm": {
+  "at": "2026-12-09T04:31:32.730Z",
+  "note": "I mean, I think we have enough visual warnings. I don’t think we need this like swarm and bound or like barrage and bound or aircraft inbound so I think we can honestly just remove this category.",
+  "round": 1,
+  "suggestion": "",
+  "tags": [],
+  "verdict": "fix"
+ },
+ "result-lost": {
+  "at": "2026-12-09T04:41:43.009Z",
+  "note": "instead of saying convoy loss say wave failed\nand then for the lost screen here there’s a lot of good text but then needs to be organized better. It’s just like a long string so I have a section saying like the stats like how many ships she lost and then below say like deep briefing it’s like biggest like damage was from like the drones like you’re saying here that it says like assessment below that and like recommended upgrades to use and weapons to look for next time on the next run, so yeah, this needs some artwork cleanup as well as UI and cleanup",
+  "round": 1,
+  "suggestion": "",
+  "tags": [],
+  "verdict": "fix"
+ },
+ "result-won": {
+  "at": "2026-12-09T04:58:17.952Z",
+  "note": "Similar comments to the others we need to organize this better\nCall out the same boss rounds not bonus and just need cnsistency",
+  "round": 1,
+  "suggestion": "",
+  "tags": [],
+  "verdict": "fix"
+ },
+ "settings-gameplay": {
+  "at": "2026-12-09T05:02:30.282Z",
+  "note": "",
+  "round": 1,
+  "suggestion": "",
+  "tags": [],
+  "verdict": "good"
+ },
+ "settings-reset": {
+  "at": "2026-12-09T05:02:58.987Z",
+  "note": "",
+  "round": 1,
+  "suggestion": "",
+  "tags": [],
+  "verdict": "good"
+ },
+ "wave1-tip": {
+  "at": "2026-12-09T04:29:18.762Z",
+  "note": "so this type type of message is more of like a tutorial or like alerted notification here and it should be like across the main screen here and should be able to easily dismissed by hitting a little X but especially for players’s first time there should be front center to show them what to do here. Maybe you can like glow one of the attacks coming to tap its and then as soon as they are, then that message would disappear and then let’s categorize all these notifications. This one is like call it a new player or something like that new player tips or new player learning and they have its own special like icon too. Looks like it has like a little flag if that specific to this category or what but yeah.",
+  "round": 1,
+  "suggestion": "",
+  "tags": [],
+  "verdict": "fix"
+ },
+ "weapon-drop": {
+  "at": "2026-12-09T04:33:09.763Z",
+  "note": "this notifications should be the new player learning as well, so it should glow the weapon drop or and then I’ll go away as soon as I pick up the weapon or if they’ve dismiss it and then again this one should be more fun center front and center",
+  "round": 1,
+  "suggestion": "",
+  "tags": [],
+  "verdict": "fix"
+ }
+}

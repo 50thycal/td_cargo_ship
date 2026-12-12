@@ -37,6 +37,8 @@ export type ArmoryId =
   | 'motor'
   | 'magazine'
   | 'fuse'
+  | 'pierce'
+  | 'heavy'
   | 'plating'
   | 'pointdef'
   | 'repair'
@@ -46,7 +48,8 @@ export type ArmoryId =
   | 'boilers'
   | 'lifeboats'
   | 'quartermaster'
-  | 'salvage';
+  | 'salvage'
+  | 'tanker';
 
 export interface BayDef {
   id: BayId;
@@ -69,12 +72,16 @@ export interface ArmoryDef {
   id: ArmoryId;
   bay: BayId;
   name: string;
-  /** One line: what a level does. */
+  /** ONE short statement of what the card is: plain words, no level maths. */
   blurb: string;
   /** Levels it has: one card each. */
   max: number;
-  /** The stat at each level (index 0 = no levels), shown as the number. */
+  /** What a level gives, as a plain fact of two short lines at most (the
+   *  card's "Now" line and the confirm sheet). Index 0 = no levels. */
   show: (level: number) => string;
+  /** What the card face has no room for, said in the confirm sheet only: a
+   *  rule the short `show` leaves out, never a number it contradicts. */
+  detail?: (level: number) => string;
 }
 
 /** Levels for most upgrades. */
@@ -96,6 +103,29 @@ const MOTOR = [1, 1.2, 1.4, 1.6, 1.8, 2];
  *  at −40% is still short of round 6's mash line (11 rounds at −55%). */
 const MAGAZINE = [0, 1, 2, 3, 4, 5];
 const CONTACT = [0, 5, 10, 14, 17, 20];
+/** Proximity Fuse (log v85): how close a shell in flight passes a threat to pop
+ *  on it, px. Its own target it bursts on at 14 + CONTACT. */
+const SNAP = [0, 24, 34, 42, 48, 54];
+/** Armor Piercing (log v87): threats a shell goes on through after the one it
+ *  hits (it hits the next one in its path), and the share of a full hit each
+ *  of those takes. */
+export const PIERCE_THREATS = [0, 1, 1, 1, 2, 3];
+export const PIERCE_DAMAGE = [0, 0.5, 0.75, 1, 1, 1];
+/** How far behind a hit threat a shell looks for the next, and how far to
+ *  either side of its line a threat can sit and still be hit, px. */
+export const PIERCE_REACH = 260;
+export const PIERCE_LANE = 50;
+/** Heavy Shells (log v88; the player: "a heavier hitting round... it looks
+ *  larger... 2 damage and then 3... it starts with your round slowing down,
+ *  and then other levels could be increasing the speed of the round to be
+ *  more normal"). A main-gun shell that hits harder and flies slower, the
+ *  slowness easing off a level at a time. Hits for, flight speed (× the
+ *  plain gun's; Fast Motors multiplies on top), how big it is drawn (×),
+ *  and how much wider its burst radius is, px. */
+const HEAVY_DMG = [1, 2, 3, 3, 4, 5];
+const HEAVY_SPEED = [1, 0.75, 0.82, 0.9, 0.96, 1];
+const HEAVY_SIZE = [1, 2.4, 2.55, 2.7, 2.85, 3];
+const HEAVY_CONTACT = [0, 4, 5, 6, 7, 8];
 // The Hull and Supply numbers were tuned on the average bot, each upgrade
 // alone (round 7). Carrier hull alone changed nothing (runs are lost to
 // sunk ships, not to the carrier), and nor did patching one hull every
@@ -176,15 +206,41 @@ const GOLD_BOMB = [0, 0, 0, 1, 1, 1];
 const FREE_LEVELS = [0, 0, 0, 0, 0, 1];
 /** Salvage Crews: Scrap a run earns, × (1 + this). An economy card only. */
 const SALVAGE = [0, 0.1, 0.2, 0.3, 0.4, 0.5];
+/** Supply Tanker (log v100; the player on the hub, r38-supply-tanker: "long
+ *  press a weapon drop ... the next cargo ship that spawns is the one that
+ *  is holding that backup weapon drop ... if that ship gets sunk then they
+ *  lose it ... tap that ship whenever they want before it crosses the
+ *  screen", and "it needs to be in the hull category ... it'll be a ship
+ *  holding the extra one"). A Hull card. Held a weapon drop is stored, not
+ *  taken; the next cargo ship to sail carries it (a gold crate on its deck)
+ *  and a tap on that ship fires it, as if picked up then.
+ *    1  one tanker at a time;
+ *    2  the stored drop fires one weapon level higher;
+ *    3  a tanker takes one more hit (its first hit is soaked);
+ *    4  two tankers at a time;
+ *    5  a tanker that gets home passes its drop to the next ship.
+ *  Drops stored (on a tanker or waiting for one) at once; levels the drop
+ *  fires up; hits a tanker soaks; a tanker home hands its drop on (0 / 1). */
+const TANKERS = [0, 1, 1, 1, 2, 2];
+const TANKER_UP = [0, 0, 1, 1, 1, 1];
+const TANKER_GUARD = [0, 0, 0, 1, 1, 1];
+const TANKER_RELAY = [0, 0, 0, 0, 0, 1];
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
+// The Armory card round (2026-12-02; the player: "just ONE statement what it
+// is", then "a second statement for what the current upgrade does"). A card
+// reads two statements: `blurb` (what the card is, one short sentence, no
+// level maths) and `show(level)` (what that level gives, two short lines at
+// most). `detail(level)` is for what the card face has no room for: the
+// confirm sheet says it. Numbers come from the tables above, so they stay
+// the sim's own.
 export const ARMORY: Record<ArmoryId, ArmoryDef> = {
   reload: {
     id: 'reload',
     bay: 'gun',
     name: 'Quick Reload',
-    blurb: 'Each round loads 8% faster',
+    blurb: 'Loads each round faster',
     max: ARMORY_MAX,
     show: (l) => `${(INTERCEPTOR.reload * RELOAD[l]).toFixed(2)} s a round`,
   },
@@ -192,43 +248,71 @@ export const ARMORY: Record<ArmoryId, ArmoryDef> = {
     id: 'warhead',
     bay: 'gun',
     name: 'Wide Warhead',
-    blurb: 'Interceptor blast 40% wider',
+    blurb: 'Makes interceptor blasts wider',
     max: ARMORY_MAX,
-    show: (l) => `${pct(WARHEAD[l])} blast`,
+    show: (l) => `${pct(WARHEAD[l])} blast size`,
   },
   motor: {
     id: 'motor',
     bay: 'gun',
     name: 'Fast Motors',
-    blurb: 'Interceptors fly 20% faster',
+    blurb: 'Interceptors fly faster',
     max: ARMORY_MAX,
-    show: (l) => `${pct(MOTOR[l])} speed`,
+    show: (l) => `${pct(MOTOR[l])} flight speed`,
   },
   magazine: {
     id: 'magazine',
     bay: 'supply',
     name: 'Deep Magazine',
-    blurb: 'One more round in the rack a level',
+    blurb: 'Holds more rounds in the rack',
     max: ARMORY_MAX,
-    show: (l) => `${INTERCEPTOR.rack + MAGAZINE[l]} rounds`,
+    show: (l) => `${INTERCEPTOR.rack + MAGAZINE[l]} rounds in the rack`,
   },
   fuse: {
     id: 'fuse',
     bay: 'gun',
     name: 'Proximity Fuse',
-    blurb: 'Bursts closer to a fast target; level 5 hits for 2',
+    blurb: 'Shells pop on threats they pass',
     max: ARMORY_MAX,
     // As a share of the plain fuse, like its neighbours' "140% blast" (it
     // used to say "19 px fuse": a developer's unit, playthrough round).
-    show: (l) => `${Math.round((100 * (INTERCEPTOR.contact + CONTACT[l])) / INTERCEPTOR.contact)}% fuse reach${l >= ARMORY_MAX ? ', 2 dmg' : ''}`,
+    show: (l) => `Pops what it passes, ${Math.round((100 * SNAP[l]) / INTERCEPTOR.contact)}% range${l >= ARMORY_MAX ? ', 2 damage' : ''}`,
+    detail: (l) => (l ? 'A shell bursts on any threat it passes close by, then flies on to its target.' + (l >= ARMORY_MAX ? ' Each interceptor hit does 2 damage instead of 1.' : '') : ''),
+  },
+  pierce: {
+    id: 'pierce',
+    bay: 'gun',
+    name: 'Armor Piercing',
+    blurb: 'Shells go through to the next threat',
+    max: ARMORY_MAX,
+    show: (l) => {
+      if (!l) return 'none';
+      const n = PIERCE_THREATS[l];
+      const hit = PIERCE_DAMAGE[l] >= 1 ? 'a full hit' : `${pct(PIERCE_DAMAGE[l])} damage`;
+      return n === 1 ? `The next threat takes ${hit}` : `The next ${n} threats take ${hit}`;
+    },
+    detail: (l) => (l ? 'A shell that hits a threat flies on along its line and hits the one behind it. Only the first hit bursts: the rest are single hits, not blasts.' : ''),
+  },
+  heavy: {
+    id: 'heavy',
+    bay: 'gun',
+    name: 'Heavy Shells',
+    blurb: 'Bigger shells that hit harder',
+    max: ARMORY_MAX,
+    show: (l) => `Hits for ${HEAVY_DMG[l]}, ${HEAVY_SPEED[l] >= 1 ? 'normal flight speed' : `${pct(HEAVY_SPEED[l])} flight speed`}`,
+    detail: (l) =>
+      l
+        ? `Each shell hits for ${HEAVY_DMG[l]} instead of 1, which matters against tough targets: most drones and missiles still fall to one.` + (HEAVY_SPEED[l] < 1 ? ' Heavy shells fly slower.' : '')
+        : '',
   },
   plating: {
     id: 'plating',
     bay: 'hull',
     name: 'Armor Plating',
-    blurb: 'Hits on a ship or the carrier glance off, 8% more a level',
+    blurb: 'Some hits on your hulls glance off',
     max: ARMORY_MAX,
     show: (l) => `${pct(GLANCE[l])} of hits glance off`,
+    detail: (l) => (l ? 'Covers every ship and the carrier.' : ''),
   },
   pointdef: {
     id: 'pointdef',
@@ -236,26 +320,29 @@ export const ARMORY: Record<ArmoryId, ArmoryDef> = {
     // Shown as Deck Guns (overhaul): "Point Defense" is also a weapon you
     // draft in a run. The id stays `pointdef` (saves, logs, bot presets).
     name: 'Deck Guns',
-    blurb: 'The carrier shoots the nearest threat on its own',
+    blurb: 'The carrier shoots threats on its own',
     max: ARMORY_MAX,
-    // Reach in metres (a bare "reach 280" meant nothing to a player).
-    show: (l) => (l ? `a shot every ${PD_GAP[l]} s, ${PD_RANGE[l]} m reach` : 'none'),
+    // Range in metres (a bare "reach 280" meant nothing to a player).
+    show: (l) => (l ? `A shot every ${PD_GAP[l]} s, ${PD_RANGE[l]} m range` : 'none'),
+    detail: (l) => (l ? 'It fires at the nearest threat.' : ''),
   },
   repair: {
     id: 'repair',
     bay: 'hull',
     name: 'Damage Control',
-    blurb: 'Crews patch every damaged hull, ships and carrier',
+    blurb: 'Crews patch damaged hulls',
     max: ARMORY_MAX,
-    show: (l) => (l ? `+1 hull every ${REPAIR[l]} s` : 'none'),
+    show: (l) => (l ? `+1 hull point every ${REPAIR[l]} s` : 'none'),
+    detail: (l) => (l ? 'Ships and the carrier, one hurt hull at a time.' : ''),
   },
   longload: {
     id: 'longload',
     bay: 'supply',
     name: 'Long Loads',
-    blurb: 'Weapons stay loaded longer, and every pickup refills the rack',
+    blurb: 'Weapons last longer and refill rounds',
     max: ARMORY_MAX,
-    show: (l) => `${WEAPON.time + LOAD_TIME[l]} s a weapon` + (l ? `, refills ${RACK_REFILL[l] >= WHOLE_RACK ? 'the whole rack' : `${RACK_REFILL[l]} rounds`}` : ''),
+    show: (l) => `Weapons last ${WEAPON.time + LOAD_TIME[l]} s` + (l ? `, refill ${RACK_REFILL[l] >= WHOLE_RACK ? 'the whole rack' : `${RACK_REFILL[l]} rounds`}` : ''),
+    detail: (l) => (l ? 'Every weapon pickup puts those rounds back in the rack.' : ''),
   },
   drops: {
     id: 'drops',
@@ -263,61 +350,93 @@ export const ARMORY: Record<ArmoryId, ArmoryDef> = {
     name: 'Supply Lines',
     blurb: 'Weapons drop more often',
     max: ARMORY_MAX,
-    show: (l) => `${pct(DROP_SHARE[l])} drops, one at least every ${DROP_PITY[l]} s`,
+    show: (l) => `${pct(DROP_SHARE[l])} drops, at least one every ${DROP_PITY[l]} s`,
   },
   stockpile: {
     id: 'stockpile',
     bay: 'supply',
     name: 'Stockpile',
-    blurb: 'Power-ups drop more often and last longer',
+    blurb: 'Power-ups drop more and last longer',
     max: ARMORY_MAX,
-    show: (l) => `${pct(POWER_SHARE[l])} drops, ${pct(POWER_TIME[l])} time`,
+    show: (l) => `${pct(POWER_SHARE[l])} drops, ${pct(POWER_TIME[l])} duration`,
   },
   boilers: {
     id: 'boilers',
     bay: 'hull',
     name: 'Boilers',
-    blurb: 'The convoy sails 4% faster a level; level 5 doubles Full Steam',
+    blurb: 'The convoy sails faster',
     max: ARMORY_MAX,
-    show: (l) => `${pct(CONVOY_SPEED[l])} speed${STEAM_TIME[l] > 1 ? `, Full Steam ×${STEAM_TIME[l]}` : ''}`,
+    show: (l) => `${pct(CONVOY_SPEED[l])} speed${STEAM_TIME[l] > 1 ? `, Full Steam lasts ${STEAM_TIME[l]}×` : ''}`,
+    detail: (l) => (l ? 'Only the sailing is faster: waves and timers run as before.' : '') + (STEAM_TIME[l] > 1 ? ' A Full Steam power-up or boost lasts twice as long.' : ''),
   },
   lifeboats: {
     id: 'lifeboats',
     bay: 'hull',
     name: 'Lifeboats',
-    blurb: 'Hulls mended between waves; from level 3, extra lives in the draft',
+    blurb: 'Mends hulls and adds lives',
     max: ARMORY_MAX,
     show: (l) => {
       if (!l) return 'none';
-      const mend = MEND_CARRIER[l] >= 1 ? 'all hulls mended to full' : MEND_SHIPS[l] ? `carrier and ships mend ${pct(MEND_SHIPS[l])}` : `carrier mends ${pct(MEND_CARRIER[l])}`;
-      const card = LIFE_CARD[l] ? `, a +1 life card every ${LIFE_CARD[l]} waves` : '';
-      const start = START_LIVES[l] ? `, +${START_LIVES[l]} life to start` : '';
-      return `${mend} between waves${card}${start}`;
+      const mend = MEND_CARRIER[l] >= 1 ? 'Full mend' : MEND_SHIPS[l] ? 'All hulls mend 66%' : 'Carrier mends 66%';
+      const card = LIFE_CARD[l] ? ', life card' : '';
+      const start = START_LIVES[l] ? `, +${START_LIVES[l]} life` : '';
+      return `${mend} each wave${card}${start}`;
+    },
+    detail: (l) => {
+      if (!l) return '';
+      const mend = MEND_SHIPS[l] ? 'The carrier and every ship afloat are mended' : 'The carrier is mended';
+      const share = MEND_CARRIER[l] >= 1 ? ' to full' : ` by ${pct(MEND_CARRIER[l])} of the hull it is missing`;
+      return `${mend}${share} between waves.` + (LIFE_CARD[l] ? ` A +1 life card joins the draft after every ${LIFE_CARD[l]} waves.` : '') + (START_LIVES[l] ? ` The run starts with ${START_LIVES[l]} extra life.` : '');
     },
   },
   quartermaster: {
     id: 'quartermaster',
     bay: 'supply',
     name: 'Quartermaster',
-    blurb: 'Re-roll the draft; level 3 a golden bomb; level 5 a 4th card and a free level-up',
+    blurb: 'Re-roll the cards in a draft',
     max: ARMORY_MAX,
     show: (l) =>
       !l
         ? 'no re-rolls'
-        : `${REROLLS[l]} re-roll${REROLLS[l] === 1 ? '' : 's'} a run` + (GOLD_BOMB[l] ? ', a golden bomb' : '') + (DRAFT_CARDS[l] > 3 ? `, ${DRAFT_CARDS[l]} cards` : '') + (FREE_LEVELS[l] ? ', a free level-up' : ''),
+        : `${REROLLS[l]} re-roll${REROLLS[l] === 1 ? '' : 's'}` + (GOLD_BOMB[l] ? ', golden bomb' : '') + (DRAFT_CARDS[l] > 3 ? ', a 4th card' : '') + (FREE_LEVELS[l] ? ', free level-up' : ''),
+    detail: (l) => (l ? `${REROLLS[l]} re-roll${REROLLS[l] === 1 ? '' : 's'} a run: each deals a fresh hand in a draft.` : '') + (GOLD_BOMB[l] ? ' The golden bomb is a big blast you set off by tapping it.' : '') + (DRAFT_CARDS[l] > 3 ? ` Every draft deals ${DRAFT_CARDS[l]} cards.` : '') + (FREE_LEVELS[l] ? ' One weapon level-up a run costs no pick.' : ''),
   },
   salvage: {
     id: 'salvage',
     bay: 'supply',
     name: 'Salvage Crews',
-    blurb: '10% more Scrap from a run, a level',
+    blurb: 'Earn more scrap from every run',
     max: ARMORY_MAX,
-    show: (l) => `${pct(1 + SALVAGE[l])} scrap`,
+    show: (l) => `${pct(1 + SALVAGE[l])} scrap a run`,
+  },
+  tanker: {
+    id: 'tanker',
+    bay: 'hull',
+    name: 'Supply Tanker',
+    blurb: 'A cargo ship carries a spare drop',
+    max: ARMORY_MAX,
+    show: (l) => {
+      if (!l) return 'none';
+      const n = TANKERS[l] === 1 ? 'One tanker at a time' : 'Two tankers at a time';
+      const up = TANKER_UP[l] ? ', drop 1 level up' : '';
+      if (TANKER_RELAY[l]) return `${n}, a tanker home passes it on`;
+      return `${n}${up}${TANKER_GUARD[l] ? ', +1 hit' : ''}`;
+    },
+    detail: (l) =>
+      l
+        ? 'Hold a weapon drop to store it on the next cargo ship. Tap that ship to fire it before it leaves; sunk, the drop is lost.' +
+          (TANKER_UP[l] ? ' It fires a level up.' : '') +
+          (TANKER_GUARD[l] ? ' The tanker takes 1 more hit.' : '') +
+          (TANKER_RELAY[l] ? ' One home passes it on.' : '')
+        : '',
   },
 };
 
-/** In bay order: Gun (4), Hull (5), Supply (6). */
-export const ARMORY_ORDER: ArmoryId[] = ['reload', 'warhead', 'motor', 'fuse', 'plating', 'pointdef', 'repair', 'boilers', 'lifeboats', 'magazine', 'longload', 'drops', 'stockpile', 'quartermaster', 'salvage'];
+/** Gun (5, then Heavy Shells, log v88), Hull (5), Supply (6), then the
+ *  Supply Tanker (Hull, log v100). A new card stands last so a card pick
+ *  that reads this list (a seeded find) keeps every card before it where it
+ *  was. */
+export const ARMORY_ORDER: ArmoryId[] = ['reload', 'warhead', 'motor', 'fuse', 'pierce', 'plating', 'pointdef', 'repair', 'boilers', 'lifeboats', 'magazine', 'longload', 'drops', 'stockpile', 'quartermaster', 'salvage', 'heavy', 'tanker'];
 
 /** The upgrades in one bay, in order. */
 export function bayItems(bay: BayId): ArmoryId[] {
@@ -337,7 +456,16 @@ export interface ArmoryStats {
   reload: number;
   blast: number;
   contact: number;
+  /** Proximity Fuse: a shell in flight pops on any other threat it passes
+   *  this close (0: none). Log v85. */
+  snap: number;
+  /** Armor Piercing: threats a shell goes on through (0: none), and the
+   *  share of a hit each takes. Log v87. */
+  pierce: number;
+  pierceDmg: number;
   hitDamage: number;
+  /** Heavy Shells: how big a main-gun shell is drawn (×; render only). */
+  shell: number;
   holdRepeat: number;
   /** Hits a ship and the carrier take (fixed; kept here so one place says it). */
   shipHp: number;
@@ -379,6 +507,13 @@ export interface ArmoryStats {
   freeLevels: number;
   /** Salvage Crews: Scrap × (1 + this). Read by the result, not the sim. */
   salvage: number;
+  /** Supply Tanker (log v100): weapon drops stored at once (0: the card is
+   *  not taken), weapon levels a stored drop fires up, hits a tanker soaks,
+   *  and whether a tanker home passes its drop on (0 / 1). */
+  tankers: number;
+  tankerUp: number;
+  tankerGuard: number;
+  tankerRelay: number;
 }
 
 export function armoryLevel(a: ArmoryLevels, id: ArmoryId): number {
@@ -388,12 +523,16 @@ export function armoryLevel(a: ArmoryLevels, id: ArmoryId): number {
 export function armoryStats(a: ArmoryLevels = {}): ArmoryStats {
   const lv = (id: ArmoryId) => armoryLevel(a, id);
   return {
-    interceptorSpeed: INTERCEPTOR.speed * MOTOR[lv('motor')],
+    interceptorSpeed: INTERCEPTOR.speed * MOTOR[lv('motor')] * HEAVY_SPEED[lv('heavy')],
     rack: INTERCEPTOR.rack + MAGAZINE[lv('magazine')],
     reload: INTERCEPTOR.reload * RELOAD[lv('reload')],
     blast: INTERCEPTOR.blast * WARHEAD[lv('warhead')],
-    contact: INTERCEPTOR.contact + CONTACT[lv('fuse')],
-    hitDamage: lv('fuse') >= ARMORY_MAX ? 2 : 1,
+    contact: INTERCEPTOR.contact + CONTACT[lv('fuse')] + HEAVY_CONTACT[lv('heavy')],
+    snap: SNAP[lv('fuse')],
+    pierce: PIERCE_THREATS[lv('pierce')],
+    pierceDmg: PIERCE_DAMAGE[lv('pierce')],
+    hitDamage: Math.max(lv('fuse') >= ARMORY_MAX ? 2 : 1, HEAVY_DMG[lv('heavy')]),
+    shell: HEAVY_SIZE[lv('heavy')],
     holdRepeat: HOLD_REPEAT,
     shipHp: SHIP.hp,
     carrierHp: CARRIER.hp,
@@ -418,17 +557,27 @@ export function armoryStats(a: ArmoryLevels = {}): ArmoryStats {
     goldBombs: GOLD_BOMB[lv('quartermaster')],
     freeLevels: FREE_LEVELS[lv('quartermaster')],
     salvage: SALVAGE[lv('salvage')],
+    tankers: TANKERS[lv('tanker')],
+    tankerUp: TANKER_UP[lv('tanker')],
+    tankerGuard: TANKER_GUARD[lv('tanker')],
+    tankerRelay: TANKER_RELAY[lv('tanker')],
   };
 }
 
-/** Armory cards a finished run finds: one for any run that cleared enough
- *  waves to count (a run quit at once finds nothing), one more for clearing
- *  the map, one more the first time it is cleared. */
+/** Armory cards a finished run finds (the economy round, 2026-12-04, the
+ *  player: "make the actual fact of a new card coming more rare"): one for
+ *  any run that cleared enough waves to count (a run quit at once finds
+ *  nothing), and one more, the first time a map is cleared. A clear on its
+ *  own finds nothing more: a normal run finds one card, a first clear two. */
 export const CARD_DROPS = {
   minWaves: 3,
   run: 1,
-  clear: 1,
+  clear: 0,
   firstClear: 1,
+  /** Log v102 (the player: "the boss round is just a bonus there to get
+   *  that extra card at the end"): every boss round survived, after the
+   *  map's clear, finds one more card on top of the run's own. */
+  bonus: 1,
 } as const;
 
 export function cardsFor(run: { wavesCleared: number; cleared: boolean }, firstClear: boolean): number {
@@ -443,17 +592,37 @@ export interface CardFind {
   dup: boolean;
 }
 
-/** Find `n` Armory cards at random from every upgrade (the overhaul: a card
- *  is a FIND, not a level). A new one joins `levels` at level 1; one already
- *  held (or found earlier in the same draw) is a duplicate. `pick(k)`
- *  returns an integer in [0, k). */
-export function findCards(levels: ArmoryLevels, n: number, pick: (k: number) => number): CardFind[] {
+/** Chapters 1 and 2 (the first two worlds) find a NEW card only one find in
+ *  NEW_CARD_ODDS; the rest pay Scrap as a repeat. From NEW_CARD_FROM_CHAPTER
+ *  on a find is a uniform pick from all the cards. */
+export const NEW_CARD_ODDS = 3;
+export const NEW_CARD_FROM_CHAPTER = 3;
+
+/** Find `n` Armory cards at random (the overhaul: a card is a FIND, not a
+ *  level). A new one joins `levels` at level 1; one already held (or found
+ *  earlier in the same draw) is a duplicate. `chapter` is the chapter of the
+ *  map just finished: before chapter 3 a find is new only 1 time in 3 (one
+ *  roll of `pick`); the other finds are repeats of a card you hold, even
+ *  with cards still to find (the first card ever is always new: nothing to
+ *  repeat). From chapter 3 a find is a uniform pick from every card.
+ *  `pick(k)` returns an integer in [0, k). */
+export function findCards(levels: ArmoryLevels, n: number, pick: (k: number) => number, chapter: number): CardFind[] {
   const found: CardFind[] = [];
   for (let i = 0; i < n; i++) {
-    const id = ARMORY_ORDER[pick(ARMORY_ORDER.length)];
-    const dup = armoryLevel(levels, id) > 0;
-    if (!dup) levels[id] = 1;
-    found.push({ id, dup });
+    if (chapter >= NEW_CARD_FROM_CHAPTER) {
+      const id = ARMORY_ORDER[pick(ARMORY_ORDER.length)];
+      const dup = armoryLevel(levels, id) > 0;
+      if (!dup) levels[id] = 1;
+      found.push({ id, dup });
+      continue;
+    }
+    const held = ARMORY_ORDER.filter((id) => armoryLevel(levels, id) > 0);
+    const fresh = ARMORY_ORDER.filter((id) => armoryLevel(levels, id) <= 0);
+    const isNew = fresh.length > 0 && (held.length === 0 || pick(NEW_CARD_ODDS) === 0);
+    const pool = isNew ? fresh : held;
+    const id = pool[pick(pool.length)];
+    if (isNew) levels[id] = 1;
+    found.push({ id, dup: !isNew });
   }
   return found;
 }
@@ -462,22 +631,43 @@ export function findCards(levels: ArmoryLevels, n: number, pick: (k: number) => 
 // Scrap (the overhaul's currency). Earned in every run, won or lost; spent in
 // the Armory on the next level of a card you hold.
 
+// The scrap lift (2026-12-05; the player: "raise the base of scrap earnings
+// globally by 15% ... so it's not such a grind to unlock", with the whole
+// game at 5 to 6 hours): every source x1.15, rounded to a step of 5. Was 40 /
+// 50 / 150 / 250 / 100 (a first clear 950, a repeat clear 700); now a first
+// clear pays 1095 (+15.3%) and a repeat clear 805 (+15.0%). Salvage Crews is
+// a share of these, so it rises with them. Level costs are unchanged.
 export const SCRAP = {
   /** A wave cleared, waves 1 to RULES.wavesToClear (10). */
-  wave: 40,
+  wave: 45,
   /** A boss round survived (the map's ending, waves 11-13). */
-  boss: 50,
+  boss: 60,
   /** Clearing the map. */
-  clear: 150,
+  clear: 175,
   /** The first clear of a map, on top. */
-  firstClear: 250,
+  firstClear: 290,
   /** A card found that you already hold. */
-  duplicate: 100,
+  duplicate: 115,
 } as const;
 
+/** What the end-of-run screen says of a card found that is already held
+ *  (the player, 2026-12-04: it looked like a new level was unlocked). It
+ *  gains no level: it turns into Scrap, and the card stays at the level
+ *  it has ("Still level 3"). `level` is the level held. */
+export function ownedFindText(level: number, max: number = ARMORY_MAX): { badge: string; held: string; line: string } {
+  const held = `Still ${level >= max ? 'MAX' : `level ${level}`}`;
+  return {
+    badge: 'OWNED',
+    held,
+    line: `${held}. Scrapped for +${SCRAP.duplicate}.`,
+  };
+}
+
 /** Scrap to take a card from level `l` to `l + 1` (index = the level now;
- *  level 1 comes with the find). 1750 takes a card from 1 to 5. */
-export const LEVEL_COST: readonly number[] = [0, 150, 300, 500, 800];
+ *  level 1 comes with the find). 7000 takes a card from 1 to 5. (The first
+ *  build, V1, charged 150 / 300 / 500 / 800: 1750 to 5. The economy round,
+ *  2026-12-04, made it x4; levels already held are kept.) */
+export const LEVEL_COST: readonly number[] = [0, 600, 1200, 2000, 3200];
 
 /** The Scrap for the next level of a card at level `lv`, or null when there
  *  is none to buy (not held, or maxed). */

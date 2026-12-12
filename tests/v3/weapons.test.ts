@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { AB, ABILITIES, ABILITY_ORDER, WEAPON, isSpecialCard, type AbilityId } from '../../src/v3/data/abilities';
-import { PICKUPS, PICKUP_KINDS } from '../../src/v3/data/config';
+import { CRUISER_MOUNTS, PICKUPS, PICKUP_KINDS, mountTurn } from '../../src/v3/data/config';
 import { MAP_ORDER } from '../../src/v3/data/maps';
 import { ROSTER, draftPool, gestureOf, isPrototype } from '../../src/v3/data/roster';
 import { Recorder, replay } from '../../src/v3/sim/playlog';
@@ -55,6 +55,10 @@ function load(g: Game, id: AbilityId, level = 1): void {
 const alive = (g: Game, th: Threat) => g.threats.includes(th) && !th.dead;
 
 // Strait's carrier sits at (800, 705): a line straight up from it is x = 800.
+// Since log v105 a shot leaves from one of the missile cruiser's guns, the
+// fore and the aft in turn: a line straight up from the gun the next shot
+// leaves from is x = gunX(g).
+const gunX = (g: Game) => g.map.carrier.x + CRUISER_MOUNTS.guns[mountTurn(g.gun + 1)].x;
 
 describe('the roster (moddable: one line a weapon)', () => {
   it('every weapon has a roster line; all are live, and each chapter brings the ones the player marked', () => {
@@ -195,8 +199,8 @@ describe('Charge Lance (hold to charge, let go to fire)', () => {
   it('half a charge: 3 hits to the first threat on the line, one round', () => {
     const g = quietGame();
     load(g, 'lance');
-    const near = addThreat(g, { kind: 'heavy', hp: 8, x: 800, y: 500 });
-    const far = addThreat(g, { kind: 'heavy', hp: 8, x: 800, y: 250 });
+    const near = addThreat(g, { kind: 'heavy', hp: 8, x: gunX(g), y: 500 });
+    const far = addThreat(g, { kind: 'heavy', hp: 8, x: gunX(g), y: 250 });
     const ammo = g.ammo;
     press(g, far.x, far.y, 30);
     run(g, AB.lance.half + 0.05);
@@ -210,8 +214,8 @@ describe('Charge Lance (hold to charge, let go to fire)', () => {
   it('a full charge: 6 hits to everything in line; level 2 charges faster; MAX leaves a burning line', () => {
     const g = quietGame();
     load(g, 'lance', 3);
-    const a = addThreat(g, { kind: 'heavy', hp: 8, x: 800, y: 500 });
-    const b = addThreat(g, { kind: 'heavy', hp: 8, x: 800, y: 250 });
+    const a = addThreat(g, { kind: 'heavy', hp: 8, x: gunX(g), y: 500 });
+    const b = addThreat(g, { kind: 'heavy', hp: 8, x: gunX(g), y: 250 });
     press(g, b.x, b.y, 30);
     run(g, AB.lance.full / AB.lance.rate[2] + 0.05);
     release(g, b.x, b.y, 30);
@@ -340,19 +344,23 @@ describe('War Drum (Cadence MAX): on the beat it blows up platforms and vehicles
     g.raiders.push(r);
     return r;
   };
-  /** One of each platform up the line x = 800, at full health, and a
-   *  structure past them; a launch truck at the top. */
-  const line = (g: Game) => ({
-    truck: addThreat(g, { kind: 'rocketTruck', hp: 4, x: 800, y: 560 }),
-    heli: addThreat(g, { kind: 'attackHeli', hp: 6, x: 800, y: 500 }),
-    sub: addThreat(g, { kind: 'torpedoSub', hp: 3, x: 810, y: 440 }),
-    tender: addThreat(g, { kind: 'tender', hp: 6, x: 790, y: 380 }),
-    siege: addThreat(g, { kind: 'siege', hp: 5, x: 800, y: 320 }),
-    bomber: addThreat(g, { kind: 'stealthBomber', hp: 6, x: 800, y: 260 }),
-    rig: addThreat(g, { kind: 'rig', hp: 40, x: 800, y: 200 }),
-    off: addThreat(g, { kind: 'tender', hp: 6, x: 1100, y: 380 }),
-    raider: truck(g, 800, 130),
-  });
+  /** One of each platform up the line x = gunX (straight up from the gun
+   *  that fires next), at full health, and a structure past them; a launch
+   *  truck at the top. */
+  const line = (g: Game) => {
+    const x = gunX(g);
+    return {
+      truck: addThreat(g, { kind: 'rocketTruck', hp: 4, x, y: 560 }),
+      heli: addThreat(g, { kind: 'attackHeli', hp: 6, x, y: 500 }),
+      sub: addThreat(g, { kind: 'torpedoSub', hp: 3, x: x + 10, y: 440 }),
+      tender: addThreat(g, { kind: 'tender', hp: 6, x: x - 10, y: 380 }),
+      siege: addThreat(g, { kind: 'siege', hp: 5, x, y: 320 }),
+      bomber: addThreat(g, { kind: 'stealthBomber', hp: 6, x, y: 260 }),
+      rig: addThreat(g, { kind: 'rig', hp: 40, x, y: 200 }),
+      off: addThreat(g, { kind: 'tender', hp: 6, x: x + 300, y: 380 }),
+      raider: truck(g, x, 130),
+    };
+  };
 
   it('MAX, on the beat: every platform on the line is destroyed in one hit, and the launch truck with them; a structure only takes the hit', () => {
     const g = quietGame();
@@ -361,7 +369,7 @@ describe('War Drum (Cadence MAX): on the beat it blows up platforms and vehicles
     // Placed on the beat (hand-placed platforms don't move or fire).
     const o = line(g);
     expect(beatClock(g, g.weapon!).off).toBeLessThan(AB.cadence.window[2]);
-    tap(g, 800, 150, 30);
+    tap(g, o.raider.x, 150, 30);
     for (const k of ['truck', 'heli', 'tender', 'siege', 'bomber'] as const) expect(alive(g, o[k]), k).toBe(false);
     // The Torpedo Sub is out of reach (log v35).
     expect(alive(g, o.sub)).toBe(true);
@@ -376,7 +384,7 @@ describe('War Drum (Cadence MAX): on the beat it blows up platforms and vehicles
     load(g, 'cadence', 2);
     run(g, AB.cadence.period);
     const o = line(g);
-    tap(g, 800, 150, 30);
+    tap(g, o.raider.x, 150, 30);
     expect(o.tender.hp).toBe(6 - AB.cadence.damage);
     expect(o.heli.hp).toBe(6 - AB.cadence.damage);
     expect(o.raider.state).toBe('fire');

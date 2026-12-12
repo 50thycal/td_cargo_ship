@@ -1,0 +1,98 @@
+[
+  {
+    "id": "carrier",
+    "name": "The Carrier",
+    "group": "Redraw: Your fleet",
+    "where": "The Strait (Home Waters, map 1)",
+    "when": "Always on screen, holding station near the bottom of the map; every shot you fire leaves from it.",
+    "what": "Your note: \"I do not like the rounded nose — we should have something like the ref image\". Now drawn after the overhead photos of a US supercarrier: a flat-cut, squared-off bow on a narrow straight-sided forward deck with two catapult lanes, the angled landing deck canted to port and jutting past the port side, its forward corner stepping back in; the island to starboard just aft of midships with its shadow; four deck-edge lifts (three starboard, one port), catwalks and gun sponsons round the edge, jets parked along the edges, white and yellow deck lines, the hull number at the stern, grey non-skid plating and a wake off the stern. Same footprint (hit area, hull bar, ammo rack unchanged).",
+    "source": "src/v3/ui/render.ts:paintCarrierDeck (CARRIER_DECK) + drawCarrier",
+    "close": "close/carrier.png",
+    "context": "context/carrier.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.779,
+      "r": 0.047
+    },
+    "before": "before/carrier.png"
+  },
+  {
+    "id": "night-ops-carrier",
+    "name": "Night Ops Carrier",
+    "group": "Redraw: Your fleet",
+    "where": "Any map, once you pick the Night Ops paint in the Armory (unlocked by clearing chapter 1)",
+    "when": "All run long, holding station near the bottom of the map, the same as the grey carrier.",
+    "what": "The new hull in the Night Ops paint: charcoal deck, blue deck marks, red safety lines (the same colours as before, only the shape and detail are new).",
+    "source": "src/v3/ui/render.ts:paintCarrierDeck (CARRIER_SKINS.night)",
+    "close": "close/night-ops-carrier.png",
+    "context": "context/night-ops-carrier.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.779,
+      "r": 0.047
+    },
+    "before": "before/night-ops-carrier.png"
+  },
+  {
+    "id": "carrier-low-hull",
+    "name": "Carrier, Hull Low",
+    "group": "Redraw: Your fleet",
+    "where": "Any map",
+    "when": "After enemies have hit the carrier a few times: the hull bar under it drops from green to yellow to red.",
+    "what": "The new hull badly hurt: the five hits (soot, holes with curled plating and embers, a lifted deck plate) now sit on the new deck, clipped to its outline; smoke and fire rise off them as before.",
+    "source": "src/v3/ui/art3.ts:paintCarrierDamage + render.ts:drawCarrier",
+    "close": "close/carrier-low-hull.png",
+    "context": "context/carrier-low-hull.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.779,
+      "r": 0.054
+    },
+    "before": "before/carrier-low-hull.png"
+  },
+  {
+    "id": "carrier-overdrive",
+    "name": "Carrier, Overdrive",
+    "group": "Redraw: Your fleet",
+    "where": "Any map, when you pick up Overdrive",
+    "when": "While Overdrive runs: free, fast fire.",
+    "what": "Overdrive's blue glow now follows the new deck outline (the halo and the draining timer ring are unchanged).",
+    "source": "src/v3/ui/render.ts:drawCarrier (carrierOutline)",
+    "close": "close/carrier-overdrive.png",
+    "context": "context/carrier-overdrive.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.779,
+      "r": 0.063
+    },
+    "before": "before/carrier-overdrive.png"
+  },
+  {
+    "id": "armory-paint",
+    "name": "Armory: Paint Tab",
+    "group": "Redraw: Interface",
+    "where": "The Armory's Paint tab",
+    "when": "Once you have cleared chapter 1, to change the carrier's paint.",
+    "what": "The Paint tab's cards show the new hull in each paint (Navy Grey, Night Ops).",
+    "source": "src/v3/ui/app.ts:paintRow",
+    "close": "close/armory-paint.png",
+    "context": "context/armory-paint.jpg",
+    "mark": null,
+    "wide": true,
+    "before": "before/armory-paint.png"
+  },
+  {
+    "id": "carrier-vs-ref",
+    "name": "Carrier Beside Your Reference",
+    "group": "Redraw: Your fleet",
+    "where": "Your reference screenshot (refs/carrier-topdown.png)",
+    "when": "For comparison: the two overhead photos with the bow to the right, as the carrier sails in the game.",
+    "what": "Your reference photos (top) over the carrier as the game now draws it (bottom): the flat-cut bow and straight-sided forward deck, the angled deck stepping out to port, the island and lifts to starboard.",
+    "source": "tools/v3/art-review/refs/carrier-topdown.png + close/carrier.png",
+    "close": "close/carrier-vs-ref.png",
+    "context": "context/carrier-vs-ref.jpg",
+    "mark": null,
+    "wide": true,
+    "before": "before/carrier-vs-ref.png"
+  }
+]

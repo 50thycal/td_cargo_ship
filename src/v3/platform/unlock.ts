@@ -7,7 +7,7 @@
 // on launch, and refreshed from StoreKit's current entitlements in the
 // background (which also clears it after a refund).
 
-import { STORE } from './flavor';
+import { BETA, BETA_CHAPTERS, STORE } from './flavor';
 import { kv } from './store';
 
 export const PRODUCT_ID = 'com.appfarm.straitwatch.fullgame';
@@ -54,7 +54,7 @@ export function setPurchaseBackend(b: PurchaseBackend | null): void {
 }
 
 export function purchasesAvailable(): boolean {
-  return backend !== null;
+  return !BETA && backend !== null;
 }
 
 export function ownsFullGame(): boolean {
@@ -62,7 +62,16 @@ export function ownsFullGame(): boolean {
 }
 
 export function chapterOwned(chapter: number): boolean {
+  // The web beta sells nothing: its chapters are open, the rest are
+  // "coming soon" (chapterComingSoon).
+  if (BETA) return chapter <= BETA_CHAPTERS;
   return chapter <= FREE_CHAPTERS || ownsFullGame();
+}
+
+/** The web beta: a chapter not in this beta yet (shown, locked, "coming
+ *  soon"; there is nothing to buy). Always false in other builds. */
+export function chapterComingSoon(chapter: number): boolean {
+  return BETA && chapter > BETA_CHAPTERS;
 }
 
 export function onEntitlementChange(f: () => void): () => void {

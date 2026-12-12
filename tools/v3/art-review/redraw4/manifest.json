@@ -1,0 +1,252 @@
+[
+ {
+  "id": "redraw4-bomber-wing",
+  "name": "Bomber Wing",
+  "group": "Redraw: Your weapons",
+  "where": "Any map, once Bomber Wing is drafted (chapter 3 on)",
+  "when": "Loaded from a weapon drop: your heavy bombers cross the map on their own and bomb the enemies under them.",
+  "what": "Your note: \u201cDef needs some more work and details\u201d. Now a B-52 in your pale blue with white edges: long swept wings with four twin-engine pods (dark intakes, sooty nozzles, heat shimmering behind each), drop tanks near the tips, blue star roundels, the glazed nose and radome, a blue nose band, the fin edge-on with its blue band and the tail gun, panel lines on wings, flaps and body; the bomb bay doors open over its target, bombs racked inside.",
+  "source": "src/v3/ui/art3.ts:paintB52 + render.ts:drawPassives (sorties)",
+  "close": "close/bomber-wing.png",
+  "context": "context/bomber-wing.jpg",
+  "mark": {
+   "x": 0.5,
+   "y": 0.122,
+   "r": 0.07
+  },
+  "before": "before/bomber-wing.png"
+ },
+ {
+  "id": "redraw4-cargo-ship-damaged",
+  "name": "Cargo Ship, Damaged",
+  "group": "Redraw: Your fleet",
+  "where": "Any map",
+  "when": "A ship that has been hit sails on trailing smoke: grey when hurt, orange fire when one more hit will sink it.",
+  "what": "Your note: \u201cShow more physical damage to the cargo ship\u201d. The hits now show on the ship itself, worse as it loses hit points: soot spreading from each hit, burnt and toppled containers, holes punched in the deck with the plating curled back, a breach in the side with a dented rail; on its last hit point it burns at every hole (flames leaning downwind), black smoke pours off each hit and the sea laps along its low side. One hit: one scorched hole and grey smoke (see \"Cargo Ship, One Hit\").",
+  "source": "src/v3/ui/art3.ts:paintShipDamage + render.ts:drawShip",
+  "close": "close/cargo-ship-damaged.png",
+  "context": "context/cargo-ship-damaged.jpg",
+  "mark": {
+   "x": 0.37,
+   "y": 0.462,
+   "r": 0.045
+  },
+  "before": "before/cargo-ship-damaged.png"
+ },
+ {
+  "id": "redraw4-cargo-ship-sinking",
+  "name": "Cargo Ship Sinking",
+  "group": "Redraw: Effects",
+  "where": "Every map",
+  "when": "A cargo ship that takes its last hit goes down: a burst of fire and a dark slick where it was.",
+  "what": "Marked \u201cneeds detail\u201d. Now the ship itself goes down (2.2 s): a blast on deck, fire at its hits under black smoke; it lists onto its side (the red bottom showing) and settles by the stern, the sea closing over it toward the bow; containers spill and float off rocking, with wreckage and a life ring; an oil slick spreads with rainbow streaks; foam and a boil of bubbles where it went. Shown 1.2 s in (the round 3 shot was its first quarter second).",
+  "source": "src/v3/ui/render.ts:drawShipSink (drawFx sink)",
+  "close": "close/cargo-ship-sinking.png",
+  "context": "context/cargo-ship-sinking.jpg",
+  "mark": {
+   "x": 0.208,
+   "y": 0.576,
+   "r": 0.047
+  },
+  "before": "before/cargo-ship-sinking.png"
+ },
+ {
+  "id": "redraw4-carrier-low-hull",
+  "name": "Carrier, Hull Low",
+  "group": "Redraw: Your fleet",
+  "where": "Any map",
+  "when": "After enemies have hit the carrier a few times: the hull bar under it drops from green to yellow to red.",
+  "what": "Your note: \u201cLooks good but add more detail for the carrier to actually look damaged too\u201d. The carrier now shows its hits, one more for each fifth of the hull gone (up to five): soot smears, holes through the flight deck with the plating curled back and embers glowing in them, scattered debris, a deck plate torn up; smoke rises off every hit and from under half hull the worst ones burn. Dark soot plus light metal and fire, so it reads on Navy Grey and Night Ops alike (see the two extra cards).",
+  "source": "src/v3/ui/art3.ts:paintCarrierDamage + render.ts:drawCarrier",
+  "close": "close/carrier-low-hull.png",
+  "context": "context/carrier-low-hull.jpg",
+  "mark": {
+   "x": 0.5,
+   "y": 0.788,
+   "r": 0.089
+  },
+  "before": "before/carrier-low-hull.png"
+ },
+ {
+  "id": "redraw4-draft-card",
+  "name": "Weapon Draft Card",
+  "group": "Redraw: Interface",
+  "where": "Between waves, every map",
+  "when": "After each wave you pick one of three weapon cards; each has a picture of what the weapon does.",
+  "what": "Your note: \u201cSo for the cards in general we should have label somewhere that says if this is a auto active or boost weapon\u201d. Every weapon card now says what kind it is, in a pill in the picture's lower-left corner (clear of \"vs ...\" and NEW): ACTIVE (orange, a crosshair: it takes over your gun, every tap fires it), AUTO (green, a circling arrow: it works on its own) or BOOST (gold, chevrons: it powers up whatever you fire). The game's own categories (data/roster.ts). Armory cards say UPGRADE in their bay's colour. Checked at 667x375, 844x390 and 874x402 (see the two card shots after this).",
+  "source": "src/v3/ui/app.ts:cardKindChip (showDraft, armoryCard) + style.css .v3-card-kind",
+  "close": "close/draft-card.png",
+  "context": "context/draft-card.jpg",
+  "mark": {
+   "x": 0.213,
+   "y": 0.526,
+   "r": 0.236
+  },
+  "before": "before/draft-card.png"
+ },
+ {
+  "id": "redraw4-drone-screen",
+  "name": "Drone Screen",
+  "group": "Redraw: Your weapons",
+  "where": "Any map, once Drone Screen is drafted",
+  "when": "Loaded from a weapon drop: small drones lift off the carrier deck one after another and ram the enemy closest to a ship.",
+  "what": "Your note: \u201cGive this little drone more details\u201d. Now a little delta-wing loitering drone in your cyan: a dark seeker dome in the nose with a glint, canards, a yellow warhead band, winglets with red and green nav lights, blue roundels, elevon and panel lines, a pusher prop turning at the tail; a soft exhaust trail and its shadow on the water.",
+  "source": "src/v3/ui/art3.ts:paintScreenDrone + render.ts:drawPassives (wings)",
+  "close": "close/drone-screen.png",
+  "context": "context/drone-screen.jpg",
+  "mark": {
+   "x": 0.47,
+   "y": 0.564,
+   "r": 0.033
+  },
+  "before": "before/drone-screen.png"
+ },
+ {
+  "id": "redraw4-launch-sub",
+  "name": "Launch Submarine",
+  "group": "Redraw: Enemies",
+  "where": "Maps with sub spots (The Strait on), from mid-run waves",
+  "when": "A periscope and wake first, then it surfaces in open water and fires missiles out of its deck, then dives.",
+  "what": "Marked \u201cneeds detail\u201d. Now a missile boat: the round bow and a hull tapering to the stern planes and rudder, anechoic tiles, the sail with its planes, masts and a red star, a raised missile deck behind it with eight hatches in two rows (shut with their hinges, then open: lids swung out, tubes glowing, the one firing flaring), deck fittings, the sea washing over bow and stern.",
+  "source": "src/v3/ui/art3.ts:paintLaunchSub + vectors.ts:drawSub",
+  "close": "close/launch-sub.png",
+  "context": "context/launch-sub.jpg",
+  "mark": {
+   "x": 0.515,
+   "y": 0.272,
+   "r": 0.052
+  },
+  "before": "before/launch-sub.png"
+ },
+ {
+  "id": "redraw4-missile-truck",
+  "name": "Missile Truck",
+  "group": "Redraw: Enemies",
+  "where": "Maps with roads on the enemy shore (The Strait on), from mid-run waves",
+  "when": "Comes out of a tunnel on the enemy shore road, stops, swings its launcher up and fires a missile, then drives off.",
+  "what": "Marked \u201cneeds detail\u201d. Now an 8x8 missile launcher: four axles with treaded tyres (the tread runs while it drives), twin cabs either side of the missile's nose with windscreens and a red star each, the engine deck between them, the bed with its erector rails and rams, stowage boxes, olive camouflage; while it drives the missile lies on the bed (red nose, fins, clamps); stopped, the jacks go down and the missile stands up on its erector: a shaded body, a red nose cone, a stage band and fins.",
+  "source": "src/v3/ui/art3.ts:paintMissileTruck + vectors.ts:drawTruck",
+  "close": "close/missile-truck.png",
+  "context": "context/missile-truck.jpg",
+  "mark": {
+   "x": 0.5,
+   "y": 0.144,
+   "r": 0.037
+  },
+  "before": "before/missile-truck.png"
+ },
+ {
+  "id": "redraw4-radar-post",
+  "name": "Radar Post",
+  "group": "Redraw: Maps",
+  "where": "Lee of Marrow (Home Waters, chapter 1)",
+  "when": "Stands on your shore all run; enemies inside its blue circle are slowed and tracked. Enemies can knock it out for a while.",
+  "what": "Marked \u201cneeds detail\u201d. Now a radar station in the shore battery's look: sandbags round an octagonal concrete pad, an equipment shelter with its door and cooling unit, a generator, cable runs, a lattice mast with a blinking red warning light, and the radar's planar array on its bolted pedestal, turning with the green sweep. Knocked out it greys as before.",
+  "source": "src/v3/ui/art3.ts:paintRadarPost + radarArray, features.ts:drawPosts",
+  "close": "close/radar-post.png",
+  "context": "context/radar-post.jpg",
+  "mark": {
+   "x": 0.5,
+   "y": 0.353,
+   "r": 0.061
+  },
+  "before": "before/radar-post.png"
+ },
+ {
+  "id": "redraw4-torpedo",
+  "name": "Torpedo",
+  "group": "Redraw: Enemies",
+  "where": "Maps with Torpedo Subs (from The Behemoth Run, chapter 2)",
+  "when": "A Torpedo Sub fires two down a line at a ship; they run under the water and can be shot.",
+  "what": "Marked \u201cneeds detail\u201d. Now a heavyweight torpedo just under the water: a steel body lit on top with section joints, the enemy's red warhead band (amber on a fast one), a dark seeker nose with a glint, cruciform fins and the prop shroud with its props spinning; its wake is churned water widening astern with bubbles tumbling in it. The bow wave and the pulsing red ring stay.",
+  "source": "src/v3/ui/art3.ts:paintTorpedo + foes.ts:drawTorpedo",
+  "close": "close/torpedo.png",
+  "context": "context/torpedo.jpg",
+  "mark": {
+   "x": 0.288,
+   "y": 0.773,
+   "r": 0.033
+  },
+  "before": "before/torpedo.png"
+ },
+ {
+  "id": "redraw4-carrier-low-hull-night",
+  "name": "Carrier, Hull Low (Night Ops)",
+  "group": "Redraw: Your fleet",
+  "where": "Any map",
+  "when": "After enemies have hit the carrier a few times: the hull bar under it drops from green to yellow to red.",
+  "what": "More of the same redraw: The same low-hull carrier in the Night Ops paint: on the dark deck the soot shows less, but the light torn plating round the holes, the embers, the fires and the smoke all read.",
+  "source": "src/v3/ui/art3.ts:paintCarrierDamage + render.ts:drawCarrier",
+  "close": "close/carrier-low-hull-night.png",
+  "context": "context/carrier-low-hull-night.jpg",
+  "mark": {
+   "x": 0.5,
+   "y": 0.788,
+   "r": 0.089
+  }
+ },
+ {
+  "id": "redraw4-carrier-half-hull",
+  "name": "Carrier, Half Hull",
+  "group": "Redraw: Your fleet",
+  "where": "Any map",
+  "when": "After enemies have hit the carrier a few times: the hull bar under it drops from green to yellow to red.",
+  "what": "More of the same redraw: The carrier at half hull: two hits on the deck, smoking, not burning yet (it burns from under half).",
+  "source": "src/v3/ui/art3.ts:paintCarrierDamage + render.ts:drawCarrier",
+  "close": "close/carrier-half-hull.png",
+  "context": "context/carrier-half-hull.jpg",
+  "mark": {
+   "x": 0.5,
+   "y": 0.788,
+   "r": 0.089
+  }
+ },
+ {
+  "id": "redraw4-cargo-ship-hit",
+  "name": "Cargo Ship, One Hit",
+  "group": "Redraw: Your fleet",
+  "where": "Any map",
+  "when": "A ship that has been hit sails on trailing smoke: grey when hurt, orange fire when one more hit will sink it.",
+  "what": "More of the same redraw: A cargo ship after one hit (one more to go before its last hit point): one scorched hole with its plating curled back, a burnt container knocked askew, grey smoke.",
+  "source": "src/v3/ui/art3.ts:paintShipDamage + render.ts:drawShip",
+  "close": "close/cargo-ship-hit.png",
+  "context": "context/cargo-ship-hit.jpg",
+  "mark": {
+   "x": 0.37,
+   "y": 0.462,
+   "r": 0.045
+  }
+ },
+ {
+  "id": "redraw4-draft-small",
+  "name": "Draft Cards at 667 x 375",
+  "group": "Redraw: Interface",
+  "where": "Between waves, every map",
+  "when": "After each wave you pick one of three weapon cards; each has a picture of what the weapon does.",
+  "what": "The draft on the smallest phone held sideways (667 x 375): each weapon card's kind pill (here AUTO, ACTIVE, BOOST) sits inside its picture, clear of \"vs ...\" and NEW, the name and the level. The same checked at 844 x 390 and 874 x 402.",
+  "source": "src/v3/ui/app.ts:cardKindChip (showDraft, armoryCard) + style.css .v3-card-kind",
+  "close": "close/draft-small.png",
+  "context": "context/draft-small.jpg",
+  "mark": {
+   "x": 0.178,
+   "y": 0.527,
+   "r": 0.202
+  }
+ },
+ {
+  "id": "redraw4-armory-card",
+  "name": "Armory Cards at 667 x 375",
+  "group": "Redraw: Interface",
+  "where": "The Armory (main menu), every bay",
+  "when": "Between runs: the upgrades you have found, one card each, to equip and level with Scrap.",
+  "what": "Armory cards say UPGRADE (they are not weapons: kept for every run once equipped), in the bay's colour, a size smaller in the Armory's short picture on a phone; clear of the EQUIPPED badge and the lock.",
+  "source": "src/v3/ui/app.ts:cardKindChip (showDraft, armoryCard) + style.css .v3-card-kind",
+  "close": "close/armory-card.png",
+  "context": "context/armory-card.jpg",
+  "mark": {
+   "x": 0.418,
+   "y": 0.547,
+   "r": 0.171
+  }
+ }
+]

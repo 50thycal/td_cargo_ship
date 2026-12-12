@@ -76,9 +76,9 @@ function withShips(g: Game, n: number): void {
 }
 
 describe('the four new upgrades: in the Armory like the others', () => {
-  it('two in each of Hull and Supply, five levels, the same Scrap costs, 15 cards in all', () => {
-    expect(ARMORY_ORDER).toHaveLength(15);
-    expect(bayItems('hull').slice(-2)).toEqual(['boilers', 'lifeboats']);
+  it('two in each of Hull and Supply, five levels, the same Scrap costs, 18 cards in all (Armor Piercing and Heavy Shells joined the Gun bay, the Supply Tanker the Hull bay)', () => {
+    expect(ARMORY_ORDER).toHaveLength(18);
+    expect(bayItems('hull').slice(-3)).toEqual(['boilers', 'lifeboats', 'tanker']);
     expect(bayItems('supply').slice(-2)).toEqual(['quartermaster', 'salvage']);
     for (const id of NEW) {
       expect(ARMORY[id].max).toBe(ARMORY_MAX);
@@ -281,7 +281,13 @@ describe('Lifeboats (reworked, log 44): mended hulls and extra lives, level by l
 
   it("a bot run with Lifeboats 5 takes lives ('u' lifeboat), and its log replays to the same game", () => {
     let took = 0;
-    for (const seed of [31, 32, 33, 34]) {
+    // (Seed 38 for 34: from log v92, a missile truck near the convoy fires
+    // only ballistics and drones, and none of 31-37 loses a ship the bot
+    // takes a lifeboat for; 38 is the first that does. Seed 35 for 38 from
+    // the bot refit of Dec 6: 35 is the first of 31-38 where the refit "you"
+    // does. Seed 36 for 35 from log v102: The Gauntlet eased for a fresh
+    // player, FRESH_V102; 36 is the first of 35-36 that does.)
+    for (const seed of [31, 32, 33, 36]) {
       const run = new BotRun('gauntlet', seed, { armory: { lifeboats: 5 } });
       run.advance(Infinity);
       const log = run.finish();
@@ -492,10 +498,10 @@ describe('Salvage Crews', () => {
     const t = { waves: 10, boss: 3 };
     const plain = scrapFor(t, true, false, 2);
     const five = scrapFor(t, true, false, 2, 5);
-    const run = 10 * 40 + 3 * 50 + 150;
+    const run = 10 * 45 + 3 * 60 + 175;
     expect(plain.salvage).toBe(0);
-    expect(five.salvage).toBe(run / 2);
-    expect(five.total).toBe(plain.total + run / 2);
+    expect(five.salvage).toBe(Math.round(run / 2));
+    expect(five.total).toBe(plain.total + Math.round(run / 2));
     expect(scrapFor(t, true, false, 0, 1).salvage).toBe(Math.round(run * 0.1));
   });
 
@@ -506,7 +512,7 @@ describe('Salvage Crews', () => {
     try {
       const p = loadProgress();
       const r = recordResult(p, 'strait', { score: 1, wave: 5, cleared: false, wavesCleared: 4, waves: 4, boss: 0, salvage: 5 }, () => 0);
-      expect(r.scrap.salvage).toBe(80);
+      expect(r.scrap.salvage).toBe(90); // half of 4 waves x 45
       expect(p.scrap).toBe(r.scrap.total);
     } finally {
       (globalThis as { localStorage?: unknown }).localStorage = prev;
@@ -521,7 +527,7 @@ describe('an old save', () => {
     (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => (store[k] = v), removeItem: (k: string) => delete store[k] };
     try {
       const armory = { reload: 5, warhead: 2, repair: 4, stockpile: 5, magazine: 3 };
-      store['straitwatch.v3.progress'] = JSON.stringify({ unlocked: 3, best: {}, cards: 19, armory, equipped: { gun: 'reload', hull: 'repair', supply: 'stockpile' }, cleared: ['strait'], armoryV: ARMORY_VERSION, scrap: 640, scrapEarned: 3000, open: [], mapsV: 2 });
+      store['straitwatch.v3.progress'] = JSON.stringify({ unlocked: 3, best: {}, cards: 19, armory, equipped: { gun: 'reload', hull: 'repair', supply: 'stockpile' }, cleared: ['strait'], armoryV: ARMORY_VERSION, economyV: 2, scrap: 640, scrapEarned: 3000, open: [], mapsV: 2 });
       const p = loadProgress();
       expect(p.armory).toMatchObject(armory);
       for (const id of NEW) expect(p.armory[id]).toBe(0);
@@ -529,7 +535,7 @@ describe('an old save', () => {
       expect([p.scrap, p.scrapEarned, p.cards]).toEqual([640, 3000, 19]);
       // A save from log 40-43 holding the reworked cards keeps their ids and
       // levels: the levels now mean the new effects.
-      store['straitwatch.v3.progress'] = JSON.stringify({ unlocked: 3, best: {}, cards: 19, armory: { ...armory, lifeboats: 5, quartermaster: 3 }, equipped: { gun: 'reload', hull: 'lifeboats', supply: 'quartermaster' }, cleared: ['strait'], armoryV: ARMORY_VERSION, scrap: 640, scrapEarned: 3000, open: [], mapsV: 2 });
+      store['straitwatch.v3.progress'] = JSON.stringify({ unlocked: 3, best: {}, cards: 19, armory: { ...armory, lifeboats: 5, quartermaster: 3 }, equipped: { gun: 'reload', hull: 'lifeboats', supply: 'quartermaster' }, cleared: ['strait'], armoryV: ARMORY_VERSION, economyV: 2, scrap: 640, scrapEarned: 3000, open: [], mapsV: 2 });
       const q = loadProgress();
       expect(runLoadout(q)).toEqual({ reload: 5, lifeboats: 5, quartermaster: 3 });
       const s = armoryStats(runLoadout(q));

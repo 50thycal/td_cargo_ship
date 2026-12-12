@@ -31,8 +31,8 @@ No level of any upgrade got worse (a test checks each level against the old numb
 ### Scrap
 
 - **Earning:** 40 a wave cleared (waves 1–10), 50 a boss round survived, 150 for clearing the map, 250 for a first clear, 100 for a card found that you already hold. A lost run keeps all of it. A cleared map played on into endless banks its waves once.
-- **Cards:** still found at random at the end of a run (1, +1 for a clear, +1 for a first clear; from all 11 upgrades). A new card joins at level 1; a duplicate pays 100 Scrap, never a level.
-- **Levels 2–5:** bought in the Armory: 150 / 300 / 500 / 800 Scrap.
+- **Cards:** still found at random at the end of a run: one for any run past wave 3, and one more the first time a map is cleared (a normal run finds one card, a first clear two; 2026-12-04, see "The economy round" below; it was 1, +1 for a clear, +1 for a first clear). A new card joins at level 1; a duplicate pays 100 Scrap, never a level. In chapters 1 and 2 a find is a new card only 1 time in 3.
+- **Levels 2–5:** bought in the Armory: 600 / 1200 / 2000 / 3200 Scrap (it was 150 / 300 / 500 / 800; 2026-12-04).
 - **In the run:** a SCRAP read-out in the HUD under the score (nothing to tap). **At the end:** "+N scrap" beside the score, and a line by line ledger (waves, boss rounds, map cleared, first clear, repeat cards, banked).
 - **The Armory screen:** the bank in the head ("420 scrap · 14 cards found"). Tap a card you hold: the bar under the row shows its level and next level, **Equip** (or Take off), and **Level up · LV n** with its cost; greyed with "need N more" when short, "Max level" at 5. Each held card also shows its next cost (amber when you can pay). The menu's Armory count glows amber when a level can be bought.
 - **Saves:** Armory save version 3. A version 2 save (round 7's cards) keeps every level and card count, Scrap starts at 0. A Deep Magazine equipped in the Gun bay moves to Supply if Supply is free (Supply's own card wins otherwise), and an emptied Gun bay takes the best gun card held. Saves older than version 2 are cleared as before. Broken Scrap values read as 0.
@@ -93,7 +93,7 @@ The player's latest Armory (Wide Warhead 5, Deck Guns 4, Supply Lines 3) plays e
 
 ## The four new upgrades (2026-11-20, LOG_VERSION 40)
 
-The player on the review page: "Do life boat, salvage crew, boiler and quarter master". Branch `claude/v3-armory-new`. The Armory is now 15 cards: **Gun** 4, **Hull** 5 (+ Boilers, Lifeboats), **Supply** 6 (+ Quartermaster, Salvage Crews). Each has five levels, is found like any card and levelled with the same Scrap (150 / 300 / 500 / 800). Measured in `tools/v3/armory-ideas/new-upgrades.md`.
+The player on the review page: "Do life boat, salvage crew, boiler and quarter master". Branch `claude/v3-armory-new`. The Armory was then 15 cards (it is 16 since Armor Piercing, below): **Gun** 4, **Hull** 5 (+ Boilers, Lifeboats), **Supply** 6 (+ Quartermaster, Salvage Crews). Each has five levels, is found like any card and levelled with the same Scrap (150 / 300 / 500 / 800). Measured in `tools/v3/armory-ideas/new-upgrades.md`.
 
 | Upgrade | Bay | Level 1 → 5 | Ships saved at level 5 (alone; on the player's Armory) |
 | --- | --- | --- | --- |
@@ -287,7 +287,7 @@ In Survivor.io, gear drops at random from chests, and you level the gear you own
 **The loop**
 
 1. In the run: every wave you clear and every boss round you survive pays Scrap (a counter by the score; nothing to tap, so it adds no work in a busy wave).
-2. End of the run: the Scrap is banked, win or lose. The card drop stays (1, +1 for a clear, +1 for a first clear), but a card is now a FIND: a new card joins the Armory at level 1; a card you already hold turns into 100 Scrap.
+2. End of the run: the Scrap is banked, win or lose. The card drop was (1, +1 for a clear, +1 for a first clear; now 1, +1 for a first clear), but a card is now a FIND: a new card joins the Armory at level 1; a card you already hold turns into 100 Scrap.
 3. In the Armory: tap a card you hold to level it, if you have the Scrap. You choose which cards grow, so the three you equip can reach level 5 long before the rest.
 
 | Scrap earned | |
@@ -302,12 +302,12 @@ A cleared map pays 700 Scrap (+250 the first time).
 
 | Scrap to level a card | |
 | --- | --- |
-| Level 1 → 2 | 150 |
-| Level 2 → 3 | 300 |
-| Level 3 → 4 | 500 |
-| Level 4 → 5 | 800 |
+| Level 1 → 2 | 600 |
+| Level 2 → 3 | 1200 |
+| Level 3 → 4 | 2000 |
+| Level 4 → 5 | 3200 |
 
-1750 Scrap takes one card from level 1 to 5; all 11 take 19250.
+7000 Scrap takes one card from level 1 to 5 (the build of 2026-11-20 charged 150 / 300 / 500 / 800: 1750; see "The economy round"). The Pacing model below was made with those first numbers and is kept as the record.
 
 **Pacing** (a model, not a playtest: 2000 simulated careers a player type with today’s card drops; a lost run ends near wave 8, 6 and 4; first clears are the first five wins):
 
@@ -513,3 +513,185 @@ A published artifact with a database (capability `db`), made by `node tools/v3/a
 | `answers/{questionId}` | `choice` (option index), `note`, `at` | `ar1-q-lift`, `ar1-q-longload`, `ar1-q-earn`, `ar1-q-lost`, `ar1-q-save`, `ar1-q-bays`, `ar1-q-pdname`, `ar1-q-next`, `ar1-q-new`, `ar1-q-drops`, `ar1-q-else` |
 
 When the player has marked it: `ArtifactData` `list` both collections, save them as `tools/v3/armory-ideas/review-<date>.json`, and count from that file.
+
+## 2026-12-02: same-size cards, two statements, a confirm before spending
+
+The player, from the menu on an iPhone: "all the armory upgrades should be the same size cards and you should just scroll to the side to see more"; "audit the descriptions … easy to read and it is just one statement what it is"; "one statement for what it does and what it is and then a second statement for what the current upgrade does. Then when the player hits the upgrade it will show what the new upgrade is and ask the player to confirm to spend scraps … all armory cards". UI and text only: no sim number, save or log version changed.
+
+- **Same size, scroll sideways.** Every card in every bay is one size (170 × 176 px on a landscape phone, 170 × 262 on a taller screen); the row scrolls sideways (snap, momentum, no scrollbar). 170 px is chosen so that on 667, 812 and 874 px wide phones the next card peeks in at the edge; the card picked (or the equipped one) is scrolled into view, and the row keeps its place when a card is tapped or levelled. The per-count `n3`-`n6` shrinking rules are gone.
+- **Two statements on the card.** Statement 1 is the blurb, one short plain sentence (four to six words, no level maths). Statement 2 is "Now: " and what the current level does (for a card not found yet, "First card: " and what its first level gives). The "Next:" line and the cost left the card face; so did the repeated "Next:" in the bar under the row (name, level, Equip, Level up).
+- **Confirm before spending.** Level up opens a sheet over the Armory: the card, `LV n → LV n+1`, what this level does and what the new one does, the cost against the Scrap held, and two 44 px keys, Cancel and Confirm. Cancel, Escape and a tap outside spend nothing; Confirm spends once (a second tap does nothing). Level up stays greyed, with what is missing, while the bank is short, so the sheet is only reachable when the level can be paid for.
+- **Detail that does not fit a card** lives in the sheet only (`ArmoryDef.detail`), for the level about to be bought: Lifeboats' life card every three waves, Quartermaster's golden bomb, fourth card and free level-up, Boilers' Full Steam, Proximity Fuse's 2 damage. The level-5 extras are also in the card's "Now" line at level 5.
+
+| Card | Blurb |
+| --- | --- |
+| Quick Reload | Loads each round faster |
+| Wide Warhead | Makes interceptor blasts wider |
+| Fast Motors | Interceptors fly faster |
+| Proximity Fuse | Interceptors burst from farther away |
+| Armor Plating | Some hits on your hulls glance off |
+| Deck Guns | The carrier shoots threats on its own |
+| Damage Control | Crews patch damaged hulls |
+| Boilers | The convoy sails faster |
+| Lifeboats | Mends hulls and adds lives |
+| Deep Magazine | Holds more rounds in the rack |
+| Long Loads | Weapons last longer and refill rounds |
+| Supply Lines | Weapons drop more often |
+| Stockpile | Power-ups drop more and last longer |
+| Quartermaster | Re-roll the cards in a draft |
+| Salvage Crews | Earn more scrap from every run |
+
+Screenshots (landscape phones, 2x): ![Hull bay, 874 x 402](img/armory/cards-874-hull.png) ![Supply bay scrolled, 667 x 375](img/armory/cards-667-supply-scrolled.png) ![Confirm sheet, 667 x 375](img/armory/cards-667-confirm.png) ![Result screen card, 667 x 375](img/armory/cards-667-result.png)
+
+## 2026-12-04: the economy round (plan A: x4 costs, one find a run, new cards rarer)
+
+The player, with a level 3 card taken all the way up in the Armory: "it's way too easy to level a card so either make it harder get scrap or require more for a level up. I would say you shouldn't have a max level until at least towards the end of the second campaign if you're really focusing on one that you like and then a few others about halfway there"; and "I have all the cards unlocked so … just make the actual fact of a new card coming more rare." They chose plan A. No sim change: `LOG_VERSION` is unchanged, replays are as before, and a saved game keeps its cards, levels and Scrap (only level-ups bought from now on cost the new amounts).
+
+- **Level costs x4:** 600 / 1200 / 2000 / 3200 (`LEVEL_COST`), 7000 from level 1 to 5.
+- **One find a run:** `CARD_DROPS` is run 1, clear 0, first clear 1: a run past wave 3 finds one card, a first clear of a map finds two. A repeat clear finds one.
+- **New cards rarer until chapter 3:** `findCards(levels, n, pick, chapter)`. While the map just finished is in chapter 1 or 2 (`chapterOf`), a find is new only when `pick(3)` is 0; it is then drawn from the cards not held. Any other find is a repeat of a card held (drawn from the held cards, so the end screen can say "Owned. Still level N") and pays 100 Scrap, even with cards left to find. The first card a new save ever finds is always new (nothing to repeat). From chapter 3 a find is a uniform pick from all 17, new if unowned, as before. When all 17 are held every find is a repeat.
+- **Journal (`platform/journal.ts`):** unchanged. A repeat find is `dup: true, scrap: 100` and a bought level logs its new cost, so the journal follows the new rules by itself.
+- **Tools:** `tools/v3/sweep.ts` and `tools/v3/maps-plan/campaign.ts` pass the chapter to `findCards`. Their Armory numbers change with the economy.
+
+**Projection** (`npm run v3:armory-economy`, `tools/v3/armory-economy/`; the real `SCRAP`, `LEVEL_COST`, `cardsFor`, `findCards`; mean of 2000 careers; a player who clears each map once, first try, and saves all Scrap for one card at a time: the first card held to level 5, then the second, then the third):
+
+| After | Scrap earned | Cards found | Cards held | Levels of the top three cards | All 15 held |
+| --- | --- | --- | --- | --- | --- |
+| Chapter 1 (5 maps) | 5354 | 10 | 4.0 | 4 / 1.0 / 0.8 | 0% |
+| Chapter 2 (10 maps) | 10769 | 20 | 7.3 | 5 / 3.5 / 1.0 | 0% |
+| Chapter 3 (15 maps) | 16137 | 30 | 11.1 | 5 / 5 / 3 | 1% |
+| Chapter 4 (20 maps) | 21695 | 40 | 13.0 | 5 / 5 / 5 | 9% |
+
+With one lost run (6 waves) before each win: chapter 1 ends at 6888 Scrap, 15 cards found, 5.6 held, top three 4.3 / 1.0 / 1.0; chapter 2 at 13838 Scrap, 10.6 held, 5 / 4.3 / 1.0; chapter 3 at 21006 Scrap, 13.4 held, 5 / 5 / 4.5, 23% with all 15.
+
+Against the player's target: the first card reaches level 5 on the 7th map (the middle of chapter 2), a bit before "towards the end of the second campaign" (map 10); the second card is about halfway (level 3.5) at the end of chapter 2, as asked; all 15 cards are not held until deep in chapter 3 or later (1% at the end of chapter 3 with one clear a map, 23% with a loss a map, about half after 19 maps). The model is the strict focus case (a player spreading Scrap over several cards reaches a first level 5 later) and counts no Salvage Crews. Not retuned beyond plan A: if the first level 5 should land nearer map 10, the next step is level costs x5 or x6, for the player to decide.
+
+## Armor Piercing (2026-12-04, LOG_VERSION 87)
+
+The player, on the Gun bay being thin next to the others: "another gun feature ... armor piercing. So like the interceptors you shoot, it'll go through and then do damage to the next one behind it, and then as the levels increase, it does more and more. So not splash damage, but piercing damage there." The Armory is now **16 cards**: **Gun** 5 (Quick Reload, Wide Warhead, Fast Motors, Proximity Fuse, Armor Piercing), **Hull** 5, **Supply** 6.
+
+A main-gun shell that hits a threat flies on along its line to the nearest threat behind it (up to 260 px on, 50 px either side of the line) and hits it for a share of the hit: a single hit with no burst, no splash and no weapon effect (`pierceOn` in game.ts, `PIERCE_THREATS`, `PIERCE_DAMAGE`, `PIERCE_REACH`, `PIERCE_LANE` in armory.ts). Spark on the first hit, a thin cool trail to the second (`pierce` fx in render.ts).
+
+| Level | Threats after the first | Share of a hit each |
+|---|---|---|
+| 1 | 1 | 50% |
+| 2 | 1 | 75% |
+| 3 | 1 | 100% |
+| 4 | 2 | 100% |
+| 5 | 3 | 100% |
+
+The Proximity Fuse stays the card for pops on passers-by (it hits what a shell passes near); Armor Piercing is for lines of tough targets. A save with no `pierce` key reads level 0.
+
+## Heavy Shells (2026-12-04, LOG_VERSION 88)
+
+The player: "How about just like a heavier hitting round?... the round, like physically, it looks larger... each one does like 2 damage and then 3 and then so on... it starts with your round slowing down, and then other levels could be increasing the speed of the round to be more normal... this is the shells thing, not like, oh, 1 hit reloads." Branch `claude/v3-heavy-shells`. A new Gun card, id `heavy` (the Gun bay now has six cards: Quick Reload, Wide Warhead, Fast Motors, Proximity Fuse, Armor Piercing, Heavy Shells; the Armory is 17 cards). It is about the shell and nothing else: no refund, nothing about the rack or the reload.
+
+| Level | Hits for | Flight speed (x the plain gun's) | Drawn (x the plain shell) | Burst reach |
+| --- | --- | --- | --- | --- |
+| 1 | 2 | 75% | 2.4 | +4 px |
+| 2 | 3 | 82% | 2.55 | +5 px |
+| 3 | 3 | 90% | 2.7 | +6 px |
+| 4 | 4 | 96% | 2.85 | +7 px |
+| 5 | 5 | 100% | 3.0 | +8 px |
+
+In code: `HEAVY_DMG`, `HEAVY_SPEED`, `HEAVY_SIZE`, `HEAVY_CONTACT` in `armory.ts`; `armoryStats` multiplies the shell speed into `interceptorSpeed` (so the aim lead in `updateInterceptors` / `predictShot` already reads the slower shell: a heavy shell still lands where the target will be, nothing to fix), takes `max(Proximity Fuse's 2, HEAVY_DMG)` for `hitDamage`, and adds the burst reach to `contact` (a big shell that looked like it touched a target and burst short would feel wrong). Fast Motors multiplies on top of the slowdown. The splash on the neighbours stays one hit, and a rig, a bridge span or the Citadel still counts a shot as one (log v55's rule), so extra damage does nothing to those. Most drones and missiles fall to one hit already: the card pays on multi-hit targets (jets and bombers 3 to 6, armored drones, Rocket Trucks, subs, hydras' halves, the boss rounds).
+
+Render only: the shell is drawn 2.4 to 3 times as big (a gunmetal ball with a bright rim and a long thick trail), its burst is a thicker ring with a short white core, and each heavy burst gives the screen a small knock (`burst` fx carries `size`, app.ts). Screenshots at 874x402: `docs/design/img/heavy/`.
+
+Bot, 48 seeds from 900, `--armory=none --levels=repair:4,stockpile:5` plus the gun card named (one gun card, as a run takes). Won % and ships lost in waves 1-10:
+
+| Gun card | The Strait | Kesh | Marrow | Gauntlet | Harbor |
+| --- | --- | --- | --- | --- | --- |
+| none | 38% 3.33 | 13% 3.33 | 96% 2.21 | 29% 5.31 | 10% 5.60 |
+| Heavy 1 | 31% 3.63 | 15% 3.35 | 83% 2.52 | 35% 5.27 | 13% 5.46 |
+| Heavy 2 | 56% 3.19 | 17% 2.88 | 92% 2.23 | 42% 4.98 | 46% 4.73 |
+| Heavy 3 | 58% 2.83 | 19% 2.83 | 98% 1.58 | 58% 4.54 | 42% 4.48 |
+| Heavy 4 | 60% 2.67 | 15% 2.83 | 96% 1.81 | 73% 4.29 | 52% 4.15 |
+| Heavy 5 | 50% 2.56 | 23% 2.48 | 98% 1.19 | 63% 4.15 | 67% 3.90 |
+| Fast Motors 3 | 42% 2.48 | 25% 2.71 | 96% 1.46 | 40% 4.94 | 17% 4.90 |
+| Fast Motors 5 | 58% 2.15 | 21% 2.48 | 96% 1.23 | 42% 4.65 | 31% 4.48 |
+| Quick Reload 5 (the usual) | 52% 2.75 | 33% 2.96 | 96% 1.81 | 44% 4.88 | 25% 4.88 |
+
+(Quick standard error on a win rate at 48 seeds is about 7 points.) Level 1 is a wash: its second damage point is paid for by the slow shell (Marrow and The Strait a little worse, the rest a little better), the slowdown is a real cost at the bottom. From level 2 (3 damage kills the 3-hp jets and bombers in one shot) it is a clear step up on every map, and levels 4 and 5 climb on Gauntlet and Harbor. Nothing in chapter 1 goes trivial: the best is Gauntlet 73% and Harbor 67%, Marrow was at 96% without it. Heavy against the Motor: the slow hard hitter wins from level 2 on Gauntlet and Harbor, where there is more to hit twice; on Kesh the fast Motor (and Quick Reload) is as good or better. The usual Armory has no Heavy Shells, so its numbers are unchanged.
+
+Not equipped together in play (one card a bay), but the bot can stack Heavy 3 and Motor 3: The Strait 56%, Kesh 25%, Marrow 98%, Gauntlet 81%, Harbor 69% (ships lost 2.0 / 1.75 / 1.15 / 3.3 / 3.3).
+
+## 2026-12-05: Scrap +15%, and the Recommended switch
+
+The player (menu, Dec 5): "I think we can raise the base of scrap earnings globally by 15% that way it's not such a grind to unlock; the original goal for total game time is 5 to 6 hours, so keep that in mind too." Then, on the hub's Armory-costs question: "max card ... around map five or six, so just turn it down just a little bit more." No sim change: `LOG_VERSION` is unchanged, replays are as before, a save keeps its cards, levels and Scrap.
+
+**Scrap x1.15** (`SCRAP` in `src/v3/data/armory.ts`), every source rounded to a step of 5; level costs unchanged (600 / 1200 / 2000 / 3200):
+
+| Source | Was | Now |
+| --- | --- | --- |
+| A cleared wave (1-10) | 40 | 45 |
+| A boss round (11-13) | 50 | 60 |
+| Clearing the map | 150 | 175 |
+| A first clear, on top | 250 | 290 |
+| A repeat card | 100 | 115 |
+| A first clear in all | 950 | 1095 (+15.3%) |
+| A repeat clear in all | 700 | 805 (+15.0%) |
+
+Salvage Crews is a share of the run's own Scrap, so it rises with it. The one-time rebase of old saves (`platform/economy.ts`) still counts a repeat card at 100 (`REBASE_DUPLICATE`): an old save rebases exactly as before.
+
+Why 1.15 and not more: it is the smallest clean step that puts the first level 5 on map 5-6, as the player asked. Projection (`npm run v3:armory-economy`, 2000 careers, a player who clears each map once and puts all Scrap into one card at a time):
+
+| After | Scrap earned (was) | Cards held | Top three levels | A card at 5 |
+| --- | --- | --- | --- | --- |
+| Chapter 1 (5 maps) | 6170 (5354) | 4.0 | 4 / 1.0 / 0.8 | 0% |
+| Map 6 | 7417 (6436) | 4.6 | 5 / 1.2 / 0.9 | 99% |
+| Chapter 2 (10 maps) | 12409 (10769) | 7.3 | 5 / 4.0 / 1.0 | 100% |
+| Chapter 3 (15 maps) | 18535 (16137) | 11.7 | 5 / 5 / 4.0 | 100% |
+| Chapter 4 (20 maps) | 24884 (21595) | 14.1 | 5 / 5 / 5 | 100% |
+
+The first card reaches level 5 on **map 6** (it was map 7); with one lost run (6 waves) before each win, on **map 5** (7904 Scrap after chapter 1, 15874 after chapter 2). The second card is at level 4 by the end of chapter 2 (was 3.5).
+
+Play time (rough): the logs' runs last about 8-9 minutes, plus about a minute of menus and Armory a run; a player takes about 1.5-2 runs a map. Twenty maps: 30-40 runs, **4.5-6.7 hours** (4.5-5.0 at 1.5 runs a map, 6.0-6.7 at 2). The 5-6 hour target sits inside that; more Scrap cuts the grind for levels without cutting the maps themselves, so the total play time is set by the maps' difficulty, not the Armory.
+
+
+**The Recommended switch** (the player: "if a player loses a round, have a toggle option in the Armory that can be turned on, that lets players see the recommended loadout for each category in the Armory: top one or two choices for the current map, to help them beat it"). In the Armory's head, a **Recommended** switch, off by default and kept on the device (`straitwatch.v3.recommend`, `platform/recommend.ts`). On, a line under the bay tabs names each bay's top two cards for the map (a card held is ticked), and the cards in the row wear a "★ Top 1" / "★ Top 2" chip. The map is the one about to be played (the Armory opened from the briefing), the one just played (from the result screen), or else the next map to play (from the menu: the first map open and not cleared). With the switch on, a lost campaign run's result screen adds a line, e.g. "Tip: the Armory recommends Wide Warhead (Gun), Armor Plating (Hull), Stockpile (Supply) for this map." (of the top two, the card held is named first). Nothing in a run reads it.
+
+The table is measured, not guessed (`tools/v3/loadout/sweep.ts`; it writes `src/v3/data/recommendedLoadout.ts` and `tools/v3/loadout/results/sweep.json`): the "you" bot plays each map as the campaign does (`playReportRun` with `campaign`), the normal loss limit, seeds from 900, with no Armory (the baseline) and with each card alone at level 3; a card is ranked only against its own bay, by won %, then waves reached, then ships lost. Salvage Crews is left out (it does nothing in a run). Chapters 1-2 on 20 seeds, chapters 3-4 on 12 (the machine was shared; `npx vite-node tools/v3/loadout/sweep.ts -- --maps=... --seeds=N` sweeps more, map by map, and keeps the other maps' rows). A map with no row would fall back to its chapter's best (`recommendedFor`); every map has its own row now. `npx vite-node tools/v3/loadout/table.ts` prints this (won % with that card alone, level 3):
+
+| Map | Ch | Seeds | No Armory | Gun | Hull | Supply |
+| --- | --- | --- | --- | --- | --- | --- |
+| The Strait | 1 | 20 | 0% | Wide Warhead 25%, Heavy Shells 5% | Armor Plating 10%, Damage Control 10% | Stockpile 10%, Long Loads 5% |
+| The Kesh Hook | 1 | 20 | 0% | Wide Warhead 5%, Quick Reload 5% | Damage Control 10%, Deck Guns 5% | Long Loads 5%, Stockpile 0% |
+| Lee of Marrow | 1 | 20 | 5% | Wide Warhead 40%, Fast Motors 30% | Damage Control 50%, Armor Plating 45% | Deep Magazine 25%, Supply Lines 15% |
+| The Gauntlet | 1 | 20 | 0% | Heavy Shells 10%, Proximity Fuse 5% | Deck Guns 10%, Damage Control 10% | Deep Magazine 10%, Long Loads 0% |
+| Harbor Mouth | 1 | 20 | 0% | Armor Piercing 5%, Heavy Shells 0% | Deck Guns 0%, Armor Plating 0% | Supply Lines 5%, Long Loads 0% |
+| The Island | 2 | 20 | 5% | Heavy Shells 40%, Armor Piercing 10% | Damage Control 75%, Deck Guns 35% | Stockpile 25%, Quartermaster 20% |
+| The Behemoth Run | 2 | 20 | 10% | Heavy Shells 20%, Proximity Fuse 15% | Damage Control 40%, Deck Guns 30% | Long Loads 35%, Stockpile 15% |
+| The Needle of Bosk | 2 | 20 | 0% | Heavy Shells 10%, Quick Reload 0% | Damage Control 20%, Deck Guns 0% | Stockpile 5%, Long Loads 0% |
+| The Archipelago | 2 | 20 | 0% | Heavy Shells 10%, Armor Piercing 5% | Damage Control 30%, Armor Plating 10% | Long Loads 20%, Deep Magazine 5% |
+| Saltgate Canal | 2 | 20 | 0% | Fast Motors 0%, Armor Piercing 0% | Damage Control 35%, Lifeboats 0% | Long Loads 0%, Stockpile 0% |
+| Battery Point | 3 | 12 | 0% | Heavy Shells 0%, Fast Motors 0% | Armor Plating 8%, Damage Control 8% | Deep Magazine 8%, Stockpile 0% |
+| Sowers' Reach | 3 | 12 | 0% | Wide Warhead 8%, Heavy Shells 8% | Damage Control 25%, Armor Plating 8% | Stockpile 8%, Long Loads 8% |
+| The Rig Field | 3 | 12 | 8% | Heavy Shells 17%, Proximity Fuse 8% | Damage Control 25%, Armor Plating 17% | Quartermaster 0%, Long Loads 0% |
+| The Black Strait | 3 | 12 | 8% | Heavy Shells 25%, Quick Reload 8% | Damage Control 33%, Deck Guns 17% | Long Loads 17%, Stockpile 8% |
+| Dreadnought Pass | 3 | 12 | 0% | Heavy Shells 25%, Proximity Fuse 0% | Damage Control 17%, Deck Guns 8% | Stockpile 8%, Long Loads 0% |
+| Smugglers' Coves | 4 | 12 | 0% | Quick Reload 8%, Heavy Shells 0% | Damage Control 33%, Armor Plating 0% | Stockpile 8%, Long Loads 8% |
+| The Sharra Delta | 4 | 12 | 0% | Heavy Shells 0%, Quick Reload 0% | Damage Control 42%, Lifeboats 0% | Deep Magazine 0%, Stockpile 0% |
+| Dunmar Crossing | 4 | 12 | 0% | Heavy Shells 8%, Armor Piercing 0% | Deck Guns 42%, Damage Control 33% | Supply Lines 17%, Long Loads 8% |
+| Tidewater Flats | 4 | 12 | 0% | Proximity Fuse 0%, Heavy Shells 0% | Damage Control 0%, Deck Guns 0% | Deep Magazine 0%, Long Loads 0% |
+| Citadel of Vey | 4 | 12 | 0% | Heavy Shells 0%, Quick Reload 0% | Damage Control 17%, Armor Plating 0% | Long Loads 8%, Deep Magazine 0% |
+
+Read with care: with no Armory the bot wins almost nothing (0-10%), so a single level-3 card moves the won % by a few runs out of 20 (or 12), with about 10 points of noise either way; where every card in a bay is at 0% the order is by waves reached. What stands out across the maps: **Damage Control** leads the Hull bay on 15 of 20 maps (Armor Plating on The Strait and Battery Point, Deck Guns on the Gauntlet, Harbor Mouth and the Crossing); **Heavy Shells** leads the Gun bay on 11 maps, most from chapter 2 on (Wide Warhead leads three of chapter 1's five); the Supply bay is close everywhere (Long Loads, Stockpile and Deep Magazine trade the lead).
+
+## Supply Tanker (2026-12-06, LOG_VERSION 100)
+
+The player's note: "Supply tanker: long press a weapon drop … the next cargo ship that spawns is the one that is holding that backup weapon drop … if that ship gets sunk then they lose it … tap that ship whenever they want before it crosses the screen." On the hub (r38-supply-tanker): "yes, but it needs to be in the hull category … it'll be a ship holding the extra one." Branch `claude/v3-supply-tanker`. A new Hull card, id `tanker` (the Hull bay has six cards and the Armory 18). It is about keeping a weapon drop for later: nothing else about the hulls changes.
+
+| Level | Tankers at once | The stored drop fires at | A tanker takes | A tanker home |
+| --- | --- | --- | --- | --- |
+| 1 | 1 | the weapon's level | its usual hits | loses its drop |
+| 2 | 1 | one level up | its usual hits | loses its drop |
+| 3 | 1 | one level up | one more hit | loses its drop |
+| 4 | 2 | one level up | one more hit | loses its drop |
+| 5 | 2 | one level up | one more hit | passes it to the next ship |
+
+How it plays: hold a weapon drop (0.45 s; a gold ring fills, "HOLD TO STORE") and it is stored instead of taken. The next cargo ship to sail carries it under a gold crate with the weapon's icon and name; a tap on that ship fires it where the ship is, as if picked up then. Sunk, the drop is lost. A plain tap on a drop still takes it, and with no room on a tanker (or no card) a drop is taken on the finger going down as before. The rules, the bot's policy and the numbers are in `docs/design/v3-playtest-fixes.md`, "Log v100". In code: `TANKERS`, `TANKER_UP`, `TANKER_GUARD`, `TANKER_RELAY` in `armory.ts`; `stashDrop`, `boardStash`, `fireStash`, `stashShipAt`, `stashWorth`, `stashFireDue` in `game.ts`; the long press in `app.ts` (`storePress`, `storeStep`); the crate and the ring in `render.ts` (`drawStash`, `drawStorePress`).
+
+Measured with the loadout sweep (`--armory=rebased`, level 3, in place of Armor Plating 3), two maps a chapter: it lands in the middle of the Hull bay (3rd to 6th of six), behind Armor Plating and Damage Control, about level with Lifeboats, ahead of Deck Guns and Boilers on most maps. At level 5 it reaches Armor Plating 3's win rate on Island (58%) and Battery Point (46%). Not added to the recommended-loadout table: that waits for a full sweep.
+
+Screenshots at 874x402: `docs/design/img/tanker/` (the card, the long press, a tanker with its crate).

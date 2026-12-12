@@ -68,6 +68,26 @@ const check = (ok, msg) => {
   else console.log('ok:', msg);
 };
 
+/** (In the page.) The kind pill on each card matching `sel`: its word for
+ *  its category, inside the card's picture, overlapping none of the card's
+ *  other labels. */
+function cardKinds(sel) {
+  const WORD = { active: 'Active', passive: 'Auto', boost: 'Boost', upgrade: 'Upgrade' };
+  const hit = (a, b) => a.width > 0 && b.width > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  return [...document.querySelectorAll(sel)]
+    .filter((c) => c.dataset.upgrade !== 'resupply' && c.dataset.upgrade !== 'lifeboat')
+    .map((c) => {
+      const pill = c.querySelector('.v3-card-kind');
+      if (!pill) return { id: c.dataset.upgrade ?? c.dataset.armory, ok: false };
+      const k = pill.getBoundingClientRect();
+      const art = c.querySelector('.v2-card-art').getBoundingClientRect();
+      const inArt = k.left >= art.left - 0.5 && k.right <= art.right + 0.5 && k.top >= art.top - 0.5 && k.bottom <= art.bottom + 0.5;
+      const over = [...c.querySelectorAll('.v2-card-top > *, .v3-card-debut, .v3-card-testing, .v2-card-name, .v2-card-level')].some((e) => hit(k, e.getBoundingClientRect()));
+      const word = WORD[pill.dataset.cat] === pill.textContent;
+      return { id: c.dataset.upgrade ?? c.dataset.armory, cat: pill.dataset.cat, ok: inArt && !over && word };
+    });
+}
+
 /** Tap every live threat that has no interceptor on it yet, via real clicks. */
 async function defend(page) {
   const targets = await page.evaluate(() => {
@@ -111,7 +131,7 @@ try {
   // A save holding a few Armory cards.
   await page.evaluate(() => {
     localStorage.clear();
-    localStorage.setItem('straitwatch.v3.progress', JSON.stringify({ unlocked: 1, best: {}, cards: 4, armory: { warhead: 1, magazine: 2, pointdef: 1 }, equipped: { gun: 'magazine', hull: null, supply: null }, cleared: [], armoryV: 2 }));
+    localStorage.setItem('straitwatch.v3.progress', JSON.stringify({ unlocked: 1, best: {}, cards: 4, armory: { warhead: 1, magazine: 2, pointdef: 1 }, equipped: { gun: 'magazine', hull: null, supply: null }, cleared: [], armoryV: 2, economyV: 2 }));
   });
   await page.reload({ waitUntil: 'networkidle' });
   // Round 7: a save from before the cards (salvage-era levels, no armoryV)
@@ -126,6 +146,28 @@ try {
   await page.evaluate((keep) => localStorage.setItem('straitwatch.v3.progress', keep), legacy);
   await page.reload({ waitUntil: 'networkidle' });
 
+  // The one-time Armory rebase (the economy round): a save earned under the
+  // old economy is rebased once on load, the old save is kept as a backup,
+  // the menu says so once, and map progress is untouched.
+  {
+    const old = { unlocked: 6, best: { strait: { score: 900, wave: 13 } }, cards: 30, armory: { reload: 5, warhead: 3, motor: 2, fuse: 2, plating: 2, repair: 2, magazine: 1, longload: 1, drops: 1, stockpile: 1, boilers: 1, pointdef: 1 }, equipped: { gun: 'reload', hull: 'repair', supply: 'magazine' }, cleared: ['strait', 'kesh', 'marrow', 'gauntlet', 'harbor'], armoryV: 3, scrap: 250, scrapEarned: 2650, open: [], mapsV: 2 };
+    await page.evaluate((o) => { localStorage.removeItem('straitwatch.v3.progress.pre-economy2'); localStorage.setItem('straitwatch.v3.progress', JSON.stringify(o)); }, old);
+    await page.reload({ waitUntil: 'networkidle' });
+    const r = await page.evaluate(() => ({ p: JSON.parse(localStorage.getItem('straitwatch.v3.progress')), b: localStorage.getItem('straitwatch.v3.progress.pre-economy2'), t: document.querySelector('.v3-menu-toast')?.textContent }));
+    check(r.p.economyV === 2 && r.p.armory.reload > 1 && r.p.armory.reload < 5 && r.p.cleared.length === 5 && r.p.unlocked === 6 && r.p.best.strait.score === 900, `an old-economy save is rebased: reload ${r.p.armory.reload}, maps kept`);
+    check(JSON.parse(r.b).armory.reload === 5 && r.t === 'Armory re-balanced to the new economy. Your old save is kept as a backup.', `the backup holds the old save and the menu says so (${r.t})`);
+    await page.reload({ waitUntil: 'networkidle' });
+    const r2 = await page.evaluate(() => ({ p: JSON.parse(localStorage.getItem('straitwatch.v3.progress')), t: document.querySelector('.v3-menu-toast')?.textContent }));
+    // (Its chapter 1 is cleared: the toast now says, once, that the Night
+    // Ops carrier skin is unlocked; data/skins.ts.)
+    check(!/re-balanced/.test(r2.t ?? '') && JSON.stringify(r2.p.armory) === JSON.stringify(r.p.armory) && !r2.p.economyNotice, 'the second load does not rebase again or say it again');
+    check(r2.t === 'New carrier skin: Night Ops. Apply it in the Armory\'s Paint tab.', `a save with chapter 1 cleared is told of its new carrier skin once (${r2.t})`);
+    await page.reload({ waitUntil: 'networkidle' });
+    check((await page.evaluate(() => document.querySelector('.v3-menu-toast')?.textContent)) === '', 'the third load says nothing');
+    await page.evaluate((keep) => localStorage.setItem('straitwatch.v3.progress', keep), legacy);
+    await page.reload({ waitUntil: 'networkidle' });
+  }
+
   // The Armory overhaul: the round 7 save above (Armory version 2, Deep
   // Magazine equipped in the Gun bay) keeps its levels, starts at 0 Scrap,
   // and Deep Magazine moves to the Supply bay; the Gun bay takes its best
@@ -136,7 +178,7 @@ try {
     // Some Scrap to spend.
     await page.evaluate(() => {
       const p = JSON.parse(localStorage.getItem('straitwatch.v3.progress'));
-      localStorage.setItem('straitwatch.v3.progress', JSON.stringify({ ...p, scrap: 400 }));
+      localStorage.setItem('straitwatch.v3.progress', JSON.stringify({ ...p, scrap: 1000 }));
     });
     await page.reload({ waitUntil: 'networkidle' });
   }
@@ -144,27 +186,76 @@ try {
   // ---- Menu and Armory ----
   await page.waitForSelector('[data-screen="menu"]');
   await page.screenshot({ path: `${SHOT_DIR}/01-menu.png` });
-  check((await page.locator('.v3-armory-btn').getAttribute('data-cards')) === '4' && (await page.locator('.v3-armory-btn .v3-count').textContent()) === '4', 'menu shows the Armory cards found');
+  check((await page.locator('.v3-armory-btn').getAttribute('data-cards')) === '3' && (await page.locator('.v3-armory-btn').getAttribute('data-finds')) === '4' && (await page.locator('.v3-armory-btn .v3-count').textContent()) === '3', 'menu shows the different Armory cards found (3 kinds, 4 finds)');
   check((await page.locator('.v3-armory-btn.v3-can-level').count()) === 1, 'the menu\'s Armory key lights when a level can be bought');
+  check((await page.locator('.v3-campaign-tag').textContent()) === 'V1', 'the menu carries the campaign tag (V1)');
   await page.click('.v3-armory-btn');
   await page.waitForSelector('[data-screen="armory"]');
-  check((await page.locator('.v3-scrap-count').getAttribute('data-scrap')) === '400', 'the Armory shows the Scrap banked');
+  check((await page.locator('.v3-scrap-count').getAttribute('data-scrap')) === '1000', 'the Armory shows the Scrap banked');
+  {
+    // Dec 6: the head's right shows the bank only (no card count; the
+    // menu's Armory key keeps that), and no Recommended switch before the
+    // map has been played and lost.
+    const t = (await page.locator('.v3-scrap-count').textContent()) ?? '';
+    check(t === '1,000 scrap' && !/cards found|finds/.test(await page.locator('[data-screen="armory"] .v3-head').textContent()), `the Armory head shows the Scrap and no card count (${t})`);
+    check(!(await page.locator('[data-rec-switch]').count()), 'no Recommended switch for a map not played yet');
+  }
   // Every upgrade is a card; the ones not found yet are greyed out.
-  check((await page.locator('.v3-armory-card').count()) === 4, 'the Gun bay shows its four cards (Deep Magazine moved to Supply)');
+  check((await page.locator('.v3-armory-card').count()) === 6, 'the Gun bay shows its six cards (Deep Magazine moved to Supply; Armor Piercing and Heavy Shells joined)');
   check(await page.locator('.v3-armory-card[data-armory="reload"]').isDisabled(), 'a card not found yet cannot be picked');
-  check((await page.locator('.v3-armory-card[data-armory="warhead"] .v2-card-text').textContent()).length > 10, 'a card says what it does');
+  {
+    // A card says two things: what it is (one short statement), then what its level does now.
+    const blurb = await page.locator('.v3-armory-card[data-armory="warhead"] .v2-card-text').textContent();
+    const now = await page.locator('.v3-armory-card[data-armory="warhead"] .v3-card-now').textContent();
+    check(blurb === 'Makes interceptor blasts wider' && now === 'Now: 140% blast size', `a card says what it is, then what it does now (${blurb} | ${now})`);
+    check((await page.locator('.v3-armory-card[data-armory="reload"] .v3-card-now').textContent()) === 'First card: 1.24 s a round', 'a card not found yet says what its first card gives');
+    check(!/Next:|scrap/i.test(await page.locator('.v3-armory-card[data-armory="warhead"]').textContent()), 'the card face has no "Next:" line and no cost');
+    const sizes = await page.evaluate(() => [...new Set([...document.querySelectorAll('.v3-armory-card')].map((c) => { const b = c.getBoundingClientRect(); return `${Math.round(b.width)}x${Math.round(b.height)}`; }))]);
+    check(sizes.length === 1, `every Armory card is the same size (${sizes})`);
+  }
   // The equipped card's bar is open: level it with Scrap.
   await page.click('.v3-armory-card[data-armory="warhead"]');
   const lvBtn = page.locator('[data-armory-bar="warhead"] [data-armory-level]');
-  check((await lvBtn.getAttribute('data-cost')) === '150' && !(await lvBtn.isDisabled()) && /150 scrap/.test(await lvBtn.textContent()), 'Level up shows its cost (150 Scrap for level 2)');
+  check((await lvBtn.getAttribute('data-cost')) === '600' && !(await lvBtn.isDisabled()) && /600 scrap/.test(await lvBtn.textContent()), 'Level up shows its cost (600 Scrap for level 2)');
+  const saveNow = () => page.evaluate(() => JSON.parse(localStorage.getItem('straitwatch.v3.progress')));
+  // Level up asks first: the sheet says what the new level gives; nothing is spent until Confirm.
   await lvBtn.click();
+  await page.waitForSelector('[data-armory-sheet="warhead"]');
   {
-    const p = await page.evaluate(() => JSON.parse(localStorage.getItem('straitwatch.v3.progress')));
-    check(p.armory.warhead === 2 && p.scrap === 250, `Level up spends the Scrap and adds a level (${p.armory.warhead}, ${p.scrap} left)`);
+    const sheet = await page.locator('[data-armory-sheet="warhead"]').textContent();
+    const p0 = await saveNow();
+    check(/Wide Warhead/.test(sheet) && /LV 1 → LV 2/.test(sheet) && /140% blast size/.test(sheet) && /180% blast size/.test(sheet) && /600 scrap/.test(sheet) && /you have 1,000/.test(sheet), `the confirm sheet names the card, LV 1 → LV 2, now and new, the cost and the bank (${sheet})`);
+    check(p0.armory.warhead === 1 && p0.scrap === 1000, 'opening the sheet spends nothing');
+    const keys = await page.evaluate(() => [...document.querySelectorAll('[data-armory-confirm], [data-armory-cancel]')].map((b) => b.getBoundingClientRect().height));
+    check(keys.length === 2 && keys.every((h) => h >= 44), `Confirm and Cancel are 44 px keys (${keys})`);
+  }
+  // Cancel, Escape and a tap outside leave the Scrap alone.
+  await page.click('[data-armory-cancel]');
+  check(!(await page.locator('.v3-armory-sheet').count()) && (await saveNow()).scrap === 1000, 'Cancel closes the sheet and spends nothing');
+  await lvBtn.click();
+  await page.waitForSelector('[data-armory-sheet]');
+  await page.keyboard.press('Escape');
+  check(!(await page.locator('.v3-armory-sheet').count()) && (await saveNow()).scrap === 1000, 'Escape closes the sheet and spends nothing');
+  await lvBtn.click();
+  await page.waitForSelector('[data-armory-sheet]');
+  await page.mouse.click(5, 5);
+  check(!(await page.locator('.v3-armory-sheet').count()) && (await saveNow()).scrap === 1000, 'a tap outside closes the sheet and spends nothing');
+  await lvBtn.click();
+  await page.waitForSelector('[data-armory-confirm]');
+  // Two quick taps on Confirm are one level.
+  await page.evaluate(() => { const b = document.querySelector('[data-armory-confirm]'); b.click(); b.click(); });
+  {
+    const p = await saveNow();
+    check(p.armory.warhead === 2 && p.scrap === 400, `Confirm spends the Scrap and adds ONE level, even tapped twice (${p.armory.warhead}, ${p.scrap} left)`);
+    check(!(await page.locator('.v3-armory-sheet').count()), 'Confirm closes the sheet');
+    // The campaign journal: the Armory opened once, and the level bought once (not once per tap).
+    const j = await page.evaluate(() => JSON.parse(localStorage.getItem('straitwatch.v3.journal')).entries);
+    const ups = j.filter((e) => e.kind === 'level_up');
+    check(j.filter((e) => e.kind === 'armory_opened').length === 1 && ups.length === 1 && ups[0].card === 'warhead' && ups[0].from === 1 && ups[0].to === 2 && ups[0].cost === 600 && ups[0].scrapAfter === 400 && !!ups[0].at, `the journal has the Armory opened once and the level bought once (${JSON.stringify(ups)})`);
   }
   const lvBtn3 = page.locator('[data-armory-bar="warhead"] [data-armory-level]');
-  check((await lvBtn3.getAttribute('data-cost')) === '300' && (await lvBtn3.isDisabled()) && /need 50 more/.test(await lvBtn3.textContent()), 'the next level is greyed with what is missing (300, need 50 more)');
-  check(/Next:.*220% blast/.test(await page.locator('[data-armory-bar="warhead"]').textContent()), 'the bar says what the next level gives');
+  check((await lvBtn3.getAttribute('data-cost')) === '1200' && (await lvBtn3.isDisabled()) && /need 800 more/.test(await lvBtn3.textContent()), 'the next level is greyed with what is missing (1200, need 800 more)');
+  check(!/Next:|blast/.test(await page.locator('[data-armory-bar="warhead"]').textContent()), 'the bar stays small: no "Next:" line (the sheet says what the next level gives)');
   await page.screenshot({ path: `${SHOT_DIR}/02-armory.png` });
   await page.click('[data-bay="hull"]');
   check((await page.locator('.v3-armory-card[data-armory="pointdef"] .v2-card-name').textContent()) === 'Deck Guns', 'the Armory\'s Point Defense reads Deck Guns');
@@ -175,6 +266,27 @@ try {
   check(!('salvage' in saved) && !(await page.locator('[data-buy]').count()), 'no salvage, no old Upgrade buttons');
   await page.click('[data-bay="supply"]');
   check((await page.locator('.v3-armory-card').count()) === 6 && (await page.locator('.v3-armory-card:disabled').count()) === 5 && !(await page.locator('.v3-armory-card[data-armory="magazine"]').isDisabled()), 'the Supply bay: six cards (Quartermaster and Salvage Crews new), Deep Magazine held');
+  // The Recommended switch (2026-12-05): off by default; on, a line names
+  // each bay's top one or two cards for the next map (measured by the bot,
+  // data/recommendedLoadout.ts) and the cards in the row wear a star. Dec 6:
+  // offered once the map has been played and lost (a best, not cleared).
+  {
+    await page.evaluate(() => {
+      const p = JSON.parse(localStorage.getItem('straitwatch.v3.progress'));
+      localStorage.setItem('straitwatch.v3.progress', JSON.stringify({ ...p, best: { ...p.best, strait: { score: 120, wave: 3 } } }));
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.click('.v3-armory-btn');
+    await page.waitForSelector('[data-screen="armory"]');
+    await page.click('[data-bay="supply"]');
+    const sw = page.locator('[data-rec-switch]');
+    check((await sw.count()) === 1 && (await sw.textContent()) === 'Recommended for The Strait' && (await sw.getAttribute('data-rec-switch')) === 'strait', `played and lost: the switch reads "Recommended for" the map (${await sw.textContent()})`);
+    check((await sw.getAttribute('aria-checked')) === 'false' && !(await page.locator('.v3-rec-strip').count()) && !(await page.locator('.v3-rec-chip').count()), 'the Recommended switch is off by default, with nothing shown');
+    await sw.click();
+    const r = await page.evaluate(() => ({ on: document.querySelector('[data-rec-switch]')?.getAttribute('aria-checked'), map: document.querySelector('.v3-rec-strip')?.dataset.recMap, bays: [...document.querySelectorAll('[data-rec-bay]')].map((b) => `${b.dataset.recBay}:${b.querySelectorAll('[data-rec-card]').length}`), stars: document.querySelectorAll('.v3-armory-card[data-rec]').length, kept: localStorage.getItem('straitwatch.v3.recommend') }));
+    check(r.on === 'true' && r.map === 'strait' && r.bays.join() === 'gun:2,hull:2,supply:2' && r.stars >= 1 && r.kept === '1', `on: the top two of each bay for the next map, starred in the row, the switch kept (${JSON.stringify(r)})`);
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the Recommended line fits the screen');
+  }
   await page.click('[data-screen="armory"] [data-back]');
   await page.waitForSelector('[data-screen="menu"]');
 
@@ -183,6 +295,21 @@ try {
   await page.waitForSelector('[data-screen="loadout"]');
   check((await page.locator('[data-bay="gun"] .v3-gun.on').getAttribute('data-gun')) === 'warhead' && (await page.locator('[data-bay="hull"] .v3-gun.on').getAttribute('data-gun')) === 'pointdef' && (await page.locator('[data-bay="supply"] .v3-gun.on').getAttribute('data-gun')) === 'magazine', 'the loadout picker has one upgrade from each open bay');
   check(!(await page.locator('.v3-gun[data-gun="reload"]').count()), 'only cards found can be picked');
+  {
+    // Dec 6: the Recommended switch in the briefing, by the loadout: the
+    // Armory's setting (on from above); the held cards it recommends for
+    // this map wear a star, and turning it off here turns it off there.
+    const sw = page.locator('[data-screen="loadout"] .v3-kit-head [data-rec-switch]');
+    const stars = () => page.evaluate(() => [...document.querySelectorAll('[data-screen="loadout"] .v3-gun[data-rec]')].map((t) => `${t.dataset.gun}:${t.dataset.rec}:${!!t.querySelector('.v3-rec-star')}`));
+    check((await sw.count()) === 1 && (await sw.getAttribute('aria-checked')) === 'true', 'the briefing has the Recommended switch, on as the Armory left it');
+    check((await stars()).join() === 'warhead:1:true', `on: the held card it recommends wears a star (${await stars()})`);
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the briefing with the switch fits the screen');
+    await sw.click();
+    check((await page.locator('[data-screen="loadout"] [data-rec-switch]').getAttribute('aria-checked')) === 'false' && !(await stars()).length && (await page.evaluate(() => localStorage.getItem('straitwatch.v3.recommend'))) === null, 'off in the briefing: no stars, and the setting is off');
+    await page.click('[data-screen="loadout"] [data-rec-switch]');
+    check((await stars()).length === 1 && (await page.evaluate(() => localStorage.getItem('straitwatch.v3.recommend'))) === '1', 'on again in the briefing');
+    check((await page.locator('[data-bay="gun"] .v3-gun.on').getAttribute('data-gun')) === 'warhead', 'the switch leaves the loadout as it was');
+  }
   await page.screenshot({ path: `${SHOT_DIR}/02b-gun-picker.png` });
   await page.click('[data-start]');
   await page.waitForSelector('.playing');
@@ -286,7 +413,7 @@ try {
     const log = window.__v3.log();
     return { v: log.v, acts: log.commands.filter((c) => c[1] === 'a').length, game: log.game, armory: log.armory };
   });
-  check(logged.v === 65 && logged.acts === 0 && logged.game === 'v3' && logged.armory.warhead === 2 && logged.armory.pointdef === 1 && logged.armory.magazine === 2, `log v${logged.v}: taps only, the armory recorded`);
+  check(logged.v === 105 && logged.acts === 0 && logged.game === 'v3' && logged.armory.warhead === 2 && logged.armory.pointdef === 1 && logged.armory.magazine === 2, `log v${logged.v}: taps only, the armory recorded`);
 
   // ---- Defend to the draft ----
   await equip(page, []);
@@ -306,7 +433,7 @@ try {
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${SHOT_DIR}/10-rate-wave.png` });
     const row = await page.evaluate(() => { const r = document.querySelector('[data-screen="rate"] [data-wave-rate]'); const b = r?.getBoundingClientRect(); const btns = [...document.querySelectorAll('[data-rate-skip], [data-rate-next]')].map((x) => x.getBoundingClientRect()); return r ? { wave: r.dataset.waveRate, axes: [...r.querySelectorAll('[data-axis]')].map((a) => a.dataset.axis), fits: b.bottom <= innerHeight && b.right <= innerWidth, h2: document.querySelector('.v3-rate h2')?.textContent, buttons: btns.length, btnsFit: btns.every((x) => x.bottom <= innerHeight && x.height >= 40), phase: window.__v3.game().phase } : null; });
-    check(row?.wave === '1' && row.axes.join() === 'difficulty,fun,intensity' && row.fits && row.h2 === 'Rate wave 1' && row.buttons === 2 && row.btnsFit && row.phase === 'draft', `after wave 1, its own "Rate wave 1" screen: difficulty, fun and intensity, Skip and Next on screen (${JSON.stringify(row)})`);
+    check(row?.wave === '1' && row.axes.join() === 'difficulty,fun,intensity,effort' && row.fits && row.h2 === 'Rate wave 1' && row.buttons === 2 && row.btnsFit && row.phase === 'draft', `after wave 1, its own "Rate wave 1" screen: difficulty, fun, intensity and (log v92) effort, Skip and Next on screen (${JSON.stringify(row)})`);
     const steps = await page.evaluate(() => window.__v3.game().steps);
     await page.locator('[data-screen="rate"] [data-wave-rate] [data-axis="fun"] [data-n="4"]').click();
     await page.locator('[data-screen="rate"] [data-wave-rate] [data-axis="intensity"] [data-n="2"]').click();
@@ -344,13 +471,39 @@ try {
   check((await page.locator('.v2-draft h2').textContent()) === 'Choose your weapon', 'the draft asks for a weapon');
   check(!(await page.locator('.v2-draft').textContent()).includes('15 s in the gun') && !/EVOLVES:/.test(await page.locator('.v2-card-row').textContent()), 'cards carry only their own text (no repeated drop rule, no "EVOLVES:")');
   check((await page.locator('.v2-draft [data-wave-rate]').count()) === 0, 'the draft itself has no rating row');
+  // Art review round 3 (the player: "label somewhere that says if this is a
+  // auto active or boost weapon"): every weapon card says its kind, in its
+  // picture, clear of the top row ("vs ...", the badge) and the name.
+  const kinds = await page.evaluate(cardKinds, '.v2-card-row .v2-card');
+  check(kinds.length >= 3 && kinds.every((k) => k.ok), `every weapon card says Active, Auto or Boost, inside its picture and clear of its labels (${JSON.stringify(kinds)})`);
   await page.locator('.v2-card:not([disabled])').first().click();
   await page.waitForFunction(() => window.__v3.game()?.phase === 'wave', null, { timeout: 5000 });
   const held = await page.evaluate(() => Object.keys(window.__v3.game().levels).length);
   check(held === 1, 'the picked weapon is held');
-  check((await page.locator('.v2-hud .v3-hud-scrap').getAttribute('data-scrap')) === '40', 'wave 1 cleared: the HUD reads 40 Scrap');
+  check((await page.locator('.v2-hud .v3-hud-scrap').getAttribute('data-scrap')) === '45', 'wave 1 cleared: the HUD reads 45 Scrap');
   check((await page.locator('.v3-weapon.held').count()) === 1, 'its loadout chip appears, not loaded');
   check((await page.locator('.v3-weapon').evaluateAll((bs) => bs.every((b) => getComputedStyle(b).animationName === 'none'))), 'nothing in the loadout animates');
+
+  // ---- Dec 10 concepts: the heal (heal-weld) and ammo animations ----
+  {
+    const frames = (n) => page.evaluate((n) => new Promise((r) => { const f = (k) => (k ? requestAnimationFrame(() => f(k - 1)) : r()); f(n); }), n);
+    await page.evaluate(() => { const g = window.__v3.game(); g.carrierHp = Math.max(1, g.stats.carrierHp - 4); g.ammo = g.stats.rack - 1; g.reloadT = 0; });
+    await frames(3);
+    await page.evaluate(() => { const g = window.__v3.game(); g.carrierHp = Math.min(g.stats.carrierHp, g.carrierHp + 2); });
+    await frames(2);
+    const heal = await page.evaluate(() => window.__v3.mends().find((m) => m.kind === 'heal' && m.on === 'c'));
+    check(heal && heal.n === 2, `a mended carrier plays the weld with +2 (${JSON.stringify(heal)})`);
+    // The rack reloading its last round on its own: no ammo animation.
+    await page.waitForFunction(() => window.__v3.game().ammo >= window.__v3.game().stats.rack, null, { timeout: 10000 });
+    await frames(2);
+    check(!(await page.evaluate(() => window.__v3.mends().some((m) => m.kind === 'ammo'))), 'the rack reloading on its own plays no ammo animation');
+    await page.evaluate(() => { window.__v3.game().ammo = 1; });
+    await frames(2);
+    await page.evaluate(() => { const g = window.__v3.game(); g.ammo = g.stats.rack; g.events.push({ kind: 'pickup', pickup: 'ammo' }); });
+    await frames(2);
+    const ammo = await page.evaluate(() => [window.__v3.mends().find((m) => m.kind === 'ammo'), window.__v3.game().stats.rack]);
+    check(ammo[0] && ammo[0].n === ammo[1] - 1, `an ammo crate plays the loading with +N rounds (${JSON.stringify(ammo)})`);
+  }
 
   // ---- Playtest notes: pause and say something; rate a volley ----
   // Round 15: no note button in the rail (in every game type): notes and
@@ -437,11 +590,16 @@ try {
   const after = await page.evaluate(() => JSON.parse(localStorage.getItem('straitwatch.v3.progress')));
   check(after.cards === before + 1 && (await page.locator('.v3-won-cards .v3-armory-card').count()) === 1, `a lost run that cleared 3 waves finds one Armory card, shown as a card (${before} → ${after.cards})`);
   {
-    // Scrap: 3 waves × 40, kept though the run was lost (+100 if the card
+    // Scrap: 3 waves × 45, kept though the run was lost (+115 if the card
     // found was one already held).
-    const dup = (await page.locator('.v3-won-cards .v2-card.dup').count()) * 100;
+    const dup = (await page.locator('.v3-won-cards .v2-card.dup').count()) * 115;
     const shown = await page.locator('[data-screen="result"] .v3-scrap-stat').getAttribute('data-scrap');
-    check(after.scrap === beforeP.scrap + 120 + dup && shown === String(120 + dup) && /\+\d+ scrap/.test(await page.locator('.v3-scrap-ledger').textContent()), `a lost run banks its Scrap, shown at the end (${beforeP.scrap} → ${after.scrap}, shown +${shown})`);
+    check(after.scrap === beforeP.scrap + 135 + dup && shown === String(135 + dup) && /\+\d+ scrap/.test(await page.locator('.v3-scrap-ledger').textContent()), `a lost run banks its Scrap, shown at the end (${beforeP.scrap} → ${after.scrap}, shown +${shown})`);
+  }
+  {
+    // 2026-12-04: a card found again says OWNED and scrapped, never a level up; a new one says NEW.
+    const faces = await page.locator('.v3-won-cards .v3-armory-card').evaluateAll((cs) => cs.map((c) => ({ dup: c.classList.contains('dup'), text: c.textContent ?? '' })));
+    check(faces.every((f) => (f.dup ? /OWNED/.test(f.text) && /Still (MAX|level \d)\. Scrapped for \+115/.test(f.text) && /\+115SCRAP/.test(f.text) && !/LV \d|Now:/.test(f.text) : /NEW/.test(f.text))), `a card found again reads OWNED and scrapped, a new one NEW (${JSON.stringify(faces.map((f) => f.text.slice(0, 80)))})`);
   }
   // The run's review shows wave 1's rating from the draft on its band.
   await page.click('[data-screen="result"] .v3-review-btn');
@@ -459,6 +617,23 @@ try {
   const runRating = await page.evaluate(() => (JSON.parse(localStorage.getItem('straitwatch.v3.playlogs') ?? '[]').at(-1) ?? {}).rating ?? null);
   check(JSON.stringify(runRating) === '{"fun":3,"effort":2}', `the run's rating, Effort included, is in the stored log (${JSON.stringify(runRating)})`);
   await page.waitForSelector('[data-screen="result"]');
+  {
+    // The campaign journal and the stored log carry the run's Armory context.
+    const { j, log } = await page.evaluate(() => ({ j: JSON.parse(localStorage.getItem('straitwatch.v3.journal')).entries, log: JSON.parse(localStorage.getItem('straitwatch.v3.playlogs') ?? '[]').at(-1) }));
+    const started = j.find((e) => e.kind === 'run_started');
+    const ended = j.find((e) => e.kind === 'run_ended');
+    check(j.some((e) => e.kind === 'map_chosen' && e.map === 'strait') && started?.map === 'strait' && started.armory.warhead === 2 && started.scrap === 400, `the journal has the map chosen and the run's start with its Armory and Scrap (${JSON.stringify(started)})`);
+    check(ended?.runId === started?.runId && ended.result === 'lost' && ended.cards.length === 1 && ended.scrapEarned.total === after.scrap - beforeP.scrap && ended.scrapAfter === after.scrap, `the journal closes the run with its result, the card found and the Scrap earned (${JSON.stringify(ended)})`);
+    check(log?.campaign?.label === 'V1' && log.campaign.scrapStart === 400 && log.campaign.scrapEnd === after.scrap && log.campaign.cards?.length === 1 && log.campaign.journal?.some((e) => e.kind === 'level_up'), `the stored play log carries the campaign label, the Scrap at start and end, the cards and the journal (${JSON.stringify(log?.campaign?.label)} ${log?.campaign?.scrapStart}→${log?.campaign?.scrapEnd})`);
+  }
+
+  {
+    // The Recommended switch is on (above): a lost run's result names a card a bay.
+    // Result screens round: in the Next run section, a card a bay and what to do with it.
+    const tip = await page.evaluate(() => ({ map: document.querySelector('[data-rec-tip]')?.dataset.recTip, picks: document.querySelectorAll('[data-rec-tip] [data-rec-pick]').length, text: document.querySelector('[data-rec-tip]')?.textContent ?? '' }));
+    check(tip.map === 'strait' && tip.picks === 3 && /^Armory.+\((find it|equip it|level up|maxed)\)/.test(tip.text) && !!(await page.$('[data-result-section="next"] [data-rec-tip]')), `a lost run's result gives the Armory's picks under Next run (${tip.text})`);
+    await page.evaluate(() => localStorage.removeItem('straitwatch.v3.recommend'));
+  }
 
   // ---- Free Play (round 7): any map, wave, weapons and Armory; nothing counts ----
   await page.click('[data-screen="result"] .v2-btn:has-text("Menu")');
@@ -499,7 +674,7 @@ try {
       mp.evaluate(() => {
         const o = document.querySelector('.v2-overlay.open .v2-panel');
         const r = o.getBoundingClientRect();
-        const wide = [...o.querySelectorAll('*')].some((e) => e.getBoundingClientRect().right > innerWidth + 1);
+        const wide = [...o.querySelectorAll('*')].some((e) => !e.closest('.v3-armory-cards') && e.getBoundingClientRect().right > innerWidth + 1);
         return o.scrollHeight <= o.clientHeight + 2 && r.bottom <= innerHeight + 1 && !wide;
       });
     const screen = () => mp.evaluate(() => document.querySelector('.v2-overlay').dataset.screen);
@@ -518,6 +693,14 @@ try {
     check(await fits(), `${w}×${h}: the Armory fits`);
     const armText = await mp.locator('.v2-overlay').innerText();
     check(!/NOT FOUND|Not found yet/i.test(armText) && !(await mp.locator('.v3-armory .v2-card-answers').count()), `${w}×${h}: the Armory says "not found" once per card (a lock), and no card repeats its bay`);
+    const armKinds = await mp.evaluate(cardKinds, '.v3-armory .v3-armory-card:not(.v3-skin-card)');
+    check(armKinds.length > 0 && armKinds.every((k) => k.ok && k.cat === 'upgrade'), `${w}×${h}: every Armory card says Upgrade, inside its picture and clear of the badge and lock (${armKinds.length} cards)`);
+    // The Paint tab (carrier skins): a fresh player wears Navy Grey; Night
+    // Ops is locked and says what unlocks it.
+    await mp.locator('[data-bay="paint"]').tap();
+    await mp.locator('.v3-skin-card[data-skin="night"]').tap();
+    check(await fits(), `${w}×${h}: the Armory's Paint tab fits`);
+    check((await mp.locator('.v3-skin-card[data-skin="navy"].chosen').count()) === 1 && /Clear Chapter 1 \(0\/5\)/.test(await mp.locator('.v3-skin-card[data-skin="night"]').innerText()) && (await mp.locator('[data-paint-skin="night"]').isDisabled()), `${w}×${h}: Night Ops is locked until chapter 1 is cleared`);
     await mp.locator('[data-back]').tap();
     await mp.locator('.v2-settings-btn').tap();
     await mp.waitForSelector('[data-screen="settings"]');
@@ -567,10 +750,23 @@ try {
     await tp.reload({ waitUntil: 'networkidle' });
     // Twenty maps sit in four chapter tabs of five on the menu.
     await tp.locator(`[data-chapter="${Math.floor(ORDER.indexOf(map) / 5) + 1}"]`).tap();
+    await tp.evaluate(() => window.__v3.clock(true));
+    // CSS transitions run on the wall clock (the stack's slide to a new stand,
+    // a card's fade in): off, so a sample sees where the game put things.
+    await tp.addStyleTag({ content: '.v2-alerts, .v2-alert { transition: none !important; animation: none !important; }' });
     await tp.locator(`[data-map="${map}"]`).tap();
     await tp.waitForSelector('.playing');
+    await tp.evaluate(() => {
+      for (let f = 0; f < 30; f++) window.__v3.tick(1000 / 60);
+    });
+    // Wall-clock frames made this sweep flaky (the bot's run, and which call-outs
+    // stand over a launcher at a sample, shifted with the machine's frame
+    // timing: delta 667×375 failed in about one run in four, before and after
+    // the Flak nerf). The test now drives the frame loop: 7 frames of 1/60 s a
+    // sample, the same ground every run.
     let most = 0;
     let samples = 0;
+    let hiddenSamples = 0;
     for (let k = 0; k < 70; k++) {
       const r = await tp.evaluate(() => {
         const g = window.__v3.game();
@@ -589,10 +785,25 @@ try {
           // field's right edge and the screen's foot; its cards stay in the
           // right half, below the top third (two first-sight hints stand
           // tallest on the smallest phone).
+          // Log v76: where a silo, rig, truck or gun would be under the stack
+          // it rises (or goes to the other corner): then its cards only have
+          // to stay in the field and on the screen.
           corner: (() => {
-            const st = document.querySelector('.v2-alerts').getBoundingClientRect();
+            const box = document.querySelector('.v2-alerts');
+            const st = box.getBoundingClientRect();
+            if (Number(box.dataset.rise || 0) > 0 || box.dataset.side === 'left' || getComputedStyle(box).transform !== 'none') return st.left >= tl.x - 2 && st.right <= br.x + 1 && st.top >= 0;
             return st.right <= br.x && br.x - st.right < 12 && innerHeight - st.bottom < 12 && cards.every((p) => p.left > (tl.x + br.x) / 2 && p.top > innerHeight / 3);
           })(),
+          // The enemy's fixed launchers (every shore pad, rig, cove and chute) under a card.
+          hidden: (() => {
+            const pads = g.map.bases.filter((b) => !b.generator).map((b) => {
+              const lo = window.__v3.toClient(b.x - (b.rig || b.core ? 40 : 30), b.y - (b.rig || b.core ? 40 : 25));
+              const hi = window.__v3.toClient(b.x + (b.rig || b.core ? 40 : 30), b.y + (b.rig || b.core ? 40 : 25));
+              return { left: lo.x, top: lo.y, right: hi.x, bottom: hi.y };
+            });
+            return cards.some((p) => pads.some((q) => hit(p, q)));
+          })(),
+          moved: getComputedStyle(document.querySelector('.v2-alerts')).transform !== 'none',
           overlap: cards.some((p, i) => cards.some((q, j) => j > i && hit(p, q))),
           onCarrier: cards.some((p) => hit(p, carrier)),
           off: cards.some((p) => p.bottom > innerHeight + 0.5 || p.top < 0 || p.left < 0 || p.right > innerWidth),
@@ -605,14 +816,21 @@ try {
       const bad = [
         r.n > r.max && `${r.n} notices up (limit ${r.max})`,
         r.overlap && 'notices overlap each other',
-        r.onCarrier && 'a notice covers the carrier',
+        r.onCarrier && !r.moved && 'a notice covers the carrier',
         !r.corner && 'a notice is outside the bottom-right corner',
         r.off && 'a notice runs off the screen',
       ].filter(Boolean);
       for (const b of bad) fail(`${map} ${w}×${h}: ${b}`);
       if (bad.length) break;
-      await tp.waitForTimeout(120);
+      if (r.hidden || (r.onCarrier && r.moved)) hiddenSamples++;
+      await tp.evaluate(() => {
+        for (let f = 0; f < 7; f++) window.__v3.tick(1000 / 60);
+      });
+      await tp.waitForTimeout(20);
     }
+    // Log v76: a card is not left over a launcher (a few frames while the stack
+    // moves off one that has just come under it are allowed).
+    if (hiddenSamples > samples * (w < 700 ? 0.25 : 0.1)) fail(`${map} ${w}×${h}: a notice was over an enemy launcher in ${hiddenSamples} of ${samples} samples`);
     if (most === 0) fail(`${map}: no notices seen in a busy wave`);
     if (samples < 20) fail(`${map}: only ${samples} samples before the wave ended`);
     console.log(`ok: call-outs on ${map} ${w}×${h}: ${samples} samples, up to ${most} cards at once, in the corner, no overlaps`);
@@ -685,7 +903,7 @@ try {
     await cp.click('[data-lab-bring]');
     check(await cp.evaluate(() => !document.querySelector('.v2-overlay.open') && document.querySelector('.v2-pause').textContent === 'II'), 'Bring one on the pause menu closes it: the game goes on');
     const all = await titlesFor(2500);
-    check(all.some((t) => t.startsWith('NEW:') || t.startsWith('New on ')), `at Call-outs: All, a first sight gets its card (${all.join(' | ')})`);
+    check(all.some((t) => t.startsWith('NEW ENEMY · ')), `at Call-outs: All, a first sight gets its New enemy card (${all.join(' | ')})`);
     // Off, from Settings: kept across a reload, and no hint, wave or test card.
     await cp.goto(`${BASE_URL}/v3.html?seed=8`, { waitUntil: 'networkidle' });
     await cp.locator('.v2-settings-btn').tap();
@@ -728,7 +946,7 @@ try {
       }
       return [...seen];
     };
-    const drone = (t) => t === 'NEW: Attack drone';
+    const drone = (t) => t === 'NEW ENEMY · Attack drone';
     const texts = new Set();
     await sp.goto(`${BASE_URL}/v3.html?lab=map-strait&seed=7`, { waitUntil: 'networkidle' });
     await sp.waitForSelector('.playing.lab-on');
@@ -741,7 +959,9 @@ try {
     await sp.waitForSelector('.playing.lab-on');
     await sp.waitForFunction(() => window.__v3.game().threats.some((t) => t.kind === 'drone'), null, { timeout: 20000 });
     const second = await titles(5000);
-    check(!second.some(drone) && second.length > 0, `on the next map the drone is not announced again (${second.join(' | ')})`);
+    // (Nothing else need show by then: the raid warnings that used to fill
+    // these seconds are gone, the notifications round.)
+    check(!second.some(drone), `on the next map the drone is not announced again (${second.join(' | ') || 'no cards'})`);
     // Free Play shares the memory.
     await sp.goto(`${BASE_URL}/v3.html?seed=7`, { waitUntil: 'networkidle' });
     await sp.locator('.v2-settings-btn').tap();
@@ -793,9 +1013,13 @@ try {
     const st = () => wp.evaluate(() => { const g = window.__v3.game(); return { press: g.press?.mode ?? null, ammo: g.ammo, fire: g.taps.fire, alive: g.threats.filter((t) => !t.dead).map((t) => t.hp) }; });
     const c = (x, y) => w2c(wp, x, y);
 
-    await place([['heavy', 8, 800, 520], ['heavy', 8, 800, 300]]);
+    // Log v105: the shot leaves the cruiser's gun whose turn it is (the fore
+    // gun 64 ahead of the ship's centre on an odd shot, the aft 70 astern on
+    // an even one): the pair goes on the line straight up from it.
+    const gunX = await wp.evaluate(() => { const g = window.__v3.game(); return g.map.carrier.x + (g.gun % 2 === 0 ? 64 : -70); });
+    await place([['heavy', 8, gunX, 520], ['heavy', 8, gunX, 300]]);
     await loadW('lance');
-    let p = await c(800, 300);
+    let p = await c(gunX, 300);
     await wp.mouse.move(p.x, p.y);
     await wp.mouse.down();
     await wp.waitForTimeout(900);
@@ -1073,6 +1297,9 @@ try {
     await lp.waitForSelector('[data-start]');
     const ch3 = await lp.evaluate(() => document.querySelector('[data-new-weapons]')?.dataset.newWeapons ?? null);
     check(ch1 === null && ch3 === 'grapnel bomberWing orbital dualWield focus', `the briefing names the weapons a chapter brings (Home Waters: none; Dark Water: ${ch3})`);
+    // Dec 6 notes: a weapon not used yet is a "?" chip that says so.
+    const hidW = await lp.evaluate(() => [...document.querySelectorAll('[data-new-weapons] [data-hidden]')].map((c) => c.querySelector('i')?.textContent ?? '').join('|'));
+    check(hidW === Array(5).fill('not used yet').join('|'), `a fresh save's briefing hides the chapter's weapons, each "not used yet" (${hidW})`);
     await lp.click('[data-start]');
     await lp.waitForSelector('.playing');
     await lp.evaluate(() => { const g = window.__v3.game(); g.queue = []; g.threats = []; g.raiderQueue = []; g.raiders = []; });
@@ -1083,6 +1310,16 @@ try {
     const offer = await lp.evaluate(() => [...document.querySelectorAll('.v2-card')].map((c) => ({ id: c.dataset.upgrade, debut: c.dataset.debut ?? null, tag: c.querySelector('.v3-card-debut')?.textContent ?? null })));
     const debut = offer.filter((o) => o.debut);
     check(debut.length >= 1 && debut.every((o) => ['grapnel', 'bomberWing', 'orbital', 'dualWield', 'focus'].includes(o.id) && /^New on Dark Water$/.test(o.tag)), `the first draft in Dark Water deals one of its new weapons, marked on the card (${JSON.stringify(offer)})`);
+    // Dec 6 notes ("not used yet"): a weapon only dealt is not revealed to
+    // the briefing; picked, it is.
+    const revealedW = () => lp.evaluate(() => (JSON.parse(localStorage.getItem('straitwatch.v3.revealed') || '{"ids":[]}').ids ?? []).filter((i) => i.startsWith('weapon:')));
+    const dealtOnly = (await revealedW()).filter((i) => debut.some((o) => `weapon:${o.id}` === i));
+    check(dealtOnly.length === 0, `a weapon dealt as a draft card is not counted as used (${dealtOnly.join(',') || 'none'})`);
+    await lp.waitForTimeout(500);
+    const take = debut[0].id;
+    await lp.click(`.v2-card[data-upgrade="${take}"]`);
+    await lp.waitForFunction((id) => (JSON.parse(localStorage.getItem('straitwatch.v3.revealed') || '{"ids":[]}').ids ?? []).includes(`weapon:${id}`), take, { timeout: 5000 }).catch(() => null);
+    check((await revealedW()).includes(`weapon:${take}`), `a weapon picked in the draft counts as used (${take})`);
     await lp.close();
   }
 
@@ -1097,7 +1334,7 @@ try {
       localStorage.clear();
       // A save from before the rework, holding both cards at level 5: they
       // load like any card, the levels meaning the new effects.
-      localStorage.setItem('straitwatch.v3.progress', JSON.stringify({ unlocked: 1, best: {}, cards: 3, armory: { warhead: 1, lifeboats: 5, quartermaster: 5 }, equipped: { gun: 'warhead', hull: 'lifeboats', supply: 'quartermaster' }, cleared: [], armoryV: 3, scrap: 0, scrapEarned: 0, open: [], mapsV: 2 }));
+      localStorage.setItem('straitwatch.v3.progress', JSON.stringify({ unlocked: 1, best: {}, cards: 3, armory: { warhead: 1, lifeboats: 5, quartermaster: 5 }, equipped: { gun: 'warhead', hull: 'lifeboats', supply: 'quartermaster' }, cleared: [], armoryV: 3, economyV: 2, scrap: 0, scrapEarned: 0, open: [], mapsV: 2 }));
     });
     await qp.reload({ waitUntil: 'networkidle' });
     await qp.locator('.v3-armory-btn').tap();
@@ -1106,8 +1343,27 @@ try {
     const hull = await qp.evaluate(() => [...document.querySelectorAll('.v3-armory-card')].map((c) => c.dataset.armory).join());
     await qp.locator('[data-bay="supply"]').tap();
     const supply = await qp.evaluate(() => [...document.querySelectorAll('.v3-armory-card')].map((c) => c.dataset.armory).join());
-    const fit = await qp.evaluate(() => [...document.querySelectorAll('.v3-armory-card')].every((c) => { const b = c.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth + 0.5; }));
-    check(hull === 'plating,pointdef,repair,boilers,lifeboats' && supply === 'magazine,longload,drops,stockpile,quartermaster,salvage' && fit, `the Hull bay has five cards and Supply six, in one row on a phone (${hull} | ${supply})`);
+    // Every card is the same size; the row scrolls sideways; the picked card (the
+    // equipped Quartermaster, the 5th of 6) is scrolled into view; scrolling to the
+    // end reaches the last card whole.
+    const rowInfo = await qp.evaluate(() => {
+      const row = document.querySelector('.v3-armory-cards');
+      const rr = row.getBoundingClientRect();
+      const cards = [...row.querySelectorAll('.v3-armory-card')];
+      const sizes = new Set(cards.map((c) => { const b = c.getBoundingClientRect(); return `${Math.round(b.width)}x${Math.round(b.height)}`; }));
+      const pk = row.querySelector('.picked').getBoundingClientRect();
+      const reach = () => cards.every((c) => { const b = c.getBoundingClientRect(); return b.left >= rr.left - 1 && b.right <= rr.right + 1; });
+      const pickedIn = pk.left >= rr.left - 1 && pk.right <= rr.right + 1;
+      const before = row.scrollLeft;
+      row.scrollLeft = 0;
+      const first = cards[0].getBoundingClientRect();
+      const peek = cards.filter((c) => { const b = c.getBoundingClientRect(); return b.left < rr.right && b.right > rr.right + 1; }).length;
+      row.scrollLeft = row.scrollWidth;
+      const last = cards[cards.length - 1].getBoundingClientRect();
+      return { n: cards.length, sizes: [...sizes], scrolls: row.scrollWidth > row.clientWidth + 1, overflowX: getComputedStyle(row).overflowX, pickedIn, peek, firstIn: first.left >= rr.left - 1, lastIn: last.right <= rr.right + 1, before, pageWide: document.documentElement.scrollWidth <= innerWidth, allAtOnce: reach() };
+    });
+    check(hull === 'plating,pointdef,repair,boilers,lifeboats,tanker' && supply === 'magazine,longload,drops,stockpile,quartermaster,salvage', `the Hull bay has six cards (the Supply Tanker joined, log v100) and Supply six (${hull} | ${supply})`);
+    check(rowInfo.sizes.length === 1 && rowInfo.scrolls && rowInfo.overflowX === 'auto' && rowInfo.pickedIn && rowInfo.peek >= 1 && rowInfo.firstIn && rowInfo.lastIn && rowInfo.pageWide, `874×402 Supply: six cards the same size in one row that scrolls sideways; the picked card is in view, a card peeks at the edge and the end is reachable (${JSON.stringify(rowInfo)})`);
     await qp.screenshot({ path: `${SHOT_DIR}/02c-armory-supply-new.png` });
     await qp.click('[data-screen="armory"] [data-back]');
     await qp.waitForSelector('[data-screen="menu"]');
@@ -1173,6 +1429,110 @@ try {
     await qp.close();
   }
 
+  // ---- The Supply Tanker (log v100): a Hull card. A tap on a weapon drop
+  // ---- still takes it; held, it is stored for the next cargo ship, and a tap
+  // ---- on that ship's gold crate fires it (level 2: one weapon level up) ----
+  {
+    const tp = await browser.newPage({ viewport: { width: 874, height: 402 }, deviceScaleFactor: 2, hasTouch: true });
+    const errs = [];
+    tp.on('pageerror', (e) => errs.push(e.message));
+    await tp.goto(`${BASE_URL}/v3.html?seed=5`, { waitUntil: 'networkidle' });
+    await tp.evaluate(() => {
+      localStorage.clear();
+      localStorage.setItem('straitwatch.v3.progress', JSON.stringify({ unlocked: 1, best: {}, cards: 2, armory: { reload: 1, tanker: 2 }, equipped: { gun: 'reload', hull: 'tanker', supply: null }, cleared: [], armoryV: 3, economyV: 2, scrap: 0, scrapEarned: 0, open: [], mapsV: 2 }));
+    });
+    await tp.reload({ waitUntil: 'networkidle' });
+    await tp.locator('.v3-armory-btn').tap();
+    await tp.waitForSelector('[data-screen="armory"]');
+    await tp.locator('[data-bay="hull"]').tap();
+    const card = await tp.evaluate(() => {
+      const c = document.querySelector('.v3-armory-card[data-armory="tanker"]');
+      return { hull: [...document.querySelectorAll('.v3-armory-card')].map((x) => x.dataset.armory).join(), text: c?.textContent ?? '', art: !!c?.querySelector('svg'), picked: !!c?.classList.contains('picked') };
+    });
+    check(card.hull.endsWith(',tanker') && /Supply Tanker/.test(card.text) && /spare drop/.test(card.text) && card.art && card.picked, `the Hull bay has the Supply Tanker card, its art and its words, equipped (${JSON.stringify(card)})`);
+    await tp.screenshot({ path: `${SHOT_DIR}/10t-armory-tanker.png` });
+    await tp.click('[data-screen="armory"] [data-back]');
+    await tp.waitForSelector('[data-screen="menu"]');
+    await tp.click('[data-map="strait"]');
+    await tp.waitForSelector('[data-start]');
+    await tp.click('[data-start]');
+    await tp.waitForSelector('.playing');
+    await tp.waitForFunction(() => window.__v3.game()?.phase === 'wave' && !document.querySelector('.v2-overlay.open'), null, { timeout: 10000 });
+    const st = await tp.evaluate(() => { const s = window.__v3.game().stats; return { n: s.tankers, up: s.tankerUp }; });
+    check(st.n === 1 && st.up === 1, `the run carries the Supply Tanker at level 2: one tanker, its drop one level up (${JSON.stringify(st)})`);
+    // Railgun held (level 1), nothing loaded, the wave's launches pushed back
+    // and the sky clear, so nothing but the drop is under the finger.
+    const calm = () =>
+      tp.evaluate(() => {
+        const g = window.__v3.game();
+        g.levels = { railgun: 1 };
+        g.slots = ['railgun'];
+        g.weapon = null;
+        g.pickups = [];
+        g.threats = [];
+        for (const l of g.queue) l.at += 60;
+        g.ammo = g.stats.rack;
+      });
+    await calm();
+    // Wave 1's New player tip (a fresh save's first run) is sent away with
+    // its X, so the Supply Tanker's tip is next in line.
+    await tp.evaluate(() => document.querySelector('.v3-tip.show [data-tip-close]')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
+    // A quick tap on a drop takes it, as it always did: nothing is stored.
+    await dropWeapon(tp, 'railgun', 700, 220);
+    // The first drop that could be stored: a New player tip says how (once
+    // a save; the notifications round: across the middle of the field).
+    const tipShown = await tp
+      .waitForFunction(() => /Hold a weapon drop/.test(document.querySelector('.v3-tip.show')?.textContent ?? ''), null, { timeout: 9000 })
+      .then(() => true, () => false);
+    const tip = await tp.evaluate(() => document.querySelector('.v3-tip')?.textContent ?? '');
+    check(tipShown, `a tip says how the Supply Tanker works, the first time a drop could be stored (${tip})`);
+    await calm();
+    await dropWeapon(tp, 'railgun', 700, 220);
+    let at = await w2c(tp, 700, 220);
+    await tp.mouse.click(at.x, at.y);
+    await tp.waitForTimeout(100);
+    const quick = await tp.evaluate(() => { const g = window.__v3.game(); const l = window.__v3.log(); return { w: g.weapon?.id, left: g.pickups.length, q: g.stashQueue?.length ?? 0, o: l.commands.filter((c) => c[1] === 'o').length }; });
+    check(quick.w === 'railgun' && quick.left === 0 && quick.q === 0 && quick.o === 0, `a quick tap on a weapon drop takes it, as before: nothing stored (${JSON.stringify(quick)})`);
+    // The same drop held down: a gold ring fills, and it is stored.
+    await calm();
+    await dropWeapon(tp, 'railgun', 700, 220);
+    at = await w2c(tp, 700, 220);
+    await tp.mouse.move(at.x, at.y);
+    await tp.mouse.down();
+    await tp.waitForTimeout(150);
+    const mid = await tp.evaluate(() => { const g = window.__v3.game(); return { left: g.pickups.length, w: g.weapon?.id ?? null }; });
+    await tp.screenshot({ path: `${SHOT_DIR}/10t-hold-to-store.png` });
+    await tp.waitForTimeout(500);
+    await tp.mouse.up();
+    await tp.waitForTimeout(100);
+    const held = await tp.evaluate(() => {
+      const g = window.__v3.game();
+      const l = window.__v3.log();
+      return { left: g.pickups.length, w: g.weapon?.id ?? null, stored: (g.stashQueue?.length ?? 0) + g.ships.filter((s) => s.stash).length, o: l.commands.filter((c) => c[1] === 'o').length };
+    });
+    check(mid.left === 1 && mid.w === null, `while it is held the drop waits: not taken on the finger going down (${JSON.stringify(mid)})`);
+    check(held.left === 0 && held.w === null && held.stored === 1 && held.o === 1, `held, the drop is stored (logged 'o'), not loaded (${JSON.stringify(held)})`);
+    // The next cargo ship to sail takes it aboard, under a gold crate.
+    await tp.evaluate(() => { window.__v3.game().spawnT = 0; });
+    await tp.waitForFunction(() => window.__v3.game().ships.some((s) => s.stash && s.d > 60), null, { timeout: 20000 });
+    await tp.evaluate(() => { const g = window.__v3.game(); g.threats = []; });
+    await tp.waitForTimeout(100);
+    await tp.screenshot({ path: `${SHOT_DIR}/10t-tanker-crate.png` });
+    const ship = await tp.evaluate(() => { const g = window.__v3.game(); const s = g.ships.find((o) => o.stash); return { id: s.id, x: s.x, y: s.y, w: s.stash.weapon, c: window.__v3.toClient(s.x, s.y) }; });
+    check(ship.w === 'railgun', `the next cargo ship carries the stored Railgun (${JSON.stringify(ship)})`);
+    // A tap on the tanker fires its drop: the Railgun at level 2 (one up).
+    await tp.mouse.click(ship.c.x, ship.c.y);
+    await tp.waitForTimeout(100);
+    const fired = await tp.evaluate((id) => {
+      const g = window.__v3.game();
+      const l = window.__v3.log();
+      return { w: g.weapon?.id, lv: g.weapon?.level, still: !!g.ships.find((s) => s.id === id)?.stash, y: l.commands.filter((c) => c[1] === 'y').map((c) => c[2]) };
+    }, ship.id);
+    check(fired.w === 'railgun' && fired.lv === 2 && !fired.still && fired.y.length === 1 && fired.y[0] === ship.id, `a tap on the tanker fires its drop: the Railgun loaded at level 2, logged ('y') (${JSON.stringify(fired)})`);
+    check(errs.length === 0, `no page errors with the Supply Tanker (${errs.join('; ')})`);
+    await tp.close();
+  }
+
   // ---- The enemy build: new enemies by chapter, Free Play's Enemies line ----
   {
     const ep = await browser.newPage({ viewport: { width: 667, height: 375 }, deviceScaleFactor: 1, hasTouch: true });
@@ -1187,8 +1547,30 @@ try {
     await ep.click('[data-chapter="1"]');
     await ep.click('[data-map]:not(.locked)');
     await ep.waitForSelector('[data-start]');
-    const foes = await ep.evaluate(() => ({ list: document.querySelector('[data-new-enemies]')?.dataset.newEnemies ?? null, first: document.querySelectorAll('.v3-foe-chip.first').length }));
+    // (The chips name the enemies once they are met: the first-marked check
+    // runs with all three revealed, then the hidden ones below with none.)
+    const hid0 = await ep.evaluate(() => [...document.querySelectorAll('.v3-brief-foes [data-hidden]')].map((c) => c.dataset.hidden).join(' '));
+    await ep.evaluate(() => localStorage.setItem('straitwatch.v3.revealed', JSON.stringify({ v: 1, ids: ['threat:sprinter', 'threat:hydra', 'threat:rocketTruck'] })));
+    await ep.reload({ waitUntil: 'networkidle' });
+    await ep.click('[data-chapter="1"]');
+    await ep.click('[data-map]:not(.locked)');
+    await ep.waitForSelector('[data-start]');
+    const foes = await ep.evaluate(() => ({ list: document.querySelector('[data-new-enemies]')?.dataset.newEnemies ?? null, first: document.querySelectorAll('.v3-foe-chip.first').length, text: [...document.querySelectorAll('.v3-brief-foes .v3-new-chip')].map((c) => c.textContent).join('|') }));
     check(foes.list === 'sprinter hydra rocketTruck' && foes.first === 1, `the briefing names the enemies a chapter brings, the map's first marked (${foes.list}, ${foes.first} first)`);
+    // Dec 6 notes: each chip is the enemy's name and kind, "first here" gone.
+    check(foes.text === 'Sprint Dronesstrike|Hydra Missilestrike|Rocket Truckplatform', `the briefing's enemy chips read name and kind only, no "first here" (${foes.text})`);
+    // The preview shows only what the player has seen in a game (the Island
+    // note): a fresh save's briefing hides every new enemy and weapon behind a
+    // "?"; one met in a run is named from then on.
+    const hid = hid0;
+    check(hid === 'enemy:sprinter enemy:hydra enemy:rocketTruck', `a fresh save's briefing hides the enemies it has not met (${hid})`);
+    await ep.evaluate(() => localStorage.setItem('straitwatch.v3.revealed', JSON.stringify({ v: 1, ids: ['threat:hydra'] })));
+    await ep.reload({ waitUntil: 'networkidle' });
+    await ep.click('[data-chapter="1"]');
+    await ep.click('[data-map]:not(.locked)');
+    await ep.waitForSelector('[data-start]');
+    const shown = await ep.evaluate(() => ({ hidden: document.querySelectorAll('.v3-brief-foes [data-hidden]').length, names: [...document.querySelectorAll('.v3-brief-foes .v3-new-chip:not([data-hidden]) b')].map((b) => b.textContent).join(',') }));
+    check(shown.hidden === 2 && shown.names === 'Hydra Missile', `a met enemy is named in the briefing, the others stay hidden (${JSON.stringify(shown)})`);
     // Free Play: the Enemies line, then every new enemy brought in, drawn, no errors.
     await ep.evaluate(() => localStorage.setItem('straitwatch.v3.freeplay', JSON.stringify({ map: 'strait', wave: 5, weapons: [{ id: 'flak', level: 1 }], armory: { gun: null, hull: null, supply: null }, frequentDrops: false, enemies: 'all' })));
     await ep.goto(`${BASE_URL}/v3.html?seed=7`, { waitUntil: 'networkidle' });
@@ -1234,7 +1616,7 @@ try {
     // Its commands are on the pause menu, under its name and count.
     await labMenu(tp);
     const menu = await tp.evaluate(() => ({ paused: window.__v3.game().phase === 'wave' && document.querySelector('.v2-pause').textContent === '▶', head: document.querySelector('.v3-lab-pause-name')?.textContent, count: document.querySelector('.v3-lab-pause-head .v3-lab-count')?.textContent, acts: [...document.querySelectorAll('.v2-pause-panel [data-lab-bring], .v2-pause-panel [data-lab-note], .v2-pause-panel [data-lab-setup], .v2-pause-panel [data-lab-done]')].map((b) => b.textContent) }));
-    check(menu.paused && menu.head === 'DIVE BOMBER' && /1\/\d+$/.test(menu.count ?? '') && menu.acts.join() === 'Bring one,📝 Note,Setup,Done', `the pause menu heads with the test and has its commands (${JSON.stringify(menu)})`);
+    check(menu.paused && menu.head === 'DIVE BOMBER' && /1\/\d+$/.test(menu.count ?? '') && menu.acts.join() === 'Bring one,📝 Note,Setup,Rate this run', `the pause menu heads with the test and has its commands (${JSON.stringify(menu)})`);
     const steps0 = await tp.evaluate(() => window.__v3.game().steps);
     await tp.waitForTimeout(300);
     check(await tp.evaluate((s) => window.__v3.game().steps === s, steps0), 'the game stays paused while the menu is up');
@@ -1270,7 +1652,7 @@ try {
       const e = p.results.diveBomber?.at(-1);
       return { verdict: e?.verdict, note: e?.note, round: e?.round, rev: e?.rev, logVerdict: log?.labResult?.verdict, logRound: log?.labResult?.round, v: log?.v, old: !!document.querySelector('[data-card="diveBomber"]') };
     });
-    check(saved.verdict === 'keep' && saved.note === 'reads fine' && saved.round === 13 && saved.rev === 5 && saved.logVerdict === 'keep' && saved.logRound === 13 && saved.v === 65 && !saved.old, `the verdict is kept on the device, with its round and the card's version, and rides in the test's log; back on the hub, which lists no old card (${JSON.stringify(saved)})`);
+    check(saved.verdict === 'keep' && saved.note === 'reads fine' && saved.round === 13 && saved.rev === 5 && saved.logVerdict === 'keep' && saved.logRound === 13 && saved.v === 105 && !saved.old, `the verdict is kept on the device, with its round and the card's version, and rides in the test's log; back on the hub, which lists no old card (${JSON.stringify(saved)})`);
     // An event card starts straight into its event on its own map, its card
     // shown; Run it again (in place of Bring one) starts it over.
     await tp.goto(`${BASE_URL}/v3.html?lab=ev-drone-storm`, { waitUntil: 'networkidle' });
@@ -1496,7 +1878,8 @@ try {
     await lp.reload();
     await lp.locator('[data-map="strait"]').tap();
     const brief = await lp.locator('[data-brief-event="rush"]').textContent();
-    check(/Boss rounds:\s*Afterburner Rush, waves 11–13/.test(brief ?? ''), `the briefing names the map's boss rounds and their waves (${brief})`);
+    // Text round 1: one term (Boss round), the boss's name, no waves.
+    check(/^Boss round:\s*Afterburner Rush$/.test((brief ?? '').trim()), `the briefing names the map's boss round, no waves (${brief})`);
     await lp.locator('[data-start]').tap();
     await lp.waitForSelector('.playing');
     await lp.waitForTimeout(400);
@@ -1522,7 +1905,7 @@ try {
       const c = await lp.evaluate(() => {
         const card = document.querySelector('.v3-event-card.show.boss-intro');
         const g = window.__v3.game();
-        return card ? { key: card.dataset.bossKey, n: card.dataset.bossCard, eyebrow: card.querySelector('.v3-event-eyebrow')?.textContent ?? '', name: card.querySelector('.v3-event-name')?.textContent ?? '', sub: card.querySelector('.v3-event-boss')?.textContent ?? '', pop: card.classList.contains('pop'), launched: g.threats.length, t: Math.round(g.waveT * 10) / 10 } : null;
+        return card ? { key: card.dataset.bossKey, n: card.dataset.bossCard, eyebrow: card.querySelector('.v3-event-eyebrow')?.textContent ?? '', name: card.querySelector('.v3-event-name')?.textContent ?? '', sub: card.querySelector('.v3-event-boss')?.textContent ?? '', note: card.querySelector('.v3-event-note')?.textContent ?? '', pop: card.classList.contains('pop'), launched: g.threats.length, t: Math.round(g.waveT * 10) / 10 } : null;
       });
       if (c && c.key !== cards[cards.length - 1]?.key) {
         cards.push(c);
@@ -1532,8 +1915,12 @@ try {
       await lp.waitForTimeout(100);
     }
     const seq = cards.map((c) => `${c.n} ${c.key}: ${c.eyebrow ? `${c.eyebrow} / ` : ''}${c.name}${c.sub ? ` / ${c.sub}` : ''} @${c.t}s`).join(' | ');
-    check(cards.map((c) => c.key).join() === 'boss,restore,name,round', `round 11 (log v30): four cards pop up in turn, boss round, the convoy, the boss, the round (${seq})`);
-    check(/^Boss round$/i.test(cards[0]?.name ?? '') && /convoy restored/i.test(cards[1]?.name ?? '') && /\d ships? can still be lost/i.test(cards[1]?.sub ?? '') && cards[2]?.name === 'Afterburner Rush' && /^Boss 1\/3$/.test(cards[3]?.name ?? '') && /Survive the next 3 rounds/.test(cards[3]?.sub ?? ''), `the cards read BOSS ROUND, Convoy restored (the ships that can still be lost), the boss's name, Boss 1/3 (${seq})`);
+    // Log v102 (the boss rounds a bonus; the player: "a map cleared and then
+    // after that should be the green text and then below that should say
+    // lives restored, and then it could say win for bonus card"): the first
+    // card is Map cleared, over Lives restored, over Win for a bonus card.
+    check(cards.map((c) => c.key).join() === 'cleared,boss,name,round', `round 11 (log v102): four cards pop up in turn, map cleared, boss round, the boss, the round (${seq})`);
+    check(/^Map cleared$/i.test(cards[0]?.name ?? '') && /^Lives restored$/i.test(cards[0]?.sub ?? '') && /^Beat the boss to earn an extra card$/i.test(cards[0]?.note ?? '') && /^Boss round$/i.test(cards[1]?.name ?? '') && cards[2]?.name === 'Afterburner Rush' && /^Boss 1\/3$/.test(cards[3]?.name ?? '') && /Survive 3 rounds to earn an extra card/.test(cards[3]?.sub ?? ''), `the cards read MAP CLEARED (Lives restored, Beat the boss to earn an extra card), BOSS ROUND, the boss's name, Boss 1/3 (${seq}; ${cards[0]?.note})`);
     check(cards.every((c) => c.pop && c.launched === 0), `each card pops in, and nothing flies while they read (${seq})`);
     // Rounds 2 and 3: one short card each, Boss 2/3 and Boss 3/3 (round 12).
     const later = new Set();
@@ -1555,6 +1942,10 @@ try {
     await lp.waitForSelector('[data-screen="result"]');
     const resEv = await lp.evaluate(() => { const e = document.querySelector('[data-result-event]'); return `${e?.dataset.resultEvent} | ${e?.dataset.resultEnding}`; });
     check(resEv === 'rush:clean rush:clean rush:clean | clean', `the result screen lists the three runs and the ending as a whole (${resEv})`);
+    // Log v102: every boss round survived is the bonus, one more card.
+    const resBonus = await lp.evaluate(() => ({ bonus: document.querySelector('[data-result-bonus]')?.dataset.resultBonus, line: document.querySelector('[data-result-bonus]')?.textContent, card: !!document.querySelector('[data-screen="result"] [data-bonus-card]'), cards: document.querySelectorAll('[data-screen="result"] .v3-won-cards > *').length, title: document.querySelector('[data-screen="result"] h2')?.textContent }));
+    check(resBonus.bonus === 'won' && (resBonus.card || !resBonus.cards) && /cleared!/.test(resBonus.title ?? ''), `the result screen says the map is cleared and the bonus won, its last card the bonus card (${JSON.stringify(resBonus)})`);
+    await lp.screenshot({ path: `${SHOT_DIR}/15-boss-bonus-won.png` });
     await lp.waitForTimeout(1200);
     await lp.locator('[data-screen="result"] .v2-btn:has-text("Next")').tap();
     await lp.locator('[data-start]').tap();

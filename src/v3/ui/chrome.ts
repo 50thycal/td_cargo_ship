@@ -12,6 +12,10 @@ const PATHS = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   arrow: '<path d="M5 12h13M13 6l6 6-6 6"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+  /** The boss rounds (text round 1): lit on a map card once they are beaten. */
+  skull: '<path d="M12 3a8 8 0 0 0-8 8c0 2.7 1.2 4.6 3 5.7V20a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3.3c1.8-1.1 3-3 3-5.7a8 8 0 0 0-8-8z"/><circle cx="9" cy="11.5" r="1.7" fill="currentColor"/><circle cx="15" cy="11.5" r="1.7" fill="currentColor"/><path d="M10.5 21v-2.5M13.5 21v-2.5"/>',
+  /** Sound (the pause menu's Settings). */
+  sound: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
 } as const;
 
 export type ChromeIcon = keyof typeof PATHS;

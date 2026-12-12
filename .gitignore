@@ -12,3 +12,8 @@ assets-src/audio/uisfx/
 assets-src/audio/stems/
 __pycache__/
 video/out/
+dist-beta/
+deploy/web-beta/public/
+tools/v3/art-review/video/out/
+dist-crazygames/
+straitwatch-crazygames-*.zip

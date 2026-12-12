@@ -8,6 +8,7 @@ import type { FormationId } from '../data/formations';
 import type { MapId } from '../data/maps';
 import { ABILITY_MAX, type AbilityId, type CardId } from '../data/abilities';
 import type { ArmoryLevels } from '../data/armory';
+import type { CampaignRecord } from '../platform/journal';
 import type { LabSetup, LabStats } from './lab';
 import type { Scorecard } from '../data/scorecard';
 import type { EventRecord } from './events';
@@ -20,7 +21,11 @@ import {
   pickUpgrade,
   rerollDraft,
   freeLevelUp,
+  canSkipWave,
   goldBomb,
+  stashDrop,
+  stashTarget,
+  fireStash,
   focusHold,
   labBring,
   press,
@@ -28,6 +33,7 @@ import {
   release,
   setFlow,
   setFormation,
+  skipWave,
   step,
   tap,
   type FreePlaySetup,
@@ -533,15 +539,591 @@ import type { EncounterSetup } from '../data/encounters';
  *      whom and on which `wave`. Both sides' inputs are ordinary commands
  *      (the 'c' switches are UI only), so the log replays exactly. Nothing
  *      in the sim changed: a v64 log plays the same game; the version
- *      marks the logs that can carry the new fields. */
-export const LOG_VERSION = 65;
+ *      marks the logs that can carry the new fields.
+ *  67: the Black Strait and Blackout always dark, the Dreadnought's guns and
+ *      the Citadel destroyed once (the player: "there should not be a light
+ *      drop it should always be dark"; "the ship is lame, have it actually
+ *      use the targets where the shot artillery"; "it was down in wave 4, it
+ *      should really only be destroyed once, but it will come back for the
+ *      boss wave"). No Star Shell drops on the Black Strait or in Blackout
+ *      (game.ts dropPickup, events.ts eventDropWeights, no 'shell' step in
+ *      Blackout). Under the encounter layer the Dreadnought carries three
+ *      gun turrets (TURRET, Threat kind 'turret', game.ts updateTurret):
+ *      its artillery shells come off them, one turret at a time on its own
+ *      cycle, each shot out in 4 hits and silent after; the silo launches
+ *      the rest of a broadside (guided missiles, drones), its hatches
+ *      opening before it fires. A gun turret is a target (worthShooting)
+ *      and as urgent as its next shell is near (timeToImpact). On the
+ *      Citadel the shield still rises again every wave until the Citadel is
+ *      destroyed; destroyed (70 shots dealt over the waves, 14 before; two of a wave's launches a wave come off it under the dome, one before) it and
+ *      its generators stay down, its fire off the far silos, until the
+ *      boss's rise rebuilds them (game.ts citadelDown, raiseShield: a keep
+ *      still up for the boss is brought down to the round's numbers). Map-
+ *      lab logs before v67 no longer replay to the same game. (66 was built
+ *      alongside and ships as 68.)
+ *  68: the Tide moves as a whole and strands ships; Sowers' Hold is
+ *      automatic (the player: "the whole water should pull back and the
+ *      ships left in the low tide are just stuck until the next high tide",
+ *      "tide times should last longer", "just make [the Hold] automatic ...
+ *      make mines spottable about 1.5 from what it is now ... right before
+ *      the ships collided with the mine about 1/3 the spotting distance the
+ *      ship in the path will pause until that mine is shot down"). The tide
+ *      falls over 8 s and rises over 9 s (4 and 3), the campaign's clock is
+ *      55 s high and 30 s low (25 and 20) and the encounter layer's low
+ *      water lasts longer (data/encounters.ts TIDE_LOW); a ship on the
+ *      flats when the water drops runs aground and stays so until it is
+ *      back (game.ts aground; no crossing to the deep channel, Ship `cross`
+ *      is gone). Sowers' convoy has no Hold command but `autoHold`: a ship
+ *      whose course would put it on a mine within a third of the spotting
+ *      time stops by itself until the mine is gone (game.ts minePace); hidden
+ *      mines surface 3.75 s ahead (2.5 s before) and Sowers' waves send
+ *      the whole wave (1.0, from 0.88-0.95); CONVOY_REV 4. A Tide or Sowers log before v68 no
+ *      longer replays to the same game; the other maps play as they did. 
+ *  69: the Coves' attack boats overhauled, the Delta rebuilt as one long
+ *      river, and the bot holds the Lance (the player's notes on the v65
+ *      logs; docs/design/v3-ch4-coves.md, v3-ch4-delta.md; lab, under the
+ *      encounter layer, and the campaign for the boats). The fast boat is
+ *      three boats now (data/config.ts BOATS, sim/boats.ts, ui/boats.ts):
+ *      the speedboat (it planes up out of its cove, weaves a little, and
+ *      goes up in a fireball where it rams), the gunboat (`boat: 'gun'`:
+ *      locks one ship, sails beside it and shells it until it sinks) and
+ *      the rocket boat (`boat: 'rocket'`: slow, six hits, red rockets from
+ *      far off, like a Rocket Truck's); Beat, Launch, Unit, BossFire and
+ *      Threat carry `boat`, the Coves' own boats come in the mix
+ *      BOAT_MIX, and the encounters and the Fire Fleet's packs use them.
+ *      The Delta is one channel about three times the usual length (no
+ *      fork, no switch, no buoy): a new map, new encounters (DELTA_R4), the
+ *      signature MAP_SIGNATURE.delta `foe: 'rocketTruck'` (a truck on
+ *      every bank), and a new boss, the Long Gauntlet (MAP_BOSS.delta
+ *      `strikes`, each with its own `aim`: the whole shore fires down the
+ *      river in order). The "you" persona plays a loaded Charge Lance the
+ *      way a person does, pressing and holding on its target until the
+ *      charge shows and letting go, and swipes a loaded Laser Cutter
+ *      (Persona `gestures`, BotIO press/move/release; BOT_REV 4). A
+ *      Coves or Delta log before v69 no longer replays to the same game; the
+ *      other maps play as they did.
+ *  70: Sowers' Reach back in its band with the automatic Hold (the bot won
+ *      85% with the usual Armory, 93% with the plating one; the Hold button
+ *      stays gone and the campaign is untouched). The mines are sown
+ *      closer and quicker (data/config.ts SOW: 60-130 px ahead of a ship,
+ *      one every 0.25 s), a signature bomber takes a seventh hit and drops
+ *      its three guided missiles on the ships its mines have halted
+ *      (SOW.armor, SOW.rack; game.ts sowMines, updatePlane), and the
+ *      chutes' strings come tighter (encounters.ts SOWERS_R4 mine gaps).
+ *      A Sowers log before v70 no longer replays to the same game; the
+ *      other maps play as they did.
+ *  71: Saltgate Canal's parade with the ordinary Missile Truck (the player,
+ *      after playing v62: "a bit too hard ... use the normal truck that you
+ *      cannot attack and not these custom vehicles"). The parade's trucks
+ *      are the ordinary Missile Truck raiders (Raider kind `parade`,
+ *      sim/foes.ts updateParadeTruck; the old boss-only enemy
+ *      `missileTruck`, its 4 hits and its drawing are gone), which no shot,
+ *      blast or helper hits, so the counter is the missile in the air; a
+ *      truck's launches, patterns and the road are as they were. Eased: the
+ *      bot's loss in the three rounds, usual Armory, goes from 0.9 / 1.4 /
+ *      2.0 to 0.5 / 1.0 / 1.4 (ripples of 5 at 0.4 s in round 1, a denser
+ *      round 2, one stray in round 3; encounters.ts SALTGATE_BOSS_ROUNDS). A Saltgate log before v71 no
+ *      longer replays to the same game; the other maps play as they did.
+ *  74: the player's notes on the Dreadnought and the Test Lab (after 71;
+ *      72 and 73 are the Coves' boats and the overlap audit, built
+ *      alongside). The Dreadnought counts shots, not damage (SHOT_RIGS now
+ *      has 'dreadnought': the hull and each gun turret take one per shot,
+ *      as the Rig Field's rigs; a pass's `hp` is shots, TURRET.hp 5, was
+ *      4 hits; the turrets fire at 1.5 x the broadside gap, was 1.2), and
+ *      its boss rounds are re-tuned to climb (hull 40 / 45 / 70, round 2
+ *      without the guided missile and every 8 s, round 1 every 9 s, round 3
+ *      adds a guided missile): bot, usual Armory, 96 seeds from 900, wins
+      59% (72% before), boss rounds 0.95 / 1.13 / 2.21 ships. A sunk
+ *      Dreadnought leaves a 'wreck' effect (ui/sinking.ts; outside replay).
+ *      The Test Lab: a map is done only when the player checks Done (the
+ *      pause menu, the end screen) or saves a verdict, so an abandoned
+ *      run reads 'played, not done' (`labDone` on the log, outside replay).
+ *      A Dreadnought card log before v74 no longer replays to the same
+ *      game; the other maps play as they did.
+ *  75: the Coves' boats (built as v72; the player's Watch run: "boats come outta a cave
+ *      and clean up the entry animation ... boats slightly go over land ...
+ *      not launched from a truck ... overlap on the cargo ship ... increase
+ *      the range ... the boss was much too easy, need increase intensity as
+ *      well as make them longer"). Every fast boat of a cove surfaces at the
+ *      inner end of its inlet and sails out of the mouth before it turns for
+ *      its ship (BaseDef inner / mouth, sim/boats.ts enterCove, leaveCove);
+ *      no boat is ever on land (keepWet) and the wave's own fast boats never
+ *      go to a truck on the Coves; a gunboat or rocket boat is held off every
+ *      hull (BOATS.gun.keep 62, rocket.keep 84) and fires from further: the
+ *      gunboat's station 150 px off its ship's beam (66), the rocket boat's
+ *      range 440 (330). The Fire Fleet is longer, 26-28 s a round instead of
+ *      18-22 (two sorties 12 s apart, packs of boats, gunboats and missiles
+ *      spread over the round; encounters.ts COVES_BOSS_ROUNDS), the bot's
+ *      loss 0.8 / 1.1 / 2.2 a round (0.6 / 1.4 / 2.3), map win 65% (61%). A
+ *      Coves log before v75 no longer replays to the same game; the other
+ *      maps play as they did.
+ *  76: trucks keep off each other, and the call-outs keep off the enemy's
+ *      launchers (the player, on The Coves; built as 73 and numbered 76 once 74 and 75 had merged: "Trucks should not overlap each
+ *      other ... the rocket truck and ballistic missile truck were just on
+ *      top of each other ... the other truck [can] come in from a different
+ *      way"; "make sure [the notifications] do not go in a place that is on
+ *      top of enemy launchers so it isn't hidden"; docs/design/
+ *      v3-playtest-fixes.md, "Trucks that overlap"). A truck (a pop-up, a
+ *      runner or a Rocket Truck, in a wave or an event) is not put down on
+ *      another: a wave's pop-up whose road is taken at the start comes in by
+ *      another road, any truck waits at the start until its road is clear,
+ *      and a truck about to sink into another one on the road takes the
+ *      lane beside it or waits (sim/trucks.ts driveStep; sim/overlap.ts
+ *      measures it). Every map has trucks, so a log before v76 no longer
+ *      replays to the same game. (The call-outs' place is the screen's, not
+ *      the game's: ui/alerts.ts.)
+ *  78: Saltgate Canal's boss raised a little (the player: "Raise the boss a
+ *      little"; built after 76, 77 is the Delta's). The parade's trucks are
+ *      still the ordinary Missile Truck; the rounds launch more: lone
+ *      strays 3 / 3 / 1 -> 6 / 9 / 4 and a missile or two more a truck, 4 / 5 / 6
+ *      (encounters.ts SALTGATE_BOSS_ROUNDS). Bot, usual Armory, 96 seeds from 900: boss rounds 0.5 / 1.0 / 1.2 -> 0.8 / 1.4 /
+ *      1.9 ships lost, map win 78% -> 59%. The Test Lab's old pause-menu
+ *      "Done" (opens the rating sheet) is "Rate this run" (a label; outside
+ *      replay). A Saltgate log before v78 no longer replays to the same
+ *      game; the other maps play as they did.
+ *  79: the rollout, chapter 1 (built after 78; the player: "move the rebuilt maps into the campaign one
+ *      chapter at a time, chapter 1 first"; docs/design/v3-rollout.md). A
+ *      campaign run of a map in a rolled-out chapter (data/rollout.ts:
+ *      Strait, Kesh, Marrow, Gauntlet, Harbor) is started with its map
+ *      card's production setup, so its log carries `encounters` and
+ *      `convoy` and plays the rebuilt waves and bosses; a log without them
+ *      (every campaign run before) replays as it always did, so v78 still
+ *      replays here. New: the 'w' command (skip the wave in play) and the
+ *      log's `tools` (the campaign with the Test Lab's tools). *  80: the Delta's boss is the Sharra Bridge, in place of the Long Gauntlet
+ *      (built as 77 and numbered 80 once 78 and 79 had merged; the player, on the
+ *      Delta's boss options: "A bridge only the Lance can
+ *      cut ... Why is Lance the only one that can attack it? What if a
+ *      player goes in without one? Should be any [weapon]"; docs/design/
+ *      v3-ch4-delta.md, "The boss: the Sharra Bridge"). Under the encounter
+ *      layer (rev 4, lab only) a stone bridge is built across the Delta at
+ *      x 400 and each boss round drops spans across the river, 1 / 2 / 3
+ *      (MAP_BOSS.delta bridge, sim/bridge.ts): a hull waits BRIDGE.stand px
+ *      short of a standing span (game.ts stopAt), the bridge's guards send
+ *      drones off its abutments at the ships held, and a span left standing
+ *      is lifted when the round ends. A span (Threat kind 'span', a
+ *      structure) takes 6 shots: a shot is one for any weapon (the rigs'
+ *      rule), a charged Charge Lance counts what it carries (3 and 6, one
+ *      lance a whole span; game.ts spanShot). A weapon dropped while a span
+ *      stands is the Lance for a player who carries one. Bot, usual Armory,
+ *      96 seeds from 900: wins 55% (52% before), boss rounds 0.58 / 1.12 /
+ *      2.35 ships (1.27 / 1.62 / 1.76); a kit with no Lance wins 53%. The
+ *      sim bot (BOT_REV 5) holds a full lance on a span with ships waiting.
+ *      A Test Lab Delta card log of v78 or v79 that reached the boss no
+ *      longer replays to the same game; every other log of v78 and v79 (the
+ *      campaign, the other maps, a Delta card log that ended before the
+ *      boss) replays unchanged, so both stay in LOG_REPLAYS.
+ *  81: two tap fixes from the 2026-12-02 playtest (The Strait, log v80;
+ *      docs/design/v3-playtest-fixes.md, "Log v81"). (1) "the normal shells
+ *      would fire wildly off course if the missile was for sure going to hit
+ *      the cargo ship": a shell is led at a supersonic no further than the
+ *      point the missile is steering for (game.ts predictShot), not on along
+ *      its line past the ship. (2) "when I was tapping the water and had no
+ *      ammo that I could not pickup my power up": a tap that cannot fire
+ *      (empty rack, or only the Laser Cutter loaded) takes a pickup in reach
+ *      even when a threat is nearer the finger (game.ts tapShoots; the
+ *      Grapnel's press the same). Any log that tapped at a supersonic about
+ *      to land, or tapped dry with a pickup in reach and a threat nearer, no
+ *      longer replays to the same game: that is most of the campaign (a
+ *      supersonic comes from wave 6, every dry tap near a pickup), so 78-80
+ *      leave LOG_REPLAYS (the two player logs of this report, a wave-5 and a
+ *      wave-13 run of v80, both replay differently now).
+ *  82: The Strait's waves 9 and 10 eased for a new player (the player, in
+ *      wave 9: "Hard for a new player might need to tone down wave 9 and 10
+ *      as i don't want a new player to quit too early"; encounters.ts,
+ *      STRAIT_R4, docs/design/v3-p4-strait.md "Log v82"): wave 9's two
+ *      guided missiles come one at a time and it takes a little more of the
+ *      wave's own fire, wave 10 sends one guided missile and one shell
+ *      fewer. Bot, 96 seeds from 900, ships lost on waves 9 / 10: no Armory
+ *      1.63 / 1.34 -> 1.12 / 1.10; the usual Armory (card) 1.03 / 1.16 ->
+ *      0.62 / 0.74; with the campaign's pool 0.88 / 0.98 -> 0.63 / 0.75, wins
+ *      52% -> 56%. A log of 81 on The Strait (the Test Lab card or the
+ *      campaign) that reaches wave 9 no longer replays to the same game;
+ *      every other log of 81 (the other 19 maps, a Strait log
+ *      that ended before wave 9) replays unchanged (the map-lab baseline
+ *      checks the other chapter-1 maps), so 81 stays in LOG_REPLAYS beside
+ *      82 (the tap-bug build, 81, dropped 78-80).
+ *  83: The Strait's wave 8 smoothed (the player said yes to "Moving a
+ *      little of wave 8 into wave 7 would make waves 7 to 10 climb
+ *      steadily"; encounters.ts, STRAIT_R4, docs/design/v3-p4-strait.md "Log
+ *      83"): the far-east sub's salvo of three shells moves from wave 8 to
+ *      late in wave 7, and wave 8's sweep sends one shell fewer from the
+ *      middle silo and the sub two instead of three. Bot, 96 seeds from 900,
+ *      the map report's w-cliff on wave 8 clears. A log of 81 or 82 on The
+ *      Strait (the Test Lab card or the campaign) that reaches wave 7 no
+ *      longer replays to the same game; every other log of 81 and 82 (the
+ *      other 19 maps, a Strait log that ended before wave 7) replays
+ *      unchanged (the map-lab baseline checks the other chapter-1 maps), so
+ *      81 and 82 stay in LOG_REPLAYS beside 83.
+ *  84: Flak Cannon nerfed (the player, a won Kesh run, Flak L3 + Boomerang L3
+ *      + Overdrive L3: "it shouldn't be one hit like per second ... either
+ *      half or quarter of that because you could just park it on top ... and
+ *      it would just really shut down the lane"; abilities.ts AB.flak.tick,
+ *      docs/design/v3-playtest-fixes.md "Log v84"): a flak cloud hits what is
+ *      in it every 0.7 s, not every 0.35 s (half the damage rate; the cloud's
+ *      size and life, the first hit on a shell's burst and the weapon's
+ *      pickup are as they were). Bot, 96 seeds from 900, usual Armory: wins
+ *      within noise on all five chapter-1 maps; with a Flak + Boomerang +
+ *      Overdrive kit the Strait goes 51% -> 44%. Any log that fires a Flak
+ *      shell no longer replays to the same game; every log that never holds
+ *      Flak replays unchanged, so 81-83 stay in LOG_REPLAYS beside 84.
+ *  85: the Proximity Fuse does something you can see (the player, Lee of
+ *      Marrow, Fuse 3, Damage Control 2, Big Magazine 5: "I don't think the
+ *      proximity fuse does anything at least anything noticeable"). Its old
+ *      "burst range" only widened the distance at which a shell that already
+ *      homed on its target burst on it (a shell leads and tracks, so it never
+ *      missed: no outcome moved). Now (armory.ts SNAP 24 / 34 / 42 / 48 /
+ *      54 px, game.ts updateInterceptors) a main-gun shell pops once on every
+ *      other threat it passes within that range and flies on, for a full hit
+ *      (2 at level 5) and an amber flash ('prox' fx, render.ts). Bot, 96
+ *      seeds from 900, Armory fuse 3 + Damage Control 2 + Big Magazine 5 vs
+ *      fuse 0: wins strait 24 -> 48%, kesh 17 -> 34%, marrow 76 -> 94%,
+ *      gauntlet 42 -> 45%; ships lost 1-10 down 0.2 to 0.9. The usual Armory
+ *      (no fuse) is unchanged. A log of 81 to 83 whose Armory has Proximity
+ *      Fuse above 0 no longer replays to the same game; every log with none
+ *      (the usual Armory, a no-Armory Test Lab card) replays unchanged, so
+ *      81 to 84 stay in LOG_REPLAYS beside 85.
+ *  86: two fixes from the 2026-12-04 campaign playthrough
+ *      (docs/design/v3-playtest-fixes.md, "Log v86"). (1) Napalm (Carpet
+ *      Strike, Air Strike level 3) burns only what is on the ground or the
+ *      water (game.ts NAPALM_BURNS): missiles, drones and aircraft over the
+ *      burning row are no longer hit by it. (2) A torpedo that reaches the
+ *      carrier explodes on it for 3 (foes.ts: it used to cross the carrier,
+ *      hitting hulls only), the subs count the carrier among the marks they
+ *      aim at (the last torpedo of a sub within FOE.torpedoSub.carrierReach
+ *      of it goes for it), a torpedo is run round a shore by a corner when
+ *      the straight line is land, and a sub on a map with no sub spots no
+ *      longer surfaces on top of the carrier. A log that fired Napalm, or met
+ *      a torpedo sub (chapter 2 on, the Test Lab's cards and Free Play), no
+ *      longer replays to the same game; every other log of 81-85 (the five
+ *      chapter-1 maps that the campaign plays, with no Carpet Strike fired)
+ *      replays unchanged, so 81-85 stay in LOG_REPLAYS beside 86.
+ *  87: Armor Piercing, a new Gun card (the player: "another gun feature ...
+ *      armor piercing. So like the interceptors you shoot, it'll go through
+ *      and then do damage to the next one behind it, and then as the levels
+ *      increase, it does more and more. So not splash damage, but piercing
+ *      damage"). A main-gun shell that hits a threat flies on along its line
+ *      to the nearest threat behind it (260 px on, 50 px either side of the
+ *      line) and hits it for a share of the hit, a single hit with no burst
+ *      (armory.ts PIERCE_THREATS 1 / 1 / 1 / 2 / 3 threats, PIERCE_DAMAGE
+ *      50 / 75 / 100 / 100 / 100%; game.ts pierceOn; a 'pierce' fx in
+ *      render.ts). Bot, 96 seeds from 900, the usual Armory plus the card at
+ *      level 0 / 3 / 5, wins: strait 47 / 65 / 74%, kesh 31 / 66 / 86%,
+ *      marrow 89 / 94 / 95%, gauntlet 44 / 60 / 63%, harbor 22 / 40 / 46%.
+ *      The usual Armory (no Armor Piercing) is unchanged. A log whose Armory
+ *      has no 'pierce' key replays unchanged (a save without it reads level
+ *      0), so 81-86 stay in LOG_REPLAYS beside 87.
+ *  88: Heavy Shells (the player: "a heavier hitting round... it looks
+ *      larger... 2 damage and then 3... slowing down, then the speed back
+ *      to normal"), a new Gun card, id `heavy` (armory.ts HEAVY_*). A
+ *      main-gun shell hits for 2 / 3 / 3 / 4 / 5 (level 1-5), flies at
+ *      75 / 82 / 90 / 96 / 100% of the plain speed (Fast Motors multiplies
+ *      on top; the shot's lead already reads the shell's own speed), bursts
+ *      4 to 8 px further out, and is drawn 2.4 to 3 times as big with a
+ *      thicker burst flash and a little screen shake (render only). No log
+ *      has Heavy Shells, so 81-87 all replay unchanged and stay in
+ *      LOG_REPLAYS. A shell with both Armor Piercing and Heavy Shells hits
+ *      its first target for the Heavy damage; the legs after it hit for
+ *      the pierce share of that damage (the two rules stay separate).
+ *  89: the Overdrive rework (the player, a Behemoth run, 2026-12-04:
+ *      "overdrive is too overpowered and starting with 18 is way too high
+ *      ... start at eight seconds and then you work your way up to the
+ *      normal 15 seconds"; abilities.ts AB.overdrive.time): free rounds last
+ *      8 s at level 1, 11 s at level 2 and 15 s at MAX (were 18 / 21 / 21 s
+ *      since log v34, round 9's buff); Hyper Overdrive keeps its twin fire.
+ *      Still a share of the weapon time, so Long Loads lengthens it. Any log
+ *      that picked up Overdrive no longer replays to the same game; every log
+ *      that never did replays unchanged, so 81-88 stay in LOG_REPLAYS beside
+ *      89 (as with Flak at 84).
+ *  90: the Behemoth Run's boss rounds harder (the player, after winning
+ *      them clean, 0 ships lost: "the boss round was a little too easy ...
+ *      maybe have one like larger attack submarine that shoots a lot of
+ *      them but maybe the torque could be a little faster just for the boss
+ *      round"). The Wolf Pack's subs are boss subs (a red-banded hull, render
+ *      only); their torpedoes run at 1.5 × (data/events.ts EV['wolf-pack']
+ *      `boost`; a fast one stays at FOE.torpedoSub.fastSpeed, and every
+ *      other torpedo in the game is unchanged); in a boss round each pack
+ *      sub fires 1 to 3 (was 1 or 2); and lead subs (1 / 2 / 2 a round, a
+ *      larger hull) surface 5 s in, `gap` apart, each firing a spread of 5,
+ *      4 of them at hulls of their own. Under encounter rev 4 (lab only,
+ *      data/encounters.ts BEHEMOTH_BOSS_ROUNDS) a lead sub every round in
+ *      place of the lone pack sub, and fewer jets. Bot, 96 seeds
+ *      from 900, no encounters (the campaign): won 88% -> 80% (plating
+ *      Armory), 64% -> 48% (usual). A log that reached the Wolf Pack (the
+ *      Behemoth Run's boss, its Test Lab card) no longer replays to the same
+ *      game; every other log does, so 81-89 stay in LOG_REPLAYS beside 90.
+ *  91: two pause notes from the player's Behemoth run (2026-12-04). (1)
+ *      Bomblets fly a direct path (the player: "they really like swinging
+ *      around, they take like big loops"): each fans out from the line to
+ *      its own ship (CLUSTER.fan off it; the cluster's heading before) and
+ *      homes with homingTurn, so it can no longer orbit a ship inside its
+ *      turning circle. (2) The Air Strike jet (the player: "should be
+ *      shooting out ammo like the strafing run ... slowing down the planes
+ *      a bit"): it flies at AB.airstrike.pace (78%) of its speed and fires
+ *      a burst ('rounds' fx, render.ts; tracer streams off its nose,
+ *      vectors.ts drawAlly) at each threat in its row as it comes within
+ *      AB.airstrike.guns (240 px) ahead; the rounds hit when they arrive
+ *      (AB.airstrike.round px/s). Carpet Strike's canisters keep to the
+ *      slower jet. Both are gated on the log's version (game.ts rulesFrom,
+ *      Game.logV, set by setupGame): a log before 91 replays by its own
+ *      rules, so 81-90 stay in LOG_REPLAYS beside 91 (a v90 log keeps the
+ *      old bomblets and jet). Bot numbers:
+ *      docs/design/v3-playtest-fixes.md, "Log v91".
+ *  92: four enemy notes from the player's Saltgate Canal runs (2026-12-05).
+ *      (1) A torpedo sub that surfaces always fires (the player: "it showed
+ *      up and didn't shoot any torpedo"): a torpedo with no ship or carrier
+ *      down open water goes across the lane (foes.ts laneShot), where before
+ *      it wasn't fired. (2) The Nuke takes every enemy kind by default, the
+ *      Torpedo Sub surfaced or under its periscope too (game.ts NUKE_SPARES,
+ *      empty; structures still take PICKUPS.nukeStructure hits, nukeHeavy).
+ *      (3) No sub comes up with land under its hull (the player, the boss:
+ *      "still overlapping on the land"): Run the Canal's subs and any made-up
+ *      open water move to room for one (foes.ts subRoomAt). (4) A missile
+ *      truck within TRUCK.close (260 px) of a ship fires only ballistic
+ *      missiles and drones (game.ts truckPayload), and a Rocket Truck no
+ *      cluster missile. All four are gated on the log's version
+ *      (rulesFrom(g, 92)): 81-91 replay by their own rules and stay in
+ *      LOG_REPLAYS beside 92. Bot numbers: docs/design/v3-playtest-fixes.md,
+ *      "Log v92".
+ *  93: three notes from the player (2026-12-06). (1) Focus level 2 no
+ *      longer adds time (the bank is 10 s at every level, AB.focus.bank;
+ *      `bankOld` before): every shot fired in slow motion from level 2 flies
+ *      AB.focus.shotSpeed (3) times as fast, for its whole flight, after
+ *      slow motion ends too (Interceptor `fast`, game.ts focusFast);
+ *      Deadeye keeps its 3x hit as well. (2) Sowers' Reach under the layer
+ *      (HIDDEN_MINES): a hidden mine surfaces once it drifts within
+ *      MINE.detect (150 px) of a ship's middle, a faint ring drawn round
+ *      each ship (game.ts mineSight, mineDetected; the carrier by the old
+ *      rule); a mine laid unseen off a chute shows a ripple and "MINES IN
+ *      THE WATER" at the chute, a sowing bomber "MINES SOWN" over it in
+ *      place of the splash where the mine went in ('ripple' fx). (3) The
+ *      Carpet Run (MAP_BOSS sowers) brings stealth strafers (1 / 2 / 2 a
+ *      round) and a vee more (3 / 4 / 4); a log before 93 plays its old
+ *      rounds (BossTune `was`). All gated on the log's version
+ *      (rulesFrom(g, 93)): 81-92 replay by their own rules and stay in
+ *      LOG_REPLAYS beside 93. Bot numbers: docs/design/v3-playtest-fixes.md,
+ *      "Log v93".
+ *  94: Battery Point's boss rounds (the player, the Blackout, 2026-12-05:
+ *      "they should come in from multiple [directions] ... it's very boring
+ *      just coming from left to right"). Each round's stealth jets come in
+ *      by BossRound `passes`: from the side as before, off the top edge with
+ *      a turn onto the convoy's line ('dive'), or straight down across the
+ *      lane ('drop'), each warned of BATTERY_PASS.warn s ahead (events.ts
+ *      planPass, game.ts launchPass). Gated on the log's version
+ *      (rulesFrom(g, 94)): a log before 94 replays with every jet from the
+ *      side and no warning, so 81-93 stay in LOG_REPLAYS beside 94. Bot
+ *      numbers: docs/design/v3-playtest-fixes.md, "Log v94".
+ *  95: the player's Rig Field and Black Strait runs, 2026-12-06. (1) Dual
+ *      Wield's levels redone: 15 s at every level (AB.dualWield.time; it
+ *      was 20 s from level 2, `timeOld`); a weapon picked up while it runs
+ *      lasts as long as it does (as before), and from level 2 each such
+ *      pickup adds AB.dualWield.extend (2 s) to it and so to both hands
+ *      (game.ts dualExtend); Arsenal Drop's 2x drops as before. (2) A Siren
+ *      Field survived restores the convoy as a boss intro does (game.ts
+ *      finishWave, BONUS_RESTORE; events.ts restoreConvoy). (3) Trucks: a
+ *      pop-up or Rocket Truck is not put on a pop-up road another one is
+ *      still on (trucks.ts startClear `deadEnd`), and a truck changes lanes
+ *      only while it drives, steering, looking ahead (trucks.ts steerStep),
+ *      where it slid across standing and backed out past the one behind.
+ *      All gated on the log's version (rulesFrom(g, 95)): 81-94 replay by
+ *      their own rules and stay in LOG_REPLAYS beside 95. Bot numbers:
+ *      docs/design/v3-playtest-fixes.md, "Log v95".
+ *  96: the Rig Field and the Black Strait (the player's campaign notes,
+ *      2026-12-06). (1) With no encounter layer (the campaign before the
+ *      rollout, Free Play) the Rig Field tows a relief rig in for each rig
+ *      station down as a wave opens, from wave 4 (config.ts CAMPAIGN_TOWS;
+ *      the Test Lab card's tows were already there). (2) The Black Strait's
+ *      lighthouse is an allied post (maps20.ts `posts`): LIGHTHOUSE.share of
+ *      the shells at a ship go for it instead while it is lit; one hit dims
+ *      the beam, two put it out for LIGHTHOUSE.dark s. (3) Under the layer,
+ *      MAP_SIGNATURE lantern `mix`: from wave 6 one of each wave's siege
+ *      guns comes as a stealth strafer or a stealth bomber; the Bombardment
+ *      (MAP_BOSS lantern) adds stealth strafers and bombers and shells at
+ *      the lighthouse (`was`: LANTERN_BOSS_ROUNDS_V95 before 96). All gated
+ *      on the log's version (rulesFrom(g, 96)): 81-94 replay by their own
+ *      rules and stay in LOG_REPLAYS beside 95 and 96. Bot numbers:
+ *      docs/design/v3-playtest-fixes.md, "Log v96".
+ *  97: the rollout, chapters 2-4 (the player's OK, 2026-12-06, hub
+ *      r36-rollout: "2, 3 and 4"; docs/design/v3-rollout.md, "Chapters 2-4").
+ *      A campaign run of any of the 20 maps is started with its map card's
+ *      production setup (data/rollout.ts ROLLED_OUT_CHAPTERS [1, 2, 3, 4],
+ *      ROLLOUT_LOG), so its log carries `encounters` and `convoy` and plays
+ *      the rebuilt waves and bosses. No sim rule changes: a log is its own
+ *      setup, so a log before 97 (no setup on a chapter 2-4 map) replays the
+ *      old waves, and a run saved on an old map continues on them. 81-96
+ *      stay in LOG_REPLAYS beside 97 (a run in progress must continue).
+ *      Built on 95 and 96.
+ *  98: three answers on chapter 1-2 maps (hub, 2026-12-06, option 0 each).
+ *      (1) r35-harbor-trucks: the truck rule's reach (game.ts truckReach,
+ *      TRUCK.close) is 150 px, where it was 260 (TRUCK.closeOld), so only
+ *      a point-blank truck fires ballistics and drones in place of what it
+ *      carries. (2) r38-behemoth-boss: the Behemoth Run's rebuilt boss
+ *      (MAP_BOSS behemoth) brings back a pack of red boss subs beside the
+ *      lead sub (2, 3, 3), with fewer strike jets (`was`:
+ *      BEHEMOTH_BOSS_ROUNDS_V97 before 98). (3) r38-island-gunships: the
+ *      Gunship Wall's helicopters stand in two staggered rows, each in off
+ *      its own edge at its own moment and out the way it came, so no two
+ *      overlap (events.ts wallEntry). All gated on the log's version
+ *      (rulesFrom(g, 98)): 81-97 replay by their own rules and stay in
+ *      LOG_REPLAYS beside 98. Built beside 97 (the rollout of chapters
+ *      2-4), merged after it. Bot numbers: docs/design/v3-playtest-fixes.md,
+ *      "Log v98".
+ *  99: (1) Dreadnought Pass under the layer (hub r38-dreadnought-pace):
+ *      from wave 3 the battleship patrols every wave (DREAD_PATROL), a wave
+ *      can end with it afloat and it comes back next wave with its hull's
+ *      shots and lost turrets carried over; sunk, the next one comes two
+ *      waves on; a wave without it sends more of its own fire. (2) Sowers'
+ *      Reach (hub r36-bomber-mines): sowing bombers lay their mines
+ *      200-300 px ahead of a ship from a line further up-current
+ *      (config.ts SOW_FAR), outside the ring. Gated on the log's version
+ *      (rulesFrom(g, 99)): 81-98 replay by their own rules. Built on 97
+ *      and 98. Bot numbers: docs/design/v3-playtest-fixes.md, "Log v99".
+ * 100: the Supply Tanker, a new Hull card (the player on the hub,
+ *      r38-supply-tanker; armory.ts TANKERS, game.ts stashDrop / fireStash).
+ *      A weapon drop held down is stored (the 'o' command) instead of taken;
+ *      the next cargo ship to sail carries it under a gold crate, and a tap
+ *      on that ship (the 'y' command, by its id) fires it as if picked up
+ *      then. Sunk, the drop is lost. Levels: one tanker, the drop one weapon
+ *      level up, one more hit, two tankers, a tanker home hands its drop on.
+ *      Gated on rulesFrom(g, 100); no earlier log holds the card or the two
+ *      commands, so 81-99 replay unchanged. (Built beside 98 and 99, merged
+ *      after them.)
+ * 101: chapter 2 tuned into the band before the public web beta (the
+ *      player on the hub, r40-ch2-bands: "Tune chapter 2 now, you play it
+ *      after"). The Needle, Saltgate, the Archipelago and the Behemoth Run
+ *      send more of their own fire in waves 4-10 (data/encounters.ts
+ *      TUNE_V101: more swarms, a second shell or salvo, a second launcher
+ *      of a missile the encounter already fires; no new enemy, no boss
+ *      change, waves 1-3 as they were). Each beat is `since: 101`, left out
+ *      for an older log (data/encounters.ts liveBeats): 81-100 replay by their own
+ *      waves. Bot numbers: docs/design/v3-rollout.md, "Dec 8 tuning (log
+ *      v101)".
+ * 102: a fresh start (2026-12-08; the player reset their campaign and
+ *      played with no Armory card: The Strait lost on wave 9, then in boss
+ *      round 2). (1) The boss rounds are a bonus (the player: "if someone
+ *      [doesn't beat] the boss round, it should still count as beating the
+ *      map; the boss round is just a bonus there to get that extra card at
+ *      the end"): wave 10 survived clears the map (Game.cleared, sim/game.ts
+ *      bonusRule), the boss rounds play on after it, a run lost in them
+ *      keeps the clear, and one that wins them finds one more Armory card.
+ *      (2) Chapter 1 eased for a fresh player (data/encounters.ts
+ *      FRESH_V102: waves 6-10 mostly, fewer and slower launches, smaller
+ *      salvos; no boss round change). Both gated on rulesFrom(g, 102):
+ *      81-101 replay unchanged (an old log's clear is still its win).
+ *      docs/design/v3-fresh-start.md.
+ * 103: chapter 2 eased for a player coming from chapter 1 (2026-12-08, the
+ *      player on the hub, r42-ch2-fresh: "Ease chapter 2 for a chapter-1
+ *      graduate"). Log v101 had tuned it harder against a mid-game Armory;
+ *      with the Armory a chapter-1 graduate holds (Quick Reload 4, Plating
+ *      1, Supply Drops 1) the "you" bot cleared it 28-51% of the time. Some
+ *      of v101's beats left out (Beat `until: 103`) and data/encounters.ts
+ *      FRESH_V103 (the Island, the Behemoth, the Archipelago: fewer of the
+ *      planner's new enemies, a little less fire), waves 6-10 mostly; no
+ *      boss round change. Gated on the log's version (liveBeats, freshEase):
+ *      81-102 replay unchanged. docs/design/v3-fresh-start.md, "Dec 8b".
+ * 104: the chapter backdrops (2026-12-11, the player's picks on the
+ *      backdrop review page: "the roads ... are just like straight lines",
+ *      and "if there is ice on the water ... a mine or a submarine ...
+ *      should be pushed around and then stay there"). (1) Every map's
+ *      pop-up roads (the straight spurs from a bunker to the shore) take a
+ *      shallow S (sim/roadShape.ts naturalRoads; both ends unchanged, straight
+ *      near a shore road, which keeps its line), and the trucks drive the
+ *      bends. (2) On the pack-ice maps (Sowers' Reach, the Rig
+ *      Field, the Lantern, the Dreadnought) floes drift east along the
+ *      shores outside the lanes and shove a mine or a torpedo sub aside
+ *      (sim/ice.ts, fixed by the map and the clock, no dice; a drifting
+ *      mine slides round a floe). (3) A truck that has waited
+ *      LANES.holdMax s goes on even while it was nudging across (each
+ *      nudge restarted its wait, so two trucks could nudge back and forth
+ *      at a crossing for ever: Saltgate Canal, wave 8, with the bent road;
+ *      sim/trucks.ts). All gated on the log's version
+ *      (roadsOf, rulesFrom(g, 104)): 81-103 replay
+ *      unchanged. The look itself (ui/backdrop.ts) is not in the log.
+ * 105: the missile cruiser (2026-12-11, the player's pick c10-ship of the
+ *      Dec 10 concept round, in place of the carrier). A shot leaves from
+ *      one of the cruiser's mounts, not the ship's centre: the fore gun and
+ *      the aft gun in turn (Game.gun counts the shots paid for), a Seeker
+ *      Pod's missiles from the missile cells at that end (data/config.ts
+ *      CRUISER_MOUNTS, sim/game.ts gunAt). A shot's flight is as long as the
+ *      way from its mount, so when it lands moves a little. The hit area is
+ *      unchanged. Gated on rulesFrom(g, 105): 81-104 fire from the centre
+ *      and replay unchanged. The look (ui/cruiser.ts) is not in the log.
+ *      docs/design/v3-player-ship.md. */
+export const LOG_VERSION = 105;
 /** The log versions this build replays exactly. Tools that replay logs
- *  (Map Analytics, the map lab) take any of these. */
-export const LOG_REPLAYS: readonly number[] = [65];
+ *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
+ *  the supersonic's lead and a dry tap on a pickup change a hand-played
+ *  run almost anywhere, so a log of 80 or before is not replayed (the
+ *  rollout is the game's own: tests/v3/rollout.test.ts). 81 to 83 stay with 84:
+ *  only a Strait log that reaches wave 7 differs (81: the eased waves 9 and
+ *  10 and the smoothed 7 and 8; 82: the smoothed 7 and 8), a log that
+ *  fires Flak differs from 84 (its cloud ticks half as often), and a log
+ *  whose Armory has Proximity Fuse differs from 85. 86 (Napalm hits the
+ *  ground only; torpedoes hit the carrier): a log that fired Napalm or met
+ *  a torpedo sub differs, the rest of 81-85 does not. 87 (Armor Piercing) and
+ *  88 (Heavy Shells) add cards no earlier log holds: 81-87 replay unchanged.
+ *  89 (Overdrive 8 / 11 / 15 s): a log that picked up Overdrive differs, the
+ *  rest of 81-88 does not.
+ *  90 (the Behemoth Run's boss): only a log that reached the Wolf Pack
+ *  differs.
+ *  91 (direct bomblets, the shooting Air Strike jet) is gated on the log's
+ *  own version (Game.logV): 81-90 replay by their own rules.
+ *  92 (subs always fire, the Nuke takes every kind, subs clear of land,
+ *  trucks close in fire ballistics and drones) is gated the same way:
+ *  81-91 replay by their own rules.
+ *  93 (Focus level 2's fast shots, Sowers' mine ring, the Carpet Run's
+ *  strafers) is gated the same way: 81-92 replay by their own rules.
+ *  94 (the Blackout's passes on Battery Point) is gated the same way: only
+ *  a log that reached Battery Point's boss differs, and it replays by its
+ *  own rules.
+ *  95 (Dual Wield's levels, the Siren Field's restore, trucks that steer)
+ *  is gated the same way: 81-94 replay by their own rules.
+ *  96 (the Rig Field's relief tows with no layer, the Black Strait's
+ *  lighthouse as a target, its stealth aircraft) is gated the same way:
+ *  only a Rig Field or Black Strait log differs, and it replays by its own
+ *  rules.
+ *  97 (the rollout, chapters 2-4) changes no rule: a log before it carries
+ *  no rollout setup on a chapter 2-4 map and replays the old waves, so
+ *  every version before it stays (a run in progress on an old map
+ *  continues on its old waves: tests/v3/rollout.test.ts).
+ *  98 (the truck rule at 150 px, the Behemoth's sub pack, the Gunship
+ *  Wall's rows) is gated the same way: 81-97 replay by their own rules.
+ *  99 (the Dreadnought's patrol, Sowers' bombers sowing further out) is
+ *  gated the same way: only a Dreadnought Pass or Sowers' Reach log under
+ *  the layer differs, and it replays by its own rules.
+ *  100 (the Supply Tanker, a Hull card no earlier log holds, and its two
+ *  commands) changes nothing for a log without it: 81-99 replay unchanged.
+ *  101 (chapter 2's tuning beats, TUNE_V101) is gated on the log's version
+ *  (Beat `since`): 81-100 replay their waves without them.
+ *  102 (the boss rounds a bonus, chapter 1's fresh-start easing) is gated
+ *  on rulesFrom(g, 102): 81-101 replay unchanged.
+ *  103 (chapter 2 eased for a chapter-1 graduate: Beat `until`, FRESH_V103)
+ *  is gated on the log's version: 81-102 replay unchanged.
+ *  104 (the bent pop-up roads, the drifting ice, the truck's wait) is gated
+ *  on rulesFrom(g, 104): 81-103 replay unchanged.
+ *  105 (the missile cruiser's mounts: a shot leaves from the fore or aft
+ *  gun in turn) is gated on rulesFrom(g, 105): 81-104 replay unchanged. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {
   return LOG_REPLAYS.includes(v);
+}
+
+/** Did a logged run clear its map? Since log v102 (sim/game.ts bonusRule)
+ *  its summary's `cleared` is set once wave 10 is survived, so a run lost
+ *  in a boss round after it (`end` 'lost') cleared it too; before 102 a
+ *  clear was the win. */
+export function logCleared(log: Pick<PlayLog, 'end' | 'summary'>): boolean {
+  return log.end === 'won' || !!log.summary?.cleared;
+}
+
+/** Did a logged run win its map: every wave and (log v102: the bonus)
+ *  every boss round? A cleared map played on into endless ends 'lost' or
+ *  'quit' later and still won. Before 102 `cleared` meant the win. */
+export function logWon(log: Pick<PlayLog, 'end' | 'summary' | 'v'>): boolean {
+  if (log.end === 'won') return true;
+  const s = log.summary;
+  return !!s?.cleared && (!!s.endless || log.v < 102);
 }
 /** V3 logs say so (and their ids start with "v3-"), so V2's tools and the
  *  shared log store keep the two games apart. */
@@ -619,6 +1201,9 @@ export type LogCommand =
   | [number, 'x'] // Quartermaster: the draft dealt again
   | [number, 'l', AbilityId] // Quartermaster 5: a free level-up of a held weapon, in a draft
   | [number, 'n'] // Quartermaster 3+: the golden bomb set off
+  | [number, 'o', number, number, number] // Supply Tanker: a long press stored the weapon drop at x y radius (log v100)
+  | [number, 'y', number] // Supply Tanker: the tanker (a ship id) tapped, its drop fired (log v100)
+  | [number, 'w'] // the campaign with the Test Lab's tools: skip the wave in play (log v79)
   | [number, 'e'] // continue into endless
   | [number, 's', number] // game speed (UI only; kept for context)
   | [number, 'c', Controller] // who is playing from here on (watch mode; UI only)
@@ -699,6 +1284,23 @@ export interface PlayLog {
   /** The verdict the player gave after a Test Lab run, and the evidence
    *  the game counted (none of it touches replay). */
   labResult?: LabResult;
+  /** Log v74: the player checked the map Done (no verdict): outside replay. */
+  labDone?: boolean;
+  /** Log v79: a campaign run played with the Test Lab's tools on (Settings,
+   *  or Test Lab, Tools): the Test Lab Armory of `chapter` was its Armory
+   *  (`auto`: the chapter's automatic strength; the levels are in `armory`),
+   *  `skipped` the waves skipped (each is also a 'w' command: replay needs
+   *  those; this is for the readers) and `mapSkipped` the run was left by
+   *  skipping the map. Nothing of such a run is banked, and a run with a
+   *  skip is not a whole run: the bot fit leaves it out. */
+  tools?: { chapter: number; auto: boolean; skipped?: number[]; mapSkipped?: boolean };
+  /** A real campaign run (its progress is saved) played with the Campaign
+   *  tools switch on (Settings): the Skip keys were on its pause menu.
+   *  `waves` are the waves skipped (each is also a 'w' command: replay needs
+   *  those; this is for the readers) and `mapSkipped` the run was left by
+   *  skipping the map. Not read by replay, so no version of its own; the bot
+   *  fit leaves a run with a skip out. */
+  skips?: { waves: number[]; mapSkipped?: boolean };
   /** Dev ghost check: the watch-mode bot's run on this same seed and tempo. */
   ghost?: GhostResult;
   device: { w: number; h: number; dpr: number; touch: boolean; ua: string };
@@ -732,6 +1334,10 @@ export interface PlayLog {
   notes?: PlayNote[];
   /** A note made on the menu: a log with no run in it, only `notes`. */
   notesOnly?: boolean;
+  /** Which playthrough this belongs to (data/campaign.ts) and, on a campaign
+   *  run, its Armory context (platform/journal.ts). Added as the log is
+   *  stored; never read by replay. */
+  campaign?: CampaignRecord;
   volleys?: Volley[];
   moments?: Moment[];
   rating?: Rating;
@@ -760,6 +1366,9 @@ export interface GhostResult {
 export interface PlaySummary {
   score: number;
   wave: number;
+  /** The map cleared (Game.cleared). Log v102: set once wave 10 is
+   *  survived, so a run lost in the boss rounds after it has it too
+   *  (logCleared, logWon). */
   cleared: boolean;
   endless: boolean;
   delivered: number;
@@ -836,6 +1445,8 @@ export class Recorder {
     rec.log.armory = { ...armory };
     rec.log.commands = [...commands];
     rec.log.resumes = [...(resumes ?? []), { at, step: game.steps, build }];
+    if (rec.log.tools) rec.log.tools = { ...rec.log.tools, ...(rec.log.tools.skipped ? { skipped: [...rec.log.tools.skipped] } : {}) };
+    if (rec.log.skips) rec.log.skips = { ...rec.log.skips, waves: [...rec.log.skips.waves] };
     rec.drafts = (summary?.drafts ?? []).map((d) => ({ ...d, offered: [...d.offered] }));
     rec.mark = { ...mark };
     rec.watch.restore(game, volleys ?? [], moments ?? []);
@@ -867,7 +1478,9 @@ export class Recorder {
     const list = (this.log.waveRatings ??= []);
     const at = list.findIndex((w) => w.wave === wave);
     const r: Rating = {};
-    for (const k of ['difficulty', 'fun', 'intensity'] as const) {
+    // Log v92 (the UI builder, PR #295: the draft's row asks Effort too, and
+    // the recorder dropped it): effort kept beside the three axes.
+    for (const k of ['difficulty', 'fun', 'intensity', 'effort'] as const) {
       const v = rating[k];
       if (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 5) r[k] = v;
     }
@@ -996,10 +1609,42 @@ export class Recorder {
     return goldBomb(this.game);
   }
 
+  /** Supply Tanker (log v100): a long press stores the weapon drop under
+   *  the finger for the next cargo ship (only a store that happened is
+   *  logged). */
+  store(x: number, y: number, radius: number): boolean {
+    const [rx, ry, rr] = [Math.round(x), Math.round(y), Math.round(radius)];
+    if (!stashTarget(this.game, rx, ry, rr)) return false;
+    this.log.commands.push([this.game.steps, 'o', rx, ry, rr]);
+    return stashDrop(this.game, rx, ry, rr);
+  }
+
+  /** Supply Tanker (log v100): the tanker tapped, its drop fired (only one
+   *  that fired is logged). */
+  fireTanker(shipId: number): boolean {
+    const g = this.game;
+    if (g.phase !== 'wave' || !g.ships.some((s) => s.id === shipId && s.stash)) return false;
+    this.log.commands.push([g.steps, 'y', shipId]);
+    return fireStash(g, shipId);
+  }
+
 
   endless(): void {
     this.log.commands.push([this.game.steps, 'e']);
     continueEndless(this.game);
+  }
+
+  /** The campaign with the Test Lab's tools: skip the wave in play (only a
+   *  skip that happened is logged, with the wave in `tools.skipped`). */
+  skipWave(): boolean {
+    const g = this.game;
+    const wave = g.wave;
+    if (!canSkipWave(g)) return false;
+    this.log.commands.push([g.steps, 'w']);
+    const done = skipWave(g);
+    if (done && this.log.tools) this.log.tools.skipped = [...(this.log.tools.skipped ?? []), wave];
+    if (done && this.log.skips) this.log.skips.waves = [...this.log.skips.waves, wave];
+    return done;
   }
 
   speed(v: number): void {
@@ -1074,6 +1719,8 @@ export class Recorder {
       ...this.log,
       ...(this.log.control ? { control: { ...this.log.control, segments: this.log.control.segments.map((x) => ({ ...x })) } } : {}),
       commands: [...this.log.commands],
+      ...(this.log.tools ? { tools: { ...this.log.tools, ...(this.log.tools.skipped ? { skipped: [...this.log.tools.skipped] } : {}) } } : {}),
+      ...(this.log.skips ? { skips: { ...this.log.skips, waves: [...this.log.skips.waves] } } : {}),
       ...(this.log.notes ? { notes: this.log.notes.map((n) => ({ ...n })) } : {}),
       ...(this.log.waveRatings ? { waveRatings: this.log.waveRatings.map((w) => ({ ...w, rating: { ...w.rating } })) } : {}),
       ...(volleys.length ? { volleys: volleys.map((v) => ({ ...v, threats: { ...v.threats }, ...(v.rating ? { rating: { ...v.rating } } : {}) })) } : {}),
@@ -1126,6 +1773,15 @@ export function applyCommand(g: Game, c: LogCommand): void {
     case 'n':
       goldBomb(g);
       break;
+    case 'o':
+      stashDrop(g, c[2], c[3], c[4]);
+      break;
+    case 'y':
+      fireStash(g, c[2]);
+      break;
+    case 'w':
+      skipWave(g);
+      break;
     case 'e':
       continueEndless(g);
       break;
@@ -1146,7 +1802,14 @@ export function replay(log: PlayLog, opts: ReplayOpts = {}): Game {
  *  tempo and Armory, then its Free Play setup, lab card, encounters and
  *  convoy policy, in the order the live run applied them. */
 export function setupGame(log: PlayLog): Game {
-  const g = createGame(log.map, log.seed, log.firstWave, log.tempo, log.armory ?? {});
+  // (Log v102: an older log's version is set before its first wave is
+  // planned, so a first wave FRESH_V102 eases starts as it did then.)
+  const g = createGame(log.map, log.seed, log.firstWave, log.tempo, log.armory ?? {}, log.v < LOG_VERSION ? log.v : undefined);
+  // Log v91: a fix gated on the version (game.ts rulesFrom) plays an older
+  // log by the rules it was played under. A log of this build's own version
+  // leaves it unset, as the live run had it (the replay checks compare the
+  // whole state).
+  if (log.v < LOG_VERSION) g.logV = log.v;
   if (log.freePlay) applyFreePlay(g, log.freePlay);
   if (log.lab) applyLab(g, log.lab);
   if (log.encounters) applyEncounters(g, log.encounters);

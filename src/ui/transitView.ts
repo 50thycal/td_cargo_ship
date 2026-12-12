@@ -315,6 +315,19 @@ export class TransitView {
       this.elements.push(this.tutorialTip);
     }
 
+    // Test hook for the promo-video pipeline (video/make-clips.mjs, the devlog
+    // clip): read the round and map a world point to the page, the way
+    // window.__v2 and window.__v3 do. Reads only; changes nothing.
+    (window as unknown as { __v1: unknown }).__v1 = {
+      state: () => this.state,
+      toClient: (x: number, y: number) => {
+        const r = this.canvas.getBoundingClientRect();
+        return {
+          x: r.left + (this.camera.worldToScreenX(x) / this.cw) * r.width,
+          y: r.top + (this.camera.worldToScreenY(y) / this.ch) * r.height,
+        };
+      },
+    };
     this.canvas.addEventListener('pointerdown', this.onPointerDown);
     this.canvas.addEventListener('pointermove', this.onPointerMove);
     this.canvas.addEventListener('pointerup', this.onPointerUp);

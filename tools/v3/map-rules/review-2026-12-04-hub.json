@@ -1,0 +1,13 @@
+{
+  "read": "2026-12-04",
+  "answers": {
+    "r28-armory-economy": {"choice": 0, "label": "A: level costs x4 (600/1200/2000/3200), one card find a run (a bonus find only on a first clear), a find is new only 1 time in 3 until chapter 3"},
+    "r25-strait-wave10": {"choice": 0, "label": "Leave wave 10, play first"},
+    "r24-new-player": {"choice": 0, "label": "Leave it for now and watch real new-player runs"},
+    "r23-spotter-pad": {"choice": 1, "label": "Leave the Saltgate boss as it is (no spotter pad)"}
+  },
+  "reviews": {
+    "r24-play-new-build": {"verdict": "approve", "note": ""},
+    "r23-play-tools-skip": {"verdict": "approve", "note": "Yes but i want those tools in the normal campaign too so i can speed up v1 run through "}
+  }
+}

@@ -196,3 +196,15 @@ The proposal:
 - **Play log:** now v24, and only v24 logs replay (`LOG_REPLAYS`). A v23 Saltgate log that ran above flow 1, in Column, or with frigates plays differently now.
 - **The map-lab baseline:** The Strait, The Gauntlet and Harbor Mouth replay exactly, with every full-state check the same. Only the content hash changed: `LOCK` gained `gateway` and `grace`. The baseline was rewritten (`--write`), which changes only each fixture's version and the hashes in the manifest.
 - **Test Lab:** two round 12 lines on the Saltgate Canal card: the locks no longer jam, and frigates never pass a gate.
+
+## The lock look (2026-12-06, r38-saltgate-lock)
+
+Your note: "make it look like the water is going up and down … just like a real canal". Your answer on the hub: the look only, on the existing 6 s waits. Drawing only: no sim change and no new log version (`ui/features.ts` `drawLock`, `lockLevel`, `lockLift`; the ship scale in `ui/render.ts`).
+
+- **Mitre gates.** Each end of a chamber has two timber leaves hinged on the walls. Shut, they meet in a vee that points at the higher water. Open, they fold back against the walls. The gate behind the ships swings shut over 0.9 s as FILLING starts, and the far gate swings open as LEAVE starts. The red and green lights still follow the sim's own gate state.
+- **A flight of locks.** The west lock lifts ships from the sea up to the Bitter Lake, and the east lock lowers them to the sea again. Over the 6 s the chamber's water brightens as it rises or darkens as it falls. A dark wet band on the chamber walls, with a green high-water stain, shrinks as the water rises and grows as it falls. Culvert boils show by the head gate. Once the ships have left, the chamber settles back to the next ships' level as the entry gate opens.
+- **The hulls.** A ship in the chamber is drawn up to 8% bigger at the top of a lift, or 8% smaller at the foot of a fall, and its shadow is longer the lower it sits. Past the exit gate it eases back to normal over 80 px. Nothing changes size at the entry gate.
+- **The call under each lock** now reads ▲ RISING or ▼ LOWERING with its countdown, in place of FILLING.
+- Everything is drawn over the water and under the ships, threats and warnings.
+
+![The west lock mid-lift, at 874 x 402](img/saltgate/lock-look-874x402.jpg)

@@ -1,0 +1,15 @@
+diff --git a/src/v3/ui/render.ts b/src/v3/ui/render.ts
+index 8801a581..40f2ff10 100644
+--- a/src/v3/ui/render.ts
++++ b/src/v3/ui/render.ts
+@@ -916,7 +916,9 @@ function drawCarrier(ctx: CanvasRenderingContext2D, g: Game): void {
+   // Art round 1 (the player: "I would like this to resemble a US modern
+   // aircraft carrier"): the flight deck from the sprite cache (carrierDeck),
+   // in the skin's colours.
+-  stamp(ctx, `carrier:${CARRIER_SKIN.id}`, 2 * L + 20, 2 * B + 6, L + 6, B + 3, (c) => paintCarrierDeck(c, CARRIER_SKIN));
++  const conceptHook = (globalThis as { __carrierConcept?: (c: CanvasRenderingContext2D) => void }).__carrierConcept;
++  if (conceptHook) conceptHook(ctx);
++  else stamp(ctx, `carrier:${CARRIER_SKIN.id}`, 2 * L + 20, 2 * B + 6, L + 6, B + 3, (c) => paintCarrierDeck(c, CARRIER_SKIN));
+   // Art round 3 (the player: "add more detail for the carrier to actually
+   // look damaged too"): the hits show on the deck as the hull drops, one
+   // more for each fifth of it gone (art3.ts paintCarrierDamage: soot, holes

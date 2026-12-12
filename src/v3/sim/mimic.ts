@@ -15,13 +15,13 @@ import { applyConvoy } from './convoy';
 import { ConvoyPilot, type PilotSkill } from './convoyPilot';
 import type { ConvoySetup } from '../data/convoy';
 import type { EncounterSetup } from '../data/encounters';
-import { ABILITIES, ABILITY_ORDER, MAX_SLOTS, canTake, isSpecialCard, loadout, type AbilityId, type CardId } from '../data/abilities';
+import { AB, ABILITIES, ABILITY_ORDER, MAX_SLOTS, canTake, isSpecialCard, loadout, type AbilityId, type CardId } from '../data/abilities';
 import type { ArmoryLevels } from '../data/armory';
 import type { FormationId } from '../data/formations';
 import type { MapId } from '../data/maps';
 import { makeRng, type RNG } from '../../sim/rng';
-import type { ThreatKind } from '../data/config';
-import { applyEncounters, applyFreePlay, applyLab, boostLevel, branchBurning, canFire, createGame, freeLevelPick, goldBombWorth, lifeCardWorth, quieterBranch, rerollWorth, step, switchLane, timeToImpact, worthShooting, type FreePlaySetup, type Game, type TapResult, type Tempo, type Threat } from './game';
+import { BRIDGE, type ThreatKind } from '../data/config';
+import { applyEncounters, applyFreePlay, applyLab, boostLevel, branchBurning, canFire, canSkipWave, createGame, freeLevelPick, goldBombWorth, lifeCardWorth, quieterBranch, rerollWorth, stashFireDue, stashWorth, step, switchLane, timeToImpact, worthShooting, type FreePlaySetup, type Game, type TapResult, type Tempo, type Threat } from './game';
 import { isBoost } from '../data/roster';
 import { Recorder, SIM_DT, type GhostResult, type PlayLog } from './playlog';
 import { pickupLocked } from './foes';
@@ -117,6 +117,14 @@ export interface Persona {
    *  a threat already covered only `cover`× as often (a spare shot costs
    *  nothing). */
   boosts?: { lull: AbilityId[]; calm: number; wait: number; rest: number; burst: number; cover: number };
+  /** Log v69 (the player: "the bot does not use the lance properly, it needs
+   *  to hold down to charge a bigger hit" and "does not use the laser"): the
+   *  share of times it plays a held gesture weapon the way a person does, the
+   *  Charge Lance held on its target until the charge shows full (half when
+   *  the sky is busy) and let go, the Laser Cutter swiped through the line
+   *  that cuts the most, in place of the plain taps it played before. Absent
+   *  = 0: the older fits tap every weapon. */
+  gestures?: number;
   /** Flow step it turns the ships up to early in wave 1, with the odds of each. */
   flow: { step: number; weight: number }[];
   /** One formation change, in waves `from`–`to` (none when `to` < `from`). */
@@ -236,17 +244,38 @@ export const YOU_P2: Persona = {
  *  The player takes Overdrive in a lull rather than mid-fight, and under
  *  Overdrive fires about 1.8× their usual shots a second, where the phase 2
  *  bot fired 1.25×. */
-export const YOU: Persona = {
+export const YOU_B5: Persona = {
   ...YOU_P2,
+  id: 'you-b5',
+  label: 'You (boosts fit)',
+  blurb: 'The boosts-round fit (bot revision 5), kept to compare against: spots a ballistic launch faster than you do and waits for the reload more often.',
+  boosts: { lull: ['overdrive'], calm: 2, wait: 3, rest: 0.45, burst: 1, cover: 0.3 },
+  gestures: 0.9,
+};
+
+/** You, the Dec 6 refit (docs/design/v3-bot-refit.md, "Bot refit, Dec 6"):
+ *  the boosts fit, checked on the player's chapter 2-3 runs (logs v83-v92,
+ *  mirrored on their own seed, Armory, picks and skipped waves). On the
+ *  player's own setup it already lost about what they lose; what it did
+ *  differently was spot ballistic launches faster (the player lets about
+ *  half of them through untapped, the bot a third) and wait for the reload
+ *  where the player keeps tapping an empty rack (twice the bot's dry taps,
+ *  on the November maps too). So: a ballistic is noticed as late as any
+ *  threat (x1.1 the base reaction, was x0.7), and the reload is waited for
+ *  less often. */
+export const YOU: Persona = {
+  ...YOU_B5,
   id: 'you',
   label: 'You',
-  blurb: 'Fitted to your own logs: your rhythm, aim and habits, noise included. Plays at 1× and now and then rushes a wave; grabs pickups fast, faster when it counts; takes a boost in a lull and fires freely under Overdrive.',
-  boosts: { lull: ['overdrive'], calm: 2, wait: 3, rest: 0.45, burst: 1, cover: 0.3 },
+  blurb: 'Fitted to your own logs: your rhythm, aim and habits, noise included. Plays at 1× and now and then rushes a wave; grabs pickups fast, faster when it counts; takes a boost in a lull and fires freely under Overdrive; keeps tapping through an empty rack, and a ballistic launch catches its eye no sooner than anything else.',
+  reactBy: { ...YOU_B5.reactBy, ballistic: 1.1 },
+  waitDry: 0.35,
+  dryStop: 0.1,
 };
 
 /** Bumped whenever a fitted persona changes how it plays: tools that cache
- *  bot runs (the combo sweep) key their cache on it. 2: the boosts round; 3: only Overdrive waits for a lull. */
-export const BOT_REV = 3;
+ *  bot runs (the combo sweep) key their cache on it. 2: the boosts round; 3: only Overdrive waits for a lull; 4: the Lance is held to charge and the Cutter swiped (log v69); 5: a Lance in hand is held full on a bridge span with ships waiting at it (log v80); 6: the Dec 6 refit (ballistics noticed later, the reload waited for less). */
+export const BOT_REV = 6;
 
 /** What the bot can do: exactly what a player's touches can. */
 export interface BotIO {
@@ -262,6 +291,15 @@ export interface BotIO {
   freeLevel?(id: AbilityId): boolean;
   /** Quartermaster 3+: set off the golden bomb. */
   goldBomb?(): boolean;
+  /** Supply Tanker (log v100): a long press storing the weapon drop under
+   *  the finger, and a tap on a tanker (by its ship's id) firing its drop. */
+  store?(x: number, y: number, radius: number): boolean;
+  fireTanker?(shipId: number): boolean;
+  /** A finger down, moved and lifted: the gesture weapons (Charge Lance,
+   *  Laser Cutter). A caller without them leaves the bot tapping. */
+  press?(x: number, y: number, radius: number): void;
+  move?(x: number, y: number): void;
+  release?(x: number, y: number, radius: number): TapResult | null;
 }
 
 /** Quartermaster: the bot re-rolls a hand with nothing it wants (no weapon
@@ -297,6 +335,9 @@ export class Mimic {
   private nextLapse: number | null = null;
   /** `grab`: when each pickup on the water will have been noticed. */
   private pickupAt = new Map<number, number>();
+  /** Log v69: the Charge Lance held down on a threat (the finger follows it)
+   *  until `until`; the other thumb keeps tapping meanwhile. */
+  private hold: { id: number; until: number; ox: number; oy: number; x: number; y: number } | null = null;
 
   /** `dice` > 0 rolls a different (but repeatable) game of the same seed:
    *  the fitting tools want several bot games per player run. */
@@ -380,9 +421,20 @@ export class Mimic {
         const from = t < this.lapseUntil ? this.lapseUntil : t;
         this.noticeAt.set(th.id, from + this.scale(r));
       }
+    this.holdUpkeep(g, io);
     if (t < this.lapseUntil) return;
     // Quartermaster 3+: the golden bomb, into a crowd near the ships.
     if (io.goldBomb && goldBombWorth(g) && io.goldBomb()) return;
+    // Supply Tanker (log v100): a tanker's drop fired on a threat surge with
+    // nothing loaded, or before the drop is lost (game.ts stashFireDue).
+    if (io.fireTanker) {
+      const tk = stashFireDue(g);
+      if (tk && io.fireTanker(tk.id)) {
+        this.finger = { x: tk.x, y: tk.y };
+        this.nextTap = t + this.scale(this.rng.range(...p.burstGap), false);
+        return;
+      }
+    }
     if (this.nextLapse !== null && t >= this.nextLapse && p.lapse) {
       this.lapseUntil = t + this.scale(this.logNormal(p.lapse), false);
       const played = this.start === null ? 0 : (t - this.start) / 300;
@@ -397,7 +449,11 @@ export class Mimic {
       const grab = this.grabDue(g, t);
       if (grab) {
         this.finger = { x: grab.x, y: grab.y };
-        io.tap(grab.x + this.rng.range(-12, 12), grab.y + this.rng.range(-12, 12), BOT_TAP_RADIUS);
+        const gx = grab.x + this.rng.range(-12, 12);
+        const gy = grab.y + this.rng.range(-12, 12);
+        // Supply Tanker (log v100): a weapon drop with one already loaded is
+        // held down and stored for the next ship (game.ts stashWorth).
+        if (!(io.store && stashWorth(g, grab) && io.store(gx, gy, BOT_TAP_RADIUS))) io.tap(gx, gy, BOT_TAP_RADIUS);
         this.pickupAt.delete(grab.id);
         this.nextTap = t + this.scale(this.rng.range(...p.burstGap), false);
         if (this.tapsLeft <= 0) this.pausedAt = t;
@@ -418,7 +474,7 @@ export class Mimic {
       if (!fresh && !rested) return;
     }
     // Structures (rigs, the Citadel...) only get a look when nothing else is up.
-    const seen = worthShooting(g, g.threats).filter((th) => (this.noticeAt.get(th.id) ?? Infinity) <= t);
+    const seen = worthShooting(g, g.threats).filter((th) => (this.noticeAt.get(th.id) ?? Infinity) <= t && th.id !== this.hold?.id);
     // The Delta: a glance at the fork now and then, and a tap on the buoy if
     // another branch is clearly quieter.
     const fork = g.map.fork;
@@ -500,7 +556,9 @@ export class Mimic {
     const pickup = p.grab ? undefined : g.pickups.find((pk) => pk.age > p.react.median * (p.speed ?? 1) && !pickupLocked(g, pk));
     if (pickup && this.rng.chance(p.pickup * SIM_DT * 6)) {
       this.finger = { x: pickup.x, y: pickup.y };
-      io.tap(pickup.x + this.rng.range(-12, 12), pickup.y + this.rng.range(-12, 12), BOT_TAP_RADIUS);
+      const gx = pickup.x + this.rng.range(-12, 12);
+      const gy = pickup.y + this.rng.range(-12, 12);
+      if (!(io.store && stashWorth(g, pickup) && io.store(gx, gy, BOT_TAP_RADIUS))) io.tap(gx, gy, BOT_TAP_RADIUS);
       this.nextTap = t + this.scale(this.logNormal(p.pause) * 0.5);
       return;
     }
@@ -522,6 +580,7 @@ export class Mimic {
     // near the finger likelier.
     const panic = timeToImpact(g, urgent) < p.panic && (p.panicShare === undefined || this.rng.chance(p.panicShare));
     const pick = panic || this.rng.chance(p.urgent) ? urgent : this.glance(pool);
+    if (this.startGesture(g, io, seen, pick, t)) return;
     this.target = pick.id;
     this.tapsLeft = 1 + weightedIndex(this.rng, p.burst) + (free ? p.boosts!.burst : 0);
     this.second = null;
@@ -538,6 +597,111 @@ export class Mimic {
     }
     this.nextTap = t;
     this.act(g, io, drafts);
+  }
+
+  /** Log v69: the held Charge Lance, kept down on its target and let go
+   *  when the charge it wanted shows (or the target is gone). */
+  private holdUpkeep(g: Game, io: BotIO): void {
+    const h = this.hold;
+    if (!h) return;
+    const press = g.press;
+    if (g.phase !== 'wave' || !press || g.weapon?.id !== 'lance') {
+      if (press && g.phase === 'wave' && io.release) io.release(h.x, h.y, BOT_TAP_RADIUS);
+      this.hold = null;
+      return;
+    }
+    const aim = g.threats.find((th) => th.id === h.id && !th.dead);
+    if (aim && io.move) {
+      h.x = clamp(aim.x + h.ox, 0, 1600);
+      h.y = clamp(aim.y + h.oy, 0, 900);
+      io.move(h.x, h.y);
+    }
+    if (g.t >= h.until || (!aim && g.t - press.t0 >= AB.lance.half / AB.lance.rate[g.weapon.level - 1])) {
+      io.release?.(h.x, h.y, BOT_TAP_RADIUS);
+      this.hold = null;
+      this.pausedAt = g.t;
+    }
+  }
+
+  /** Log v69: the weapon in hand is a gesture weapon and this persona plays
+   *  it as a person does (`gestures`): the Lance held on the toughest thing
+   *  in the sky (or the line that holds the most) until the charge shows,
+   *  the Cutter swiped through the urgent threat and what lines up with it.
+   *  True when it did, in place of a tap. */
+  private startGesture(g: Game, io: BotIO, seen: Threat[], pick: Threat, t: number): boolean {
+    const p = this.persona;
+    const w = g.weapon;
+    if (!p.gestures || !w || !io.press || this.hold || g.press) return false;
+    if (w.id !== 'lance' && w.id !== 'cutter') return false;
+    if (!canFire(g) || !this.rng.chance(p.gestures)) return false;
+    const [ex, ey] = gauss2(this.rng, p.aim.near);
+    if (w.id === 'lance') {
+      const rate = AB.lance.rate[w.level - 1];
+      const minRoom = AB.lance.half / rate + 0.3;
+      const c = g.map.carrier;
+      const onLine = (th: Threat) => {
+        const d = Math.hypot(th.x - c.x, th.y - c.y) || 1;
+        const ux = (th.x - c.x) / d;
+        const uy = (th.y - c.y) / d;
+        return seen.filter((o) => (o.x - c.x) * ux + (o.y - c.y) * uy > 0 && Math.abs((o.x - c.x) * uy - (o.y - c.y) * ux) <= AB.lance.width).length;
+      };
+      // Log v80 (the Sharra Bridge): a span of it with ships held at it is
+      // cut with the full lance, as a player does: one charged shot is the
+      // whole span. (Nothing else is as worth the hold.)
+      const span = seen.find((th) => th.kind === 'span' && th.hp >= AB.lance.halfDmg && th.age >= BRIDGE.drop);
+      const aim =
+        span ??
+        seen.filter((th) => th.hp >= 3 && timeToImpact(g, th) > minRoom).sort((a, b) => b.hp - a.hp)[0] ??
+        seen.filter((th) => timeToImpact(g, th) > minRoom && onLine(th) >= 3).sort((a, b) => onLine(b) - onLine(a))[0] ??
+        (timeToImpact(g, pick) > minRoom ? pick : undefined);
+      if (!aim) return false;
+      const others = seen.filter((o) => o !== aim && timeToImpact(g, o) < 2.5).length;
+      const room = timeToImpact(g, aim) - 0.3;
+      const want = aim === span || (room > AB.lance.full / rate && others <= 2) ? AB.lance.full : AB.lance.half;
+      // A person lets go a beat after the charge shows.
+      const until = g.t + Math.min(want / rate + this.rng.range(0.02, 0.12), Math.max(room, AB.lance.half / rate));
+      const x = clamp(aim.x + ex, 0, 1600);
+      const y = clamp(aim.y + ey, 0, 900);
+      io.press(x, y, BOT_TAP_RADIUS);
+      if (!g.press) return false;
+      this.hold = { id: aim.id, until, ox: ex, oy: ey, x, y };
+      this.finger = { x, y };
+      // The other thumb is free at once.
+      this.nextTap = t + this.scale(this.rng.range(...p.burstGap), false);
+      return true;
+    }
+    // The Laser Cutter: the stretch through the urgent threat that cuts the most.
+    const L = AB.cutter.length[w.level - 1] * 0.95;
+    let from = { x: pick.x - L / 2, y: pick.y };
+    let to = { x: pick.x + L / 2, y: pick.y };
+    let most = 0;
+    for (const o of seen) {
+      if (o === pick) continue;
+      const d = Math.hypot(o.x - pick.x, o.y - pick.y);
+      if (d < 1 || d > L) continue;
+      const ux = (o.x - pick.x) / d;
+      const uy = (o.y - pick.y) / d;
+      const n = seen.filter((th) => {
+        const along = (th.x - pick.x) * ux + (th.y - pick.y) * uy;
+        return along >= -L / 2 && along <= L / 2 && Math.abs((th.x - pick.x) * uy - (th.y - pick.y) * ux) <= AB.cutter.width;
+      }).length;
+      if (n > most) {
+        most = n;
+        from = { x: pick.x - (ux * L) / 2, y: pick.y - (uy * L) / 2 };
+        to = { x: pick.x + (ux * L) / 2, y: pick.y + (uy * L) / 2 };
+      }
+    }
+    // Aimed a little off, as the thumb is (an error across the line, not along it).
+    from = { x: clamp(from.x + ex * 0.5, 0, 1600), y: clamp(from.y + ey * 0.5, 0, 900) };
+    to = { x: clamp(to.x + ex * 0.5, 0, 1600), y: clamp(to.y + ey * 0.5, 0, 900) };
+    io.press(from.x, from.y, BOT_TAP_RADIUS);
+    if (!g.press) return false;
+    for (let k = 1; k <= 8; k++) io.move?.(from.x + ((to.x - from.x) * k) / 8, from.y + ((to.y - from.y) * k) / 8);
+    io.release?.(to.x, to.y, BOT_TAP_RADIUS);
+    this.finger = to;
+    this.pausedAt = t;
+    this.nextTap = t + this.rest(g);
+    return true;
   }
 
   /** Shots are free (Overdrive running) and this persona plays boosts
@@ -735,6 +899,9 @@ export interface RunOpts {
   encounters?: EncounterSetup;
   pilot?: PilotSkill;
   undefended?: boolean;
+  /** Waves it skips as each starts (the campaign's Skip wave, log v80; the
+   *  player skips waves 1-5 of a map they know: bot refit, Dec 6). */
+  skips?: readonly number[];
 }
 
 /** A bot game played a slice at a time, recorded: the ghost check runs one
@@ -747,6 +914,7 @@ export class BotRun {
   private guard = 0;
   private pilot: ConvoyPilot | null = null;
   private shoots = true;
+  private skips: readonly number[];
 
   constructor(
     map: MapId,
@@ -762,6 +930,7 @@ export class BotRun {
     if (opts.convoy) applyConvoy(g, opts.convoy);
     if (opts.pilot && opts.pilot !== 'never') this.pilot = new ConvoyPilot(opts.pilot, seed);
     this.shoots = !opts.undefended;
+    this.skips = opts.skips ?? [];
     const rec = (this.rec = new Recorder(g, {
       build: opts.build ?? 'sim',
       startedAt: new Date(0).toISOString(),
@@ -784,6 +953,11 @@ export class BotRun {
       reroll: () => rec.reroll(),
       freeLevel: (id) => rec.freeLevel(id),
       goldBomb: () => rec.goldBomb(),
+      store: (x, y, r) => rec.store(x, y, r),
+      fireTanker: (id) => rec.fireTanker(id),
+      press: (x, y, r) => rec.press(x, y, r),
+      move: (x, y) => rec.move(x, y),
+      release: (x, y, r) => rec.release(x, y, r),
     };
   }
 
@@ -794,6 +968,7 @@ export class BotRun {
   /** Play up to `steps` sim steps; true once the game is over. */
   advance(steps: number): boolean {
     for (let n = 0; n < steps && !this.done; n++, this.guard++) {
+      if (this.skips.length && this.game.phase === 'wave' && this.skips.includes(this.game.wave) && canSkipWave(this.game)) this.rec.skipWave();
       if (this.shoots) this.bot.act(this.game, this.io);
       else if (this.game.phase === 'draft') this.io.pick(this.game.offer[0]);
       this.pilot?.act(this.game, (id) => this.rec.command(id));
@@ -840,14 +1015,17 @@ const scaleR = (k: number, sigma = YOU.react.sigma) => ({ median: YOU.react.medi
 const scaleP = (k: number, sigma = YOU.pause.sigma) => ({ median: YOU.pause.median * k, sigma });
 
 /** A sharper day: on top of any fitted "you" (round 12's is kept for the
- *  map-lab baseline). */
-const TRYHARD_KNOBS: Partial<Persona> = {
+ *  map-lab baseline). Built from the persona it sharpens (bot refit, Dec 6:
+ *  it read the live YOU's reactions and aim, so a refit of "you" would have
+ *  moved the frozen TRYHARD_R12 too); quick eyes keep the ballistic launch
+ *  quick (x0.7) whatever "you" does. */
+const tryhardKnobs = (b: Persona): Partial<Persona> => ({
   label: 'Try-hard',
   blurb: 'Locked in at 1×: quick eyes, both thumbs, goes for whatever lands first, never wastes a shot, never looks away.',
   speed: 1,
-  react: scaleR(0.75, 0.3),
-  reactBy: { ...YOU.reactBy, supersonic: 1 },
-  aim: { ...YOU.aim, near: 18, far: 45, farShare: 0.08 },
+  react: { median: b.react.median * 0.75, sigma: 0.3 },
+  reactBy: { ...b.reactBy, ballistic: 0.7, supersonic: 1 },
+  aim: { ...b.aim, near: 18, far: 45, farShare: 0.08 },
   urgent: 0.35,
   panic: 1.2,
   panicShare: 1,
@@ -861,10 +1039,10 @@ const TRYHARD_KNOBS: Partial<Persona> = {
   fatigue: 0,
   pickup: 3,
   rush: undefined,
-};
+});
 
-export const TRYHARD: Persona = { ...YOU, ...TRYHARD_KNOBS, id: 'tryhard' };
-export const TRYHARD_R12: Persona = { ...YOU_R12, ...TRYHARD_KNOBS, id: 'tryhard-r12', label: 'Try-hard (round 12)' };
+export const TRYHARD: Persona = { ...YOU, ...tryhardKnobs(YOU), id: 'tryhard' };
+export const TRYHARD_R12: Persona = { ...YOU_R12, ...tryhardKnobs(YOU_R12), id: 'tryhard-r12', label: 'Try-hard (round 12)' };
 
 export const CASUAL: Persona = {
   ...YOU,
@@ -994,7 +1172,7 @@ export const TIRED: Persona = {
 export const PERSONA_ORDER = ['you', 'tryhard', 'sniper', 'casual', 'tired', 'distracted', 'rusher', 'masher', 'novice'] as const;
 
 export const PERSONAS: Record<string, Persona> = Object.fromEntries(
-  [YOU, TRYHARD, CASUAL, DISTRACTED, RUSHER, MASHER, SNIPER, NOVICE, TIRED, YOU_P2, YOU_R12, TRYHARD_R12, YOU_V1].map((p) => [p.id, p]),
+  [YOU, TRYHARD, CASUAL, DISTRACTED, RUSHER, MASHER, SNIPER, NOVICE, TIRED, YOU_B5, YOU_P2, YOU_R12, TRYHARD_R12, YOU_V1].map((p) => [p.id, p]),
 );
 // Weapon ids the taste list may name must exist.
 for (const p of Object.values(PERSONAS)) for (const id of p.taste) if (!(id in ABILITIES)) throw new Error(`persona ${p.id} names unknown ability ${id}`);

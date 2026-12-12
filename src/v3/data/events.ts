@@ -41,7 +41,7 @@ export type EventKind = 'map' | 'bonus';
 
 /** A rule an event switches on (named on its card). Most last the whole
  *  event; `noAmmoOpening` only its first phase. */
-export type EventRule = 'noAmmo' | 'noAmmoOpening' | 'hydraThree' | 'pickupRain' | 'night' | 'starShell' | 'lureAll' | 'beaconCall';
+export type EventRule = 'noAmmo' | 'noAmmoOpening' | 'hydraThree' | 'pickupRain' | 'night' | 'lureAll' | 'beaconCall';
 
 /** What the card says for each rule: the rule, never the answer to it. */
 export const RULE_TEXT: Record<EventRule, string> = {
@@ -50,8 +50,7 @@ export const RULE_TEXT: Record<EventRule, string> = {
   hydraThree: 'Hydras split into three, not two',
   pickupRain: 'Pickups rain down',
   night: 'Night',
-  starShell: 'A star shell is on the way',
-  lureAll: 'Helpers chase the beacons',
+  lureAll: 'The beacons pull your Auto weapons\' lock-on',
   beaconCall: 'Beacons call missiles on the ship nearest them',
 };
 
@@ -82,7 +81,7 @@ export const EVENTS: Record<EventId, EventDef> = {
   'shield-wall': { id: 'shield-wall', kind: 'map', name: 'Shield Wall', foe: 'armored', rules: [], look: 'Armored drones from three bases joining into one block: does it read as one wall?' },
   'supply-raid': { id: 'supply-raid', kind: 'map', name: 'Supply Raid', foe: 'scavenger', rules: ['pickupRain'], look: 'Pickups raining, and drones locking the ones in their rings: fun scramble or busywork?' },
   'run-the-canal': { id: 'run-the-canal', kind: 'map', name: 'Run the Canal', foe: 'torpedoSub', also: ['attackHeli', 'armored'], rules: [], look: 'Cut down: two subs, a gunship over the bank, then a smaller armored block. Fair now?' },
-  blackout: { id: 'blackout', kind: 'map', name: 'Blackout', foe: 'stealthJet', rules: ['night', 'starShell'], look: 'The lights go out: can you still see enough on your phone?' },
+  blackout: { id: 'blackout', kind: 'map', name: 'Blackout', foe: 'stealthJet', rules: ['night'], look: 'The lights go out and stay out: can you still see enough on your phone?' },
   'carpet-run': { id: 'carpet-run', kind: 'map', name: 'Carpet Run', foe: 'stealthBomber', rules: [], look: 'Three bombers abreast across the lane: big enough to feel like an event?' },
   'dive-circus': { id: 'dive-circus', kind: 'map', name: 'Dive Circus', foe: 'diveBomber', rules: [], look: 'Dives on the beat and missiles between them: does it still find a rhythm?' },
   bombardment: { id: 'bombardment', kind: 'map', name: 'Bombardment', foe: 'siege', rules: [], look: 'Three hatches taking turns, and drones in between: fair now, at night?' },
@@ -92,7 +91,7 @@ export const EVENTS: Record<EventId, EventDef> = {
   'beacon-strike': { id: 'beacon-strike', kind: 'map', name: 'Beacon Strike', foe: 'lure', rules: ['beaconCall'], look: 'Each beacon marks the ship nearest it and calls a missile on it: is the idea clear at a glance?' },
   firestorm: { id: 'firestorm', kind: 'map', name: 'Firestorm', foe: 'cloud', rules: [], look: 'Firebombs from every side: do the fires on the water read as lasting?' },
   'siege-of-vey': { id: 'siege-of-vey', kind: 'map', name: 'Siege of Vey', foe: 'tender', also: ['bodyguard', 'lure', 'cloud'], rules: [], look: 'Repair ships, a guarded heavy, then firebombs round the Citadel: a real last stand?' },
-  'siren-field': { id: 'siren-field', kind: 'bonus', name: 'Siren Field', foe: 'lure', rules: ['lureAll'], look: 'A bonus wave for a player with helpers: five beacons and every helper pulled away. Did you feel alone?' },
+  'siren-field': { id: 'siren-field', kind: 'bonus', name: 'Siren Field', foe: 'lure', rules: ['lureAll'], look: 'A bonus wave for a player with Auto weapons: five beacons pull every Auto weapon\'s lock-on away. Did you feel alone?' },
 };
 
 /** What the player reads as the boss's name (log v42): its event's, or,
@@ -174,7 +173,7 @@ export const BONUS_EVENTS: BonusEventDef[] = [
     id: 'siren-field',
     after: 6,
     when: (c) => c.passives >= 2,
-    why: 'Two or more passive weapons held as wave 6 ends',
+    why: 'Two or more Auto weapons held as wave 6 ends',
     labMap: 'crossing',
   },
 ];
@@ -349,8 +348,23 @@ export const EV = {
   /** `helis` helicopters on station in a line `off` px off the lane, fire
    *  from `hold` s, each `turn` s after the one to its left; `hp` hits and
    *  `volleys` volleys each (the design's "six hits each is a lot");
-   *  `swarms` drone swarms of `size` for company. */
-  'gunship-wall': { helis: 4, hp: 4, volleys: 4, turn: 0.75, hold: 6.5, off: 95, swarms: 3, size: 5 },
+   *  `swarms` drone swarms of `size` for company.
+   *  Log v98 (the player, the Island's boss: "the helicopters all come in
+   *  one line, they should come from multiple directions, and they overlap
+   *  each other so it looks like one is actually two or three"; hub
+   *  r38-island-gunships): the stations stand in two staggered rows, every
+   *  other one `rows` px further off the lane, so no two are nearer than
+   *  `clear` px (rotor to rotor and tail); the outer `floor((n - 1) / 2)` on
+   *  each side fly in off the left or right edge along their row, the rest
+   *  straight in off the edge beyond the wall (the top on the Island), each
+   *  `enter` s after the one before, sides in turn, and each leaves the way
+   *  it came. Before: all at once, along one line off the left or right.
+   *  Spread out, no shot's blast takes two stacked helicopters at once any
+   *  more, which made the boss harder for the bot (rebuilt rounds 0.68 /
+   *  1.42 / 1.91 -> 0.65 / 1.81 / 2.79 ships), so from 98 each fires
+   *  `rowVolleys` volleys, `rowTurn` s after the one to its left (0.47 /
+   *  1.28 / 2.10). */
+  'gunship-wall': { helis: 4, hp: 4, volleys: 4, turn: 0.75, hold: 6.5, off: 95, swarms: 3, size: 5, rows: 100, enter: 0.6, clear: 90, rowVolleys: 3, rowTurn: 1.6 },
   /** Packs of periscopes (`packs`: how many in each), `gap` s apart; each
    *  pack's subs fire `stagger` s after each other. Round 6: each sub fires
    *  a spread of `spread` torpedoes (two or three) on headings at least
@@ -360,8 +374,24 @@ export const EV = {
    *  and three). Round 7: every Torpedo Sub fires a spread now (three to
    *  five, fanned wider, FOE.torpedoSub); a Wolf Pack sub keeps its two or
    *  three, each at a ship of its own, its `fan` and its `aim`. A fast
-   *  torpedo is as fast as any sub's (FOE.torpedoSub.fastSpeed). */
-  'wolf-pack': { packs: [4, 3], gap: 11, stagger: 1.1, spread: [1, 2], fan: 0.42, fast: 2, fastSpeed: FOE.torpedoSub.fastSpeed, aim: 0.6 },
+   *  torpedo is as fast as any sub's (FOE.torpedoSub.fastSpeed).
+   *  Log v90 (the player, after winning the Behemoth Run's boss clean:
+   *  "the boss round was a little too easy ... maybe have one like larger
+   *  attack submarine that shoots a lot of them but maybe the torque could
+   *  be a little faster just for the boss round"): the event's subs are
+   *  boss subs (drawn with a red-banded hull, render only), their torpedoes
+   *  run at `boost` × a torpedo's speed (a fast one stays as fast as any
+   *  sub's), in a boss round (a map's ending runs, not a lone Test Lab
+   *  card) each pack sub fires `bossSpread` torpedoes, and `lead` lead subs
+   *  (round by round; a larger hull) surface `leadAt` s into the round,
+   *  `gap` s apart, each firing `leadSpread` torpedoes at once, `leadAimed`
+   *  of them each at a hull of its own, the rest fanned `leadFan` rad
+   *  apart, `leadFast` of them fast. Before: no lead sub, a spread of
+   *  `spread` in every round, every torpedo at 1 ×. Bot, 96 seeds, no
+   *  encounters (the campaign's boss): boss rounds 0.12 / 0.34 / 0.12 ->
+   *  0.40 / 1.03 / 1.01 ships with the plating Armory (won 88% -> 80%),
+   *  0.29 / 0.31 / 0.34 -> 0.87 / 1.76 / 1.39 with the usual (64% -> 48%). */
+  'wolf-pack': { packs: [4, 3], gap: 11, stagger: 1.1, spread: [1, 2], fan: 0.42, fast: 2, fastSpeed: FOE.torpedoSub.fastSpeed, aim: 0.6, bossSpread: [1, 3], boost: 1.5, lead: [1, 2, 2], leadAt: 5, leadSpread: 5, leadAimed: 4, leadFan: 0.3, leadFast: 1 },
   /** `drones` armored drones in a block `cols` wide, `dx` by `dy` px apart;
    *  the block banks together at each of `banks` (share of the way in).
    *  Round 6 ("they all come from the same launcher"): each row of the block
@@ -381,9 +411,9 @@ export const EV = {
    *  covers. A ring holds several pickups, so three are enough to lock most
    *  of a drop; shooting one down frees what it held. */
   'supply-raid': { drops: [8, 6], dropAt: [0, 12], scav: [3, 3], scavAt: [2.5, 13.5], apart: 0.8, swarms: 5, size: 6, every: 3.5 },
-  /** `strafers` stealth strafers, one every `every` s from alternate sides;
-   *  a star shell drops at `shellAt` s. */
-  blackout: { strafers: 8, every: 2.4, shellAt: 6 },
+  /** `strafers` stealth strafers, one every `every` s from alternate sides.
+   *  (Log v67: no star shell any more; the sea stays dark.) */
+  blackout: { strafers: 8, every: 2.4 },
   /** `passes` vees of three stealth bombers, `gap` s apart, across `spread`
    *  of the lane's half-width; `hp` hits each (the design's "six hits
    *  each, three at once"). */
@@ -539,31 +569,59 @@ export function waveName(wave: number): string {
 /** One card of the boss intro: shown from `at` s into the wave until the
  *  next card (the last until `until`). */
 export interface IntroCard {
-  key: 'boss' | 'restore' | 'name' | 'round';
+  key: 'boss' | 'restore' | 'name' | 'round' | 'cleared';
   eyebrow?: string;
   title: string;
   sub?: string;
+  /** A third line under `sub` (log v102's "Win for a bonus card"). */
+  note?: string;
   at: number;
   until: number;
 }
 
 /** The boss intro (log v30, replacing v29's single banner): cards popping
  *  up one after another through the calm before a boss round. Round 1:
- *  "BOSS ROUND", then the convoy restored and the ships that can still be
- *  lost (`left`; `restored` false: no restore, only the ships left), then
+ *  "BOSS ROUND", then "Convoy restored" in green over "All lives restored"
+ *  (the player, 2026-12-06: "it should've just said that at the bottom not
+ *  the whole green text ... just say all lives restored", the green title
+ *  kept as it was before. 2026-12-04 it read "Ship lives reset" over "Back
+ *  to N ships", 12-05 "All ship lives restored" over "Lives fully
+ *  restored"; before that "Convoy restored" over "N ships can still be
+ *  lost". `restored` false: no restore, only the ships left, `left`, which
+ *  carry over), then
  *  the boss's name, then "Boss 1/3". Rounds 2 and 3: "Boss 2/3" (round 12:
  *  was "Round 1 of 3"). */
-export function bossIntroCards(id: EventId, run: number, runs: number, left: number, restored: boolean, name: string = EVENTS[id].name): IntroCard[] {
+/** Text round 1: the boss intro's promise once a map is cleared. */
+export const BOSS_CARD_NOTE = 'Beat the boss to earn an extra card';
+
+export function bossIntroCards(id: EventId, run: number, runs: number, left: number, restored: boolean, name: string = EVENTS[id].name, bonus = false): IntroCard[] {
   const d = EVENT.introCard;
   const ships = `${left} ship${left === 1 ? '' : 's'}`;
   const round = { key: 'round' as const, eyebrow: name, title: bossShort(run, runs) };
   if (run !== 1) return [{ ...round, at: 0, until: d * 1.5 }];
-  const cards: Omit<IntroCard, 'at' | 'until'>[] = [
-    { key: 'boss', title: 'Boss round' },
-    restored ? { key: 'restore', title: 'Convoy restored', sub: `${ships} can still be lost` } : { key: 'restore', title: `${ships} left`, sub: 'can still be lost' },
-    { key: 'name', eyebrow: 'The boss', title: name },
-    { ...round, sub: `Survive the next ${runs} rounds` },
-  ];
+  // Log v102 (`bonus`: the map is cleared at wave 10 and the boss rounds
+  // are a bonus; the player: "that should be explained to the player too,
+  // that a map cleared and then after that should be the green text and
+  // then below that should say lives restored, and then it could say win
+  // for bonus card"): the first card is "Map cleared" in green over "Lives
+  // restored" over "Win for a bonus card", then the boss round as before.
+  // Text round 1 (2026-12-09, the player: "say beat the boss to earn an
+  // additional card ... we're using the word bonus round and boss
+  // interchangeably. Let's just call it boss round"): one term, Boss round;
+  // the reward is an extra card.
+  const cards: Omit<IntroCard, 'at' | 'until'>[] = bonus
+    ? [
+        { key: 'cleared', title: 'Map cleared', sub: restored ? 'Lives restored' : `${ships} left, lives carry over`, note: BOSS_CARD_NOTE },
+        { key: 'boss', title: 'Boss round' },
+        { key: 'name', eyebrow: 'The boss', title: name },
+        { ...round, sub: `Survive ${runs} rounds to earn an extra card` },
+      ]
+    : [
+        { key: 'boss', title: 'Boss round' },
+        restored ? { key: 'restore', title: 'Convoy restored', sub: 'All lives restored' } : { key: 'restore', title: `${ships} left`, sub: 'lives carry over' },
+        { key: 'name', eyebrow: 'The boss', title: name },
+        { ...round, sub: `Survive the next ${runs} rounds` },
+      ];
   // The last card holds to the first launch (the breather and the calm).
   const end = EVENT.breather + EVENT.bossCalm;
   return cards.map((c, k) => ({ ...c, at: k * d, until: k === cards.length - 1 ? end : (k + 1) * d }));

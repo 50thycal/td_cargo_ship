@@ -9,8 +9,10 @@ import type { AbilityId } from '../data/abilities';
 import type { ArmoryLevels } from '../data/armory';
 import { VERSION_DEFAULT, type EncounterVersion } from '../data/encounters';
 import { labCard, mapCardId } from '../data/lab';
+import { campaignSetup } from '../data/rollout';
 import { MAPS, type MapId } from '../data/maps';
 import { defaultSetup, labRunPlan, parseLabProgress } from '../ui/lab';
+import type { Game } from './game';
 import { ThreatWatch, digestRun, type RunDigest } from './mapReport';
 import { BotRun, PERSONAS } from './mimic';
 import type { PilotSkill } from './convoyPilot';
@@ -34,6 +36,20 @@ export interface ReportPlayOpts {
   /** Who gives the convoy's command (Sowers' Reach's Hold; sim/convoyPilot.ts):
    *  absent, no one (the bot report's own runs). */
   pilot?: PilotSkill;
+  /** Called with the game after every sim step (the overlap audit). */
+  onStep?: (g: Game) => void;
+  /** Log v79 (the rollout): play the map as the campaign does (its rollout
+   *  setup, no Test Lab card: the chapter's weapons in the drafts) instead
+   *  of the card. A map not rolled out has no setup, so this is its old
+   *  waves. */
+  campaign?: boolean;
+  /** The card's full run with only its chapter's weapons in the drafts, as
+   *  the campaign deals them (the card asks for every weapon): the card
+   *  and the campaign are then the same game. */
+  chapterCards?: boolean;
+  /** Waves the bot skips as each starts (the campaign's Skip wave; only a
+   *  campaign run can skip). The player skips waves 1-5 of a map they know. */
+  skips?: readonly number[];
 }
 
 export interface ReportPlay {
@@ -47,15 +63,18 @@ export function playReportRun(map: MapId, seed: number, o: ReportPlayOpts = {}):
   const setup = defaultSetup(card, parseLabProgress(null));
   if (o.noEncounters) setup.encounters = false;
   const plan = labRunPlan(card, setup, null);
+  if (o.chapterCards) plan.lab = { ...plan.lab, allCards: false };
   const base = PERSONAS[o.persona ?? 'you'];
   if (!base) throw new Error(`unknown persona ${o.persona}`);
+  const camp = o.campaign ? campaignSetup(map) : null;
   const run = new BotRun(map, seed, {
     persona: o.taste ? { ...base, taste: o.taste } : base,
     armory: o.armory ?? {},
-    lab: plan.lab,
-    ...(plan.convoy ? { convoy: plan.convoy } : {}),
-    ...(plan.encounters ? { encounters: plan.encounters } : {}),
+    ...(camp ? {} : { lab: plan.lab }),
+    ...(camp ? (camp.convoy ? { convoy: camp.convoy } : {}) : plan.convoy ? { convoy: plan.convoy } : {}),
+    ...(camp ? (camp.encounters && !o.noEncounters ? { encounters: camp.encounters } : {}) : plan.encounters ? { encounters: plan.encounters } : {}),
     ...(o.pilot ? { pilot: o.pilot } : {}),
+    ...(o.skips ? { skips: o.skips } : {}),
   });
   const g = run.game;
   if (o.tough) {
@@ -68,6 +87,7 @@ export function playReportRun(map: MapId, seed: number, o: ReportPlayOpts = {}):
   while (!run.done) {
     run.advance(1);
     watch.observe(g);
+    o.onStep?.(g);
   }
   const sc = g.tel!.sidecar(g);
   const digest = digestRun(MAPS[map], seed, sc, watch.data(), { won: g.phase === 'won', wave: g.wave });

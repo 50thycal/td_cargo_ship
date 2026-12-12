@@ -1,0 +1,227 @@
+<title>Straitwatch Concepts</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool in the game's own world: a design-board of options to choose between
+   IDEA the game's briefing panels: navy sea glass, cyan readouts, corner-bracket frames
+   PICTURE each concept drawn by the game itself, large, side by side with today's look
+   COLOUR sea navy #04080b ground, panel #0c1820, cyan #5fe1ff lead, green #4fe39a pick, amber #ffc857 maybe, coral #ff6b5a drop
+   TYPE Chakra Petch + Inter
+   LAYOUT tabs per topic; phone: today's look then one concept card per screen; laptop: three cards in a row */
+:root{color-scheme:dark;--bg:#04080b;--panel:#0c1820;--panel2:#10212b;--line:#1d3846;--ink:#e8f4f8;--mute:#8aa6b3;--cyan:#5fe1ff;--pick:#4fe39a;--maybe:#ffc857;--drop:#ff6b5a;--r:14px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:linear-gradient(rgb(95 225 255/.035) 1px,transparent 1px) 0 0/100% 40px,linear-gradient(90deg,rgb(95 225 255/.035) 1px,transparent 1px) 0 0/40px 100%}
+.wrap{position:relative;max-width:1240px;margin:0 auto;padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+header{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;padding-bottom:10px}
+h1{font:700 clamp(24px,4.6vw,34px)/1.05 "Chakra Petch",sans-serif;letter-spacing:.06em;margin:0;text-transform:uppercase}
+.sub{color:var(--mute);font-size:14px;margin-top:4px}
+.tally{margin-left:auto;font:600 14px "Chakra Petch",sans-serif;color:var(--mute);display:flex;gap:14px;align-items:center}
+.save{font-size:13px}.save.ok{color:var(--pick)}.save.err{color:var(--drop)}
+nav{position:sticky;top:0;z-index:5;background:linear-gradient(var(--bg) 80%,rgb(4 8 11/0));padding:8px 0 12px;display:flex;gap:8px;overflow-x:auto}
+nav button{all:unset;cursor:pointer;white-space:nowrap;font:600 15px Inter;padding:9px 16px;border-radius:999px;border:1px solid var(--line);color:#c3d6de}
+nav button[aria-selected=true]{background:var(--cyan);color:#04121a;border-color:var(--cyan)}
+nav button .n{font-size:12px;opacity:.75;margin-left:6px}
+.note{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:10px;padding:12px 16px;margin:0 0 16px;color:#c3d6de}
+.note b{display:block;font:600 12px "Chakra Petch",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan);margin-bottom:2px}
+.today{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:18px}
+@media(min-width:760px){.today{grid-template-columns:260px minmax(0,1fr);align-items:center}}
+.lbl{font:700 18px "Chakra Petch",sans-serif}
+.extra p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.today p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.cards{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:980px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;transition:border-color .2s}
+.card.pick{border-color:var(--pick)}.card.maybe{border-color:var(--maybe)}.card.drop{opacity:.72}
+.pic{position:relative;aspect-ratio:16/10;background:#071017;cursor:zoom-in}
+.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pic .flip{position:absolute;right:10px;bottom:10px;font:600 12px Inter;background:rgb(4 8 11/.8);border:1px solid var(--line);border-radius:999px;padding:4px 10px;color:#c3d6de}
+.views{position:absolute;left:8px;right:8px;bottom:8px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px}
+.views button{all:unset;cursor:pointer;font:600 12px Inter;background:rgb(4 8 11/.82);border:1px solid var(--line);border-radius:999px;padding:5px 10px;color:#c3d6de;white-space:nowrap}
+.views button[aria-pressed=true]{background:var(--cyan);color:#04121a;border-color:var(--cyan)}
+.views button:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+.corner{position:absolute;width:16px;height:16px;border:2px solid var(--cyan);opacity:.75}
+.c1{top:8px;left:8px;border-right:0;border-bottom:0}.c2{top:8px;right:8px;border-left:0;border-bottom:0}
+.body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
+.tag{font:600 12px "Chakra Petch",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan)}
+.card h3{font:700 22px/1.1 "Chakra Petch",sans-serif;margin:0}
+.pitch{margin:0;font-weight:500}
+.how{margin:0;color:#c3d6de;font-size:14.5px}
+.pc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;font-size:13.5px}
+.pc ul{margin:0;padding-left:16px;color:#c3d6de}.pc li{margin:2px 0}
+.pc b{display:block;font:600 12px "Chakra Petch";letter-spacing:.06em;text-transform:uppercase}
+.pc .p b{color:var(--pick)}.pc .c b{color:var(--drop)}
+.verdict{display:flex;gap:8px;margin-top:auto;padding-top:6px}
+.verdict button{all:unset;cursor:pointer;flex:1;text-align:center;font:600 15px Inter;padding:11px 0;border-radius:999px;border:1px solid var(--line);color:#c3d6de}
+.verdict button:focus-visible,nav button:focus-visible,.opt:focus-within{outline:2px solid var(--cyan);outline-offset:2px}
+.verdict [data-v=pick][aria-pressed=true]{background:var(--pick);color:#03170c;border-color:var(--pick)}
+.verdict [data-v=maybe][aria-pressed=true]{background:var(--maybe);color:#1d1400;border-color:var(--maybe)}
+.verdict [data-v=drop][aria-pressed=true]{background:var(--drop);color:#1a0603;border-color:var(--drop)}
+textarea{width:100%;min-height:64px;resize:vertical;background:#071017;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:16px/1.45 Inter,sans-serif}
+textarea:focus{outline:none;border-color:var(--cyan)}
+.q{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-top:18px}
+.q h3{font:700 19px/1.2 "Chakra Petch",sans-serif;margin:0 0 10px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:10px;border:1px solid var(--line);margin-bottom:8px;cursor:pointer}
+.opt input{accent-color:var(--cyan);width:18px;height:18px;margin-top:3px;flex:none}
+.opt:has(input:checked){border-color:var(--cyan);background:rgb(95 225 255/.06)}
+.lightbox{position:fixed;inset:0;z-index:20;background:rgb(2 5 7/.92);display:flex;align-items:center;justify-content:center;padding:16px}
+.lightbox[hidden]{display:none}
+.lightbox img{max-width:100%;max-height:100%;border-radius:10px}
+.extra{margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:center}
+@media(min-width:760px){.extra{grid-template-columns:360px minmax(0,1fr)}}
+.extra img{width:100%;border-radius:10px;border:1px solid var(--line);cursor:zoom-in}
+</style>
+
+<div class="wrap">
+  <header>
+    <div><h1>Concepts</h1><div class="sub" id="sub">Three options each, drawn by the game. Pick, maybe or drop each one, and answer the questions.</div></div>
+    <div class="tally"><span id="count"></span><span class="save" id="save"></span></div>
+  </header>
+  <nav id="tabs" role="tablist"></nav>
+  <main id="main"></main>
+  <section class="q" id="else"><h3>Anything else on this round?</h3><textarea id="elseNote" placeholder="Mix two concepts, a different idea, what to try next…"></textarea></section>
+</div>
+<div class="lightbox" id="lb" hidden><img id="lbImg" alt=""></div>
+
+<script id="data" type="application/json">{"round":"concepts-dec10","date":"2026-12-10","render":"tools/v3/concepts/dec10/render.mjs","subtitle":"Carrier or battleship? Your ship with real guns, how the shots leave them, what a weapon pickup does to the ship, ammo and repair animations, and new Strike Jets. All drawn in code, in a frozen frame of The Strait. Pick, maybe or drop each one, and answer the questions. Heads-up: the ship you pick here decides what happens to the carrier looks from the last round (Dec 9).","topics":[{"id":"ship","title":"Your ship","note":"I'm on the fence if we should keep the carrier or switch it to a battleship. Watching the videos of the new carrier shooting, it just looks weird with bullets coming off the deck. So maybe a ship that actually has guns like a battleship, and maybe the shots can alternate from the guns.","baseline":{"close":"close/ship-today.png","context":"context/ship-today.jpg"},"todayText":"Today's carrier: every shot leaves from the middle of the deck. Each concept keeps today's hit area (the dashed ellipse in the lineup below), the hull bar and the ammo rack where they are. Your pick here also decides the Dec 9 round: the carrier looks you picked there (free looks and chapter unlocks) only fit a carrier. If you switch ships, the question below says what happens to them.","extras":[{"img":"extra/lineup.png","title":"All five over today's hit area","text":"Today's carrier and the five concepts at 3.2x, each over the hit ellipse (86 by 22 half axes). All fit inside it. The battleship and the cruiser are slimmer than the carrier (half beam 17 and 14), so a little of the ellipse is open water: enemy fire landing there still hits your ship, as now. Making the hit area hug the new hull would be a balance change, not just art."}],"concepts":[{"id":"ship-cv","tag":"A · Keep the carrier","name":"Carrier, armed","pitch":"Today's carrier, but the shots come out of real guns.","how":"As USS Lexington (1927) carried them: four twin gun turrets on sponsons along the starboard edge, two forward of the island and two aft, plus Phalanx CIWS domes on the corners. Each tap fires the next turret in turn (fore, aft, fore, aft), the turret turning to the finger.","pros":["Keeps the carrier and all the Dec 9 looks as they are","Fixes the 'bullets off the deck' look","Real precedent: early carriers had turrets"],"cons":["Busiest deck of the five: the turrets sit over the parked jets","Shots still start low on one side (starboard)","At phone size the turrets are small"],"close":"close/ship-cv.png","context":"context/ship-cv.jpg","views":[{"img":"close/ship-cv.png","label":"Close-up"},{"img":"anim/ship-cv.webp","label":"Firing"},{"img":"strip/ship-cv.jpg","label":"Frames"},{"img":"context/ship-cv.jpg","label":"In play"}]},{"id":"ship-bb","tag":"B · Battleship","name":"Battleship","pitch":"An Iowa: three big triple turrets, the shots walk from turret to turret.","how":"Two triple 16-inch turrets forward (the second raised over the first), one aft, the tower, two funnels, five-inch mounts down both sides, a teak deck. Every turret swings to the finger; each tap fires the next one (2, aft, 1, ...), with a flash, recoil and a smoke puff.","pros":["Reads instantly as 'a ship with guns'","Three turrets make the alternating shots easy to see","Lots of room for looks (dazzle, night, a gold boss look...)"],"cons":["The carrier looks from Dec 9 don't carry over as-is","A battleship next to the enemy's Dreadnought boss: we'd want them clearly different"],"close":"close/ship-bb.png","context":"context/ship-bb.jpg","views":[{"img":"close/ship-bb.png","label":"Close-up"},{"img":"anim/ship-bb.webp","label":"Firing"},{"img":"strip/ship-bb.jpg","label":"Frames"},{"img":"context/ship-bb.jpg","label":"In play"}]},{"id":"ship-cg","tag":"C · Missile cruiser","name":"Missile cruiser","pitch":"A modern Ticonderoga: a gun at each end, missile cells fore and aft.","how":"A 5-inch Mk 45 gun at the bow and the stern, a block of VLS cells behind each, the boxy superstructure with its radar faces, two stacks, CIWS. Shots alternate gun, missile, gun, missile: a shell from the gun, then a cell hatch pops and a missile climbs out and curves over onto the finger.","pros":["The most modern look: matches the jets and missiles you fight","Gun shells and missiles give two kinds of shot to mix","Missile cells can light up for weapon pickups (Seeker Pod)"],"cons":["Only two small guns: the least 'big guns' of the five","The plainest deck from above; it needs paint to stand out","A missile that curves takes longer to reach the finger than a shell (art only, or a real delay?)"],"close":"close/ship-cg.png","context":"context/ship-cg.jpg","views":[{"img":"close/ship-cg.png","label":"Close-up"},{"img":"anim/ship-cg.webp","label":"Firing"},{"img":"strip/ship-cg.jpg","label":"Frames"},{"img":"context/ship-cg.jpg","label":"In play"}]},{"id":"ship-bc","tag":"D · Hybrid","name":"Battlecarrier","pitch":"Battleship forward, carrier aft: guns and a flight deck in one hull.","how":"Two triple turrets on the forecastle, the bridge tower and funnel, then a flight deck from midships to the stern with jets and a helicopter parked on it (like the Japanese Ise after her 1943 refit). The two turrets alternate. The deck keeps room for the carrier's jobs: Air Strike jets, Supply Run helicopters.","pros":["Keeps a flight deck, so the Dec 9 deck paints can come along","The guns are where the shots come from","Air Strike and Bomber Wing launch from a deck you can see"],"cons":["Only two turrets, both forward","Half-and-half can look like neither; less iconic than A or B"],"close":"close/ship-bc.png","context":"context/ship-bc.jpg","views":[{"img":"close/ship-bc.png","label":"Close-up"},{"img":"anim/ship-bc.webp","label":"Firing"},{"img":"strip/ship-bc.jpg","label":"Frames"},{"img":"context/ship-bc.jpg","label":"In play"}]},{"id":"ship-ar","tag":"E · Arcade","name":"Arcade flagship","pitch":"A toy-like hero ship built to read on a phone: three fat turrets and a cyan trim.","how":"A chunky blue-grey hull with a bold dark outline and a glowing cyan trim, three big twin turrets (the middle one raised on the command tower), cyan muzzles. Less real-world, more game: the turrets are about 1.3x the battleship's, so they still read at game size.","pros":["The easiest to read at phone size","The cyan trim matches the rack and the shells","Easy to repaint for looks"],"cons":["Doesn't match the realistic carrier, convoy and enemies","Less 'navy' feel than A to D"],"close":"close/ship-ar.png","context":"context/ship-ar.jpg","views":[{"img":"close/ship-ar.png","label":"Close-up"},{"img":"anim/ship-ar.webp","label":"Firing"},{"img":"strip/ship-ar.jpg","label":"Frames"},{"img":"context/ship-ar.jpg","label":"In play"}]}]},{"id":"fire","title":"Firing","note":"Maybe a ship that actually has guns like a battleship, and maybe the shots can alternate from the guns.","todayText":"Today a shot leaves the middle of the carrier, one round of the rack a tap. All four are shown on the battleship and work on any of the ships; they can be combined (tracking + ripple is the natural pair). None changes damage or the rack: one tap, one round.","concepts":[{"id":"fire-ripple","tag":"A · Ripple","name":"One barrel at a time","pitch":"Each tap fires the next barrel of the next turret: the shots walk along the ship.","how":"Turret 2, the aft turret, turret 1, then round again on the next barrels. Each shot has a muzzle flash, the barrel kicks back and runs out again, and a smoke puff drifts off. Holding to fire makes a steady rolling ripple down the ship.","pros":["Exactly 'alternate from the guns'","Cheap: the shot's start point moves, nothing else","Holding fire looks great"],"cons":["Turrets far from the finger fire across the ship (fine from above)"],"close":"close/fire-ripple.png","context":"context/fire-ripple.jpg","views":[{"img":"anim/fire-ripple.webp","label":"Animated"},{"img":"strip/fire-ripple.jpg","label":"Frames"},{"img":"close/fire-ripple.png","label":"Close-up"},{"img":"context/fire-ripple.jpg","label":"In play"}]},{"id":"fire-track","tag":"B · Tracking","name":"Turrets follow the finger","pitch":"The turrets swing to where you touch, the big ones a little slower, and fire when on target.","how":"Each turret turns at its own speed toward the finger and fires the moment it is lined up. Moving your finger across the water, you see the turrets come round. Art-only version: the shot still leaves on the tap and the turret snaps the last bit; the gameplay version would delay the shot until a turret is on target.","pros":["Makes the ship feel alive and aimed","Pairs with Ripple: the nearest turret on target fires"],"cons":["A real delay before the shot would change the feel (and the balance): we'd keep it art-only at first"],"close":"close/fire-track.png","context":"context/fire-track.jpg","views":[{"img":"anim/fire-track.webp","label":"Animated"},{"img":"strip/fire-track.jpg","label":"Frames"},{"img":"close/fire-track.png","label":"Close-up"},{"img":"context/fire-track.jpg","label":"In play"}]},{"id":"fire-salvo","tag":"C · Salvo","name":"Whole-turret salvo","pitch":"A tap fires all three barrels of a turret at once; the three shells close on the finger.","how":"Three flashes together, three shells that start apart and meet at the tap. The rack still pays one round and it does one shot's damage; the turrets take turns between taps.","pros":["The biggest, punchiest shot","Reads as a battleship broadside"],"cons":["Three shells look like more damage than they do","Busier screen when holding fire"],"close":"close/fire-salvo.png","context":"context/fire-salvo.jpg","views":[{"img":"anim/fire-salvo.webp","label":"Animated"},{"img":"strip/fire-salvo.jpg","label":"Frames"},{"img":"close/fire-salvo.png","label":"Close-up"},{"img":"context/fire-salvo.jpg","label":"In play"}]},{"id":"fire-shell","tag":"D · Visible shell","name":"A shell you can follow","pitch":"A big flash and blast ring, then the shell lobs high with its shadow on the water, and splashes down.","how":"The shell is drawn as a round with a gold tracer; it grows as it climbs and shrinks as it comes down, while its shadow runs straight along the water under it. A white ring where it lands. Same speed as today's shot.","pros":["Clearly 'a shell from a gun', not a bullet off the deck","The shadow shows exactly where it will land"],"cons":["The shell above the water is offset from the hit point: the shadow, not the shell, is what you aim with","Different look from today's cyan shot"],"close":"close/fire-shell.png","context":"context/fire-shell.jpg","views":[{"img":"anim/fire-shell.webp","label":"Animated"},{"img":"strip/fire-shell.jpg","label":"Frames"},{"img":"close/fire-shell.png","label":"Close-up"},{"img":"context/fire-shell.jpg","label":"In play"}]}]},{"id":"pick","title":"Weapon pickup","note":"I think it would be cool too if the ship changes, or the guns, or both, when you get a weapon pickup.","todayText":"Today a weapon pickup loads the gun for about 15 s: the shots trail the weapon's colour and the chip shows it; the ship doesn't change. Each concept below shows Flak Cannon, Railgun and Tesla Arc (“3 weapons”), the change itself with the Railgun (“The change”, “Frames”) and the Railgun firing in play. Shown on the battleship; the same ideas fit any ship.","concepts":[{"id":"pick-swap","tag":"A · Guns swap","name":"The guns change","pitch":"The turrets turn into the weapon's own mounts while it's loaded.","how":"Flak: every turret becomes a quad 40 mm mount with orange muzzles. Railgun: the raised turret becomes twin glowing rails (the others hold fire). Tesla: the raised turret becomes a coil mast crackling with sparks. Seeker Pod would open missile hatches. Back to the guns when the weapon runs out.","pros":["You can tell the weapon from the ship alone","The biggest 'I got something' moment"],"cons":["The most art: one mount per weapon (15 actives)","With Railgun or Tesla only one mount fires"],"close":"sheet/pick-swap.png","context":"context/pick-swap.jpg","views":[{"img":"sheet/pick-swap.png","label":"3 weapons"},{"img":"anim/pick-swap.webp","label":"The change"},{"img":"strip/pick-swap.jpg","label":"Frames"},{"img":"context/pick-swap.jpg","label":"In play"}]},{"id":"pick-glow","tag":"B · Glow","name":"Weapon-colour glow","pitch":"Same guns; the turrets glow in the weapon's colour with a ring that drains as the time runs out.","how":"The turret roofs and muzzles tint to the weapon colour (orange flak, pink railgun, lilac tesla), a soft glow round each, and a ring round every turret that empties over the ~15 s. The shots already trail the same colour.","pros":["Cheapest: one tint per weapon, no new art","The timer ring answers 'how long is left?'","Works for every weapon at once"],"cons":["Subtle at phone size: colour, not shape","Doesn't feel like a new weapon"],"close":"sheet/pick-glow.png","context":"context/pick-glow.jpg","views":[{"img":"sheet/pick-glow.png","label":"3 weapons"},{"img":"anim/pick-glow.webp","label":"The change"},{"img":"strip/pick-glow.jpg","label":"Frames"},{"img":"context/pick-glow.jpg","label":"In play"}]},{"id":"pick-module","tag":"C · Module","name":"A module lands on deck","pitch":"A weapon pod drops onto the fantail and unfolds; it fires the weapon while the guns stay as they are.","how":"The pickup drops a pallet (framed in the weapon colour) on the aft deck; it unfolds into a flak battery, a rail launcher or a tesla tower and fires from there. It packs away when the weapon runs out.","pros":["Leaves the ship's look alone","One spot to design per weapon","A clear 'it arrived' moment"],"cons":["Small: the module is a quarter of a turret's size at phone scale","Shots leave from the stern, not the guns"],"close":"sheet/pick-module.png","context":"context/pick-module.jpg","views":[{"img":"sheet/pick-module.png","label":"3 weapons"},{"img":"anim/pick-module.webp","label":"The change"},{"img":"strip/pick-module.jpg","label":"Frames"},{"img":"context/pick-module.jpg","label":"In play"}]},{"id":"pick-refit","tag":"D · Both","name":"Full refit","pitch":"The guns swap and the whole ship lights up: mounts, glow, timer rings and a coloured trim round the hull.","how":"A plus B together, plus the deck edge outlined in the weapon colour. Unmistakable from across the screen.","pros":["Reads at phone size even when the turrets don't","The strongest reward feel"],"cons":["The most art and the loudest: could clash with the Overdrive glow","Less room left for skins to show"],"close":"sheet/pick-refit.png","context":"context/pick-refit.jpg","views":[{"img":"sheet/pick-refit.png","label":"3 weapons"},{"img":"anim/pick-refit.webp","label":"The change"},{"img":"strip/pick-refit.jpg","label":"Frames"},{"img":"context/pick-refit.jpg","label":"In play"}]}]},{"id":"ammo","title":"Ammo","note":"And add an animation to the ship when it gets ammo.","todayText":"Today an ammo pickup (or a crate from the Supply Run plane) fills the rack with no animation on the ship. Shown on the battleship with the rack low; each ends with the rack full and a cyan “+N”.","concepts":[{"id":"ammo-crane","tag":"A · Crane","name":"Crates craned aboard","pitch":"A supply launch runs alongside and its crane swings two crates onto the fantail.","how":"The launch comes in from astern, its yellow crane jib swings over, sets a crate down (+2 in the rack, the new rounds flash white), then the second (+3), and it pulls away. The crates stay on deck.","pros":["Feels like a real navy resupply","Two steps: the rack visibly fills in stages"],"cons":["Slowest of the three (about 2 s)","Needs water beside the ship (fine in the berth)"],"close":"close/ammo-crane.png","context":"context/ammo-crane.jpg","views":[{"img":"anim/ammo-crane.webp","label":"Animated"},{"img":"strip/ammo-crane.jpg","label":"Frames"},{"img":"close/ammo-crane.png","label":"Close-up"},{"img":"context/ammo-crane.jpg","label":"In play"}]},{"id":"ammo-helo","tag":"B · Helicopter","name":"Helicopter drop","pitch":"A helicopter flies in with a pallet slung under it, sets it on the deck and flies off.","how":"Rotor wash rings on the water while it hovers, the pallet of crates is lowered onto the fantail, the rack refills one round after another (+5), and the helicopter peels away. Ties in with Supply Run's cargo plane.","pros":["Big moving thing: easy to notice","Works for any ship with a deck aft"],"cons":["Passes over the ship's own rack for a moment","Another aircraft on a screen full of enemy aircraft"],"close":"close/ammo-helo.png","context":"context/ammo-helo.jpg","views":[{"img":"anim/ammo-helo.webp","label":"Animated"},{"img":"strip/ammo-helo.jpg","label":"Frames"},{"img":"close/ammo-helo.png","label":"Close-up"},{"img":"context/ammo-helo.jpg","label":"In play"}]},{"id":"ammo-shells","tag":"C · Into the guns","name":"Shells into the turrets","pitch":"The ammo pickup bursts into six shells that arc into the turrets, each filling a round of the rack.","how":"Tap the pickup: it pops, six brass shells fly in arcs, two into each turret. Each one lands with a cyan flash on the turret and fills the next slot of the rack with a white pop; “+6” rises beside the rack.","pros":["Fastest (under 1 s): doesn't slow the game","Links the rack to the guns","Works where the pickup is, not only at the ship"],"cons":["Less 'navy' than A or B","Six small things at once at phone size"],"close":"close/ammo-shells.png","context":"context/ammo-shells.jpg","views":[{"img":"anim/ammo-shells.webp","label":"Animated"},{"img":"strip/ammo-shells.jpg","label":"Frames"},{"img":"close/ammo-shells.png","label":"Close-up"},{"img":"context/ammo-shells.jpg","label":"In play"}]}]},{"id":"heal","title":"Healing","note":"And an animation to the cargo ships and the carrier with the healing.","todayText":"Today a repair (repair pickup, Supply Run crate, Lifeboats between waves) just fills the hull: the damage and smoke disappear. Each concept is shown on your ship (the battleship) and on a convoy ship. At game size the sparks and plates are small; the green pulse with its “+2” is what reads from across the screen, so each ends with one.","concepts":[{"id":"heal-weld","tag":"A · Welders","name":"Sparks and a green pulse","pitch":"Welding sparks and glints over each hit while the damage closes up, then a green wrench pulse.","how":"Orange sparks spray and white glints flash at each damaged spot while the soot and fire fade and the hull bar climbs. It ends with a green ring opening from the ship and a wrench with “+2” floating up.","pros":["Says 'repair' without words","The pulse reads at any size"],"cons":["The sparks look like fire at a glance; the green has to carry it"],"close":"close/heal-weld.png","context":"context/heal-weld.jpg","views":[{"img":"anim/heal-weld.webp","label":"Your ship"},{"img":"anim/heal-weld-cargo.webp","label":"Cargo ship"},{"img":"strip/heal-weld.jpg","label":"Frames"},{"img":"strip/heal-weld-cargo.jpg","label":"Cargo frames"},{"img":"context/heal-weld.jpg","label":"In play"}]},{"id":"heal-plates","tag":"B · Plates","name":"Smoke clears, plates snap back","pitch":"The smoke thins away, the curled-up plates snap back down with a flash, the hull lights green.","how":"First the smoke stops and drifts off, then the fires go out and each lifted deck plate lays back down with a little bounce and a white edge flash, the soot fades, and a green outline flashes round the hull as the bar fills.","pros":["Uses the damage the game already draws (soot, holes, lifted plates)","Calm: no new objects on screen"],"cons":["The plates are small at phone size","The least 'event' of the three"],"close":"close/heal-plates.png","context":"context/heal-plates.jpg","views":[{"img":"anim/heal-plates.webp","label":"Your ship"},{"img":"anim/heal-plates-cargo.webp","label":"Cargo ship"},{"img":"strip/heal-plates.jpg","label":"Frames"},{"img":"strip/heal-plates-cargo.jpg","label":"Cargo frames"},{"img":"context/heal-plates.jpg","label":"In play"}]},{"id":"heal-tug","tag":"C · Tug","name":"A repair tug alongside","pitch":"A red fireboat tug runs alongside, hoses the fires, and steams off.","how":"The tug runs in beside the damaged ship, its water cannon arcs onto each fire in turn, the smoke turns to white steam, the damage goes, a green pulse and “+2”, and the tug pulls away. Each mended ship gets its own tug.","pros":["Charming and very readable: a red boat on blue water","Explains where the repair comes from"],"cons":["Slowest (about 2.5 s) and the most to draw","Several repairs at once = several tugs crossing the lanes (art only: they don't collide)"],"close":"close/heal-tug.png","context":"context/heal-tug.jpg","views":[{"img":"anim/heal-tug.webp","label":"Your ship"},{"img":"anim/heal-tug-cargo.webp","label":"Cargo ship"},{"img":"strip/heal-tug.jpg","label":"Frames"},{"img":"strip/heal-tug-cargo.jpg","label":"Cargo frames"},{"img":"context/heal-tug.jpg","label":"In play"}]}]},{"id":"jet","title":"Strike Jet","note":"Also build new options for the enemy strafer jet. I don't like the new one and want to see some more options. I kinda liked the older version but it just needs to be updated.","baseline":{"close":"close/jet-base.png","context":"context/jet-base.jpg"},"todayText":"Today's Strike Jet: the J-20 from art round 2. The older one you liked (light grey, white outline, red roundels) is in the row below, beside the five options. A and B keep the older jet's shape and colours and add the detail; C to E are new airframes in the same enemy colours (light greys, white outline, red markings). All keep the old footprint and are shown on a strafing run over the convoy, and at game size.","flip":{"close":"Close-up","context":"In a run"},"extras":[{"img":"extra/jets.png","title":"The original and the five","text":"At 3.1x and at the size they fly on a phone. The white outline is what makes the original read at that size; every option keeps it."},{"img":"extra/jet-original.png","title":"The original, as it was","text":"Before art round 2: the jet you liked."}],"concepts":[{"id":"jet-refit","tag":"A · The original, refitted","name":"Original, refitted","pitch":"The jet you liked, same shape and colours, with the detail added.","how":"Same outline, light grey and white edge. A framed glass canopy with a glint, intakes either side of the cockpit, a lit spine, the far side in shade, panel lines and flaps on the wings, wing-tip rails, red fin tips, a burner glow, and the red roundels ringed in white.","pros":["Closest to what you liked","Reads at phone size exactly as before"],"cons":["Still a simple, older-looking jet"],"close":"close/jet-refit.png","context":"context/jet-refit.jpg","views":[{"img":"close/jet-refit.png","label":"Close-up"},{"img":"sheet/jet-refit.png","label":"Sizes"},{"img":"context/jet-refit.jpg","label":"In a run"}]},{"id":"jet-sharp","tag":"B · The original, sharpened","name":"Original, sharpened","pitch":"The same layout, tightened up: a needle nose, a dogtooth wing, twin fins, splinter camo.","how":"The original's arrangement (swept wings, tailplanes, nose canopy) with a sharper nose, a notch in the wing's leading edge, twin fins and burners, a two-grey splinter scheme, red wingtips and a missile on each wingtip rail.","pros":["Keeps the feel, looks newer","Missiles and camo add detail that still reads"],"cons":["Busier than A at small sizes"],"close":"close/jet-sharp.png","context":"context/jet-sharp.jpg","views":[{"img":"close/jet-sharp.png","label":"Close-up"},{"img":"sheet/jet-sharp.png","label":"Sizes"},{"img":"context/jet-sharp.jpg","label":"In a run"}]},{"id":"jet-flanker","tag":"C · Flanker","name":"Flanker","pitch":"A Su-27: long and lean, big wing roots, two engines wide apart, twin tails.","how":"A drooped needle nose and bubble canopy, the wing root sweeping into a wide wing, the two engine nacelles with the tail sting between them, twin fins with red tips, pale blue-grey two-tone camo.","pros":["Elegant, very 'enemy fighter'","Light colours read on the dark sea"],"cons":["Long and thin: the least punchy shape at phone size"],"close":"close/jet-flanker.png","context":"context/jet-flanker.jpg","views":[{"img":"close/jet-flanker.png","label":"Close-up"},{"img":"sheet/jet-flanker.png","label":"Sizes"},{"img":"context/jet-flanker.jpg","label":"In a run"}]},{"id":"jet-fulcrum","tag":"D · Fulcrum","name":"Fulcrum","pitch":"A MiG-29: shorter and stockier, intakes under the wing roots, canted twin fins.","how":"A blunt nose with a red cone, curved wing-root extensions, two box intakes slung under them, canted twin fins (one lit, one in shade), a mid grey with red roundels.","pros":["Compact shape that reads small","Classic, recognisable silhouette"],"cons":["Darker grey: a little less contrast than A or C"],"close":"close/jet-fulcrum.png","context":"context/jet-fulcrum.jpg","views":[{"img":"close/jet-fulcrum.png","label":"Close-up"},{"img":"sheet/jet-fulcrum.png","label":"Sizes"},{"img":"context/jet-fulcrum.jpg","label":"In a run"}]},{"id":"jet-striker","tag":"E · Striker","name":"Striker","pitch":"A heavy strike fighter (Su-34 / F-4 feel): broad, olive, bombs under the wings.","how":"A wide flat nose with a side-by-side cockpit, big box intakes, a broad wing with a bomb on each pylon, one wide fin, twin burners, olive-grey with a sand camo. Looks like the one that comes for your ships.","pros":["Says 'ground attack', which is its job","The chunkiest outline: the easiest to spot"],"cons":["Olive is further from the other enemy aircraft's greys","Bombs suggest it drops bombs (it strafes)"],"close":"close/jet-striker.png","context":"context/jet-striker.jpg","views":[{"img":"close/jet-striker.png","label":"Close-up"},{"img":"sheet/jet-striker.png","label":"Sizes"},{"img":"context/jet-striker.jpg","label":"In a run"}]}]}],"questions":[{"id":"c10-ship","topic":"ship","text":"Which ship: keep the carrier (with guns), battleship, cruiser, or hybrid?","options":["Keep the carrier, add the guns (A)","Battleship (B)","Missile cruiser (C)","Battlecarrier hybrid (D)","Arcade flagship (E)","Keep today's carrier as it is"]},{"id":"c10-skins","topic":"ship","text":"If we switch ships, do the carrier looks from the last round become looks for the new ship?","options":["Yes: redo each look (paint, unlock) on the new ship","No: start the new ship's looks fresh","Let me decide later"]},{"id":"c10-jet-note","topic":"jet","text":"Anything to change on the jets? (optional: mix two, tweak colours, size...)","options":[]}]}</script>
+<script>
+{
+  const D = JSON.parse(document.getElementById('data').textContent);
+  const KEY = 'concepts.' + D.round;
+  const st = { concepts: {}, answers: {} };
+  try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+  let db = null, tab = D.topics[0].id;
+  try { const h = location.hash.slice(1); if (D.topics.some((t) => t.id === h)) tab = h; } catch {}
+  const $ = (id) => document.getElementById(id);
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  function status(t, c) { const s = $('save'); s.textContent = t; s.className = 'save ' + (c || ''); }
+  const timers = {};
+  function queue(path, body) {
+    clearTimeout(timers[path]);
+    timers[path] = setTimeout(async () => {
+      if (!db) { status('Kept here'); return; }
+      status('Saving…');
+      try { await db.doc(path).set(body); status('Saved', 'ok'); } catch { status('Not saved', 'err'); }
+    }, 500);
+  }
+  function setConcept(id, patch) {
+    const c = Object.assign({ verdict: null, note: '' }, st.concepts[id], patch, { at: new Date().toISOString() });
+    st.concepts[id] = c; keep(); queue('concepts/' + id, { verdict: c.verdict, note: c.note || '', round: D.round, at: c.at }); tally();
+  }
+  function setAnswer(id, patch) {
+    const a = Object.assign({ choice: null, note: '' }, st.answers[id], patch, { at: new Date().toISOString() });
+    st.answers[id] = a; keep(); queue('answers/' + id, { choice: a.choice, note: a.note || '', round: D.round, at: a.at }); tally();
+  }
+  function tally() {
+    const all = D.topics.flatMap((t) => t.concepts);
+    const marked = all.filter((c) => st.concepts[c.id]?.verdict).length;
+    const qs = D.questions.filter((q) => st.answers[q.id]?.choice != null || st.answers[q.id]?.note).length;
+    $('count').textContent = marked + ' / ' + all.length + ' marked · ' + qs + ' / ' + D.questions.length + ' answered';
+    for (const b of $('tabs').children) { const t = D.topics.find((x) => x.id === b.dataset.id); b.querySelector('.n').textContent = t.concepts.filter((c) => st.concepts[c.id]?.verdict).length + '/' + t.concepts.length; }
+  }
+  function zoom(src) { $('lbImg').src = src; $('lb').hidden = false; }
+  $('lb').onclick = () => { $('lb').hidden = true; };
+
+  function pic(close, context, t, views) {
+    const p = el('div', 'pic'); const im = el('img'); im.src = views ? views[0].img : close; im.alt = ''; p.append(im, el('span', 'corner c1'), el('span', 'corner c2'));
+    if (t && t.aspect) p.style.aspectRatio = t.aspect;
+    if (views) {
+      const row = el('div', 'views');
+      views.forEach((v, i) => {
+        const b = el('button', '', v.label); b.type = 'button'; b.setAttribute('aria-pressed', String(i === 0));
+        b.onclick = (e) => { e.stopPropagation(); im.src = v.img; for (const x of row.children) x.setAttribute('aria-pressed', String(x === b)); };
+        row.append(b);
+      });
+      p.onclick = () => zoom(im.src); p.append(row); return p;
+    }
+    const fl = Object.assign({ close: 'Close-up', context: 'In play' }, t && t.flip);
+    let ctx = false; const f = el('span', 'flip', fl.context + ' ⇄');
+    f.onclick = (e) => { e.stopPropagation(); ctx = !ctx; im.src = ctx ? context : close; f.textContent = (ctx ? fl.close : fl.context) + ' ⇄'; };
+    p.onclick = () => zoom(im.src); p.append(f); return p;
+  }
+
+  function render() {
+    const tabs = $('tabs'); tabs.replaceChildren();
+    for (const t of D.topics) {
+      const b = el('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.id = t.id; b.setAttribute('aria-selected', String(t.id === tab));
+      b.append(document.createTextNode(t.title), el('span', 'n'));
+      b.onclick = () => { tab = t.id; try { history.replaceState(null, '', '#' + t.id); } catch {} render(); scrollTo({ top: 0 }); };
+      tabs.append(b);
+    }
+    const on = tabs.querySelector('[aria-selected=true]');
+    if (on && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = Math.max(0, on.offsetLeft - tabs.offsetLeft - 16);
+    const t = D.topics.find((x) => x.id === tab);
+    const m = $('main'); m.replaceChildren();
+    const n = el('div', 'note'); n.append(el('b', '', 'Your note'), document.createTextNode(t.note)); m.append(n);
+    if (t.baseline) {
+      const today = el('div', 'today'); const tp = pic(t.baseline.close, t.baseline.context, t, t.baseline.views);
+      const tl = el('div'); tl.append(el('div', 'lbl', 'Today'), el('p', '', t.todayText || 'How it looks now, in the same scene, for comparison. Tap a picture to see it bigger; “In play” shows the full frame.'));
+      today.append(tp, tl); m.append(today);
+    } else if (t.todayText) {
+      const today = el('div', 'today'); const tl = el('div'); tl.append(el('div', 'lbl', 'Today'), el('p', '', t.todayText)); today.append(tl); m.append(today);
+    }
+    const cards = el('div', 'cards');
+    t.concepts.forEach((c, i) => {
+      const mk = st.concepts[c.id] || {};
+      const card = el('article', 'card ' + (mk.verdict || ''));
+      card.append(pic(c.close, c.context, t, c.views));
+      const b = el('div', 'body');
+      b.append(el('span', 'tag', c.tag || 'Concept ' + String.fromCharCode(65 + i)), el('h3', '', c.name), el('p', 'pitch', c.pitch), el('p', 'how', c.how));
+      const pc = el('div', 'pc');
+      const pr = el('div', 'p'); pr.append(el('b', '', 'Good')); const ul1 = el('ul'); (c.pros || []).forEach((x) => ul1.append(el('li', '', x))); pr.append(ul1);
+      const co = el('div', 'c'); co.append(el('b', '', 'Watch out')); const ul2 = el('ul'); (c.cons || []).forEach((x) => ul2.append(el('li', '', x))); co.append(ul2);
+      pc.append(pr, co); b.append(pc);
+      const v = el('div', 'verdict');
+      for (const [k, label] of [['pick', 'Pick'], ['maybe', 'Maybe'], ['drop', 'Drop']]) {
+        const btn = el('button', '', label); btn.type = 'button'; btn.dataset.v = k; btn.setAttribute('aria-pressed', String(mk.verdict === k));
+        btn.onclick = () => { setConcept(c.id, { verdict: (st.concepts[c.id]?.verdict === k) ? null : k }); render(); };
+        v.append(btn);
+      }
+      const ta = el('textarea'); ta.id = 'n-' + c.id; ta.placeholder = 'What to keep, change or combine'; ta.value = mk.note || '';
+      ta.oninput = () => { st.concepts[c.id] = Object.assign({}, st.concepts[c.id], { note: ta.value }); setConcept(c.id, { note: ta.value }); };
+      b.append(v, ta); card.append(b); cards.append(card);
+    });
+    m.append(cards);
+    if (t.extra && t.extra.boss) {
+      const x = el('div', 'extra'); const im = el('img'); im.src = t.extra.boss; im.alt = ''; im.onclick = () => zoom(im.src);
+      const tx = el('div'); tx.append(el('div', 'lbl', 'Bosses'), el('p', '', 'The Dreadnought with concept B on: its big boss bar stays as it is. The question below decides what bosses do.'));
+      x.append(im, tx); m.append(x);
+    }
+    for (const xt of t.extras || []) {
+      const x = el('div', 'extra'); const im = el('img'); im.src = xt.img; im.alt = xt.title || ''; im.onclick = () => zoom(im.src);
+      const tx = el('div'); tx.append(el('div', 'lbl', xt.title || ''), el('p', '', xt.text || ''));
+      x.append(im, tx); m.append(x);
+    }
+    for (const q of D.questions.filter((q) => q.topic === t.id)) {
+      const a = st.answers[q.id] || {};
+      const box = el('section', 'q'); box.append(el('h3', '', q.text));
+      q.options.forEach((o, i) => {
+        const lab = el('label', 'opt'); const r = el('input'); r.type = 'radio'; r.name = q.id; r.id = q.id + '-' + i; r.checked = a.choice === i;
+        r.onchange = () => setAnswer(q.id, { choice: i }); lab.append(r, el('span', '', o)); box.append(lab);
+      });
+      const ta = el('textarea'); ta.id = 'q-' + q.id; ta.placeholder = 'Notes'; ta.value = a.note || ''; ta.oninput = () => setAnswer(q.id, { note: ta.value });
+      box.append(ta); m.append(box);
+    }
+    tally();
+  }
+  if (D.subtitle) $('sub').textContent = D.subtitle;
+  const elseId = D.round + '-else';
+  $('elseNote').value = st.answers[elseId]?.note || '';
+  $('elseNote').oninput = () => setAnswer(elseId, { note: $('elseNote').value });
+  render();
+
+  (async () => {
+    status('Connecting…');
+    try { db = await window.claude?.use?.('db'); } catch { db = null; }
+    if (!db) { status('Kept here'); return; }
+    try {
+      const [cs, as] = await Promise.all([db.collection('concepts').get(), db.collection('answers').get()]);
+      for (const d of cs.docs) { const v = d.data(); if (v && v.round === D.round) st.concepts[d.id] = Object.assign({}, v); }
+      for (const d of as.docs) { const v = d.data(); if (v && v.round === D.round) st.answers[d.id] = Object.assign({}, v); }
+      keep(); $('elseNote').value = st.answers[elseId]?.note || ''; render(); status('Saved', 'ok');
+    } catch { status('Not saved', 'err'); }
+  })();
+}
+</script>

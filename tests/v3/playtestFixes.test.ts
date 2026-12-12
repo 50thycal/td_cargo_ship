@@ -104,17 +104,24 @@ describe('the Torpedo Sub stays under water, out of reach', () => {
     return g;
   }
 
-  it('no shot, blast or Nuke touches it, and nothing targets it', () => {
+  it('no shot or blast touches it (nor, in a log before 92, the Nuke), and nothing targets it', () => {
     const g = withSub();
     const sub = g.threats.find((t) => t.kind === 'torpedoSub' && !t.dead)!;
     expect(sub).toBeTruthy();
     expect(released(sub)).toBe(false);
     expect(worthShooting(g, g.threats)).not.toContain(sub);
     damageThreat(g, sub, 99, true, 'railgun');
+    // Log v92 (the player: "the nuke should destroy it whether to platform
+    // or not"; tests/v3/enemyFixes92.test.ts): the Nuke takes it now; a log
+    // of 91 or before keeps the old rule.
+    g.logV = 91;
     damageThreat(g, sub, 99, false, 'nuke');
     expect(sub.dead).toBe(false);
     expect(sub.hp).toBe(THREATS.torpedoSub.hp);
     expect(tap(g, sub.x, sub.y, 6)).not.toBe('fire');
+    g.logV = undefined;
+    damageThreat(g, sub, 99, false, 'nuke');
+    expect(sub.dead).toBe(true);
   });
 
   it('it fires its torpedoes, which can be shot, then dives away on its own', () => {

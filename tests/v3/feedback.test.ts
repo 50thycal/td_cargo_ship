@@ -2,7 +2,8 @@
 // inputs (sim/feedback.ts), and that none of it changes how the log replays.
 
 import { describe, expect, it } from 'vitest';
-import { BURST, DRY_STREAK, Watch, volleyPlan } from '../../src/v3/sim/feedback';
+import { BURST, DRY_STREAK, RUN_RATING_AXES, Watch, volleyPlan } from '../../src/v3/sim/feedback';
+import { waveScores, waveScoreText } from '../../src/v3/data/scorecard';
 import { BotRun, YOU_R12 } from '../../src/v3/sim/mimic';
 import { Playback, replay, replayTo } from '../../src/v3/sim/playlog';
 import { createGame, step } from '../../src/v3/sim/game';
@@ -39,7 +40,9 @@ describe('volleys', () => {
   });
 
   it('records each volley as met: when, what it brought, what it did', () => {
-    const run = watchedRun('gauntlet', 5, 7, 2);
+    // (Seed 7 for 6 from log v102: The Gauntlet's eased wave 7, FRESH_V102,
+    // opens on seed 6 with a sub's barrage whose shells come in the next.)
+    const run = watchedRun('gauntlet', 7, 7, 2);
     const vs = run.rec.watch.volleys;
     expect(vs.length).toBeGreaterThan(4);
     for (const v of vs.slice(0, -1)) {
@@ -207,6 +210,17 @@ describe('wave ratings (the draft\'s "Rate wave N")', () => {
     run.rec.rateWave(4, {}, '');
     log = run.rec.snapshot();
     expect(log.waveRatings).toBeUndefined();
+  });
+
+  it('keeps Effort too (log v92: the draft\'s row asks all four axes, RUN_RATING_AXES), and a score\'s waves carry it', () => {
+    const run = watchedRun('strait', 2, 3, 1);
+    expect(run.rec.rateWave(3, { fun: 4, effort: 2 })?.rating).toEqual({ fun: 4, effort: 2 });
+    expect(run.rec.rateWave(3, { effort: 9 })).toBeUndefined();
+    run.rec.rateWave(4, { difficulty: 3, effort: 5 }, 'all out');
+    const log = run.rec.snapshot();
+    expect(waveScores(log.waveRatings)).toEqual([{ n: 4, difficulty: 3, effort: 5, note: 'all out' }]);
+    expect(waveScoreText({ n: 4, fun: 3, effort: 5 })).toBe('F3 E5');
+    expect(RUN_RATING_AXES.map((a) => a.id)).toEqual(['difficulty', 'fun', 'intensity', 'effort']);
   });
 
   it('leaves the replay exactly as it was (the log version stays)', () => {
