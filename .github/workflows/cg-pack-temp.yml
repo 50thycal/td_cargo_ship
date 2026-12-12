@@ -5,7 +5,7 @@ on:
     branches: ['claude/rail-fit-shots']
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   pack:
@@ -19,7 +19,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run pack:crazygames
-      - uses: actions/upload-artifact@v4
-        with:
-          name: crazygames-zip
-          path: straitwatch-crazygames-*.zip
+      - name: Commit the zip back to this temporary branch
+        if: ${{ !contains(github.event.head_commit.message, '[packed]') }}
+        run: |
+          mkdir -p cg-out && mv straitwatch-crazygames-*.zip cg-out/
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add -f cg-out && git commit -m "CrazyGames zip [packed]" && git push
