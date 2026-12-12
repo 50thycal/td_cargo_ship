@@ -79,6 +79,36 @@ export const DRY_LIFE = 0.7;
  *  point, so a raid warning moves above it. */
 /** `mends`: the heal and ammo animations playing (ui/mend.ts), drawn over
  *  the hulls and the field's effects, under the aircraft. */
+/** Readability on a small screen (CrazyGames resubmission: at 800x450 the
+ *  ships and threats were ~25 px across). Below READ_SCALE screen px per
+ *  world unit, threats, aircraft and pickups are drawn larger, up to
+ *  READ_MAX, and the cargo ships part of that, so what the player must read
+ *  and tap stays readable. Drawing only: the sim, its hit boxes and the play
+ *  logs are untouched (taps already use a radius in screen px). */
+const READ_SCALE = 0.72;
+const READ_MAX = 1.5;
+let readK = 1;
+let readKShip = 1;
+/** The app's view scale (screen px per world unit), on every layout. */
+export function setReadScale(screenScale: number): void {
+  readK = Math.min(READ_MAX, Math.max(1, READ_SCALE / Math.max(0.01, screenScale)));
+  readKShip = 1 + (readK - 1) * 0.5;
+}
+/** Test hook and the app's tap ring: the factor in use. */
+export function readScale(): number {
+  return readK;
+}
+
+function grown(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, draw: () => void): void {
+  if (k === 1) return draw();
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(k, k);
+  ctx.translate(-x, -y);
+  draw();
+  ctx.restore();
+}
+
 export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Ripple[], shake: number, mends?: readonly Mend[]): void {
   ctx.save();
   hpClock(g.t);
@@ -123,7 +153,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Rippl
       ctx.scale(lift.scale, lift.scale);
       ctx.translate(-s.x, -s.y);
     }
-    drawShip(ctx, s.x, s.y, s.hp, s.id, g.t, s.vip ? VIP.hp : g.stats.shipHp, false, s.heading, s.vip, !!s.stash);
+    grown(ctx, s.x, s.y, readKShip, () => drawShip(ctx, s.x, s.y, s.hp, s.id, g.t, s.vip ? VIP.hp : g.stats.shipHp, false, s.heading, s.vip, !!s.stash));
     if (lift && lift.scale !== 1) ctx.restore();
     seeShip(g, s);
   }
@@ -137,13 +167,15 @@ export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Rippl
   if (g.shieldT > 0 || boostLevel(g, 'shield')) drawShields(ctx, g);
   drawAegis(ctx, g);
   for (const p of g.pickups) {
-    if (p.chute) drawChute(ctx, p.x, p.y, p.chute);
-    if (p.kind === 'weapon') drawWeaponPickup(ctx, g, p);
-    else drawPickup(ctx, p.kind, p.x, p.y, p.age, g.t, pickupLife(p));
-    // Locked by a Scavenger's ring (round 8).
-    if (pickupLocked(g, p)) drawLockedPickup(ctx, g, p);
+    grown(ctx, p.x, p.y, readK, () => {
+      if (p.chute) drawChute(ctx, p.x, p.y, p.chute);
+      if (p.kind === 'weapon') drawWeaponPickup(ctx, g, p);
+      else drawPickup(ctx, p.kind, p.x, p.y, p.age, g.t, pickupLife(p));
+      // Locked by a Scavenger's ring (round 8).
+      if (pickupLocked(g, p)) drawLockedPickup(ctx, g, p);
+    });
   }
-  for (const th of g.threats) if (th.kind !== 'strafer' && th.kind !== 'bomber' && !isFoeAircraft(th.kind)) drawThreat(ctx, g, th);
+  for (const th of g.threats) if (th.kind !== 'strafer' && th.kind !== 'bomber' && !isFoeAircraft(th.kind)) grown(ctx, th.x, th.y, readK, () => drawThreat(ctx, g, th));
   drawTracked(ctx, g);
   drawFields(ctx, g, 'flak');
   for (const it of g.interceptors) {
@@ -191,10 +223,12 @@ export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Rippl
   drawPassives(ctx, g);
   // Aircraft fly above everything else, their warnings on top of that.
   for (const th of g.threats) if (th.kind === 'strafer' || th.kind === 'bomber') {
-    drawPlane(ctx, g, th);
-    hpPips(ctx, th.x, th.y - 44, th.hp, th.maxHp ?? THREATS[th.kind].hp, th);
+    grown(ctx, th.x, th.y, readK, () => {
+      drawPlane(ctx, g, th);
+      hpPips(ctx, th.x, th.y - 44, th.hp, th.maxHp ?? THREATS[th.kind].hp, th);
+    });
   }
-  for (const th of g.threats) if (isFoeAircraft(th.kind)) drawFoeAir(ctx, g, th);
+  for (const th of g.threats) if (isFoeAircraft(th.kind)) grown(ctx, th.x, th.y, readK, () => drawFoeAir(ctx, g, th));
   for (const b of g.blades) drawBlade(ctx, b);
   for (const b of g.bombs) drawBomb(ctx, b);
   for (const a of g.allies) drawAlly(ctx, g, a);

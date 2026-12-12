@@ -144,7 +144,7 @@ import { activeLoops, battleMusic } from '../audio/state';
 import { chromeSvg, MARK_SVG } from './chrome';
 import { calm, mapThumb, quietGame, thumbNow } from './thumbs';
 import { noteTap } from './cruiser';
-import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RIPPLE_LIFE, carrierSkinPreview, drawFrame, drawStorePress, loadedFill, setCarrierSkin, setStaticLayers, type Ripple } from './render';
+import { DRY_LIFE, IMPACT_LIFE, PICKUP_COLORS, RIPPLE_LIFE, carrierSkinPreview, drawFrame, drawStorePress, loadedFill, setCarrierSkin, setReadScale, setStaticLayers, type Ripple } from './render';
 import { MendWatch } from './mend';
 import { setMendStill } from './mendFx';
 import { clearAll, kv } from '../platform/store';
@@ -152,6 +152,7 @@ import { resultScene, type SceneKind } from './resultScene';
 import { REVEALED_KEY, clearSeen, hasSeen, isRevealed, meet, reveal, seenTypes, type SeenId } from '../platform/seen';
 import { mapDebutsFoe } from '../data/mapRules';
 import { BETA, BETA_SHARE, CRAZYGAMES, PRIVACY_URL, STORE, VERSION } from '../platform/flavor';
+import { PORTAL, mapShown, nextShownMap, shownChapters, shownMaps } from '../platform/portal';
 import { setShare, shareOn } from '../platform/betaShare';
 import { openFeedback } from './betaFeedback';
 import { haptic, hapticForCue, hapticsAvailable, hapticsEnabled, setHapticsEnabled } from '../platform/haptics';
@@ -1175,7 +1176,18 @@ export class App {
       if (labCard(labLink)) this.startLab(labLink);
       else this.showLab();
     }
+    // The portal look (platform/portal.ts): a first-time player goes straight
+    // into wave 1 of the first map, no menu or briefing in between
+    // (CrazyGames: new players in gameplay within one click).
+    else if (PORTAL && this.firstTime()) this.prepare(MAP_ORDER[0], false);
     requestAnimationFrame((t) => this.frame(t));
+  }
+
+  /** Nothing played yet on this device: no map tried, none cleared, no run
+   *  saved. */
+  private firstTime(): boolean {
+    const p = this.progress;
+    return !Object.keys(p.best).length && !p.cleared.length && !loadRun<RunUI>();
   }
 
   // -------------------------------------------------------------------------
@@ -2057,6 +2069,8 @@ export class App {
     const availW = w - sa.r - RAIL_W;
     const availH = h - sa.t - sa.b;
     this.scale = Math.max(0.05, Math.min(availW / VIEW.width, availH / VIEW.height));
+    // Small-screen readability (ui/render.ts): the portal look only for now.
+    setReadScale(PORTAL ? this.scale : 1);
     const mapW = VIEW.width * this.scale;
     const mapH = VIEW.height * this.scale;
     this.offX = Math.max(0, Math.min(sa.l, availW - mapW));
@@ -2383,7 +2397,7 @@ export class App {
           const first = ev.wave === 1 && g.map.id === MAP_ORDER[0] && !this.free && !this.labRun && (!g.convoy || rolledOut(g.map.id));
           if (first && this.explain('tip:basics', 'tip')) {
             const shots = g.taps.fire;
-            this.showTip({ id: 'basics', ...BASICS_TIP, target: this.threatMark(), done: (gg) => gg.taps.fire > shots, slow: true });
+            this.showTip({ id: 'basics', ...BASICS_TIP, target: this.threatMark(), done: (gg) => gg.taps.fire > shots, slow: true, hold: PORTAL });
           }
           // A map's own system is a new type too: said the first time the
           // player plays that map, in any mode, not on every run of it.
@@ -3186,12 +3200,14 @@ export class App {
     // (The Test Lab's tools open every map, as developer mode does.)
     const open = (id: MapId) => this.dev || this.toolsOn() || (isUnlocked(p, id) && bought(id));
     if (!this.menuChapter) {
-      const furthest = [...MAP_ORDER].reverse().find(open) ?? MAP_ORDER[0];
+      const furthest = shownMaps().reverse().find(open) ?? MAP_ORDER[0];
       this.menuChapter = chapterOf(furthest);
     }
+    if (!shownChapters().some((c) => c.n === this.menuChapter)) this.menuChapter = 1;
     const tabs = el('div', 'v3-chapter-tabs');
     tabs.setAttribute('role', 'tablist');
-    for (const c of CHAPTERS) {
+    // The portal look shows only the chapters it plays (platform/portal.ts).
+    for (const c of shownChapters()) {
       const maps = MAP_ORDER.slice((c.n - 1) * 5, c.n * 5);
       const shut = !open(maps[0]);
       const forSale = !chapterOwned(c.n);
@@ -3342,7 +3358,7 @@ export class App {
     const status = el('div', 'v3-cic-status');
     status.setAttribute('aria-hidden', 'true');
     const sector = CHAPTERS.find((c) => c.n === this.menuChapter);
-    status.append(el('i', 'v3-led live'), el('b', '', 'CIC'), el('span', '', `SECTOR ${this.menuChapter} · ${sector?.name ?? ''}`), el('span', 'v3-cic-dim', `${p.cleared.length}/${MAP_ORDER.filter((m) => !chapterComingSoon(chapterOf(m))).length} SECURED`));
+    status.append(el('i', 'v3-led live'), el('b', '', 'CIC'), el('span', '', `SECTOR ${this.menuChapter} · ${sector?.name ?? ''}`), el('span', 'v3-cic-dim', `${p.cleared.filter(mapShown).length}/${shownMaps().filter((m) => !chapterComingSoon(chapterOf(m))).length} SECURED`));
     bar.append(status);
     const armory = button('', 'v3-top-btn v3-armory-btn', () => this.showArmory());
     armory.innerHTML = `${chromeSvg('anchor')}<span>Armory</span>`;
@@ -3388,10 +3404,14 @@ export class App {
     title.innerHTML = MARK_SVG;
     const words = el('div', 'v3-title-words');
     const sub = el('span', 'v3-title-sub', 'Convoy defence · combat information centre');
-    const tag = el('i', 'v3-campaign-tag', CAMPAIGN_LABEL);
-    tag.dataset.campaign = CAMPAIGN_LABEL;
-    tag.setAttribute('aria-label', `Campaign playthrough ${CAMPAIGN_LABEL}`);
-    sub.append(tag);
+    // The playthrough tag ("V1") is a playtest marker: the portal look reads
+    // as a finished game without it.
+    if (!PORTAL) {
+      const tag = el('i', 'v3-campaign-tag', CAMPAIGN_LABEL);
+      tag.dataset.campaign = CAMPAIGN_LABEL;
+      tag.setAttribute('aria-label', `Campaign playthrough ${CAMPAIGN_LABEL}`);
+      sub.append(tag);
+    }
     if (campaignToolsOn()) {
       const skipTag = el('i', 'v3-campaign-tag v3-campaign-tag-tools', 'SKIPS');
       skipTag.dataset.campaignTools = '1';
@@ -4595,12 +4615,15 @@ export class App {
       return dd;
     };
     const pool = draftPool(chapterOf(id)).length;
-    const draft = fact('draft', 'Draft', `A new weapon after each wave, from ${pool}`);
-    fact('drops', 'Drops', 'Kills drop power-ups and the weapons you hold');
-    const offer = [`${CARD_DROPS.run} card for ${CARD_DROPS.minWaves} waves`];
-    if (!p.cleared.includes(id)) offer.push(`+${CARD_DROPS.firstClear} first clear`);
-    if (EVENT_MAPS[id]) offer.push(`+${CARD_DROPS.bonus} boss rounds`);
-    fact('armory', 'Armory', offer.join(' · '));
+    // Plain words, not the game's own terms (CrazyGames resubmission: the
+    // review found "Draft", "Drops" and "Armory" read as jargon to a new
+    // player). The keys stay: tests and the review page read them.
+    const draft = fact('draft', 'New weapons', `Pick one after every wave, from ${pool}`);
+    fact('drops', 'Pickups', 'Downed enemies drop power-ups and weapons. Tap to collect');
+    const offer = [`${CARD_DROPS.run} for surviving ${CARD_DROPS.minWaves} waves`];
+    if (!p.cleared.includes(id)) offer.push(`+${CARD_DROPS.firstClear} for a first clear`);
+    if (EVENT_MAPS[id]) offer.push(`+${CARD_DROPS.bonus} for boss rounds`);
+    fact('armory', 'Upgrade cards', offer.join(' · '));
     yours.append(facts);
     boxes.push(yours);
     if (arrivals.length) {
@@ -5868,7 +5891,8 @@ export class App {
     const { g, won, res, best, log, rec } = view;
     const free = this.free;
     const idx = MAP_ORDER.indexOf(g.map.id);
-    const next = MAP_ORDER[idx + 1];
+    // The portal look's last map (10) has no next: its clear is the end.
+    const next = nextShownMap(g.map.id);
     // Log v102: the map cleared (wave 10), then lost in its boss rounds: a
     // clear all the same, the boss rounds' card not won.
     const bossAt = bonusLostAt(g);

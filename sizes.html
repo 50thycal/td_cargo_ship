@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Straitwatch at CrazyGames' frame sizes</title>
+    <style>
+      body { margin: 0; padding: 16px; background: #10161c; color: #cfe3ee; font: 14px system-ui, sans-serif; }
+      h1 { font-size: 16px; margin: 0 0 12px; }
+      figure { margin: 0 0 20px; }
+      figcaption { margin-bottom: 6px; font-weight: 700; }
+      iframe { display: block; border: 1px solid #3a5566; background: #000; }
+    </style>
+  </head>
+  <body>
+    <!--
+      A test-build page (not in the store, beta or CrazyGames builds): the V3
+      game in frames at CrazyGames' QA frame sizes, devicePixelRatio as the
+      screen's, so every screen can be checked at 800x450 and the rest.
+      ?sizes=800x450,1216x684 picks frames; ?src= the page framed (default
+      v3.html?portal=1, the portal look).
+    -->
+    <h1>Straitwatch at CrazyGames' frame sizes</h1>
+    <div id="frames"></div>
+    <script>
+      const q = new URLSearchParams(location.search);
+      const all = '800x450,821x462,907x510,1077x606,1080x607,1216x684,1280x720,1366x768,1536x864,1920x1080';
+      const src = q.get('src') || 'v3.html?portal=1';
+      for (const size of (q.get('sizes') || all).split(',')) {
+        const [w, h] = size.split('x').map(Number);
+        if (!w || !h) continue;
+        const fig = document.createElement('figure');
+        const cap = document.createElement('figcaption');
+        cap.textContent = `${w} x ${h}`;
+        const f = document.createElement('iframe');
+        f.width = String(w);
+        f.height = String(h);
+        f.src = src;
+        f.dataset.size = size;
+        fig.append(cap, f);
+        document.getElementById('frames').append(fig);
+      }
+    </script>
+  </body>
+</html>
