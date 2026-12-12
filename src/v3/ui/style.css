@@ -9895,3 +9895,11 @@ html:root[data-theme='dark'] {
     flex-wrap: wrap;
   }
 }
+
+/* The portal look's first-time lines (app.ts teachDraft / teachResult): the
+   New player tip's gold, so they read as the same voice as the in-play tips. */
+.v2-sub.v3-first-line,
+.v3-res .v3-won > .v2-sub.v3-first-line {
+  color: rgb(255 209 102);
+  font-weight: 600;
+}

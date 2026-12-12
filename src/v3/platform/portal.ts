@@ -44,3 +44,10 @@ export function nextShownMap(id: MapId): MapId | undefined {
   const next = MAP_ORDER[MAP_ORDER.indexOf(id) + 1];
   return next && mapShown(next) ? next : undefined;
 }
+
+/** Open from the start in the portal look (Calvin, Dec 12: "Open all 10
+ *  maps"): every map it shows, with no clearing them in order. Outside the
+ *  portal look, maps still open one by one (platform/save.ts isUnlocked). */
+export function portalOpen(id: MapId): boolean {
+  return PORTAL && mapShown(id);
+}

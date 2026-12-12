@@ -152,7 +152,7 @@ import { resultScene, type SceneKind } from './resultScene';
 import { REVEALED_KEY, clearSeen, hasSeen, isRevealed, meet, reveal, seenTypes, type SeenId } from '../platform/seen';
 import { mapDebutsFoe } from '../data/mapRules';
 import { BETA, BETA_SHARE, CRAZYGAMES, PRIVACY_URL, STORE, VERSION } from '../platform/flavor';
-import { PORTAL, mapShown, nextShownMap, shownChapters, shownMaps } from '../platform/portal';
+import { PORTAL, mapShown, nextShownMap, portalOpen, shownChapters, shownMaps } from '../platform/portal';
 import { setShare, shareOn } from '../platform/betaShare';
 import { openFeedback } from './betaFeedback';
 import { haptic, hapticForCue, hapticsAvailable, hapticsEnabled, setHapticsEnabled } from '../platform/haptics';
@@ -503,6 +503,11 @@ export class App {
   private dangerEdge = el('div', 'v2-danger');
   /** When the draft appeared (taps on its cards wait DRAFT_ARM_MS). */
   private draftShownAt = 0;
+  /** The portal look's first-time lines (no briefing there: each system is
+   *  taught as it comes up). The draft's line stays while that draft is
+   *  redrawn (a swap, a free level-up); the result's, for that result. */
+  private teachDraft: Game | null = null;
+  private teachResult: { cards: CardFind[]; lines: string[] } | null = null;
   /** The frozen scene last drawn (see `draw`). */
   private drawnKey = '';
   private botIO: BotIO = {
@@ -3198,7 +3203,9 @@ export class App {
     // The store build: chapters past the free one also need the unlock.
     const bought = (id: MapId) => chapterOwned(chapterOf(id));
     // (The Test Lab's tools open every map, as developer mode does.)
-    const open = (id: MapId) => this.dev || this.toolsOn() || (isUnlocked(p, id) && bought(id));
+    // The portal look opens every map it shows from the start (portalOpen).
+    const unlocked = (id: MapId) => isUnlocked(p, id) || portalOpen(id);
+    const open = (id: MapId) => this.dev || this.toolsOn() || (unlocked(id) && bought(id));
     if (!this.menuChapter) {
       const furthest = shownMaps().reverse().find(open) ?? MAP_ORDER[0];
       this.menuChapter = chapterOf(furthest);
@@ -3251,6 +3258,7 @@ export class App {
       }
     }
     const shown = MAP_ORDER.map((id, i) => ({ id, i })).filter(({ id }) => chapterOf(id) === this.menuChapter);
+    const firstNew = shown.find(({ id }) => !p.best[id])?.id ?? null;
     const cards = shown.map(({ id, i }, k) => {
       const m = MAPS[id];
       const locked = !open(id);
@@ -3259,7 +3267,9 @@ export class App {
       const cleared = p.cleared.includes(id);
       // NEW marks the maps the save itself has opened and not yet played
       // (developer mode opens every map; those aren't new to the player).
-      const fresh = !locked && !best && isUnlocked(p, id);
+      // (The portal look, with all ten open: NEW only on the first map not
+      // played yet, so it still points the way.)
+      const fresh = !locked && !best && (PORTAL ? id === firstNew : isUnlocked(p, id));
       const card = button('', `v2-map-card${locked ? ' locked' : ''}${fresh ? ' next' : ''}`, () => {
         if (!locked) {
           this.prepare(id);
@@ -3348,7 +3358,7 @@ export class App {
     // else the furthest map open anywhere.
     const here = shown.map(({ id }) => id);
     const behind =
-      here.find((id) => isUnlocked(p, id) && !p.best[id]) ?? [...here].reverse().find((id) => isUnlocked(p, id)) ?? [...MAP_ORDER].reverse().find((id) => isUnlocked(p, id)) ?? MAP_ORDER[0];
+      here.find((id) => unlocked(id) && !p.best[id]) ?? [...here].reverse().find((id) => unlocked(id)) ?? [...MAP_ORDER].reverse().find((id) => unlocked(id)) ?? MAP_ORDER[0];
     this.setBackdrop(behind);
     // The top bar: the Armory, Free Play, Settings (and the note button
     // while playtest notes are on), all one style.
@@ -3870,8 +3880,24 @@ export class App {
         .map(([k, v]) => `<span>${k} ${v.toLocaleString()}</span>`)
         .join('') +
       `<span class="v3-scrap-bank">banked ${p.scrap.toLocaleString()}</span>`;
+    // The portal look: the first cards and the first Scrap say what they
+    // are for, once (no briefing there to say it).
+    let teach: string[] = [];
+    if (PORTAL) {
+      if (this.teachResult?.cards === cards) teach = this.teachResult.lines;
+      else {
+        if (cards.length && this.explain('tip:cards', 'tip')) teach.push('Upgrade cards stay with you between runs. Equip them in the Armory from the menu.');
+        if (scrap.total > 0 && this.explain('tip:scrap', 'tip')) teach.push('Scrap stays with you too: spend it in the Armory to level up your cards.');
+        this.teachResult = { cards, lines: teach };
+      }
+    }
+    const teachLines = teach.map((t) => {
+      const line = el('p', 'v2-sub v3-first-line', `New player tip: ${t}`);
+      line.dataset.firstLine = t.startsWith('Scrap') ? 'scrap' : 'cards';
+      return line;
+    });
     if (!cards.length) {
-      box.append(ledger, el('p', 'v2-sub', `No Armory card this time: clear ${CARD_DROPS.minWaves} waves to find one.`));
+      box.append(ledger, el('p', 'v2-sub', `No Armory card this time: clear ${CARD_DROPS.minWaves} waves to find one.`), ...teachLines);
       return box;
     }
     const row = el('div', 'v3-won-cards');
@@ -3915,7 +3941,7 @@ export class App {
     // than one (text review round 1: boss rounds, never "bonus").
     const why = [firstClear ? '+1 first clear' : '', bonus ? '+1 boss rounds' : ''].filter(Boolean).join(' · ');
     if (why) box.append(el('span', 'v2-draft-eyebrow v3-won-why', why));
-    box.append(row, ledger);
+    box.append(row, ledger, ...teachLines);
     return box;
   }
 
@@ -4442,7 +4468,12 @@ export class App {
     const watch = this.dev && this.devSettings.watch;
     // (With the Test Lab's tools the briefing's loadout is not the Armory
     // played, so straight in.)
-    if ((!bays.length && !brief) || watch || (this.dev && this.devSettings.armory !== 'yours') || (!this.dev && this.toolsOn())) {
+    // The portal look has no briefing at all (Calvin, Dec 12: "when they
+    // start, they just jump right into the battle, and then they learn the
+    // other stuff as it continues"): a map's card starts it, with the cards
+    // equipped in the Armory; each system is taught the first time it comes
+    // up in play (showTip, the draft's and the result's first-time lines).
+    if ((!bays.length && !brief) || watch || (this.dev && this.devSettings.armory !== 'yours') || (!this.dev && this.toolsOn()) || (PORTAL && !this.dev)) {
       this.play(id);
       return;
     }
@@ -5764,6 +5795,13 @@ export class App {
     const more = g.draftsLeft > 1 ? [el('p', 'v2-sub v2-dev-more', `Dev: ${g.draftsLeft} cards to pick before the next wave.`)] : [];
     const head = el('div', 'v2-draft-head');
     head.append(el('span', 'v2-draft-eyebrow', title), el('h2', '', swapping ? 'Choose what it replaces' : freeing ? 'Choose a weapon to level' : 'Choose your weapon'));
+    // The portal look: the first draft says what it is, once.
+    if (PORTAL && !g.freePlay && !this.labRun && (this.teachDraft === g || this.explain('tip:draft', 'tip'))) {
+      this.teachDraft = g;
+      const line = el('p', 'v2-sub v3-first-line', 'New player tip: after every wave, pick a new weapon or level one up. It stays for this run.');
+      line.dataset.firstLine = 'draft';
+      head.append(line);
+    }
     // A test's full map run (round 10) has a draft after every wave, and
     // Done works then too: in the draft's own header (pause-menu round; the
     // bar it was on is gone).
