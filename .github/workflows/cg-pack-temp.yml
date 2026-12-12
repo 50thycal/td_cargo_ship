@@ -1,0 +1,25 @@
+name: CrazyGames pack (temporary)
+
+on:
+  push:
+    branches: ['claude/rail-fit-shots']
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run pack:crazygames
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crazygames-zip
+          path: straitwatch-crazygames-*.zip
