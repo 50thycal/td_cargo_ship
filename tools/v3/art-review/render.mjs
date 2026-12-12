@@ -16,7 +16,7 @@
 //   npx vite build && npx vite preview --port 4174 &
 //   node tools/v3/art-review/render.mjs [id ...]
 //   ROUND=2 node tools/v3/art-review/render.mjs [id ...]
-// Env: ROUND (the asset list: 1, the default, 2, 3, r3fix, 4, carrier or jet; see ROUNDS at the end
+// Env: ROUND (the asset list: 1, the default, 2, 3, r3fix, 4, carrier, jet or cruiser; see ROUNDS at the end
 //   of the list), BASE_URL (default http://localhost:4174), OUT_DIR (default
 //   tools/v3/art-review/round<ROUND>), CHROMIUM_PATH (default
 //   /opt/pw-browsers/chromium), DEBUG (also save each full phone frame),
@@ -43,7 +43,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const ROUND = process.env.ROUND ?? '1';
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:4174';
-const OUT_DIR = process.env.OUT_DIR ?? (ROUND === 'carrier' ? 'tools/v3/art-review/redraw5' : ROUND === 'jet' ? 'tools/v3/art-review/redraw6' : `tools/v3/art-review/round${ROUND}`);
+const OUT_DIR = process.env.OUT_DIR ?? (ROUND === 'carrier' ? 'tools/v3/art-review/redraw5' : ROUND === 'jet' ? 'tools/v3/art-review/redraw6' : ROUND === 'cruiser' ? 'tools/v3/art-review/redraw7' : `tools/v3/art-review/round${ROUND}`);
 const CHROMIUM = process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium';
 const PHONE = { width: 874, height: 402 };
 const DPR = 2;
@@ -2707,7 +2707,198 @@ const JET6 = [
   },
 ];
 
-const ROUNDS = { 1: ASSETS, 2: ASSETS2, 3: ASSETS3, truck: TRUCK_STAGES, r3fix: R3FIX, 4: ASSETS4, carrier: CARRIER5, jet: JET6 };
+// --- The missile cruiser (ROUND=cruiser, into redraw7/) ----------------------
+// The player's pick of the 2026-12-10 concept round (c10-ship, marked
+// 2026-12-11): the missile cruiser `ship-cg` (tools/v3/concepts/dec10/ships.js
+// SHIPS.cg) in place of the carrier, with fire-track (the mounts swing to the
+// finger and fire, fore gun and aft gun in turn) and pick-swap (a weapon
+// pickup changes the mounts' look). The cruiser firing, in each paint, hull
+// low, Overdrive, heal and ammo, six weapon looks, the Paint tab, the menu's
+// backdrop, a map card, and the cruiser beside the concept. Run it once on
+// the carrier with OUT_DIR=<scratch> for the "before" shots and copy their
+// close-ups to redraw7/before/.
+const CONCEPT_CG = 'tools/v3/concepts/dec10/close/ship-cg.png';
+/** The ship close up, a drone shot at off its bow: the mounts swing to it
+ *  and the gun fires (`shots` taps, a few frames apart). `pre`: page code run
+ *  on `g` first (a weapon loaded, the hull low...). */
+const CRUISER_FIRING = (shots = 2, pre = '', size = 100) => async (page) => {
+  await page.evaluate(`(() => { const g = window.__v3.game(); ${pre}; g.queue.unshift({ at: g.waveT, kind: 'drone', base: 2 }); })()`);
+  await page.evaluate(`(${STEP_UNTIL})((g) => g.threats.some((t) => t.kind === 'drone' && t.y > 300), 15)`);
+  for (let i = 0; i < shots; i++) {
+    // (A drone already down: the shot goes at open water up and to the right.)
+    await shootAt(page, (g) => g.threats.find((t) => t.kind === 'drone' && !t.dead) ?? { x: 1050, y: 380, vx: 0, vy: 0 }, 0.1);
+    await page.evaluate((n) => { window.__v3.freeze(false); for (let k = 0; k < n; k++) window.__v3.tick(16); window.__v3.freeze(true); }, i < shots - 1 ? 14 : 4);
+  }
+  return page.evaluate((size) => { const g = window.__v3.game(); g.fx = g.fx.filter((f) => f.kind !== 'text'); return { x: g.map.carrier.x, y: g.map.carrier.y - 4, size }; }, size);
+};
+/** The ship with weapon `id` loaded (as a weapon pickup loads it), firing. */
+const CRUISER_ARMED = (id) => CRUISER_FIRING(2, `g.weapon = { id: '${id}', level: 2, t: 14, t0: g.t }`, 110);
+/** A heal or an ammo resupply playing on the ship (ui/mendFx.ts), caught
+ *  with its number up. */
+const CRUISER_MEND = (kind) => async (page) => {
+  await page.evaluate((kind) => {
+    const v = window.__v3;
+    const g = v.game();
+    v.freeze(false);
+    if (kind === 'heal') g.carrierHp = 3;
+    else g.ammo = 1;
+    for (let k = 0; k < 20; k++) v.tick(16);
+    if (kind === 'heal') g.carrierHp = Math.min(g.stats.carrierHp, g.carrierHp + 6);
+    else {
+      g.ammo = g.stats.rack;
+      g.events.push({ kind: 'pickup', pickup: 'ammo' });
+    }
+    for (let k = 0; k < (kind === 'heal' ? 60 : 44); k++) v.tick(16);
+    v.freeze(true);
+  }, kind);
+  return { x: (await page.evaluate(() => window.__v3.game().map.carrier.x)), y: await page.evaluate(() => window.__v3.game().map.carrier.y - 10), size: 130 };
+};
+const CRUISER_WHAT = 'Your pick from the Dec 10 concept round, the missile cruiser, in place of the carrier: a Ticonderoga-like hull (a fine bow, a rounded transom), a 5-inch gun at each end, a block of missile cells (VLS) behind each gun, the forward superstructure with its four radar faces, two stacks, the aft deckhouse, two Phalanx mounts, Harpoon canisters on the fantail and the hull number on the bow. The guns are drawn bigger than life so they read at phone size. Same footprint: the hit area, hull bar and ammo rack are unchanged.';
+const CRUISER7 = [
+  {
+    id: 'cruiser',
+    name: 'Missile Cruiser',
+    group: 'Redraw: Your fleet',
+    where: 'Every map (shown: The Strait)',
+    when: 'Always on screen, holding station near the bottom of the map; every shot you fire leaves from one of its mounts.',
+    what: `${CRUISER_WHAT} Firing (fire-track): each gun swings round to your finger, and the shots take turns, fore gun then aft gun, each with a muzzle flash and a kick of recoil.`,
+    source: 'src/v3/ui/cruiser.ts:paintCruiser + drawCruiserMounts',
+    zoom: 2.6,
+    act: CRUISER_FIRING(2),
+  },
+  ...['night', 'desert', 'dazzle'].map((skin) => ({
+    id: `cruiser-${skin}`,
+    name: `Cruiser, ${{ night: 'Night Ops', desert: 'Desert', dazzle: 'Dazzle' }[skin]}`,
+    group: 'Redraw: Your fleet',
+    where: skin === 'night' ? 'Any map, once you pick the Night Ops paint in the Armory (unlocked by clearing chapter 1)' : 'The playtest build only (?skin=), as the carrier\'s was: not offered in the Armory yet',
+    when: 'All run long, in place of the grey paint.',
+    what: { night: 'The Night Ops paint on the cruiser: charcoal hull and deck, darker superstructure, blue hull number, red safety lines on the helicopter deck.', desert: 'The Desert paint on the cruiser: sand hull and deck, tan superstructure, brown safety lines.', dazzle: 'The Dazzle paint on the cruiser: the carrier\'s black, grey and white splinter pattern carried over to the new hull, white superstructure.' }[skin],
+    source: 'src/v3/ui/cruiser.ts:paintCruiser (render.ts CARRIER_SKINS)',
+    query: `skin=${skin}`,
+    zoom: 2.6,
+    act: CRUISER_FIRING(1),
+  })),
+  {
+    id: 'cruiser-low-hull',
+    name: 'Cruiser, Hull Low',
+    group: 'Redraw: Your fleet',
+    where: 'Any map',
+    when: 'After enemies have hit the ship a few times: the hull bar under it drops from green to yellow to red.',
+    what: 'The cruiser badly hurt: the five hits (soot, holes with curled plating and embers, a lifted plate) clipped to the cruiser\'s outline; smoke and fire rise off them as before.',
+    source: 'src/v3/ui/art3.ts:paintCarrierDamage (CRUISER_HULL) + cruiser.ts',
+    zoom: 2.6,
+    setup: CLOSE_CARRIER(115, 0.18),
+  },
+  {
+    id: 'cruiser-overdrive',
+    name: 'Cruiser, Overdrive',
+    group: 'Redraw: Your fleet',
+    where: 'Any map, when you pick up Overdrive',
+    when: 'While Overdrive runs: free, fast fire.',
+    what: 'Overdrive\'s blue glow now follows the cruiser\'s outline (the halo and the draining timer ring are unchanged).',
+    source: 'src/v3/ui/cruiser.ts (CRUISER_HULL)',
+    zoom: 2.6,
+    act: CRUISER_FIRING(1, 'g.overdriveT = 4', 135),
+  },
+  {
+    id: 'cruiser-heal',
+    name: 'Cruiser, Heal',
+    group: 'Redraw: Your fleet',
+    where: 'Any map: a repair drop, Damage Control, a wave\'s mend',
+    when: 'When the ship\'s hull is mended.',
+    what: 'The heal (your pick heal-weld) on the cruiser: sparks on each hit as it closes, the cruiser\'s outline lit green, the green ring and "+N".',
+    source: 'src/v3/ui/mendFx.ts (anchored to CRUISER_HULL)',
+    zoom: 2.4,
+    act: CRUISER_MEND('heal'),
+  },
+  {
+    id: 'cruiser-ammo',
+    name: 'Cruiser, Ammo',
+    group: 'Redraw: Your fleet',
+    where: 'Any map: an ammo crate',
+    when: 'When an ammo crate fills the rack.',
+    what: 'The ammo resupply on the cruiser: cyan glints run along its hull from stern to bow while the rack fills, then the cyan ring and "+N ROUNDS".',
+    source: 'src/v3/ui/mendFx.ts (anchored to CRUISER_HULL)',
+    zoom: 2.4,
+    act: CRUISER_MEND('ammo'),
+  },
+  ...[
+    ['flak', 'Flak Cannon', 'Both guns become quad 40 mm mounts in an open tub, orange muzzles.'],
+    ['railgun', 'Railgun', 'Both guns become long twin rails, the bore glowing pink between them.'],
+    ['tesla', 'Tesla Arc', 'Both guns become coil masts: copper rings stacked to a bright ball with sparks crawling off it.'],
+    ['seeker', 'Seeker Pod', 'The guns are left as they are; the missile cells open, their hatches up and glowing green, and the seekers leave from them.'],
+    ['scatter', 'Scattergun', 'Both guns become a fan of six short barrels.'],
+    ['lance', 'Charge Lance', 'Both guns become a laser emitter: a lens on a long housing, glowing.'],
+    ['thermo', 'Thermobaric', 'Any other weapon: the gunhouses and missile cells take its colour (shown: Thermobaric).'],
+  ].map(([id, name, what]) => ({
+    id: `cruiser-${id}`,
+    name: `Cruiser, ${name} Loaded`,
+    group: 'Redraw: Weapon pickup look',
+    where: 'Any map, when you pick up a weapon drop',
+    when: 'While the weapon is loaded (its ring round the ship drains); back to the plain guns when it runs out.',
+    what: `Your pick pick-swap: the mounts take the weapon's look. ${what}`,
+    source: 'src/v3/ui/cruiser.ts:drawCruiserMounts (weapon looks)',
+    zoom: 2.4,
+    act: CRUISER_ARMED(id),
+  })),
+  { ...byId(ASSETS4, 'armory-paint'), group: 'Redraw: Interface', what: 'The Paint tab\'s cards show the cruiser in each paint (Navy Grey, Night Ops).' },
+  { ...byId(ASSETS4, 'main-menu'), group: 'Redraw: Interface', what: 'The main menu over its backdrop: the map sailing behind the menu now shows the cruiser.' },
+  { ...byId(ASSETS4, 'map-card'), group: 'Redraw: Interface', what: 'A map card: its picture (a frame of the map, drawn by the game) now shows the cruiser.' },
+  {
+    id: 'cruiser-vs-concept',
+    name: 'Cruiser Beside the Concept',
+    group: 'Redraw: Your fleet',
+    where: 'The concept round of Dec 10 (concepts/dec10/close/ship-cg.png)',
+    when: 'For comparison: the concept you picked beside the ship as the game now draws it.',
+    what: 'Top, the concept "Missile cruiser" as you picked it; below, the cruiser in the game, firing on The Strait.',
+    source: 'tools/v3/concepts/dec10/close/ship-cg.png + close/cruiser.png',
+    wide: true,
+    still: async (tool) => {
+      const out = await tool.evaluate(
+        async ({ ref, ship, W, H }) => {
+          const load = async (b) => { const i = new Image(); i.src = `data:image/png;base64,${b}`; await i.decode(); return i; };
+          const [r, d] = await Promise.all([load(ref), load(ship)]);
+          const shot = (w, h) => {
+            const c = document.createElement('canvas');
+            c.width = w;
+            c.height = h;
+            const x = c.getContext('2d');
+            x.fillStyle = '#04080b';
+            x.fillRect(0, 0, w, h);
+            x.imageSmoothingQuality = 'high';
+            x.fillStyle = '#e8f4f8';
+            x.font = `600 ${Math.round(h * 0.035)}px Inter, system-ui, sans-serif`;
+            return [c, x];
+          };
+          // The concept's ship band (960 x 600: rows 330-480) and the game's (the close-up's middle band).
+          const cb = [130, 300, 720, 210];
+          const gb = [0, d.height * 0.3, d.width, d.height * 0.42];
+          const [c, x] = shot(W, H);
+          const bw = 620;
+          x.drawImage(r, ...cb, (W - bw) / 2, 50, bw, (bw * cb[3]) / cb[2]);
+          x.fillText('Concept (your pick)', 20, 40);
+          x.drawImage(d, ...gb, (W - bw) / 2, 290 + 30, bw, (bw * gb[3]) / gb[2]);
+          x.fillText('In game', 20, 310);
+          const S = 640;
+          const [cc, cx] = shot(S, S);
+          cx.font = `600 22px Inter, system-ui, sans-serif`;
+          cx.fillStyle = '#e8f4f8';
+          cx.fillText('Concept', 12, 34);
+          cx.drawImage(r, ...cb, 10, 46, S - 20, ((S - 20) * cb[3]) / cb[2]);
+          cx.fillText('In game', 12, 340);
+          cx.drawImage(d, ...gb, 10, 352, S - 20, ((S - 20) * gb[3]) / gb[2]);
+          return [cc.toDataURL('image/png'), c.toDataURL('image/jpeg', 0.9)];
+        },
+        { ref: b64(CONCEPT_CG), ship: b64(`${OUT_DIR}/close/cruiser.png`), W: CTX_W, H: CTX_H },
+      );
+      writeFileSync(`${OUT_DIR}/close/cruiser-vs-concept.png`, Buffer.from(out[0].split(',')[1], 'base64'));
+      writeFileSync(`${OUT_DIR}/context/cruiser-vs-concept.jpg`, Buffer.from(out[1].split(',')[1], 'base64'));
+      return null;
+    },
+  },
+];
+
+const ROUNDS = { 1: ASSETS, 2: ASSETS2, 3: ASSETS3, truck: TRUCK_STAGES, r3fix: R3FIX, 4: ASSETS4, carrier: CARRIER5, jet: JET6, cruiser: CRUISER7 };
 
 // --- Browser -----------------------------------------------------------------
 

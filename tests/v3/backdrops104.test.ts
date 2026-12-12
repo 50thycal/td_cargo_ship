@@ -16,7 +16,7 @@ import { backdropOf } from '../../src/v3/ui/backdrop';
 
 describe('log v104', () => {
   it('this build writes v104 logs and replays 81-103 as well', () => {
-    expect(LOG_VERSION).toBe(104);
+    expect(LOG_VERSION).toBe(105);
     for (let v = 81; v <= 104; v++) expect(LOG_REPLAYS).toContain(v);
   });
 

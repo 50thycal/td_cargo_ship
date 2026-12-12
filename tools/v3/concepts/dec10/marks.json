@@ -17,9 +17,10 @@
     "pick-swap": { "verdict": "pick", "note": "" }
   },
   "answers": {
+    "c10-ship": { "choice": 2, "label": "Missile cruiser", "note": "Yeah, I say let's do this. Missile cruiser that I have selected here and then skins can also change the look of the ship too, as like the armed carrier I like that so maybe that's something that could be unlocked as well, but start with the missile ship there. I have selected missile cruiser. I think that looks best overall so build that in.", "at": "2026-12-11" },
     "c10-skins": { "choice": 0, "note": "" },
     "free": { "choice": null, "note": "None of these [ammo ideas] — it should be like the heal animation I chose but make it ammo instead." }
   },
-  "pending": "Ship concepts (ship-*) not marked yet: the player is polling followers on the ship. Strike Jet: jet-sharp picked on 2026-12-11 (built: art-review/redraw6); the other jet-* concepts are not marked.",
+  "pending": "Ship: c10-ship answered 2026-12-11, choice 2 (Missile cruiser), built in place of the carrier with fire-track and pick-swap (art-review/redraw7, docs/design/v3-player-ship.md); the armed carrier is noted as a later unlockable look; the other ship-* concepts are not marked. Strike Jet: jet-sharp picked on 2026-12-11 (built: art-review/redraw6); the other jet-* concepts are not marked.",
   "at": "2026-12-10"
 }

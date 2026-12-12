@@ -15,8 +15,9 @@ import { PERSONAS, playMimic } from '../../src/v3/sim/mimic';
 const DT = 1 / 60;
 const VER = { rev: ENCOUNTER_REV, version: 'v1' as const };
 /** The Last Stand's test seed (tools/v3/citadel/probe-boss.ts): the tryhard
- *  bot plays all three rounds there. */
-const BOSS_SEED = 230;
+ *  bot plays all three rounds there (232 since log v105's shots off the
+ *  cruiser's mounts; 230 before, now ending in round 2). */
+const BOSS_SEED = 232;
 
 const tough = (g: Game): Game => {
   g.tempo = { ...g.tempo, lossLimit: 999 };

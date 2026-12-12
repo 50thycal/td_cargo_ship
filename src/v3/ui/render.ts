@@ -17,7 +17,8 @@ import { drawHeavyMissile } from './heavyMissile';
 import { drawHitRing, hpClock, type HpOwner, type Plate } from './hitRing';
 import { drawAttackDrone, drawMiniDrone, drawMotherDrone } from './drones';
 import { poly, stamp } from './art';
-import { CARRIER_DECK, SHIP_LOOKS, carrierHits, shipHull, shipStage } from './deck';
+import { CARRIER_DECK, CRUISER_HULL, SHIP_LOOKS, carrierHits, shipHull, shipStage } from './deck';
+import { cruiserOutline, drawCruiserMounts, paintCruiser, paintCruiserMountsAtRest, type AimPoint } from './cruiser';
 import { drawMends } from './mendFx';
 import type { Mend } from './mend';
 import { C130_BOX, C130_ENGINES, c130PropX, paintC130, propDisc } from './planes';
@@ -100,7 +101,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, g: Game, ripples: Rippl
   drawRaiders(ctx, g);
   drawTunnels(ctx, g);
   drawRaidWarning(ctx, g);
-  drawCarrier(ctx, g);
+  drawPlayerShip(ctx, g, ripples);
   drawLoaded(ctx, g);
   for (const th of g.threats) if (th.kind === 'ballistic') drawBallisticGround(ctx, g, th);
   drawFoeGround(ctx, g);
@@ -663,6 +664,14 @@ export interface CarrierSkin {
   /** Painted camouflage over the deck (concept round 2026-12-08's dazzle):
    *  polygons in the deck's own units (CARRIER_DECK), each [colour, x, y, ...]. */
   camo?: [string, ...number[]][];
+  /** The missile cruiser's own colours (ui/cruiser.ts ShipPaint): its side
+   *  plating, superstructure and upper decks, and gunhouses. The same skin
+   *  paints both hulls (the player, choosing the cruiser: carrier looks
+   *  carry over). */
+  hull?: string;
+  house?: string;
+  houseTop?: string;
+  gun?: string;
 }
 export const CARRIER_SKINS = {
   navy: {
@@ -675,6 +684,10 @@ export const CARRIER_SKINS = {
     marks: 'rgba(255,255,255,0.62)',
     lines: 'rgba(240,200,70,0.75)',
     jets: '#8e979f',
+    hull: '#4b545e',
+    house: '#8e99a3',
+    houseTop: '#a7b1bb',
+    gun: '#9aa5b0',
   },
   // Concept round 2026-12-08 (the player: "are we still going to make
   // skins for the carrier so the player can customize?"): three examples.
@@ -691,6 +704,10 @@ export const CARRIER_SKINS = {
     marks: 'rgba(150,200,255,0.5)',
     lines: 'rgba(255,90,80,0.7)',
     jets: '#5b636c',
+    hull: '#22272e',
+    house: '#48515b',
+    houseTop: '#59636e',
+    gun: '#66707b',
   },
   desert: {
     id: 'desert',
@@ -702,6 +719,10 @@ export const CARRIER_SKINS = {
     marks: 'rgba(255,250,235,0.6)',
     lines: 'rgba(120,70,30,0.75)',
     jets: '#9c9a84',
+    hull: '#6f6450',
+    house: '#b4a57e',
+    houseTop: '#c8bb96',
+    gun: '#a69a78',
   },
   dazzle: {
     id: 'dazzle',
@@ -713,6 +734,10 @@ export const CARRIER_SKINS = {
     marks: 'rgba(255,255,255,0.7)',
     lines: 'rgba(240,200,70,0.8)',
     jets: '#aab3bb',
+    hull: '#3a434c',
+    house: '#e3e8ec',
+    houseTop: '#c9d0d6',
+    gun: '#c3cad1',
     camo: [
       ['#2a323b', -86, -22, -60, -22, -84, 22, -86, 22],
       ['#2a323b', -48, -22, -30, -22, -52, 22, -70, 22],
@@ -740,8 +765,8 @@ export function carrierSkinId(): string {
   return CARRIER_SKIN.id;
 }
 
-/** A skin's flight deck, bow right, filling a canvas (the Armory's Paint
- *  cards): `css` wide in CSS pixels at the screen's pixel ratio. */
+/** A skin on the player's ship (the cruiser: its hull and its guns at rest),
+ *  bow right, filling a canvas (the Armory's Paint cards): `css` wide in CSS pixels at the screen's pixel ratio. */
 export function carrierSkinPreview(id: string, css: number): HTMLCanvasElement {
   const S = skinById(id) ?? CARRIER_SKINS.navy;
   const L = CARRIER.halfLength;
@@ -759,7 +784,11 @@ export function carrierSkinPreview(id: string, css: number): HTMLCanvasElement {
   if (!x) return c;
   x.scale(k * dpr, k * dpr);
   x.translate(w / 2, h / 2);
-  paintCarrierDeck(x, S);
+  if (LOOKS.hull === 'carrier') paintCarrierDeck(x, S);
+  else {
+    paintCruiser(x, S);
+    paintCruiserMountsAtRest(x, S);
+  }
   return c;
 }
 
@@ -1041,7 +1070,32 @@ function paintCarrierDeck(c: CanvasRenderingContext2D, S: CarrierSkin): void {
   c.restore();
 }
 
-function drawCarrier(ctx: CanvasRenderingContext2D, g: Game): void {
+/** The player's ship: the missile cruiser (since 2026-12-11), or with the
+ *  playtest build's ?hull=carrier the carrier it replaced (kept for a later
+ *  "armed carrier" look: data/skins.ts PLAYER_HULLS). */
+function drawPlayerShip(ctx: CanvasRenderingContext2D, g: Game, ripples: readonly Ripple[]): void {
+  if (LOOKS.hull === 'carrier') drawCarrier(ctx, g, null);
+  else drawCarrier(ctx, g, aimOf(g, ripples));
+}
+
+/** Where the cruiser's guns look this frame: a finger held on the water (a
+ *  gesture weapon's press), else a tap made this frame (the newest ripple,
+ *  the bot's too in Watch mode). Null: nothing new (they keep their aim a
+ *  while, then turn back to rest: ui/cruiser.ts). */
+function aimOf(g: Game, ripples: readonly Ripple[]): AimPoint {
+  if (g.finger && g.press) return { x: g.press.x, y: g.press.y };
+  let best: Ripple | null = null;
+  for (const r of ripples) if (!r.impact && r.age < 0.2 && (!best || r.age < best.age)) best = r;
+  return best ? { x: best.x, y: best.y } : NO_AIM;
+}
+const NO_AIM: AimPoint = { x: NaN, y: NaN };
+
+/** The player's ship, its glow, damage, smoke and fire, its hull bar and
+ *  rack. `aim` null: the carrier's deck (the old look); else the cruiser,
+ *  its guns turned toward `aim` (NaN: no new aim this frame). */
+function drawCarrier(ctx: CanvasRenderingContext2D, g: Game, aim: AimPoint | null): void {
+  const cruiser = !!aim;
+  const OUTLINE = cruiser ? CRUISER_HULL : CARRIER_DECK;
   const { x, y } = g.map.carrier;
   const L = CARRIER.halfLength;
   const B = CARRIER.halfBeam;
@@ -1073,7 +1127,7 @@ function drawCarrier(ctx: CanvasRenderingContext2D, g: Game): void {
   ctx.lineWidth = 7;
   ctx.lineJoin = 'round';
   ctx.beginPath();
-  poly(ctx, CARRIER_DECK);
+  poly(ctx, OUTLINE);
   ctx.stroke();
   const wake = ctx.createLinearGradient(-86, 0, -128, 0);
   wake.addColorStop(0, 'rgba(255,255,255,0.12)');
@@ -1094,7 +1148,21 @@ function drawCarrier(ctx: CanvasRenderingContext2D, g: Game): void {
   // Art round 1 (the player: "I would like this to resemble a US modern
   // aircraft carrier"): the flight deck from the sprite cache (carrierDeck),
   // in the skin's colours.
-  stamp(ctx, `carrier:${CARRIER_SKIN.id}`, 2 * L + 20, 2 * B + 6, L + 6, B + 3, (c) => paintCarrierDeck(c, CARRIER_SKIN));
+  // The missile cruiser (2026-12-11, the player's pick c10-ship): its hull
+  // and everything on it that doesn't move from the sprite cache, in the
+  // skin's colours; its guns and missile cells drawn live (ui/cruiser.ts).
+  const ksx = L / 86;
+  const ksy = B / 22;
+  if (cruiser) {
+    stamp(ctx, `cruiser:${CARRIER_SKIN.id}`, 2 * L + 20, 2 * B + 6, L + 6, B + 3, (c) => {
+      c.scale(ksx, ksy);
+      paintCruiser(c, CARRIER_SKIN);
+    });
+    ctx.save();
+    ctx.scale(ksx, ksy);
+    drawCruiserMounts(ctx, g, CARRIER_SKIN, x, y, Number.isNaN(aim.x) ? null : aim);
+    ctx.restore();
+  } else stamp(ctx, `carrier:${CARRIER_SKIN.id}`, 2 * L + 20, 2 * B + 6, L + 6, B + 3, (c) => paintCarrierDeck(c, CARRIER_SKIN));
   // Art round 3 (the player: "add more detail for the carrier to actually
   // look damaged too"): the hits show on the deck as the hull drops, one
   // more for each fifth of it gone (art3.ts paintCarrierDamage: soot, holes
@@ -1103,17 +1171,20 @@ function drawCarrier(ctx: CanvasRenderingContext2D, g: Game): void {
   // every hit, and from under half its hull the worst ones burn.
   const hurt = 1 - g.carrierHp / g.stats.carrierHp;
   const hits = carrierHits(g.carrierHp, g.stats.carrierHp, CARRIER_HITS.length);
-  const ksx = L / 86;
-  const ksy = B / 22;
   if (hits) {
-    stamp(ctx, `carrierdmg:${hits}`, 2 * L + 20, 2 * B + 6, L + 6, B + 3, (c) => {
+    stamp(ctx, `${cruiser ? 'cruiserdmg' : 'carrierdmg'}:${hits}`, 2 * L + 20, 2 * B + 6, L + 6, B + 3, (c) => {
       c.scale(ksx, ksy);
-      paintCarrierDamage(c, hits, (p) => poly(p, CARRIER_DECK));
+      paintCarrierDamage(c, hits, (p) => poly(p, OUTLINE));
     });
   }
   if (od > 0) {
     ctx.beginPath();
-    carrierOutline(ctx);
+    if (cruiser) {
+      ctx.save();
+      ctx.scale(ksx, ksy);
+      cruiserOutline(ctx);
+      ctx.restore();
+    } else carrierOutline(ctx);
     ctx.fillStyle = `rgba(56,189,248,${0.18 + 0.12 * Math.sin(g.t * 10)})`;
     ctx.fill();
     ctx.strokeStyle = '#7dd3fc';

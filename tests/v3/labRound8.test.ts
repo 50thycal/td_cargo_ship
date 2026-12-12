@@ -394,7 +394,9 @@ describe('Focus: a button held to slow time', () => {
   });
 
   it('the button\'s downs and ups are in the play log, and the run replays exactly', () => {
-    const g = createGame('strait', 7, 3);
+    // Seed 8 (log v105: with the shots leaving the cruiser's mounts, seed 7's
+    // scripted taps never pick up a Focus drop).
+    const g = createGame('strait', 8, 3);
     const setup = { weapons: [{ id: 'focus' as AbilityId, level: 2 }, { id: 'flak' as AbilityId, level: 1 }], frequentDrops: true };
     applyFreePlay(g, setup);
     const rec = new Recorder(g, { build: 'test', startedAt: '2026-11-10T00:00:00Z', firstWave: 3, freePlay: setup } as never);

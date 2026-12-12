@@ -1,0 +1,315 @@
+[
+  {
+    "id": "cruiser",
+    "name": "Missile Cruiser",
+    "group": "Redraw: Your fleet",
+    "where": "Every map (shown: The Strait)",
+    "when": "Always on screen, holding station near the bottom of the map; every shot you fire leaves from one of its mounts.",
+    "what": "Your pick from the Dec 10 concept round, the missile cruiser, in place of the carrier: a Ticonderoga-like hull (a fine bow, a rounded transom), a 5-inch gun at each end, a block of missile cells (VLS) behind each gun, the forward superstructure with its four radar faces, two stacks, the aft deckhouse, two Phalanx mounts, Harpoon canisters on the fantail and the hull number on the bow. The guns are drawn bigger than life so they read at phone size. Same footprint: the hit area, hull bar and ammo rack are unchanged. Firing (fire-track): each gun swings round to your finger, and the shots take turns, fore gun then aft gun, each with a muzzle flash and a kick of recoil.",
+    "source": "src/v3/ui/cruiser.ts:paintCruiser + drawCruiserMounts",
+    "close": "close/cruiser.png",
+    "context": "context/cruiser.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.779,
+      "r": 0.047
+    },
+    "before": "before/cruiser.png"
+  },
+  {
+    "id": "cruiser-night",
+    "name": "Cruiser, Night Ops",
+    "group": "Redraw: Your fleet",
+    "where": "Any map, once you pick the Night Ops paint in the Armory (unlocked by clearing chapter 1)",
+    "when": "All run long, in place of the grey paint.",
+    "what": "The Night Ops paint on the cruiser: charcoal hull and deck, darker superstructure, blue hull number, red safety lines on the helicopter deck.",
+    "source": "src/v3/ui/cruiser.ts:paintCruiser (render.ts CARRIER_SKINS)",
+    "close": "close/cruiser-night.png",
+    "context": "context/cruiser-night.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.779,
+      "r": 0.047
+    },
+    "before": "before/cruiser-night.png"
+  },
+  {
+    "id": "cruiser-desert",
+    "name": "Cruiser, Desert",
+    "group": "Redraw: Your fleet",
+    "where": "The playtest build only (?skin=), as the carrier's was: not offered in the Armory yet",
+    "when": "All run long, in place of the grey paint.",
+    "what": "The Desert paint on the cruiser: sand hull and deck, tan superstructure, brown safety lines.",
+    "source": "src/v3/ui/cruiser.ts:paintCruiser (render.ts CARRIER_SKINS)",
+    "close": "close/cruiser-desert.png",
+    "context": "context/cruiser-desert.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.779,
+      "r": 0.047
+    },
+    "before": "before/cruiser-desert.png"
+  },
+  {
+    "id": "cruiser-dazzle",
+    "name": "Cruiser, Dazzle",
+    "group": "Redraw: Your fleet",
+    "where": "The playtest build only (?skin=), as the carrier's was: not offered in the Armory yet",
+    "when": "All run long, in place of the grey paint.",
+    "what": "The Dazzle paint on the cruiser: the carrier's black, grey and white splinter pattern carried over to the new hull, white superstructure.",
+    "source": "src/v3/ui/cruiser.ts:paintCruiser (render.ts CARRIER_SKINS)",
+    "close": "close/cruiser-dazzle.png",
+    "context": "context/cruiser-dazzle.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.779,
+      "r": 0.047
+    },
+    "before": "before/cruiser-dazzle.png"
+  },
+  {
+    "id": "cruiser-low-hull",
+    "name": "Cruiser, Hull Low",
+    "group": "Redraw: Your fleet",
+    "where": "Any map",
+    "when": "After enemies have hit the ship a few times: the hull bar under it drops from green to yellow to red.",
+    "what": "The cruiser badly hurt: the five hits (soot, holes with curled plating and embers, a lifted plate) clipped to the cruiser's outline; smoke and fire rise off them as before.",
+    "source": "src/v3/ui/art3.ts:paintCarrierDamage (CRUISER_HULL) + cruiser.ts",
+    "close": "close/cruiser-low-hull.png",
+    "context": "context/cruiser-low-hull.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.779,
+      "r": 0.054
+    },
+    "before": "before/cruiser-low-hull.png"
+  },
+  {
+    "id": "cruiser-overdrive",
+    "name": "Cruiser, Overdrive",
+    "group": "Redraw: Your fleet",
+    "where": "Any map, when you pick up Overdrive",
+    "when": "While Overdrive runs: free, fast fire.",
+    "what": "Overdrive's blue glow now follows the cruiser's outline (the halo and the draining timer ring are unchanged).",
+    "source": "src/v3/ui/cruiser.ts (CRUISER_HULL)",
+    "close": "close/cruiser-overdrive.png",
+    "context": "context/cruiser-overdrive.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.779,
+      "r": 0.063
+    },
+    "before": "before/cruiser-overdrive.png"
+  },
+  {
+    "id": "cruiser-heal",
+    "name": "Cruiser, Heal",
+    "group": "Redraw: Your fleet",
+    "where": "Any map: a repair drop, Damage Control, a wave's mend",
+    "when": "When the ship's hull is mended.",
+    "what": "The heal (your pick heal-weld) on the cruiser: sparks on each hit as it closes, the cruiser's outline lit green, the green ring and \"+N\".",
+    "source": "src/v3/ui/mendFx.ts (anchored to CRUISER_HULL)",
+    "close": "close/cruiser-heal.png",
+    "context": "context/cruiser-heal.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.772,
+      "r": 0.061
+    },
+    "before": "before/cruiser-heal.png"
+  },
+  {
+    "id": "cruiser-ammo",
+    "name": "Cruiser, Ammo",
+    "group": "Redraw: Your fleet",
+    "where": "Any map: an ammo crate",
+    "when": "When an ammo crate fills the rack.",
+    "what": "The ammo resupply on the cruiser: cyan glints run along its hull from stern to bow while the rack fills, then the cyan ring and \"+N ROUNDS\".",
+    "source": "src/v3/ui/mendFx.ts (anchored to CRUISER_HULL)",
+    "close": "close/cruiser-ammo.png",
+    "context": "context/cruiser-ammo.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.772,
+      "r": 0.061
+    },
+    "before": "before/cruiser-ammo.png"
+  },
+  {
+    "id": "cruiser-flak",
+    "name": "Cruiser, Flak Cannon Loaded",
+    "group": "Redraw: Weapon pickup look",
+    "where": "Any map, when you pick up a weapon drop",
+    "when": "While the weapon is loaded (its ring round the ship drains); back to the plain guns when it runs out.",
+    "what": "Your pick pick-swap: the mounts take the weapon's look. Both guns become quad 40 mm mounts in an open tub, orange muzzles.",
+    "source": "src/v3/ui/cruiser.ts:drawCruiserMounts (weapon looks)",
+    "close": "close/cruiser-flak.png",
+    "context": "context/cruiser-flak.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.779,
+      "r": 0.052
+    },
+    "before": "before/cruiser-flak.png"
+  },
+  {
+    "id": "cruiser-railgun",
+    "name": "Cruiser, Railgun Loaded",
+    "group": "Redraw: Weapon pickup look",
+    "where": "Any map, when you pick up a weapon drop",
+    "when": "While the weapon is loaded (its ring round the ship drains); back to the plain guns when it runs out.",
+    "what": "Your pick pick-swap: the mounts take the weapon's look. Both guns become long twin rails, the bore glowing pink between them.",
+    "source": "src/v3/ui/cruiser.ts:drawCruiserMounts (weapon looks)",
+    "close": "close/cruiser-railgun.png",
+    "context": "context/cruiser-railgun.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.779,
+      "r": 0.052
+    },
+    "before": "before/cruiser-railgun.png"
+  },
+  {
+    "id": "cruiser-tesla",
+    "name": "Cruiser, Tesla Arc Loaded",
+    "group": "Redraw: Weapon pickup look",
+    "where": "Any map, when you pick up a weapon drop",
+    "when": "While the weapon is loaded (its ring round the ship drains); back to the plain guns when it runs out.",
+    "what": "Your pick pick-swap: the mounts take the weapon's look. Both guns become coil masts: copper rings stacked to a bright ball with sparks crawling off it.",
+    "source": "src/v3/ui/cruiser.ts:drawCruiserMounts (weapon looks)",
+    "close": "close/cruiser-tesla.png",
+    "context": "context/cruiser-tesla.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.779,
+      "r": 0.052
+    },
+    "before": "before/cruiser-tesla.png"
+  },
+  {
+    "id": "cruiser-seeker",
+    "name": "Cruiser, Seeker Pod Loaded",
+    "group": "Redraw: Weapon pickup look",
+    "where": "Any map, when you pick up a weapon drop",
+    "when": "While the weapon is loaded (its ring round the ship drains); back to the plain guns when it runs out.",
+    "what": "Your pick pick-swap: the mounts take the weapon's look. The guns are left as they are; the missile cells open, their hatches up and glowing green, and the seekers leave from them.",
+    "source": "src/v3/ui/cruiser.ts:drawCruiserMounts (weapon looks)",
+    "close": "close/cruiser-seeker.png",
+    "context": "context/cruiser-seeker.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.779,
+      "r": 0.052
+    },
+    "before": "before/cruiser-seeker.png"
+  },
+  {
+    "id": "cruiser-scatter",
+    "name": "Cruiser, Scattergun Loaded",
+    "group": "Redraw: Weapon pickup look",
+    "where": "Any map, when you pick up a weapon drop",
+    "when": "While the weapon is loaded (its ring round the ship drains); back to the plain guns when it runs out.",
+    "what": "Your pick pick-swap: the mounts take the weapon's look. Both guns become a fan of six short barrels.",
+    "source": "src/v3/ui/cruiser.ts:drawCruiserMounts (weapon looks)",
+    "close": "close/cruiser-scatter.png",
+    "context": "context/cruiser-scatter.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.779,
+      "r": 0.052
+    },
+    "before": "before/cruiser-scatter.png"
+  },
+  {
+    "id": "cruiser-lance",
+    "name": "Cruiser, Charge Lance Loaded",
+    "group": "Redraw: Weapon pickup look",
+    "where": "Any map, when you pick up a weapon drop",
+    "when": "While the weapon is loaded (its ring round the ship drains); back to the plain guns when it runs out.",
+    "what": "Your pick pick-swap: the mounts take the weapon's look. Both guns become a laser emitter: a lens on a long housing, glowing.",
+    "source": "src/v3/ui/cruiser.ts:drawCruiserMounts (weapon looks)",
+    "close": "close/cruiser-lance.png",
+    "context": "context/cruiser-lance.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.779,
+      "r": 0.052
+    },
+    "before": "before/cruiser-lance.png"
+  },
+  {
+    "id": "cruiser-thermo",
+    "name": "Cruiser, Thermobaric Loaded",
+    "group": "Redraw: Weapon pickup look",
+    "where": "Any map, when you pick up a weapon drop",
+    "when": "While the weapon is loaded (its ring round the ship drains); back to the plain guns when it runs out.",
+    "what": "Your pick pick-swap: the mounts take the weapon's look. Any other weapon: the gunhouses and missile cells take its colour (shown: Thermobaric).",
+    "source": "src/v3/ui/cruiser.ts:drawCruiserMounts (weapon looks)",
+    "close": "close/cruiser-thermo.png",
+    "context": "context/cruiser-thermo.jpg",
+    "mark": {
+      "x": 0.5,
+      "y": 0.779,
+      "r": 0.052
+    },
+    "before": "before/cruiser-thermo.png"
+  },
+  {
+    "id": "armory-paint",
+    "name": "Armory: Paint Tab",
+    "group": "Redraw: Interface",
+    "where": "The Armory's Paint tab",
+    "when": "Once you have cleared chapter 1, to change the carrier's paint.",
+    "what": "The Paint tab's cards show the cruiser in each paint (Navy Grey, Night Ops).",
+    "source": "src/v3/ui/app.ts:paintRow",
+    "close": "close/armory-paint.png",
+    "context": "context/armory-paint.jpg",
+    "mark": null,
+    "wide": true,
+    "before": "before/armory-paint.png"
+  },
+  {
+    "id": "main-menu",
+    "name": "Main Menu",
+    "group": "Redraw: Interface",
+    "where": "The first screen when the game opens",
+    "when": "Every time you open the game, and when you leave a run (shown: a first launch, only the first map open).",
+    "what": "The main menu over its backdrop: the map sailing behind the menu now shows the cruiser.",
+    "source": "src/v3/ui/app.ts:showMenu",
+    "close": "close/main-menu.png",
+    "context": "context/main-menu.jpg",
+    "mark": null,
+    "wide": true,
+    "before": "before/main-menu.png"
+  },
+  {
+    "id": "map-card",
+    "name": "Map Card",
+    "group": "Redraw: Interface",
+    "where": "The main menu's map row",
+    "when": "One card per map: tap it to open the map's briefing.",
+    "what": "A map card: its picture (a frame of the map, drawn by the game) now shows the cruiser.",
+    "source": "src/v3/ui/app.ts:showMenu (.v2-map-card) + thumbs.ts",
+    "close": "close/map-card.png",
+    "context": "context/map-card.jpg",
+    "mark": {
+      "x": 0.131,
+      "y": 0.773,
+      "r": 0.142
+    },
+    "before": "before/map-card.png"
+  },
+  {
+    "id": "cruiser-vs-concept",
+    "name": "Cruiser Beside the Concept",
+    "group": "Redraw: Your fleet",
+    "where": "The concept round of Dec 10 (concepts/dec10/close/ship-cg.png)",
+    "when": "For comparison: the concept you picked beside the ship as the game now draws it.",
+    "what": "Top, the concept \"Missile cruiser\" as you picked it; below, the cruiser in the game, firing on The Strait.",
+    "source": "tools/v3/concepts/dec10/close/ship-cg.png + close/cruiser.png",
+    "close": "close/cruiser-vs-concept.png",
+    "context": "context/cruiser-vs-concept.jpg",
+    "mark": null,
+    "wide": true
+  }
+]

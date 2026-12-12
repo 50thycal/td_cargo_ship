@@ -1037,8 +1037,18 @@ import type { EncounterSetup } from '../data/encounters';
  *      at a crossing for ever: Saltgate Canal, wave 8, with the bent road;
  *      sim/trucks.ts). All gated on the log's version
  *      (roadsOf, rulesFrom(g, 104)): 81-103 replay
- *      unchanged. The look itself (ui/backdrop.ts) is not in the log. */
-export const LOG_VERSION = 104;
+ *      unchanged. The look itself (ui/backdrop.ts) is not in the log.
+ * 105: the missile cruiser (2026-12-11, the player's pick c10-ship of the
+ *      Dec 10 concept round, in place of the carrier). A shot leaves from
+ *      one of the cruiser's mounts, not the ship's centre: the fore gun and
+ *      the aft gun in turn (Game.gun counts the shots paid for), a Seeker
+ *      Pod's missiles from the missile cells at that end (data/config.ts
+ *      CRUISER_MOUNTS, sim/game.ts gunAt). A shot's flight is as long as the
+ *      way from its mount, so when it lands moves a little. The hit area is
+ *      unchanged. Gated on rulesFrom(g, 105): 81-104 fire from the centre
+ *      and replay unchanged. The look (ui/cruiser.ts) is not in the log.
+ *      docs/design/v3-player-ship.md. */
+export const LOG_VERSION = 105;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -1087,8 +1097,12 @@ export const LOG_VERSION = 104;
  *  102 (the boss rounds a bonus, chapter 1's fresh-start easing) is gated
  *  on rulesFrom(g, 102): 81-101 replay unchanged.
  *  103 (chapter 2 eased for a chapter-1 graduate: Beat `until`, FRESH_V103)
- *  is gated on the log's version: 81-102 replay unchanged. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104];
+ *  is gated on the log's version: 81-102 replay unchanged.
+ *  104 (the bent pop-up roads, the drifting ice, the truck's wait) is gated
+ *  on rulesFrom(g, 104): 81-103 replay unchanged.
+ *  105 (the missile cruiser's mounts: a shot leaves from the fore or aft
+ *  gun in turn) is gated on rulesFrom(g, 105): 81-104 replay unchanged. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

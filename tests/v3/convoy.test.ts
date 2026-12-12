@@ -331,8 +331,10 @@ describe('no command is a way round the fight', () => {
   // Eight seeds (four until round 11): a run is won or lost by a wave or two,
   // so four seeds' mean score swung 35% on The Gauntlet when the decoys left
   // the waves (spam 34,220 against 25,275 on 41 to 44; over 41 to 52 the two
-  // are within 4%).
-  const seeds = [41, 42, 43, 44, 45, 46, 47, 48];
+  // are within 4%). Twelve since log v105 (the shots off the cruiser's
+  // mounts): on 41-48 alone Hold-spam delivered 0.79 of auto, on 41-52 0.87
+  // (by log v104's rules 0.90 and 0.86: the spread between seeds is wide).
+  const seeds = [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52];
   const of = (map: TrialSpec['map'], policy: ConvoyPolicy, pilot: TrialSpec['pilot']) => cohort(`${policy}:${pilot}`, seeds.map((seed) => runTrial({ ...base, map, seed, policy, pilot, tune: { hold: true } })));
 
   it('on the map with a command, giving it the instant it is ready: no lane, queue or wave breaks, and nobody is made safe', () => {
@@ -360,7 +362,7 @@ describe('no command is a way round the fight', () => {
       // Not a score farm.
       expect(spam.m.score.mean, map).toBeLessThan(auto.m.score.mean * 1.15);
     }
-  }, 180_000);
+  }, 300_000);
 
   it('a comparison carries its denominators, seed by seed', () => {
     const a = of('strait', 'auto', 'never');

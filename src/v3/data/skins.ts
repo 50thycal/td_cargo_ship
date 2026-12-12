@@ -1,4 +1,5 @@
-// Carrier skins: which paints a player can pick and how each is earned. The
+// Carrier skins (since 2026-12-11 they paint the missile cruiser): which
+// paints a player can pick and how each is earned. The
 // concept round of 2026-12-08 (docs/design/v3-concepts-dec8.md) drew three
 // example skins; the player picked Night Ops (skin-a) and answered
 // c8-skin-unlock with "Unlocked by clearing chapters". The colours live in
@@ -27,6 +28,31 @@ export const SKINS: Record<SkinId, SkinDef> = {
 export const SKIN_ORDER: SkinId[] = ['navy', 'night'];
 
 export const DEFAULT_SKIN: SkinId = 'navy';
+
+/** The player's ship's hull. Since 2026-12-11 it is the missile cruiser
+ *  (the player's pick c10-ship of the Dec 10 concept round); every skin
+ *  above paints it. The carrier's drawing is kept (ui/render.ts
+ *  drawCarrier), for the playtest build's ?hull=carrier and for later: the
+ *  player, choosing the cruiser, "skins can also change the look of the ship
+ *  too, as like the armed carrier I like that so maybe that's something that
+ *  could be unlocked as well". TODO(armed-carrier): an unlockable hull, picked
+ *  in the Paint tab beside the paints; not built yet (no save field, no
+ *  unlock rule), so only the cruiser is offered. */
+export type HullId = 'cruiser' | 'carrier';
+
+export interface HullDef {
+  id: HullId;
+  name: string;
+  /** Offered to the player (the armed carrier is not yet). */
+  offered: boolean;
+}
+
+export const PLAYER_HULLS: Record<HullId, HullDef> = {
+  cruiser: { id: 'cruiser', name: 'Missile Cruiser', offered: true },
+  carrier: { id: 'carrier', name: 'Armed Carrier', offered: false },
+};
+
+export const DEFAULT_HULL: HullId = 'cruiser';
 
 export function isSkinId(x: unknown): x is SkinId {
   return typeof x === 'string' && (SKIN_ORDER as string[]).includes(x);

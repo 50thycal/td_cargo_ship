@@ -1197,10 +1197,13 @@ describe('logs, bots and the curve', () => {
 
   it('weapons and the Armory each make a bot stronger than the bare gun', () => {
     const seeds = [21, 22, 23, 24];
+    // A run that clears the map counts 11, however far into the boss rounds
+    // it then got (log v105: a bare-gun run that survived wave 10 and fell in
+    // a boss round counted 13, more than a clear).
     const waves = (o: { abilities: boolean; armory: number }) =>
       seeds.reduce((s, seed) => {
         const r = runBot('gauntlet', seed, { ...SKILLS.average, noAbilities: !o.abilities }, { armory: Object.fromEntries(ARMORY_ORDER.map((id) => [id, o.armory])) });
-        return s + (r.won ? 11 : r.wave);
+        return s + (r.won ? 11 : Math.min(11, r.wave));
       }, 0);
     const bare = waves({ abilities: false, armory: 0 });
     expect(waves({ abilities: true, armory: 0 })).toBeGreaterThan(bare);

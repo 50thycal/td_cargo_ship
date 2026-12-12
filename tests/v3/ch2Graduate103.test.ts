@@ -28,7 +28,7 @@ function sent(map: MapId, w: number, logV?: number): number {
 
 describe('log v103', () => {
   it('this build writes v103 logs and replays 81-102 as well', () => {
-    expect(LOG_VERSION).toBe(104);
+    expect(LOG_VERSION).toBe(105);
     expect(GRAD_LOG).toBe(103);
     for (let v = 81; v <= 103; v++) expect(LOG_REPLAYS).toContain(v);
   });
