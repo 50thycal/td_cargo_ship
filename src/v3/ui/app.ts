@@ -151,7 +151,7 @@ import { clearAll, kv } from '../platform/store';
 import { resultScene, type SceneKind } from './resultScene';
 import { REVEALED_KEY, clearSeen, hasSeen, isRevealed, meet, reveal, seenTypes, type SeenId } from '../platform/seen';
 import { mapDebutsFoe } from '../data/mapRules';
-import { BETA, PRIVACY_URL, STORE, VERSION } from '../platform/flavor';
+import { BETA, BETA_SHARE, CRAZYGAMES, PRIVACY_URL, STORE, VERSION } from '../platform/flavor';
 import { setShare, shareOn } from '../platform/betaShare';
 import { openFeedback } from './betaFeedback';
 import { haptic, hapticForCue, hapticsAvailable, hapticsEnabled, setHapticsEnabled } from '../platform/haptics';
@@ -1041,6 +1041,13 @@ export class App {
     else this.showMenu();
   }
 
+  /** A run is on screen and not paused (wave or draft): the CrazyGames
+   *  build reports gameplay start/stop from this (platform/crazygames.ts). */
+  inPlay(): boolean {
+    const g = this.game;
+    return g !== null && (g.phase === 'wave' || g.phase === 'draft') && !this.paused;
+  }
+
   start(): void {
     void flushUnsent();
     // Closing the tab mid-run still leaves a log.
@@ -1347,7 +1354,7 @@ export class App {
       }
     }
     // The web beta: a plain feedback box (docs/WEB_BETA.md).
-    if (BETA) extra.push(button('Send feedback', 'v2-btn v3-beta-feedback', () => openFeedback(this.root, { where: 'pause', map: g?.map.id, wave: g?.wave, runId: this.rec?.log.id })));
+    if (BETA_SHARE) extra.push(button('Send feedback', 'v2-btn v3-beta-feedback', () => openFeedback(this.root, { where: 'pause', map: g?.map.id, wave: g?.wave, runId: this.rec?.log.id })));
     // The campaign with the Test Lab's tools (log v79): its keys, and what
     // the run is played with.
     const tools = (this.tools || this.skips) && g && !run ? this.toolsActions(g) : [];
@@ -4698,7 +4705,7 @@ export class App {
     }
     const game: HTMLElement[] = [this.calloutRow(), this.tipsRow()];
     // The web beta's anonymous play logs: on by default, off here.
-    if (BETA) game.push(this.switchRow('beta-share', 'Share play data', 'Anonymous run logs (no names or emails) help tune the beta. Feedback you write is sent either way.', shareOn(), (on) => setShare(on)));
+    if (BETA_SHARE) game.push(this.switchRow('beta-share', 'Share play data', 'Anonymous run logs (no names or emails) help tune the beta. Feedback you write is sent either way.', shareOn(), (on) => setShare(on)));
     if (!BETA && !ownsFullGame()) {
       const row = this.infoRow('Full game', `Chapter ${FREE_CHAPTERS} is free. One purchase opens chapters 2–4: fifteen more maps.`);
       row.append(button('Unlock', 'v2-btn primary v3-set-btn', () => this.showUnlock()));
@@ -4725,12 +4732,15 @@ export class App {
       game.push(row);
     }
     const about: HTMLElement[] = [];
-    const privacy = this.infoRow('Privacy', BETA ? 'Anonymous play logs if shared (above), and the feedback you send. Your progress stays in this browser.' : 'Straitwatch collects no data. Your progress stays on this device.');
-    const link = el('a', 'v2-btn v3-set-btn v3-set-link', 'Policy');
-    link.href = BETA ? './privacy.html' : PRIVACY_URL;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    privacy.append(link);
+    const privacy = this.infoRow('Privacy', CRAZYGAMES ? 'Straitwatch collects no data. Your progress stays in this browser.' : BETA ? 'Anonymous play logs if shared (above), and the feedback you send. Your progress stays in this browser.' : 'Straitwatch collects no data. Your progress stays on this device.');
+    // No link off the game on CrazyGames: it sends no data, so no policy page.
+    if (!CRAZYGAMES) {
+      const link = el('a', 'v2-btn v3-set-btn v3-set-link', 'Policy');
+      link.href = BETA ? './privacy.html' : PRIVACY_URL;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      privacy.append(link);
+    }
     about.push(privacy);
     about.push(this.infoRow('Credits', 'Made by Calvin Wampol. Sounds: CC0. Icons: Feather (MIT).'));
     const reset = this.infoRow('Reset progress', BETA ? 'Locks every map but the first and clears scores and cards.' : 'Locks every map but the first and clears scores and cards. Purchases stay.');
@@ -5982,7 +5992,7 @@ export class App {
       const rated = !!log.rating;
       buttons.push(button(rated ? 'Review ✓' : 'Review', `v2-btn v3-review-btn${rated ? '' : ' fresh'}`, () => this.showReview()));
     }
-    if (BETA) buttons.push(button('Send feedback', 'v2-btn v3-beta-feedback', () => openFeedback(this.root, { where: 'result', map: g.map.id, wave: g.wave, runId: log?.id })));
+    if (BETA_SHARE) buttons.push(button('Send feedback', 'v2-btn v3-beta-feedback', () => openFeedback(this.root, { where: 'result', map: g.map.id, wave: g.wave, runId: log?.id })));
     buttons.push(button('Menu', 'v2-btn', () => this.showMenu()));
     const row = el('div', 'v2-btn-row v3-res-buttons');
     row.append(...buttons);

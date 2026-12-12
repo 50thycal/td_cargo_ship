@@ -19,4 +19,7 @@ jobs:
       # The public web beta: its build, and the check that no dev, Test Lab
       # or log-upload code and no private link is in it (docs/WEB_BETA.md).
       - run: npx vite build --mode beta && npm run check:beta
+      # The CrazyGames upload: its build, and the check that it sends no
+      # data, names no address but the SDK's and stays under the size limits.
+      - run: npx vite build --mode crazygames && npm run check:crazygames
       - run: npm test

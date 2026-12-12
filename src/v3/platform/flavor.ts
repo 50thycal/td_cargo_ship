@@ -16,6 +16,16 @@ export const STORE: boolean = __STORE__;
  *  rollout. STORE is true in it too. */
 export const BETA: boolean = __BETA__;
 
+/** The CrazyGames portal build (`vite build --mode crazygames`,
+ *  docs/CRAZYGAMES.md): the web beta without its play-log and feedback
+ *  sending, consent card or privacy page (the game sends no data there), and
+ *  with the CrazyGames SDK (platform/crazygames.ts). BETA is true in it too. */
+export const CRAZYGAMES: boolean = __CRAZYGAMES__;
+
+/** The beta's play-log and feedback sharing (platform/betaShare.ts): the web
+ *  beta only, never the CrazyGames build. */
+export const BETA_SHARE: boolean = BETA && !CRAZYGAMES;
+
 /** Chapters the beta opens; later ones show as "coming soon". */
 export const BETA_CHAPTERS = 2;
 

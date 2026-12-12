@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { App } from './ui/app';
 import { showConsentOnce, showHomeScreenHintOnce } from './platform/betaShare';
 import { betaStyles } from './ui/betaFeedback';
+import { initCrazyGames } from './platform/crazygames';
 
 // iOS Safari ignores user-scalable=no; the non-standard gesture events are the
 // only reliable way to stop pinch zoom from fighting the taps.
@@ -25,7 +26,11 @@ async function boot(el: HTMLElement): Promise<void> {
   app = new App(el);
   app.start();
   // The web beta: one line on first launch about the anonymous play logs.
-  if (__BETA__) {
+  // The CrazyGames build: the portal's SDK, and none of the beta's sharing.
+  if (__CRAZYGAMES__) {
+    const live = app;
+    void initCrazyGames(() => live.inPlay());
+  } else if (__BETA__) {
     betaStyles();
     showConsentOnce(el);
     showHomeScreenHintOnce(el);
