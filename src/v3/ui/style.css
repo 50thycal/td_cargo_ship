@@ -1929,6 +1929,10 @@ body {
  * bottom under the right thumb. */
 .v2-rail-right {
   justify-content: flex-start;
+  /* A loadout ring's own size (50 px on a short phone, below). On a short
+     screen the app sets --weapon-fit and --weapon-gap to what fits under
+     the controls (App.fitWeapons), so the third ring is never cut off. */
+  --weapon-max: 58px;
 }
 
 .v3-speed {
@@ -1962,7 +1966,7 @@ body {
   margin-top: auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--weapon-gap, 12px);
   align-items: center;
   padding-bottom: 6px;
 }
@@ -1976,8 +1980,9 @@ body {
 .v3-weapon {
   --left: 0;
   position: relative;
-  width: 58px;
-  height: 58px;
+  flex: none;
+  width: min(var(--weapon-max), var(--weapon-fit, 58px));
+  height: min(var(--weapon-max), var(--weapon-fit, 58px));
   border-radius: 50%;
   padding: 0 0 6px;
   color: var(--ink);
@@ -2100,20 +2105,35 @@ body {
 
 /* Short phones: smaller chips so three fit under the controls. */
 @media (max-height: 420px) {
-  .v3-weapon {
-    width: 50px;
-    height: 50px;
+  .v2-rail-right {
+    --weapon-max: 50px;
   }
   .v3-weapon .v2-icon {
     width: 20px;
     height: 20px;
   }
-  .v3-weapons {
-    gap: 12px;
-  }
   .v3-speed {
     min-height: 36px;
   }
+}
+
+/* A ring shrunk under ~42 px to fit (App.fitWeapons): the icon and the
+   level only, no name. */
+.v2-rail-right.tight .v3-weapon {
+  padding-bottom: 0;
+}
+.v2-rail-right.tight .v3-weapon-name {
+  display: none;
+}
+.v2-rail-right.tight .v3-weapon .v2-icon {
+  width: 18px;
+  height: 18px;
+}
+.v2-rail-right.tight .v3-weapon-lv {
+  right: -8px;
+  min-width: 0;
+  padding: 0 3px;
+  font-size: 7px;
 }
 
 .v2-badge.max {

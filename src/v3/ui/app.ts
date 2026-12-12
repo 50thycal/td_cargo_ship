@@ -209,6 +209,8 @@ const BIG_KILL_LABEL: Partial<Record<ThreatKind, string>> = {
 const DEAL_MS = 340;
 const DEAL_STAGGER_MS = 70;
 const RAIL_W = 72;
+/** The loadout's padding under its last ring (style.css .v3-weapons). */
+const WEAPONS_PAD = 6;
 /** Margin kept on the landscape side WITHOUT the Dynamic Island (rounded corners only). */
 const CORNER_INSET = 16;
 /** Launched from the home screen (iOS's standalone web app): the page has
@@ -421,6 +423,9 @@ export class App {
   private weaponChips: HTMLDivElement[] = [];
   /** What each chip shows (rebuilt only when it changes). */
   private weaponKeys: string[] = [];
+  /** Re-fits the loadout to the rail whenever the rail or a control above it
+   *  changes size (fitWeapons). */
+  private railFit = new ResizeObserver(() => this.fitWeapons());
 
   /** Developer playtest mode (`?dev=1`): presets that shorten a run, all
    *  maps open, faster speeds, and a wave retry on the loss screen. */
@@ -1212,6 +1217,40 @@ export class App {
     }
     this.weaponBar.append(...this.weaponChips);
     this.rightRail.append(this.hud, this.pauseBtn, this.controlBtn, this.speedSlider.el, this.weaponBar);
+    for (const e of [this.rightRail, this.hud, this.pauseBtn, this.controlBtn, this.speedSlider.el]) this.railFit.observe(e);
+  }
+
+  /** The loadout's three rings take the room left under the rail's controls,
+   *  at most their own size (58 px; 50 on a short phone: style.css). The
+   *  player, 2026-12-12, on CrazyGames in a phone held sideways: "the third
+   *  upgrade looks to be cut off". Their frame leaves the game ~340 px of
+   *  height, and the rail's controls and three full rings need ~375. On a
+   *  short screen the rings shrink (and sit closer) instead, so all three
+   *  show; below ~42 px they drop their names (style.css .tight). The rings
+   *  take no touches, so a smaller ring costs nothing to play. */
+  private fitWeapons(): void {
+    const rail = this.rightRail;
+    const box = rail.getBoundingClientRect();
+    if (box.height < 1) return;
+    const cs = getComputedStyle(rail);
+    const gap = parseFloat(cs.rowGap) || 0;
+    let top = box.top + (parseFloat(cs.paddingTop) || 0);
+    for (const c of rail.children) {
+      if (c === this.weaponBar) continue;
+      const b = c.getBoundingClientRect();
+      if (b.height > 0) top = Math.max(top, b.bottom + gap);
+    }
+    const room = box.bottom - (parseFloat(cs.paddingBottom) || 0) - top - WEAPONS_PAD;
+    let ringGap = 12;
+    let size = (room - 2 * ringGap) / 3;
+    if (size < 46) {
+      ringGap = 6;
+      size = (room - 2 * ringGap) / 3;
+    }
+    const fit = Math.max(28, Math.floor(size));
+    rail.style.setProperty('--weapon-fit', `${fit}px`);
+    rail.style.setProperty('--weapon-gap', `${ringGap}px`);
+    rail.classList.toggle('tight', fit < 42);
   }
 
   private buildSpeedSlider(): StepSlider {
@@ -1293,8 +1332,10 @@ export class App {
     this.speedSteps = steps;
     this.speed = steps[DEFAULT_SPEED];
     const slider = this.buildSpeedSlider();
+    this.railFit.unobserve(this.speedSlider.el);
     this.speedSlider.el.replaceWith(slider.el);
     this.speedSlider = slider;
+    this.railFit.observe(slider.el);
   }
 
   private togglePause(): void {
