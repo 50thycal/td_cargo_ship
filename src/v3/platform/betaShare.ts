@@ -83,7 +83,9 @@ export function anonymize(log: PlayLog): PlayLog {
 async function post(body: unknown): Promise<boolean> {
   const text = JSON.stringify(body);
   try {
-    const res = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: text, keepalive: text.length < 60_000, credentials: 'omit' });
+    // same-origin: the public site sets no cookies, and on a protected
+    // preview Vercel's own login cookie lets a test run's posts through.
+    const res = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: text, keepalive: text.length < 60_000, credentials: 'same-origin' });
     // 4xx (bad record, too many) won't get better by resending.
     return res.ok || (res.status >= 400 && res.status < 500);
   } catch {
