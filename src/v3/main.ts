@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { App } from './ui/app';
-import { showConsentOnce, showHomeScreenHintOnce } from './platform/betaShare';
+import { shareSessionOnLaunch, showConsentOnce, showHomeScreenHintOnce, watchErrors } from './platform/betaShare';
 import { betaStyles } from './ui/betaFeedback';
 import { initCrazyGames } from './platform/crazygames';
 
@@ -23,6 +23,9 @@ async function boot(el: HTMLElement): Promise<void> {
     await native.initNative(() => app?.background());
     ready = native.nativeReady;
   }
+  // The web beta: script errors are reported (with play data on) from
+  // before the game starts, so a crash on load shows up too.
+  if (__BETA__ && !__CRAZYGAMES__) watchErrors(() => app?.where() ?? {});
   app = new App(el);
   app.start();
   // The web beta: one line on first launch about the anonymous play logs.
@@ -31,6 +34,7 @@ async function boot(el: HTMLElement): Promise<void> {
     const live = app;
     void initCrazyGames(() => live.inPlay());
   } else if (__BETA__) {
+    shareSessionOnLaunch();
     betaStyles();
     showConsentOnce(el);
     showHomeScreenHintOnce(el);

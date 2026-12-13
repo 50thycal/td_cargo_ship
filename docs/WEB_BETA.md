@@ -51,6 +51,16 @@ Anonymous, kept apart from the playtest data:
   or the briefing's Sail button. Logs are on by default (OK);
   **Settings → Share play data** turns them off or on later (off drops
   anything pending).
+- **Visits** (Dec 13): one `session` record per device per day (its
+  install id, the day, whether it is the device's first visit, the build and
+  the device class), sent once the first-launch card is answered OK and on
+  each later launch while logs are on. It counts players who opened the game
+  and left without starting a run, and players who came back.
+- **Errors** (Dec 13): uncaught script errors and promise rejections
+  (`watchErrors`, set up before the game starts), while logs are on: the
+  message (web addresses removed, 200 characters), up to 6 `file:line`
+  frames, the build, and the map and wave on screen. At most 5 a visit,
+  each message once.
 - **Feedback** (`ui/betaFeedback.ts`): "Send feedback" on the pause menu and
   the result screen opens a plain text box (2,000 characters), sent with the
   map, wave and run id. No voice, ratings or Test Lab tags. Feedback is sent
@@ -62,12 +72,22 @@ Anonymous, kept apart from the playtest data:
   per install per hour, 120 per source per 10 min (the source is a hash of
   the IP, kept in memory only, never stored). Records go to the beta's own
   private Blob store: `beta/runs/<install>/<run>.json` (overwritten as the run
-  goes) and `beta/feedback/<install>/<time>-<rand>.json`. Nothing about the
+  goes), `beta/feedback/<install>/<time>-<rand>.json`,
+  `beta/sessions/<install>/<day>.json` and
+  `beta/errors/<install>/<time>-<rand>.json` (errors: 20 per install per hour). Nothing about the
   sender (IP, headers, user agent) is stored.
 - **Reading them** is like the playtest logs, on a protected deployment URL
   only (`straitwatch-<hash>-50cals-projects.vercel.app`, behind Vercel
   login): `GET /api/beta-log` (index, `?kind=runs|feedback`),
-  `?path=<path>` (one record), `?all=1&kind=feedback&limit=50`.
+  `?path=<path>` (one record), `?all=1&kind=feedback&limit=50`
+  (`kind`: `runs`, `feedback`, `sessions`, `errors`).
+- **The player report** (`deploy/web-beta/api/_report.ts`):
+  `GET /api/beta-log?report=1` on the same protected URL is a page: players,
+  new and returning, visits that never started a run, runs and minutes; per
+  map runs, won / lost / quit / unfinished, median and best wave; how far a
+  new player's first run gets; errors grouped by message; the newest
+  feedback; card offer and pick counts; devices; players per day.
+  `?summary=1` is the same as JSON. It reads the newest 500 runs.
 - **Privacy page**: `/privacy.html` (`deploy/web-beta/privacy.html`), linked
   from the first-launch notice, Settings and the top of the menu.
 

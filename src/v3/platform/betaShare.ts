@@ -146,6 +146,66 @@ export async function flushPending(): Promise<number> {
   return n;
 }
 
+/** A visit (one record per device per day, sent once play data is shared):
+ *  so the owner can count players who opened the game, came back, or left
+ *  without starting a run. `first`: this device's first visit. */
+export async function shareSession(first = false): Promise<boolean> {
+  if (!shareOn()) return false;
+  const d = { w: Math.round(innerWidth) || 1, h: Math.round(innerHeight) || 1, dpr: devicePixelRatio || 1, touch: navigator.maxTouchPoints > 0, ua: uaClass() };
+  const body = { kind: 'session', install: installId(), at: new Date().toISOString(), day: new Date().toISOString().slice(0, 10), build: __BUILD__, first, device: d };
+  return post(body);
+}
+
+/** Launch, for a player who already answered the first-launch card (a new
+ *  player's first visit is sent when they press OK). */
+export function shareSessionOnLaunch(): void {
+  if (read(SEEN_KEY)) void shareSession(false);
+}
+
+/** A file name and position from a stack line, nothing more (no page
+ *  address, no query). */
+function frame(line: string): string | null {
+  const m = /([A-Za-z0-9_.-]+\.(?:js|ts|mjs|html)):(\d+)(?::(\d+))?/.exec(line);
+  return m ? `${m[1]}:${m[2]}${m[3] ? `:${m[3]}` : ''}` : null;
+}
+
+/** Scrub an error message: no addresses, at most 200 characters. */
+function cleanMessage(msg: string): string {
+  return msg.replace(/https?:\/\/\S+/g, '<url>').replace(/\s+/g, ' ').trim().slice(0, 200) || 'unknown error';
+}
+
+const ERRORS_PER_SESSION = 5;
+let errorsSent = 0;
+const errorsSeen = new Set<string>();
+
+/** Send one script error (play data on, a few per visit, each message once). */
+export function shareError(err: unknown, kind: 'error' | 'rejection', where: { map?: string; wave?: number } = {}): void {
+  if (!shareOn() || errorsSent >= ERRORS_PER_SESSION) return;
+  const e = err instanceof Error ? err : null;
+  const message = cleanMessage(e ? `${e.name}: ${e.message}` : String(err));
+  if (errorsSeen.has(message)) return;
+  errorsSeen.add(message);
+  errorsSent++;
+  const stack = (e?.stack ?? '').split('\n').map(frame).filter((f): f is string => !!f).slice(0, 6);
+  const body: Record<string, unknown> = { kind: 'error', install: installId(), at: new Date().toISOString(), build: __BUILD__, type: kind, message, stack };
+  if (where.map && /^[a-z0-9-]{1,32}$/.test(where.map)) body.map = where.map;
+  if (typeof where.wave === 'number' && Number.isFinite(where.wave)) body.wave = Math.max(0, Math.min(999, Math.round(where.wave)));
+  void post(body);
+}
+
+/** Report uncaught script errors and promise rejections from the page. */
+export function watchErrors(where: () => { map?: string; wave?: number }): void {
+  const at = (): { map?: string; wave?: number } => {
+    try {
+      return where();
+    } catch {
+      return {};
+    }
+  };
+  addEventListener('error', (ev) => shareError((ev as ErrorEvent).error ?? (ev as ErrorEvent).message ?? 'script error', 'error', at()));
+  addEventListener('unhandledrejection', (ev) => shareError((ev as PromiseRejectionEvent).reason, 'rejection', at()));
+}
+
 /** First launch: a small card over the menu saying what is shared, with
  *  OK and Turn off, and the privacy page linked. Shown once; it only shows
  *  on the menu (ui/betaFeedback.ts styles), so it never covers a run or the
@@ -175,6 +235,7 @@ export function showConsentOnce(root: HTMLElement): void {
     setShare(share);
     write(SEEN_KEY, '1');
     wrap.remove();
+    if (share) void shareSession(true);
   };
   const off = document.createElement('button');
   off.type = 'button';

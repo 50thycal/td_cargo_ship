@@ -1059,6 +1059,13 @@ export class App {
     return g !== null && (g.phase === 'wave' || g.phase === 'draft') && !this.paused;
   }
 
+  /** The map and wave on screen, if a run is: the web build's error
+   *  reports say where they happened (platform/betaShare.ts). */
+  where(): { map?: string; wave?: number } {
+    const g = this.game;
+    return g ? { map: g.map.id, wave: g.wave } : {};
+  }
+
   start(): void {
     void flushUnsent();
     // Closing the tab mid-run still leaves a log.
@@ -3414,9 +3421,9 @@ export class App {
     title.innerHTML = MARK_SVG;
     const words = el('div', 'v3-title-words');
     const sub = el('span', 'v3-title-sub', 'Convoy defence · combat information centre');
-    // The playthrough tag ("V1") is a playtest marker: the portal look reads
-    // as a finished game without it.
-    if (!PORTAL) {
+    // The playthrough tag ("V1") is a playtest marker: the portal look and
+    // the public web build read as a finished game without it.
+    if (!PORTAL && !BETA) {
       const tag = el('i', 'v3-campaign-tag', CAMPAIGN_LABEL);
       tag.dataset.campaign = CAMPAIGN_LABEL;
       tag.setAttribute('aria-label', `Campaign playthrough ${CAMPAIGN_LABEL}`);
