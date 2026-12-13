@@ -6,22 +6,30 @@
 //   GET  /api/beta-log                index, newest first (?kind=runs|feedback)
 //   GET  /api/beta-log?path=…         one record
 //   GET  /api/beta-log?all=1&kind=…   the newest records in full (limit=N, max 50)
+//   GET  /api/beta-log?report=1       the player report, as a page (_report.ts)
+//   GET  /api/beta-log?summary=1      the same report as JSON
 // Reads only answer on per-deployment URLs (straitwatch-<hash>-50cals-
 // projects.vercel.app), which Vercel Authentication protects, so the public
 // site can write but not read. Nothing about the sender is stored: no IP, no
 // user agent, no headers; only the record itself.
 
 import { get, list, put } from '@vercel/blob';
-import { Limiter, parseRecord, recordPath } from './_schema.js';
+import { buildReport, reportHtml } from './_report.js';
+import { Limiter, parseRecord, recordPath, type ErrorRecord, type FeedbackRecord, type RunRecord, type SessionRecord } from './_schema.js';
 
 const READ_HOST_RE = /^(straitwatch-[a-z0-9]{9}-50cals-projects\.vercel\.app|localhost(:\d+)?)$/;
-const PATH_RE = /^beta\/(runs|feedback)\/[0-9a-f-]{36}\/[0-9A-Za-z-]{1,80}\.json$/;
+const PATH_RE = /^beta\/(runs|feedback|sessions|errors)\/[0-9a-f-]{36}\/[0-9A-Za-z-]{1,80}\.json$/;
+const KINDS = ['runs', 'feedback', 'sessions', 'errors'] as const;
+/** Runs the report reads, newest first (each is one store read). */
+const REPORT_RUNS = 500;
 
 // Per install id: a run log goes after each wave (about 15 a run), feedback
 // rarely. Per IP (hashed in memory only, never stored): a backstop against
 // one source minting install ids.
 const perInstall = new Limiter(40, 10 * 60_000);
 const perInstallFeedback = new Limiter(10, 60 * 60_000);
+// Errors: the game sends at most 5 a visit; a visit record goes once a day.
+const perInstallError = new Limiter(20, 60 * 60_000);
 const perSource = new Limiter(120, 10 * 60_000);
 
 const json = (body: unknown, status = 200): Response =>
@@ -49,14 +57,14 @@ export async function POST(request: Request): Promise<Response> {
   const parsed = parseRecord(await request.text());
   if (!parsed.ok) return json({ error: parsed.error }, parsed.status);
   const r = parsed.record;
-  const limiter = r.kind === 'feedback' ? perInstallFeedback : perInstall;
+  const limiter = r.kind === 'feedback' ? perInstallFeedback : r.kind === 'error' ? perInstallError : perInstall;
   if (!limiter.allow(r.install)) return json({ error: 'slow down' }, 429);
   try {
     await put(recordPath(r), JSON.stringify({ ...r, receivedAt: new Date().toISOString() }), {
       access: 'private',
       contentType: 'application/json',
       addRandomSuffix: false,
-      allowOverwrite: r.kind === 'run',
+      allowOverwrite: r.kind === 'run' || r.kind === 'session',
     });
   } catch (e) {
     // Most often: no Blob store connected yet. The game keeps the record.
@@ -64,6 +72,42 @@ export async function POST(request: Request): Promise<Response> {
     return json({ error: 'storage unavailable' }, 503);
   }
   return json({ ok: true });
+}
+
+async function listAll(prefix: string) {
+  const blobs = [];
+  let cursor: string | undefined;
+  do {
+    const page = await list({ prefix, cursor });
+    blobs.push(...page.blobs);
+    cursor = page.hasMore ? page.cursor : undefined;
+  } while (cursor);
+  blobs.sort((a, b) => +new Date(b.uploadedAt) - +new Date(a.uploadedAt));
+  return blobs;
+}
+
+/** Read records, a few at a time; a record that won't read is skipped. */
+async function readMany<T>(paths: string[]): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; i < paths.length; i += 16) {
+    const got = await Promise.all(paths.slice(i, i + 16).map((p) => read(p).catch(() => null)));
+    for (const g of got) if (g) out.push(g as T);
+  }
+  return out;
+}
+
+async function makeReport() {
+  // Name each prefix: KINDS is in a different order, and a positional unpack read visits as errors.
+  const [runs, sessions, errors, feedback] = await Promise.all(
+    (['runs', 'sessions', 'errors', 'feedback'] as const).map((k) => listAll(`beta/${k}/`)),
+  );
+  const [r, s, e, f] = await Promise.all([
+    readMany<RunRecord>(runs.slice(0, REPORT_RUNS).map((b) => b.pathname)),
+    readMany<SessionRecord>(sessions.slice(0, 2000).map((b) => b.pathname)),
+    readMany<ErrorRecord>(errors.slice(0, 500).map((b) => b.pathname)),
+    readMany<FeedbackRecord>(feedback.slice(0, 100).map((b) => b.pathname)),
+  ]);
+  return buildReport({ runs: r, sessions: s, errors: e, feedback: f, runsTruncated: runs.length > REPORT_RUNS });
 }
 
 async function read(pathname: string): Promise<unknown> {
@@ -82,16 +126,14 @@ export async function GET(request: Request): Promise<Response> {
       const rec = await read(path);
       return rec ? json(rec) : json({ error: 'not found' }, 404);
     }
-    const kind = url.searchParams.get('kind') === 'feedback' ? 'feedback' : url.searchParams.get('kind') === 'runs' ? 'runs' : null;
-    const prefix = kind ? `beta/${kind}/` : 'beta/';
-    const blobs = [];
-    let cursor: string | undefined;
-    do {
-      const page = await list({ prefix, cursor });
-      blobs.push(...page.blobs);
-      cursor = page.hasMore ? page.cursor : undefined;
-    } while (cursor);
-    blobs.sort((a, b) => +new Date(b.uploadedAt) - +new Date(a.uploadedAt));
+    if (url.searchParams.get('report') || url.searchParams.get('summary')) {
+      const report = await makeReport();
+      if (url.searchParams.get('summary')) return json(report);
+      return new Response(reportHtml(report), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex' } });
+    }
+    const asked = url.searchParams.get('kind');
+    const kind = (KINDS as readonly string[]).includes(asked ?? '') ? asked : null;
+    const blobs = await listAll(kind ? `beta/${kind}/` : 'beta/');
     if (url.searchParams.get('all')) {
       const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit')) || 20));
       return json(await Promise.all(blobs.slice(0, limit).map((b) => read(b.pathname))));
