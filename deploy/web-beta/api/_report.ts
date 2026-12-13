@@ -83,7 +83,11 @@ export function buildReport(
   input: { runs: StoredRun[]; sessions: SessionRecord[]; errors: ErrorRecord[]; feedback: FeedbackRecord[]; runsTruncated?: boolean },
   now = new Date(),
 ): Report {
-  const { runs, sessions, errors, feedback } = input;
+  // Keep each list to its own kind, so a stray record can't break the page.
+  const runs = input.runs.filter((r) => r?.kind === 'run' && r.log && typeof r.log === 'object');
+  const sessions = input.sessions.filter((r) => r?.kind === 'session');
+  const errors = input.errors.filter((r) => r?.kind === 'error');
+  const feedback = input.feedback.filter((r) => r?.kind === 'feedback');
   const all = new Set<string>([...runs, ...sessions, ...errors, ...feedback].map((r) => r.install));
   const withRun = new Set(runs.map((r) => r.install));
   const visitors = new Set(sessions.map((s) => s.install));
@@ -152,8 +156,8 @@ export function buildReport(
 
   // Devices: the latest class each player was seen on.
   const device = new Map<string, string>();
-  for (const s of sessions) device.set(s.install, `${s.device.ua}${s.device.touch ? ' touch' : ''}`);
-  for (const r of runs) if (!device.has(r.install)) device.set(r.install, `${r.log.device.ua}${r.log.device.touch ? ' touch' : ''}`);
+  for (const s of sessions) if (s.device) device.set(s.install, `${s.device.ua}${s.device.touch ? ' touch' : ''}`);
+  for (const r of runs) if (!device.has(r.install) && r.log?.device) device.set(r.install, `${r.log.device.ua}${r.log.device.touch ? ' touch' : ''}`);
   const devCount = new Map<string, number>();
   for (const d of device.values()) devCount.set(d, (devCount.get(d) ?? 0) + 1);
 
@@ -181,7 +185,7 @@ export function buildReport(
     g.players.add(e.install);
     if (e.at > g.lastAt) {
       g.lastAt = e.at;
-      g.where = [e.stack[0], e.map, e.wave !== undefined ? `wave ${e.wave}` : ''].filter(Boolean).join(' · ');
+      g.where = [Array.isArray(e.stack) ? e.stack[0] : '', e.map, e.wave !== undefined ? `wave ${e.wave}` : ''].filter(Boolean).join(' · ');
       g.build = e.build;
     }
     errs.set(e.message, g);

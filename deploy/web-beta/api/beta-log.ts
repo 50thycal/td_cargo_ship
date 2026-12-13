@@ -97,7 +97,10 @@ async function readMany<T>(paths: string[]): Promise<T[]> {
 }
 
 async function makeReport() {
-  const [runs, sessions, errors, feedback] = await Promise.all(KINDS.map((k) => listAll(`beta/${k}/`)));
+  // Name each prefix: KINDS is in a different order, and a positional unpack read visits as errors.
+  const [runs, sessions, errors, feedback] = await Promise.all(
+    (['runs', 'sessions', 'errors', 'feedback'] as const).map((k) => listAll(`beta/${k}/`)),
+  );
   const [r, s, e, f] = await Promise.all([
     readMany<RunRecord>(runs.slice(0, REPORT_RUNS).map((b) => b.pathname)),
     readMany<SessionRecord>(sessions.slice(0, 2000).map((b) => b.pathname)),

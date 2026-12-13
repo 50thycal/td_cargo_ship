@@ -60,3 +60,17 @@ describe('web build player report', () => {
     expect(html).not.toContain('<b>too hard</b>');
   });
 });
+
+describe('report with mixed-up records', () => {
+  it('skips a record filed under the wrong kind instead of failing', () => {
+    const visit = {
+      kind: 'session', install: '7a71e246-eb5e-4600-b9d8-0a63abef7a5b', at: '2026-12-13T16:48:52.407Z',
+      day: '2026-12-13', build: '2026-12-13T16:48', first: true,
+      device: { w: 874, h: 600, dpr: 1, touch: false, ua: 'linux' }, receivedAt: '2026-12-13T16:48:53.189Z',
+    };
+    const r = buildReport({ runs: [], sessions: [], errors: [visit] as never[], feedback: [visit] as never[] });
+    expect(r.errors).toEqual([]);
+    expect(r.feedback).toEqual([]);
+    expect(() => reportHtml(r)).not.toThrow();
+  });
+});
