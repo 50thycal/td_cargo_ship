@@ -6,8 +6,12 @@
 //
 // For every size it checks:
 //   - the game's root fills the screen exactly, with no page scroll;
-//   - sideways: no Armory card's text spills out of its card, the help
-//     bullets do not overlap the cards, and the briefing stays on screen;
+//   - sideways: on every Armory tab (Gun, Hull, Supply, Paint), on a fresh
+//     save and one with cards, every line of words can be read: nothing cut
+//     off by the card row, a card or the screen, nothing drawn over it (the
+//     player, Dec 14: the card row ran under the rules and the Paint bar);
+//     each locked card shows its name, what it does and the lock; and the
+//     briefing stays on screen;
 //   - upright: the "Turn your phone sideways" notice shows and fits;
 //   - a size change that fires no event (iOS settling a launch) is picked
 //     up by the game on its own.
@@ -51,7 +55,7 @@ const check = (ok, what) => {
 
 /** Sideways sizes (CSS px): iPhone SE, 12–15, 16 Pro, 16 Pro Max, a Pixel,
  *  a small Android, then Safari with its toolbar showing on a 16 Pro and a 14. */
-const SIZES = [
+const SIZES = /** @type {[number, number, string, {t:number,r:number,b:number,l:number}?][]} */ ([
   [667, 375, 'iphone-se'],
   [844, 390, 'iphone-14'],
   [874, 402, 'iphone-16-pro'],
@@ -60,7 +64,13 @@ const SIZES = [
   [800, 360, 'android-small'],
   [874, 340, 'iphone-16-pro-safari-bar'],
   [844, 340, 'iphone-14-safari-bar'],
-];
+  // The player's own screen (Dec 14 screenshots): an iPhone 16 Pro in Safari
+  // held sideways, the toolbar up top and Safari's side bar on the right,
+  // the notch's inset on the left and the home bar's at the foot.
+  [805, 340, 'iphone-16-pro-safari-landscape', { t: 0, r: 0, b: 21, l: 62 }],
+]);
+/** The sizes whose every Armory tab is saved (and printed to the CI log). */
+const SHOW_ALL = new Set(['iphone-16-pro-safari-landscape']);
 
 /** A fresh save, and one part way in with cards found in each bay. */
 const FRESH = null;
@@ -90,32 +100,66 @@ const rootFits = (page) =>
     };
   });
 
-/** Every Armory card's own text inside its card; the help bullets clear of the cards. */
-const armoryClean = (page) =>
+/** Every line of words in the open screen can be read: no part of it cut
+ *  by a box it sits in (a row that clips, a card) or by the screen, and
+ *  nothing drawn over it (the rules or the bar over a card's foot). Words a
+ *  box shortens on purpose (a two-line clamp, an ellipsis) are its own
+ *  business; a row that scrolls sideways may hide a card past its edge. */
+const textClipped = (page) =>
   page.evaluate(() => {
+    const o = document.querySelector('.v2-overlay.open');
     const bad = [];
-    const cards = [...document.querySelectorAll('[data-screen="armory"] .v3-armory-card')];
-    for (const c of cards) {
-      const cb = c.getBoundingClientRect();
-      for (const t of c.querySelectorAll('*')) {
-        if (!t.textContent.trim() || t.children.length) continue;
-        const b = t.getBoundingClientRect();
-        if (!b.width || !b.height) continue;
-        if (b.left < cb.left - 1 || b.right > cb.right + 1 || b.top < cb.top - 1 || b.bottom > cb.bottom + 1) bad.push(`${c.dataset.armory}: "${t.textContent.trim().slice(0, 24)}" spills out of its card`);
-        if (t.scrollWidth > t.clientWidth + 1 && getComputedStyle(t).overflow === 'visible') bad.push(`${c.dataset.armory}: "${t.textContent.trim().slice(0, 24)}" is wider than its box`);
+    if (!o) return ['no screen open'];
+    const walker = document.createTreeWalker(o, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const text = n.textContent.trim();
+      const host = n.parentElement;
+      if (!text || !host) continue;
+      const hs = getComputedStyle(host);
+      if (hs.visibility === 'hidden' || hs.display === 'none' || Number(hs.opacity) === 0) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const own = host.closest('[style*="line-clamp"], .v2-card-text') ?? (hs.textOverflow === 'ellipsis' ? host : null);
+      for (const r of range.getClientRects()) {
+        if (r.width < 1 || r.height < 1) continue;
+        // The boxes that clip it, from its own up to the screen.
+        let top = 0, bottom = innerHeight, left = -Infinity, right = Infinity, sideways = false;
+        for (let a = host; a && a !== o.parentElement; a = a.parentElement) {
+          if (a === own) continue;
+          const cs = getComputedStyle(a);
+          const b = a.getBoundingClientRect();
+          if (cs.overflowY !== 'visible' || cs.clipPath !== 'none') { top = Math.max(top, b.top); bottom = Math.min(bottom, b.bottom); }
+          if (cs.overflowX !== 'visible' || cs.clipPath !== 'none') {
+            left = Math.max(left, b.left); right = Math.min(right, b.right);
+            if (cs.overflowX === 'auto' || cs.overflowX === 'scroll') sideways = true;
+          }
+        }
+        // (Past a sideways-scrolling row's edge: scrolled to, not cut.)
+        if (sideways && (r.right <= left + 1 || r.left >= right - 1)) continue;
+        const what = `"${text.slice(0, 28)}"`;
+        if (r.top < top - 1 || r.bottom > bottom + 1) {
+          bad.push(`${what} is cut off (${Math.round(r.top)}-${Math.round(r.bottom)} in ${Math.round(top)}-${Math.round(bottom)})`);
+          continue;
+        }
+        if (!sideways && (r.left < left - 1 || r.right > right + 1)) {
+          bad.push(`${what} is cut at the side`);
+          continue;
+        }
+        // Drawn over? What is on top at the middle of the line.
+        const x = Math.min(Math.max(r.left + r.width / 2, left + 2), right - 2);
+        const y = r.top + r.height / 2;
+        const hit = document.elementFromPoint(x, y);
+        if (hit && hit !== host && !host.contains(hit) && !hit.contains(host)) bad.push(`${what} is covered by ${hit.className || hit.tagName}`);
       }
     }
-    const rules = document.querySelector('[data-screen="armory"] .v3-armory-rules');
-    if (rules) {
-      const rb = rules.getBoundingClientRect();
-      for (const c of cards) {
-        const cb = c.getBoundingClientRect();
-        const overlap = Math.min(rb.right, cb.right) - Math.max(rb.left, cb.left) > 1 && Math.min(rb.bottom, cb.bottom) - Math.max(rb.top, cb.top) > 1;
-        if (overlap) bad.push(`the help bullets overlap ${c.dataset.armory}`);
-      }
-    }
-    return { bad, placeholders: document.querySelectorAll('.v3-card-placeholder').length, cards: cards.length };
+    return bad;
   });
+
+const giveInsets = (page, sa) =>
+  page.evaluate((sa) => {
+    const s = document.documentElement.style;
+    for (const k of ['t', 'r', 'b', 'l']) s.setProperty(`--sa-${k}`, `${sa[k]}px`);
+  }, sa);
 
 /** Nothing in the open screen runs off its sides; the Start key is reachable. */
 const briefingClean = (page) =>
@@ -138,7 +182,7 @@ const briefingClean = (page) =>
 const browser = await chromium.launch({ executablePath: findChromium(), args: ['--no-sandbox'] });
 const errors = [];
 
-async function open(w, h, save) {
+async function open(w, h, save, sa) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, screen: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`${w}×${h}: ${e.message}`));
@@ -148,13 +192,17 @@ async function open(w, h, save) {
     if (s) localStorage.setItem('straitwatch.v3.progress', JSON.stringify(s));
   }, save);
   await page.reload({ waitUntil: 'networkidle' });
+  if (sa) {
+    await giveInsets(page, sa);
+    await page.waitForTimeout(300);
+  }
   return { ctx, page };
 }
 
 // ---- Sideways: menu, Armory (fresh and with cards), the Strait's briefing ----
-for (const [w, h, tag] of SIZES) {
+for (const [w, h, tag, sa] of SIZES) {
   for (const [save, which] of [[FRESH, 'fresh'], [HELD, 'held']]) {
-    const { ctx, page } = await open(w, h, save);
+    const { ctx, page } = await open(w, h, save, sa);
     await page.waitForSelector('[data-screen="menu"]');
     await page.waitForTimeout(400);
     const r = await rootFits(page);
@@ -164,13 +212,19 @@ for (const [w, h, tag] of SIZES) {
     await page.locator('.v3-armory-btn').tap();
     await page.waitForSelector('[data-screen="armory"]');
     await page.waitForTimeout(400);
-    for (const bay of ['gun', 'hull', 'supply']) {
+    for (const bay of ['gun', 'hull', 'supply', 'paint']) {
       await page.locator(`[data-screen="armory"] [role="tab"][data-bay="${bay}"]`).tap();
-      await page.waitForTimeout(200);
-      const a = await armoryClean(page);
-      check(!a.bad.length, `${tag} ${which} ${bay} bay: no text spills, no overlap (${a.cards} cards, ${a.placeholders} placeholders)${a.bad.length ? ` — ${a.bad.slice(0, 3).join('; ')}` : ''}`);
-      if (which === 'fresh') check(a.placeholders === a.cards, `${tag} fresh ${bay} bay: every card not found yet is a placeholder`);
-      if (bay === 'gun') await page.screenshot({ path: `${SHOT_DIR}/${tag}-armory-${which}.png` });
+      await page.waitForTimeout(250);
+      const bad = await textClipped(page);
+      check(!bad.length, `${tag} ${which} ${bay} tab: every word readable, nothing cut off or covered${bad.length ? ` — ${bad.slice(0, 3).join('; ')}${bad.length > 3 ? ` (+${bad.length - 3})` : ''}` : ''}`);
+      if (bay !== 'paint') {
+        const locked = await page.evaluate(() => [...document.querySelectorAll('[data-screen="armory"] .v3-armory-card.locked')].map((c) => !!c.querySelector('.v2-card-name')?.textContent && !!c.querySelector('.v2-card-text')?.textContent && !!c.querySelector('.v3-card-lock')));
+        check(locked.every(Boolean), `${tag} ${which} ${bay} tab: each locked card shows its name, what it does and the lock (${locked.length} locked)`);
+      }
+      if (bay === 'gun' || SHOW_ALL.has(tag)) {
+        await page.screenshot({ path: `${SHOT_DIR}/${tag}-armory-${which}-${bay}.png` });
+        if (SHOW_ALL.has(tag)) await page.screenshot({ path: `${SHOT_DIR}/print-${tag}-armory-${which}-${bay}.jpg`, type: 'jpeg', quality: 80 });
+      }
     }
     await page.locator('[data-screen="armory"] [data-back]').tap();
     await page.waitForSelector('[data-screen="menu"]');

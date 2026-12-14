@@ -3844,9 +3844,9 @@ export class App {
 
   /** One Armory card, drawn like a weapon card: a badge, the art, its
    *  name, its level pips, and TWO statements: what the card is (its
-   *  blurb), then what its level does now ("Now: ..."). A card not found
-   *  yet is a placeholder: its greyed picture and the lock. What the next
-   *  level gives and costs is the confirm sheet's (armoryConfirm).
+   *  blurb), then what its level does now ("Now: ..."; "First card: ..."
+   *  for one not found yet). What the next level gives and costs is the
+   *  confirm sheet's (armoryConfirm).
    *  `bayTag`: name its bay (on the result screen; in the Armory the tab
    *  already does). */
   private armoryCard(id: ArmoryId, lv: number, badge: string, onTap?: () => void, bayTag = true, owned = false): HTMLButtonElement {
@@ -3862,16 +3862,6 @@ export class App {
     else if (!lv) top.insertAdjacentHTML('beforeend', `<span class="v3-card-lock">${chromeSvg('lock', 14)}</span>`);
     const art = el('span', 'v2-card-art', '');
     art.innerHTML = armoryArtSvg(id);
-    // A card not found yet is a placeholder (the player, Dec 13: "that just
-    // needs to be a placeholder for when you start finding upgrades"): its
-    // greyed picture and the lock, no name or text. The list under the row
-    // says how cards come.
-    if (!lv && !owned) {
-      card.classList.add('v3-card-placeholder');
-      card.setAttribute('aria-label', 'Card not found yet');
-      card.append(top, art, el('span', 'v3-placeholder-line', 'Not found yet'));
-      return card;
-    }
     art.append(cardKindChip('upgrade'));
     const stat = el('span', 'v3-card-stat');
     const now = el('span', 'v3-card-now');

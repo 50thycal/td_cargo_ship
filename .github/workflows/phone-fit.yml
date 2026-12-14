@@ -46,6 +46,18 @@ jobs:
       - name: iOS sizing on launch
         if: always()
         run: SHOT_DIR=shots/ios node e2e/v3-ios-viewport.mjs
+      # The player's own screen size, every Armory tab, readable from this
+      # job's log too (base64 JPEGs between markers) where the artifact
+      # can't be downloaded.
+      - name: Print the key screenshots
+        if: always()
+        run: |
+          for f in shots/phone-fit/print-*.jpg; do
+            [ -f "$f" ] || continue
+            echo "=== SHOT $(basename "$f") ==="
+            base64 -w 2000 "$f"
+            echo "=== END SHOT ==="
+          done
       - if: always()
         uses: actions/upload-artifact@v4
         with:

@@ -4057,32 +4057,6 @@ body {
   filter: grayscale(1);
 }
 
-/* A card not found yet: a placeholder slot (the player, Dec 13), its
-   greyed picture, the lock, and one short line at the foot. No text that
-   could run past the card. */
-.v3-armory .v3-armory-card.v3-card-placeholder {
-  border-style: dashed;
-  background: color-mix(in srgb, var(--panel) 55%, transparent);
-  box-shadow: none;
-  cursor: default;
-}
-
-.v3-armory .v3-armory-card.v3-card-placeholder .v2-card-art {
-  opacity: 0.22;
-}
-
-.v3-placeholder-line {
-  margin-top: auto;
-  align-self: stretch;
-  text-align: center;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
-  opacity: 0.8;
-}
-
 .v3-armory .v3-armory-card.locked .v2-card-name {
   color: var(--muted);
 }
@@ -4151,6 +4125,39 @@ body {
   .v3-hint {
     font-size: 11px;
   }
+}
+
+/* The Armory fits its screen (the player, Dec 14, an iPhone in Safari held
+ * sideways with the toolbar up: the card row was taller than the room left
+ * between the tabs and the rules or the bar, so it was squeezed and cut its
+ * cards' foot lines, which looked like text behind the cards). The panel
+ * takes the screen's height; the card row takes what the head, the tabs and
+ * the rules or bar leave, up to the card's full height (--ac-h); each card
+ * fills its row and its picture gives way first, never its words. Shorter
+ * than that, the panel scrolls rather than cut anything. */
+.v2-panel.v3-armory {
+  height: 100%;
+  justify-content: center;
+}
+
+.v3-armory .v3-armory-cards {
+  flex: 1 1 calc(var(--ac-h) + 8px);
+  min-height: 150px;
+  max-height: calc(var(--ac-h) + 8px);
+}
+
+.v3-armory .v3-armory-cards > .v3-armory-card {
+  height: auto;
+  max-height: var(--ac-h);
+}
+
+.v3-armory .v3-armory-cards > .v3-armory-card > * {
+  flex-shrink: 0;
+}
+
+.v3-armory .v3-armory-cards > .v3-armory-card > .v2-card-art {
+  flex-shrink: 1;
+  min-height: 24px;
 }
 
 /* -- Settings -- */
