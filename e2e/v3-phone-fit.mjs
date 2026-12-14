@@ -165,7 +165,7 @@ for (const [w, h, tag] of SIZES) {
     await page.waitForSelector('[data-screen="armory"]');
     await page.waitForTimeout(400);
     for (const bay of ['gun', 'hull', 'supply']) {
-      await page.locator(`[data-bay="${bay}"]`).tap();
+      await page.locator(`[data-screen="armory"] [role="tab"][data-bay="${bay}"]`).tap();
       await page.waitForTimeout(200);
       const a = await armoryClean(page);
       check(!a.bad.length, `${tag} ${which} ${bay} bay: no text spills, no overlap (${a.cards} cards, ${a.placeholders} placeholders)${a.bad.length ? ` — ${a.bad.slice(0, 3).join('; ')}` : ''}`);
