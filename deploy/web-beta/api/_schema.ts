@@ -27,10 +27,23 @@ export const MAX_ERROR_MESSAGE = 200;
 /** The coarse device class the beta sends in place of a user agent. */
 export const UA_CLASSES = ['ios', 'android', 'mac', 'windows', 'linux', 'other'] as const;
 
+export interface Device {
+  w: number;
+  h: number;
+  dpr: number;
+  touch: boolean;
+  ua: string;
+  app?: boolean;
+  sw?: number;
+  sh?: number;
+  gw?: number;
+  gh?: number;
+}
+
 export interface RunRecord {
   kind: 'run';
   install: string;
-  log: { id: string; v: number; map: string; seed: number; commands: unknown[]; device: { w: number; h: number; dpr: number; touch: boolean; ua: string }; [k: string]: unknown };
+  log: { id: string; v: number; map: string; seed: number; commands: unknown[]; device: Device; [k: string]: unknown };
 }
 export interface FeedbackRecord {
   kind: 'feedback';
@@ -52,7 +65,7 @@ export interface SessionRecord {
   day: string;
   build: string;
   first: boolean;
-  device: { w: number; h: number; dpr: number; touch: boolean; ua: string };
+  device: Device;
 }
 /** A script error in the game: the message (no addresses) and file:line
  *  frames, the build, and the map and wave if a run was on. */
@@ -77,9 +90,14 @@ const onlyKeys = (o: Record<string, unknown>, keys: string[]) => Object.keys(o).
  *  free-text fields are the playtest notes, which the beta never records. */
 const NOTE_FIELDS = ['notes', 'rating', 'notesOnly', 'dev', 'lab', 'tools', 'skips', 'control', 'campaign'];
 
+/** The device, and how the game fitted its screen (optional, Dec 14: the
+ *  player's phone showed the game 62 px short of the screen): `app` a
+ *  home-screen launch, `sw`×`sh` the screen, `gw`×`gh` the game's size. */
 function validDevice(d: unknown): boolean {
-  if (!obj(d) || !onlyKeys(d, ['w', 'h', 'dpr', 'touch', 'ua'])) return false;
+  if (!obj(d) || !onlyKeys(d, ['w', 'h', 'dpr', 'touch', 'ua', 'app', 'sw', 'sh', 'gw', 'gh'])) return false;
   if (!num(d.w, 1, 20_000) || !num(d.h, 1, 20_000) || !num(d.dpr, 0.1, 10) || typeof d.touch !== 'boolean') return false;
+  if ('app' in d && typeof d.app !== 'boolean') return false;
+  if ((['sw', 'sh', 'gw', 'gh'] as const).some((k) => k in d && !num(d[k], 0, 20_000))) return false;
   return (UA_CLASSES as readonly string[]).includes(d.ua as string);
 }
 

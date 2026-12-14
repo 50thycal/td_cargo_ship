@@ -69,7 +69,7 @@ import { BotRun, Mimic, PERSONAS, PERSONA_ORDER, YOU, lostByWave, type BotIO } f
 import { LOG_GAME, LOG_VERSION, Playback, Recorder, logTelemetry, playControl, playKind, replay, replayTo, type Controller, type PlayLog } from '../sim/playlog';
 import { Restorer, printDiff, runPrint, samePrint } from '../sim/resume';
 import { canContinue, canSaveRuns, clearRun, loadRun, makeRunSave, saveRun, timeAgo, type RunSave } from '../platform/runSave';
-import { CAT_LABEL, GESTURE_HINT, ROSTER, gestureOf, isBoost, isPrototype, draftPool, newInChapter, type WeaponCategory } from '../data/roster';
+import { CAT_LABEL, GESTURE_HINT, ROSTER, gestureOf, isBoost, isPrototype, newInChapter, type WeaponCategory } from '../data/roster';
 import { FOES, FOES_BUILT, RED_FOES, foeDebutTag, newOnTag, foesInChapter, type FoeSetting } from '../data/foes';
 import { foeSetting, launchFoe, mapDebut, redShots, tappedRedShot } from '../sim/foes';
 import { applyEncounters, applyLab, canSkipWave, focusBank } from '../sim/game';
@@ -214,6 +214,13 @@ const RAIL_W = 72;
 const WEAPONS_PAD = 6;
 /** Margin kept on the landscape side WITHOUT the Dynamic Island (rounded corners only). */
 const CORNER_INSET = 16;
+/** A phone's short side, in CSS px (the largest iPhone is 440); past it, a
+ *  tablet. */
+const PHONE_SHORT_SIDE = 500;
+/** How far short of the screen a home-screen app's size reading can be and
+ *  still be taken for a stale one: an upright status bar (up to 62 px on an
+ *  iPhone with a Dynamic Island) and the home bar (21 px). */
+const STALE_BAR_MAX = 90;
 /** Launched from the home screen (iOS's standalone web app): the page has
  *  the whole screen, with no browser toolbar to come and go. */
 const STANDALONE =
@@ -2007,8 +2014,19 @@ export class App {
       const long = Math.max(screen.width, screen.height);
       const short = Math.min(screen.width, screen.height);
       const wide = w >= h;
-      w = Math.min(w, wide ? long : short);
-      h = Math.min(h, wide ? short : long);
+      const sw = wide ? long : short;
+      const sh = wide ? short : long;
+      w = Math.min(w, sw);
+      h = Math.min(h, sh);
+      // ...and never less (the player, Dec 13, a home-screen app on an
+      // iPhone 16 Pro launched sideways: every reading, the window's, the
+      // visual viewport's and the size probe's, said 874×340 on an 874×402
+      // screen, a black band under the game until a rotation). iOS took the
+      // upright phone's status bar (62 px) off the height and never put it
+      // back. The app owns the whole screen, so a reading short of it by no
+      // more than a status bar and a home bar is the stale one. Phones only:
+      // a tablet's home-screen app can share its screen (Split View).
+      if (short <= PHONE_SHORT_SIDE && w === sw && sh - h > 0 && sh - h <= STALE_BAR_MAX) h = sh;
     }
     return { w, h };
   }
@@ -3826,9 +3844,9 @@ export class App {
 
   /** One Armory card, drawn like a weapon card: a badge, the art, its
    *  name, its level pips, and TWO statements: what the card is (its
-   *  blurb), then what its level does now ("Now: ..."; "First card: ..."
-   *  for one not found yet). What the next level gives and costs is the
-   *  confirm sheet's (armoryConfirm).
+   *  blurb), then what its level does now ("Now: ..."). A card not found
+   *  yet is a placeholder: its greyed picture and the lock. What the next
+   *  level gives and costs is the confirm sheet's (armoryConfirm).
    *  `bayTag`: name its bay (on the result screen; in the Armory the tab
    *  already does). */
   private armoryCard(id: ArmoryId, lv: number, badge: string, onTap?: () => void, bayTag = true, owned = false): HTMLButtonElement {
@@ -3844,6 +3862,16 @@ export class App {
     else if (!lv) top.insertAdjacentHTML('beforeend', `<span class="v3-card-lock">${chromeSvg('lock', 14)}</span>`);
     const art = el('span', 'v2-card-art', '');
     art.innerHTML = armoryArtSvg(id);
+    // A card not found yet is a placeholder (the player, Dec 13: "that just
+    // needs to be a placeholder for when you start finding upgrades"): its
+    // greyed picture and the lock, no name or text. The list under the row
+    // says how cards come.
+    if (!lv && !owned) {
+      card.classList.add('v3-card-placeholder');
+      card.setAttribute('aria-label', 'Card not found yet');
+      card.append(top, art, el('span', 'v3-placeholder-line', 'Not found yet'));
+      return card;
+    }
     art.append(cardKindChip('upgrade'));
     const stat = el('span', 'v3-card-stat');
     const now = el('span', 'v3-card-now');
@@ -4634,41 +4662,14 @@ export class App {
       chip.append(el('b', 'v3-hidden-mark', '?'), el('b', '', kind === 'weapon' ? 'New weapon' : 'New enemy'), el('i', '', kind === 'weapon' ? 'not used yet' : 'not met yet'));
       return chip;
     };
-    // Text round 1 (brief-panels, the player: "shouldn't they be aligned for
-    // player weapon pick ups too or a card? Rather I only see the enemy
-    // weapons here"): the player's side beside the enemy's, what this map
-    // offers: the weapon draft (and the chapter's new weapons), what kills
-    // drop, and the Armory cards a run here can find (data/armory.ts
-    // CARD_DROPS: a first clear only while the map is not cleared).
-    const yours = el('div', 'v3-brief-new v3-brief-yours');
-    yours.dataset.briefYours = id;
-    yours.append(el('span', 'v3-eyebrow', 'On your side'));
-    const facts = el('dl', 'v3-yours-list');
-    const fact = (key: string, label: string, ...what: (string | Node)[]) => {
-      const dt = el('dt', '', label);
-      const dd = el('dd', '');
-      dd.dataset.yours = key;
-      dd.append(...what);
-      facts.append(dt, dd);
-      return dd;
-    };
-    const pool = draftPool(chapterOf(id)).length;
-    // Plain words, not the game's own terms (CrazyGames resubmission: the
-    // review found "Draft", "Drops" and "Armory" read as jargon to a new
-    // player). The keys stay: tests and the review page read them.
-    const draft = fact('draft', 'New weapons', `Pick one after every wave, from ${pool}`);
-    fact('drops', 'Pickups', 'Downed enemies drop power-ups and weapons. Tap to collect');
-    const offer = [`${CARD_DROPS.run} for surviving ${CARD_DROPS.minWaves} waves`];
-    if (!p.cleared.includes(id)) offer.push(`+${CARD_DROPS.firstClear} for a first clear`);
-    if (EVENT_MAPS[id]) offer.push(`+${CARD_DROPS.bonus} for boss rounds`);
-    fact('armory', 'Upgrade cards', offer.join(' · '));
-    yours.append(facts);
-    boxes.push(yours);
+    // The "On your side" panel (new weapons, pickups, upgrade cards) is gone
+    // (the player, Dec 13: it doesn't need to be there; the first wave's tips
+    // and the result screen teach the same). A chapter that brings new
+    // weapons into the draft still names them, in a box of their own.
     if (arrivals.length) {
-      // The chapter's new weapons, under the draft they join.
-      const box = draft;
-      yours.dataset.newWeapons = arrivals.join(' ');
-      box.append(el('span', 'v3-yours-new', `New in ${CHAPTERS[chapterOf(id) - 1].name}:`));
+      const box = el('div', 'v3-brief-new v3-brief-weapons');
+      box.dataset.newWeapons = arrivals.join(' ');
+      box.append(el('span', 'v3-eyebrow', `New weapons in ${CHAPTERS[chapterOf(id) - 1].name}`));
       const list = el('div', 'v3-new-list');
       for (const a of arrivals) {
         if (!showAll && !isRevealed(`weapon:${a}`)) {
@@ -4682,6 +4683,7 @@ export class App {
         list.append(chip);
       }
       box.append(list);
+      boxes.push(box);
     }
     // The enemy build: the chapter's new enemies, the one this map leads
     // with marked (its border, on the map that is its debut). A chip reads

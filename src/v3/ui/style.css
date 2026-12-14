@@ -3701,43 +3701,9 @@ body {
   gap: 6px;
 }
 
-/* Text round 1: the player's side of the briefing, a short line a fact. */
-.v3-yours-list {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 4px 12px;
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.3;
-}
-
-.v3-yours-list dt {
-  font-weight: 700;
-  color: var(--accent);
-}
-
-.v3-yours-list dd {
-  margin: 0;
-  color: var(--ink);
-  opacity: 0.88;
-}
-
-.v3-yours-list .v3-yours-new {
-  display: block;
-  margin: 6px 0 5px;
-  color: var(--muted);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
 @media (max-height: 430px) {
-  .v3-yours-list {
-    font-size: 12px;
-    gap: 3px 10px;
-  }
-  /* With the player's side added, the right column keeps to a phone's
-     height: tighter boxes and chips (two to a row at 667 px). */
+  /* The right column keeps to a phone's height: tighter boxes and chips
+     (two to a row at 667 px). */
   .v3-brief .v3-brief-side {
     gap: 8px;
   }
@@ -4089,6 +4055,32 @@ body {
 .v3-armory .v3-armory-card.locked .v2-card-art {
   opacity: 0.35;
   filter: grayscale(1);
+}
+
+/* A card not found yet: a placeholder slot (the player, Dec 13), its
+   greyed picture, the lock, and one short line at the foot. No text that
+   could run past the card. */
+.v3-armory .v3-armory-card.v3-card-placeholder {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
+  box-shadow: none;
+  cursor: default;
+}
+
+.v3-armory .v3-armory-card.v3-card-placeholder .v2-card-art {
+  opacity: 0.22;
+}
+
+.v3-placeholder-line {
+  margin-top: auto;
+  align-self: stretch;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  opacity: 0.8;
 }
 
 .v3-armory .v3-armory-card.locked .v2-card-name {

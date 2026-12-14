@@ -233,6 +233,41 @@ const errors = [];
   await ctx.close();
 }
 
+// ---- 6. A home-screen launch sideways that every reading puts 62 px short ----
+// (the player, Dec 13, iPhone 16 Pro: the window, the visual viewport and
+// the size probe all said 874×340 on the 874×402 screen; the status bar of
+// the upright phone taken off the height, a black band under the game until
+// a rotation). The page's viewport here IS 340 high, as iOS says; the game
+// must still fill the screen the app owns.
+{
+  const ctx = await browser.newContext({ ...phone, viewport: { width: W, height: H - 62 }, screen: { width: H, height: W } });
+  await ctx.addInitScript(initScript, { standalone: true });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE_URL}/v3.html`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('[data-screen="menu"]');
+  await page.waitForTimeout(400);
+  const root = await page.evaluate(() => {
+    const r = document.getElementById('app').getBoundingClientRect();
+    return { w: r.width, h: r.height };
+  });
+  check(Math.abs(root.w - W) < 0.5 && Math.abs(root.h - H) < 0.5, `stale 62 px short (home-screen app): the game takes the whole ${W}×${H} screen (${root.w}×${root.h})`);
+  await ctx.close();
+}
+
+// ---- 7. The same reading in a Safari tab: the toolbar's room is Safari's ----
+{
+  const ctx = await browser.newContext({ ...phone, viewport: { width: W, height: H - 62 }, screen: { width: H, height: W } });
+  await ctx.addInitScript(initScript, { standalone: false });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${BASE_URL}/v3.html`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('[data-screen="menu"]');
+  await page.waitForTimeout(400);
+  fits(await measure(page), W, H - 62, 'Safari tab with its toolbar');
+  await ctx.close();
+}
+
 // ---- The player's screen, in a run (screenshot at deviceScaleFactor 1) ----
 {
   const ctx = await browser.newContext({ ...phone, deviceScaleFactor: 1 });

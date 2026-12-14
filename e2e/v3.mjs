@@ -208,7 +208,7 @@ try {
     const blurb = await page.locator('.v3-armory-card[data-armory="warhead"] .v2-card-text').textContent();
     const now = await page.locator('.v3-armory-card[data-armory="warhead"] .v3-card-now').textContent();
     check(blurb === 'Makes interceptor blasts wider' && now === 'Now: 140% blast size', `a card says what it is, then what it does now (${blurb} | ${now})`);
-    check((await page.locator('.v3-armory-card[data-armory="reload"] .v3-card-now').textContent()) === 'First card: 1.24 s a round', 'a card not found yet says what its first card gives');
+    check((await page.locator('.v3-armory-card[data-armory="reload"].v3-card-placeholder').count()) === 1 && !(await page.locator('.v3-armory-card[data-armory="reload"] .v2-card-name, .v3-armory-card[data-armory="reload"] .v3-card-now').count()), 'a card not found yet is a placeholder, with no name or stat text');
     check(!/Next:|scrap/i.test(await page.locator('.v3-armory-card[data-armory="warhead"]').textContent()), 'the card face has no "Next:" line and no cost');
     const sizes = await page.evaluate(() => [...new Set([...document.querySelectorAll('.v3-armory-card')].map((c) => { const b = c.getBoundingClientRect(); return `${Math.round(b.width)}x${Math.round(b.height)}`; }))]);
     check(sizes.length === 1, `every Armory card is the same size (${sizes})`);
