@@ -128,6 +128,9 @@ const textClipped = (page, root = '.v2-overlay.open') =>
       const host = n.parentElement;
       // (Words inside a card's picture are part of the picture.)
       if (!text || !host || host.closest('svg')) continue;
+      // (The playtest log's line and the dev ghost run: not in the public
+      // build, which this dev build stands in for.)
+      if (host.closest('.v2-log-status, .v2-ghost')) continue;
       // (A card found again turns over to its Scrap face: its front is
       // meant to be hidden under it.)
       const flipped = host.closest('.v2-card')?.querySelector(':scope > .v3-flip-back');
