@@ -238,7 +238,7 @@ for (const size of SIZES) {
     const ledger = page.locator('.v3-res .v3-scrap-ledger');
     check(await ledger.isHidden(), `${tag}: the summary omits the itemized ledger`);
     await report.tap();
-    check(await ledger.isVisible() && await page.locator('.v3-res-assess').isVisible(), `${tag}: report shows the breakdown and assessment`);
+    check(await ledger.isVisible() && (name === 'won' || await page.locator('.v3-res-assess').isVisible()), `${tag}: report shows the breakdown and assessment (none after a boss-round loss: the head says it)`);
     const full = await readScreen();
     check(!full.overlap && !full.panelScrolls && full.rowBottom <= full.vh, `${tag}: report leaves actions in reach`);
     await page.screenshot({ path: `${SHOT_DIR}/${name}-report-${size.width}x${size.height}.png` });

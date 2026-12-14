@@ -189,3 +189,18 @@
   .v3-res-buttons { animation-delay: .16s; }
   @keyframes result-arrive { from { opacity: 0; transform: translateY(6px); } }
 }
+
+/* The summary's label over the cards earned (the player, Dec 14: "so the
+   player knows that is what they got"); the full report has its heading. */
+.v3-res-rewards-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font: 700 clamp(11px, 1.2vw, 14px)/1 system-ui, sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--signal, #ffc24a);
+}
+.v3-res-rewards-label .v3-ic { flex: none; }
+.v3-res-body.expanded .v3-res-rewards-label { display: none; }

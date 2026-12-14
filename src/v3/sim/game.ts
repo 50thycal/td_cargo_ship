@@ -1074,6 +1074,13 @@ export interface Game {
   sunkBy: Record<ThreatKind, number>;
   /** Carrier damage taken, by what dealt it. */
   carrierDamageBy: Record<ThreatKind, number>;
+  /** Damage the convoy's hulls took, by what dealt it (the result screen's
+   *  "Most damaged by", with carrierDamageBy). */
+  shipDamageBy: Record<ThreatKind, number>;
+  /** Damage dealt to threats, by the weapon that dealt it (its AbilityId),
+   *  else by what hurt it (HurtSrc: the gun, a helper). The result screen's
+   *  "Most damage dealt" (the player, Dec 14). */
+  dealtBy: Partial<Record<AbilityId | HurtSrc, number>>;
   shots: number;
   /** Shots paid for (spend), counting the free ones: which of the missile
    *  cruiser's mounts the latest left from (data/config.ts mountTurn: fore,
@@ -1313,6 +1320,8 @@ export function createGame(mapId: MapId, seed: number, firstWave = 1, tempo: Tem
     kills: zeroCounts(),
     sunkBy: zeroCounts(),
     carrierDamageBy: zeroCounts(),
+    shipDamageBy: zeroCounts(),
+    dealtBy: {},
     shots: 0,
     gun: 0,
     seen: new Set(),
@@ -6271,6 +6280,7 @@ export function damageShip(g: Game, s: Ship, amount: number, by: ThreatKind, dir
   const dealt = direct ? Math.max(1, amount - f.armor) : amount;
   const before = s.hp;
   s.hp -= dealt;
+  g.shipDamageBy[by] += Math.min(dealt, Math.max(0, before));
   if (g.tel) g.tel.shipHit(g, s, nominal, dealt, before, by, direct, imp);
   if (g.lab) labHarm(g, by, dealt, s.hp <= 0);
   if (s.hp > 0) {
@@ -7550,6 +7560,11 @@ export function damageThreat(g: Game, th: Threat, amount: number, drops = true, 
   }
   const before = th.hp;
   th.hp -= amount;
+  const done = Math.max(0, before) - Math.max(0, th.hp);
+  if (done > 0) {
+    const src = weapon ?? by;
+    g.dealtBy[src] = (g.dealtBy[src] ?? 0) + done;
+  }
   // Thirds of a hit (seekers) add up to a whole one, float error aside.
   if (th.hp > 1e-6) {
     if (g.tel) g.tel.hurt(g, th, before, by, weapon);

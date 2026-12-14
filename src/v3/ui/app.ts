@@ -355,10 +355,20 @@ function armoryRulesLines(): string[] {
 }
 
 function armoryRules(): HTMLElement {
-  const list = el('ul', 'v3-hint v3-armory-rules');
+  const list = el('ul', 'v3-armory-rules');
   list.dataset.armoryRules = '1';
   for (const line of armoryRulesLines()) list.append(el('li', '', line));
   return list;
+}
+
+/** The line under the cards while none is held in the bay (the player,
+ *  Dec 14: the rules live behind a tap on a locked card, not under the
+ *  row). */
+function armoryTip(): HTMLElement {
+  const tip = el('p', 'v3-hint v3-armory-tip');
+  tip.dataset.armoryTip = '1';
+  tip.innerHTML = `${chromeSvg('lock', 13)}<span>Tap a locked card to see how to earn it.</span>`;
+  return tip;
 }
 
 export class App {
@@ -3596,7 +3606,14 @@ export class App {
         const lv = armoryLevel(p.armory, id);
         const on = p.equipped[bay] === id;
         const card = this.armoryCard(id, lv, on ? 'EQUIPPED' : '', () => {
-          if (!lv || id === pick) return;
+          // A card not found yet: its detail sheet, with how cards are
+          // earned (the player, Dec 14: nest it behind the tap).
+          if (!lv) {
+            this.audio.ui('ui.tap');
+            this.armoryInfo(id);
+            return;
+          }
+          if (id === pick) return;
           this.audio.ui('ui.tap');
           this.armoryPick = id;
           again();
@@ -3609,12 +3626,14 @@ export class App {
           card.append(el('span', 'v3-rec-chip', `★ Top ${rank + 1}`));
         }
         card.classList.toggle('locked', !lv);
-        card.disabled = !lv;
-        card.setAttribute('aria-pressed', String(id === pick));
+        if (!lv) {
+          card.setAttribute('aria-haspopup', 'dialog');
+          card.setAttribute('aria-label', `${ARMORY[id].name}, not found yet. Tap for how to earn it.`);
+        } else card.setAttribute('aria-pressed', String(id === pick));
         return card;
       }),
     );
-    const bar = pick ? this.armoryBar(pick, again) : armoryRules();
+    const bar = pick ? this.armoryBar(pick, again) : armoryTip();
     return { row, bar };
   }
 
@@ -3833,6 +3852,62 @@ export class App {
     confirm.focus({ preventScroll: true });
   }
 
+  /** A locked Armory card's detail sheet (the player, Dec 14: "All that
+   *  text at the bottom should be revealed when you are tapping a locked
+   *  card"): the card, what it does, its first level, and how cards are
+   *  earned. The X, Escape and a tap outside close it. */
+  private armoryInfo(id: ArmoryId): void {
+    const def = ARMORY[id];
+    this.overlay.querySelector('.v3-armory-sheet')?.remove();
+    const sheet = el('div', 'v3-armory-sheet v3-armory-info');
+    sheet.dataset.armoryInfo = id;
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.setAttribute('aria-label', `${def.name}, not found yet`);
+    sheet.style.setProperty('--card-color', BAYS[def.bay].color);
+    let closed = false;
+    const onKey = (e: KeyboardEvent) => {
+      if (!sheet.isConnected) return close();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close();
+      }
+    };
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      window.removeEventListener('keydown', onKey, true);
+      sheet.remove();
+      this.audio.ui('ui.back');
+    };
+    window.addEventListener('keydown', onKey, true);
+    const scrim = el('div', 'v3-armory-sheet-scrim');
+    scrim.addEventListener('click', () => close());
+    const panel = el('section', 'v3-armory-sheet-panel');
+    const x = button('', 'v3-armory-sheet-x', () => close());
+    x.innerHTML = chromeSvg('close', 18);
+    x.setAttribute('aria-label', 'Close');
+    x.dataset.armoryInfoClose = '1';
+    const art = el('span', 'v3-armory-sheet-art');
+    art.innerHTML = armoryArtSvg(id);
+    const head = el('div', 'v3-armory-sheet-head');
+    const status = el('p', 'v3-armory-sheet-lv v3-armory-sheet-locked');
+    status.innerHTML = `${chromeSvg('lock', 13)}<span>Not found yet</span>`;
+    head.append(el('h2', '', def.name), status);
+    const top = el('div', 'v3-armory-sheet-top');
+    top.append(art, head, x);
+    const what = el('div', 'v3-armory-sheet-line new');
+    what.append(el('span', 'v3-armory-sheet-tag', 'What it does'), el('b', '', def.blurb), el('small', '', `First card: ${def.show(1)}`));
+    const how = el('div', 'v3-armory-sheet-line v3-armory-sheet-how');
+    how.append(el('span', 'v3-armory-sheet-tag', 'How to earn a card'), armoryRules());
+    const lines = el('div', 'v3-armory-sheet-lines');
+    lines.append(what, how);
+    panel.append(top, lines);
+    sheet.append(scrim, panel);
+    this.overlay.append(sheet);
+    x.focus({ preventScroll: true });
+  }
+
   /** Can any card held take a level with the Scrap banked? */
   private canLevel(): boolean {
     const p = this.progress;
@@ -3947,7 +4022,7 @@ export class App {
             el('span', 'v3-flip-name', ARMORY[c.id].name),
             el('b', 'v3-flip-amt', `+${SCRAP.duplicate}`),
             el('span', 'v3-flip-unit', 'SCRAP'),
-            el('span', 'v3-flip-note', `Owned. ${ownedFindText(lv, ARMORY[c.id].max).held}.`),
+            el('span', 'v3-flip-note', 'Already owned. Scrapped'),
           );
           card.append(back);
           card.style.setProperty('--flip', `${i * 260 + 700}ms`);
@@ -5976,39 +6051,36 @@ export class App {
     }
     const moments = runMoments(g);
     if (cleared && moments.best) debrief.push(resultLine('Best wave', `${capFirst(waveName(moments.best.wave))}: ${moments.best.kills} shot down`));
-    if (cleared && moments.close) debrief.push(resultLine('Closest call', `${capFirst(waveName(moments.close.wave))}: ${moments.close.lost} ${moments.close.lost === 1 ? 'ship' : 'ships'} lost`));
-    // The boss rounds (and a bonus event), one line: each round, how it went.
-    const met = g.eventLog.filter((e) => e.outcome !== 'rerun');
-    if (met.length) {
-      const ev = el('p', 'v3-res-line v3-result-event');
-      ev.dataset.resultEvent = met.map((e) => `${e.id}:${e.outcome}`).join(' ');
-      const whole = endingOutcome(g);
-      if (whole) ev.dataset.resultEnding = whole;
-      const boss = met.filter((e) => e.kind !== 'bonus' && e.runs);
-      const other = met.filter((e) => !(e.kind !== 'bonus' && e.runs));
-      if (boss.length) {
-        ev.append(el('i', '', 'Boss rounds'), el('b', '', eventName(boss[0].id, g.map.id, g.enc?.setup.rev)));
-        for (const e of boss) {
-          const chip = el('span', `v3-result-event-chip ${e.outcome}`);
-          chip.append(el('em', '', `${e.run} ${OUTCOME_NAME[e.outcome as EventOutcome]}`));
-          chip.title = `${bossRound(e.run!, e.runs!)}: ${OUTCOME_NAME[e.outcome as EventOutcome]}`;
-          ev.append(chip);
-        }
-      }
-      for (const e of other) {
-        const chip = el('span', `v3-result-event-chip ${e.outcome}`);
-        chip.append(el('b', '', e.kind === 'bonus' ? EVENTS[e.id].name : eventName(e.id, g.map.id, g.enc?.setup.rev)), el('em', '', OUTCOME_NAME[e.outcome as EventOutcome]));
-        ev.append(chip);
-      }
-      debrief.push(ev);
+    // The player, Dec 14: no Closest call and no Boss rounds row here; what
+    // hurt the convoy most and what hit back hardest instead.
+    const hurt = topDamager(g);
+    if (hurt) {
+      const line = resultLine('Most damaged by', `${threatPlural(hurt.kind)} (${Math.round(hurt.n)} damage)`);
+      line.dataset.resultDamagedBy = hurt.kind;
+      debrief.push(line);
     }
-    // The one-line read of the run; after the boss rounds, how they went
-    // (their card won, or the round that ended them).
-    const assess = el('p', `v3-res-assess${cleared && bonusRule(g) ? ` v3-result-bonus ${bossAt ? 'lost' : 'won'}` : ''}`, assessment(g, kind, top, best, bossAt, bossRuns));
-    assess.dataset.resultAssess = kind;
-    if (cleared && bonusRule(g)) assess.dataset.resultBonus = bossAt ? `lost:${bossAt}` : 'won';
-    debrief.push(assess);
+    const dealt = topDealer(g);
+    if (dealt) {
+      const line = resultLine('Most damage dealt', `${dealtName(dealt.src)} (${Math.round(dealt.n)} damage)`);
+      line.dataset.resultDealtBy = dealt.src;
+      debrief.push(line);
+    }
+    // The boss rounds' outcomes stay on the section for the tests and logs,
+    // no longer as a line of chips.
+    const met = g.eventLog.filter((e) => e.outcome !== 'rerun');
+    const whole = endingOutcome(g);
+    // The one-line read of the run. Lost in the boss rounds: nothing more
+    // (the head already says which round; the player, Dec 14: "Don't need
+    // any of that").
+    const assess = bossAt ? null : el('p', `v3-res-assess${cleared && bonusRule(g) ? ' v3-result-bonus won' : ''}`, assessment(g, kind, top, best, bossAt, bossRuns));
+    if (assess) {
+      assess.dataset.resultAssess = kind;
+      debrief.push(assess);
+    }
     const debriefSec = resultSection('debrief', 'Debrief', debrief);
+    if (met.length) debriefSec.dataset.resultEvent = met.map((e) => `${e.id}:${e.outcome}`).join(' ');
+    if (met.length && whole) debriefSec.dataset.resultEnding = whole;
+    if (cleared && bonusRule(g)) debriefSec.dataset.resultBonus = bossAt ? `lost:${bossAt}` : 'won';
 
     // ---- Next run: only what the game can back up. After a loss, what
     // answers the threat that did the most (its own advice line, as the
@@ -6056,6 +6128,14 @@ export class App {
     const found = res?.cards.length ?? 0;
     const rewards = res ? this.wonCards(res.cards, res.firstClear, res.scrap, res.bonus) : null;
     const rewardSec = rewards ? resultSection('reward', found ? (found > 1 ? 'Cards found' : 'Card found') : 'Scrap', [rewards]) : null;
+    // The summary's label over what was earned (the player, Dec 14: "so the
+    // player knows that is what they got"); the full report keeps its heading.
+    if (rewardSec && found) {
+      const label = el('span', 'v3-res-rewards-label');
+      label.dataset.rewardsLabel = '1';
+      label.innerHTML = `${chromeSvg('anchor', 14)}<b>Rewards</b>`;
+      rewardSec.querySelector('.v3-res-h')?.after(label);
+    }
     // No card: keep the Scrap breakdown in the full report.
     rewardSec?.classList.toggle('slim', !found);
     // Why more than one card, beside the heading.
@@ -6566,6 +6646,46 @@ function topThreat(g: Game): { kind: ThreatKind; n: number } | null {
   const kinds = Object.keys(g.sunkBy) as ThreatKind[];
   const kind = kinds.sort((a, b) => g.sunkBy[b] - g.sunkBy[a])[0];
   return kind && g.sunkBy[kind] > 0 ? { kind, n: g.sunkBy[kind] } : null;
+}
+
+/** What did the most damage to the convoy and the carrier this run. */
+function topDamager(g: Game): { kind: ThreatKind; n: number } | null {
+  let best: { kind: ThreatKind; n: number } | null = null;
+  for (const kind of Object.keys(g.shipDamageBy ?? {}) as ThreatKind[]) {
+    const n = (g.shipDamageBy[kind] ?? 0) + (g.carrierDamageBy?.[kind] ?? 0);
+    if (n > 0 && (!best || n > best.n)) best = { kind, n };
+  }
+  return best;
+}
+
+/** The weapon (or the gun, or a helper) that dealt the most damage. */
+function topDealer(g: Game): { src: string; n: number } | null {
+  let best: { src: string; n: number } | null = null;
+  for (const [src, n] of Object.entries(g.dealtBy ?? {})) {
+    if (src === 'other' || !n || n <= 0) continue;
+    if (!best || n > best.n) best = { src, n };
+  }
+  return best;
+}
+
+/** A damage source's name for the player. */
+const DEALT_NAME: Record<string, string> = {
+  gun: 'Main gun',
+  blast: 'Blasts',
+  burn: 'Fire',
+  nuke: 'Nuke',
+  reflect: 'Shield',
+  ram: 'Ramming',
+  gunship: 'Gunships',
+  pointDefense: 'Point defense',
+  battery: 'Shore battery',
+  broadside: 'Broadside',
+};
+function dealtName(src: string): string {
+  if (DEALT_NAME[src]) return DEALT_NAME[src];
+  const ab = (ABILITIES as Record<string, { name: string } | undefined>)[src];
+  if (ab) return ab.name;
+  return capFirst(src.replace(/([A-Z])/g, ' $1').toLowerCase());
 }
 
 /** A threat's name, more than one of it ("Attack drones"). */

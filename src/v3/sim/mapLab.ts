@@ -141,6 +141,9 @@ const UNUSED_ARMORY: Record<string, number> = {
 export function stateText(g: Game): string {
   return JSON.stringify(g, (key, v) => {
     if (key === 'tel' || key === 'rng' || key === 'map') return undefined;
+    // The result screen's damage tallies (Dec 14): kept for the player, never
+    // read by the sim, so a baseline from before them hashes the same.
+    if (key === 'shipDamageBy' || key === 'dealtBy') return undefined;
     // The lab's own layers (a convoy policy, authored encounters), when off:
     // not part of a campaign game's state, so a baseline from before they
     // existed still hashes the same.
