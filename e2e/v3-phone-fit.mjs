@@ -128,6 +128,10 @@ const textClipped = (page, root = '.v2-overlay.open') =>
       const host = n.parentElement;
       // (Words inside a card's picture are part of the picture.)
       if (!text || !host || host.closest('svg')) continue;
+      // (A card found again turns over to its Scrap face: its front is
+      // meant to be hidden under it.)
+      const flipped = host.closest('.v2-card')?.querySelector(':scope > .v3-flip-back');
+      if (flipped && !flipped.contains(host)) continue;
       const hs = getComputedStyle(host);
       if (hs.visibility === 'hidden' || hs.display === 'none' || Number(hs.opacity) === 0) continue;
       const range = document.createRange();

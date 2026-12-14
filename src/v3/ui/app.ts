@@ -6055,13 +6055,15 @@ export class App {
     // hurt the convoy most and what hit back hardest instead.
     const hurt = topDamager(g);
     if (hurt) {
-      const line = resultLine('Most damaged by', `${threatPlural(hurt.kind)} (${Math.round(hurt.n)} damage)`);
+      const line = resultLine('Most damaged by', threatPlural(hurt.kind));
+      line.title = `${Math.round(hurt.n)} damage`;
       line.dataset.resultDamagedBy = hurt.kind;
       debrief.push(line);
     }
     const dealt = topDealer(g);
     if (dealt) {
-      const line = resultLine('Most damage dealt', `${dealtName(dealt.src)} (${Math.round(dealt.n)} damage)`);
+      const line = resultLine('Most damage dealt', dealtName(dealt.src));
+      line.title = `${Math.round(dealt.n)} damage`;
       line.dataset.resultDealtBy = dealt.src;
       debrief.push(line);
     }
