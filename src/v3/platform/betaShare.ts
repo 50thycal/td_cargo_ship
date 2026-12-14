@@ -69,13 +69,25 @@ export function uaClass(ua = navigator.userAgent): 'ios' | 'android' | 'mac' | '
   return 'other';
 }
 
+/** How the game fitted the screen (the player's phone, Dec 13: the game
+ *  sat 62 px short of an 874×402 screen): a home-screen launch or not, the
+ *  screen, and the game's own size. No more than a size. */
+export function fitInfo(): { app?: boolean; sw?: number; sh?: number; gw?: number; gh?: number } {
+  if (typeof document === 'undefined' || typeof screen === 'undefined') return {};
+  const app =
+    (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+    (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches);
+  const root = document.getElementById('app')?.getBoundingClientRect();
+  return { app, sw: Math.round(screen.width) || 0, sh: Math.round(screen.height) || 0, gw: Math.round(root?.width ?? 0), gh: Math.round(root?.height ?? 0) };
+}
+
 /** The log as the beta sends it: no notes or dev parts, a device class for a
  *  user agent, and the inputs dropped if it would not fit. */
 export function anonymize(log: PlayLog): PlayLog {
   const out = { ...log } as Record<string, unknown>;
   for (const k of DROP) delete out[k];
   const d = log.device;
-  out.device = { w: Math.round(d?.w ?? 0) || 1, h: Math.round(d?.h ?? 0) || 1, dpr: d?.dpr || 1, touch: !!d?.touch, ua: uaClass() };
+  out.device = { w: Math.round(d?.w ?? 0) || 1, h: Math.round(d?.h ?? 0) || 1, dpr: d?.dpr || 1, touch: !!d?.touch, ua: uaClass(), ...fitInfo() };
   const fits = JSON.stringify(out).length < MAX_BODY;
   return (fits ? out : { ...out, commands: [], truncated: true }) as unknown as PlayLog;
 }
@@ -153,7 +165,7 @@ export async function flushPending(): Promise<number> {
  *  without starting a run. `first`: this device's first visit. */
 export async function shareSession(first = false): Promise<boolean> {
   if (!shareOn()) return false;
-  const d = { w: Math.round(innerWidth) || 1, h: Math.round(innerHeight) || 1, dpr: devicePixelRatio || 1, touch: navigator.maxTouchPoints > 0, ua: uaClass() };
+  const d = { w: Math.round(innerWidth) || 1, h: Math.round(innerHeight) || 1, dpr: devicePixelRatio || 1, touch: navigator.maxTouchPoints > 0, ua: uaClass(), ...fitInfo() };
   const body = { kind: 'session', install: installId(), at: new Date().toISOString(), day: new Date().toISOString().slice(0, 10), build: __BUILD__, first, device: d };
   return post(body);
 }
