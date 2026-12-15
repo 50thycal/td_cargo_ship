@@ -4875,7 +4875,7 @@ export class App {
     }
     const game: HTMLElement[] = [this.calloutRow(), this.tipsRow()];
     // The web beta's anonymous play logs: on by default, off here.
-    if (BETA_SHARE) game.push(this.switchRow('beta-share', 'Share play data', 'Anonymous run logs (no names or emails) help tune the beta. Feedback you write is sent either way.', shareOn(), (on) => setShare(on)));
+    if (BETA_SHARE) game.push(this.switchRow('beta-share', 'Share play data', 'Anonymous run logs (no names or emails) help tune the game. Feedback you write is sent either way.', shareOn(), (on) => setShare(on)));
     if (!BETA && !ownsFullGame()) {
       const row = this.infoRow('Full game', `Chapter ${FREE_CHAPTERS} is free. One purchase opens chapters 2–4: fifteen more maps.`);
       row.append(button('Unlock', 'v2-btn primary v3-set-btn', () => this.showUnlock()));

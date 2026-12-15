@@ -8,16 +8,17 @@
 //   GET  /api/beta-log?all=1&kind=…   the newest records in full (limit=N, max 50)
 //   GET  /api/beta-log?report=1       the player report, as a page (_report.ts)
 //   GET  /api/beta-log?summary=1      the same report as JSON
-// Reads only answer on per-deployment URLs (straitwatch-<hash>-50cals-
-// projects.vercel.app), which Vercel Authentication protects, so the public
-// site can write but not read. Nothing about the sender is stored: no IP, no
+// Reads only answer on the team's own Vercel addresses: each deployment's
+// URL (straitwatch-<hash>-50cals-projects.vercel.app) and the fixed one that
+// follows production (straitwatch-50cals-projects.vercel.app), both behind
+// Vercel Authentication, so the public site can write but not read. Nothing about the sender is stored: no IP, no
 // user agent, no headers; only the record itself.
 
 import { get, list, put } from '@vercel/blob';
 import { buildReport, reportHtml } from './_report.js';
 import { Limiter, parseRecord, recordPath, type ErrorRecord, type FeedbackRecord, type RunRecord, type SessionRecord } from './_schema.js';
 
-const READ_HOST_RE = /^(straitwatch-[a-z0-9]{9}-50cals-projects\.vercel\.app|localhost(:\d+)?)$/;
+const READ_HOST_RE = /^(straitwatch(-[a-z0-9]{9})?-50cals-projects\.vercel\.app|localhost(:\d+)?)$/;
 const PATH_RE = /^beta\/(runs|feedback|sessions|errors)\/[0-9a-f-]{36}\/[0-9A-Za-z-]{1,80}\.json$/;
 const KINDS = ['runs', 'feedback', 'sessions', 'errors'] as const;
 /** Runs the report reads, newest first (each is one store read). */

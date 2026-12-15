@@ -234,7 +234,7 @@ export function showConsentOnce(root: HTMLElement): void {
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-label', 'Play data');
   const h = document.createElement('strong');
-  h.textContent = 'Public beta';
+  h.textContent = 'Play data';
   const text = document.createElement('p');
   text.append('Straitwatch sends anonymous play logs (no names or emails) to help tune the game. You can change this any time in Settings. ');
   const link = document.createElement('a');
