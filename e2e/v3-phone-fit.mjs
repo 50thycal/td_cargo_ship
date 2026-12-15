@@ -77,7 +77,7 @@ const SIZES = /** @type {[number, number, string, {t:number,r:number,b:number,l:
   [805, 340, 'iphone-16-pro-safari-landscape', { t: 0, r: 0, b: 21, l: 62 }],
 ]);
 /** The sizes whose every Armory tab is saved (and printed to the CI log). */
-const SHOW_ALL = new Set(['iphone-16-pro-safari-landscape']);
+const SHOW_ALL = new Set(['iphone-16-pro-safari-landscape', 'iphone-16-pro']);
 
 /** A fresh save, and one part way in with cards found in each bay. */
 const FRESH = null;
@@ -233,6 +233,30 @@ for (const [w, h, tag, sa] of SIZES) {
     await page.locator('.v3-armory-btn').tap();
     await page.waitForSelector('[data-screen="armory"]');
     await page.waitForTimeout(400);
+    // The head's "i" button: how to unlock cards, cards and scrap apart.
+    {
+      const help = page.locator('[data-screen="armory"] [data-armory-help]');
+      check((await help.count()) === 1, `${tag} ${which}: the Armory has its "i" button`);
+      await help.tap();
+      const box = await page.waitForSelector('[data-armory-howto]', { timeout: 3000 }).then(() => true, () => false);
+      check(box, `${tag} ${which}: the "i" button opens How to unlock cards`);
+      if (box) {
+        await page.waitForTimeout(200);
+        const parts = await page.evaluate(() => ({
+          cards: document.querySelectorAll('[data-armory-howto] [data-howto="cards"] li').length,
+          scrap: document.querySelectorAll('[data-armory-howto] [data-howto="scrap"] li').length,
+          text: document.querySelector('[data-armory-howto]')?.textContent ?? '',
+        }));
+        check(parts.cards >= 3 && parts.scrap >= 3 && !/First card/.test(parts.text), `${tag} ${which}: the box says how to earn cards (${parts.cards}) and scrap (${parts.scrap})`);
+        const hb = await textClipped(page, '[data-armory-howto] .v3-armory-sheet-panel');
+        check(!hb.length, `${tag} ${which}: every word of How to unlock cards readable${hb.length ? ` — ${hb.slice(0, 3).join('; ')}` : ''}`);
+        await page.screenshot({ path: `${SHOT_DIR}/${tag}-armory-${which}-howto.png` });
+        if (SHOW_ALL.has(tag)) await page.screenshot({ path: `${SHOT_DIR}/print-${tag}-armory-${which}-howto.jpg`, type: 'jpeg', quality: 80 });
+        await page.locator('[data-armory-howto-close]').tap();
+        await page.waitForTimeout(200);
+        check((await page.locator('[data-armory-howto]').count()) === 0, `${tag} ${which}: the box's X closes it`);
+      }
+    }
     for (const bay of ['gun', 'hull', 'supply', 'paint']) {
       await page.locator(`[data-screen="armory"] [role="tab"][data-bay="${bay}"]`).tap();
       await page.waitForTimeout(250);
@@ -256,7 +280,7 @@ for (const [w, h, tag, sa] of SIZES) {
               const s = document.querySelector('[data-armory-info]');
               return { rules: s?.querySelectorAll('[data-armory-rules] li').length ?? 0, text: s?.textContent ?? '' };
             });
-            check(info.rules >= 4 && /How to earn a card/.test(info.text) && /First card:/.test(info.text), `${tag} ${which}: the sheet says what the card does and how cards are earned (${info.rules} rules)`);
+            check(info.rules === 0 && /Ability:/.test(info.text) && !/First card/.test(info.text), `${tag} ${which}: the sheet says what the card does, with no earning rules (${info.rules} rules)`);
             const sb = await textClipped(page, '[data-armory-info] .v3-armory-sheet-panel');
             check(!sb.length, `${tag} ${which}: every word of the locked card's sheet readable${sb.length ? ` — ${sb.slice(0, 3).join('; ')}` : ''}`);
             await page.screenshot({ path: `${SHOT_DIR}/${tag}-armory-${which}-locked-sheet.png` });

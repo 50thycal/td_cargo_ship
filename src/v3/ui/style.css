@@ -4202,8 +4202,90 @@ body {
   flex-direction: column;
   gap: 3px;
   margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+/* The head's "i" button: how to unlock cards (the player, Dec 15). */
+.v3-armory-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 3px 9px 3px 4px;
+  border: 1px solid var(--panel-edge);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.03);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.v3-armory-help:active { transform: scale(0.97); }
+.v3-armory-help-i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+  color: var(--accent);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1;
+}
+/* With the Recommended switch beside it on a narrow screen: the "i" alone. */
+@media (max-width: 960px) {
+  .v3-armory-head-end:has(.v3-rec-switch) .v3-armory-help-label { display: none; }
+  .v3-armory-head-end:has(.v3-rec-switch) .v3-armory-help { padding: 3px; }
+}
+.v3-armory-howto .v3-armory-sheet-panel { width: min(100%, 680px); }
+.v3-armory-howto .v3-armory-sheet-top { align-items: center; }
+.v3-armory-howto .v3-armory-sheet-head { flex: 1; min-width: 0; }
+h2.v3-armory-howto-title {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.v3-armory-howto .v3-armory-sheet-line { border-left-color: var(--accent); }
+
+/* The Armory's cards use their height (the player, Dec 15: a lot of empty
+   space on the cards): the words sit together under the picture, a little
+   larger, and the picture takes what room is left, so nothing is pushed to
+   the foot of the card with a gap above it. Paint cards keep their own
+   layout. */
+.v3-armory .v3-armory-cards > .v3-armory-card:not(.v3-skin-card) {
+  justify-content: center;
+  gap: 5px;
+}
+.v3-armory .v3-armory-cards > .v3-armory-card:not(.v3-skin-card) > .v2-card-art {
+  flex: 1 1 auto;
+  height: auto;
+  max-height: 120px;
+  width: 100%;
+}
+.v3-armory .v3-armory-card:not(.v3-skin-card) .v2-card-name { font-size: 16px; }
+.v3-armory .v3-armory-card:not(.v3-skin-card) .v2-card-text {
   font-size: 13px;
   line-height: 1.3;
+}
+.v3-armory .v3-armory-card:not(.v3-skin-card) .v3-card-stat {
+  margin-top: 2px;
+  font-size: 12.5px;
+}
+@media (max-height: 460px) {
+  .v3-armory .v3-armory-cards > .v3-armory-card:not(.v3-skin-card) { gap: 3px; }
+  .v3-armory .v3-armory-cards > .v3-armory-card:not(.v3-skin-card) > .v2-card-art { min-height: 30px; max-height: 64px; }
+  .v3-armory .v3-armory-card:not(.v3-skin-card) .v2-card-name { font-size: 14px; }
+  .v3-armory .v3-armory-card:not(.v3-skin-card) .v2-card-text { font-size: 12px; line-height: 1.25; }
+  .v3-armory .v3-armory-card:not(.v3-skin-card) .v3-card-stat { font-size: 11.5px; line-height: 1.25; }
 }
 
 /* -- Settings -- */
