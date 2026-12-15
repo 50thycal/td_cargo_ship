@@ -152,7 +152,8 @@ import { resultScene, type SceneKind } from './resultScene';
 import { REVEALED_KEY, clearSeen, hasSeen, isRevealed, meet, reveal, seenTypes, type SeenId } from '../platform/seen';
 import { mapDebutsFoe } from '../data/mapRules';
 import { BETA, BETA_SHARE, CRAZYGAMES, PRIVACY_URL, STORE, VERSION } from '../platform/flavor';
-import { PORTAL, mapShown, nextShownMap, portalOpen, shownChapters, shownMaps } from '../platform/portal';
+import { waveClearedSub } from './waveStamp';
+import { NEW_PLAYER_HELP, PORTAL, mapShown, nextShownMap, portalOpen, shownChapters, shownMaps } from '../platform/portal';
 import { setShare, shareOn } from '../platform/betaShare';
 import { openFeedback } from './betaFeedback';
 import { haptic, hapticForCue, hapticsAvailable, hapticsEnabled, setHapticsEnabled } from '../platform/haptics';
@@ -2109,8 +2110,8 @@ export class App {
     const availW = w - sa.r - RAIL_W;
     const availH = h - sa.t - sa.b;
     this.scale = Math.max(0.05, Math.min(availW / VIEW.width, availH / VIEW.height));
-    // Small-screen readability (ui/render.ts): the portal look only for now.
-    setReadScale(PORTAL ? this.scale : 1);
+    // Small-screen readability (ui/render.ts): the portal look and the web build.
+    setReadScale(NEW_PLAYER_HELP ? this.scale : 1);
     const mapW = VIEW.width * this.scale;
     const mapH = VIEW.height * this.scale;
     this.offX = Math.max(0, Math.min(sa.l, availW - mapW));
@@ -2437,7 +2438,7 @@ export class App {
           const first = ev.wave === 1 && g.map.id === MAP_ORDER[0] && !this.free && !this.labRun && (!g.convoy || rolledOut(g.map.id));
           if (first && this.explain('tip:basics', 'tip')) {
             const shots = g.taps.fire;
-            this.showTip({ id: 'basics', ...BASICS_TIP, target: this.threatMark(), done: (gg) => gg.taps.fire > shots, slow: true, hold: PORTAL });
+            this.showTip({ id: 'basics', ...BASICS_TIP, target: this.threatMark(), done: (gg) => gg.taps.fire > shots, slow: true, hold: NEW_PLAYER_HELP });
           }
           // A map's own system is a new type too: said the first time the
           // player plays that map, in any mode, not on every run of it.
@@ -3090,7 +3091,7 @@ export class App {
       if (kind === 'won') this.setStamp('won', 'MAP CLEARED', wave > RULES.wavesToClear ? 'Every wave and boss round survived' : `All ${wave} waves survived`);
       // Log v102: wave 10 survived clears the map; the boss rounds a bonus.
       else if (g.cleared && bonusRule(g) && wave === RULES.wavesToClear) this.setStamp('won', 'MAP CLEARED', `All ${wave} waves survived`);
-      else this.setStamp('won', `WAVE ${wave} CLEARED`, `+${(200 * wave).toLocaleString()} bonus`);
+      else this.setStamp('won', `WAVE ${wave} CLEARED`, waveClearedSub(wave, g.history, shipsSunk(g), lossLimit(g)));
       requestAnimationFrame(() => this.stamp.classList.add('show'));
     }
     this.beat = { kind, t: performance.now(), dur, focus };
@@ -3983,7 +3984,7 @@ export class App {
     // The portal look: the first cards and the first Scrap say what they
     // are for, once (no briefing there to say it).
     let teach: string[] = [];
-    if (PORTAL) {
+    if (NEW_PLAYER_HELP) {
       if (this.teachResult?.cards === cards) teach = this.teachResult.lines;
       else {
         if (cards.length && this.explain('tip:cards', 'tip')) teach.push('Upgrade cards stay with you between runs. Equip them in the Armory from the menu.');
@@ -5870,7 +5871,7 @@ export class App {
     const head = el('div', 'v2-draft-head');
     head.append(el('span', 'v2-draft-eyebrow', title), el('h2', '', swapping ? 'Choose what it replaces' : freeing ? 'Choose a weapon to level' : 'Choose your weapon'));
     // The portal look: the first draft says what it is, once.
-    if (PORTAL && !g.freePlay && !this.labRun && (this.teachDraft === g || this.explain('tip:draft', 'tip'))) {
+    if (NEW_PLAYER_HELP && !g.freePlay && !this.labRun && (this.teachDraft === g || this.explain('tip:draft', 'tip'))) {
       this.teachDraft = g;
       const line = el('p', 'v2-sub v3-first-line', 'New player tip: after every wave, pick a new weapon or level one up. It stays for this run.');
       line.dataset.firstLine = 'draft';
