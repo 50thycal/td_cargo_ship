@@ -340,35 +340,44 @@ function cardKindChip(kind: CardKind): HTMLElement {
   return chip;
 }
 
-/** Text round 1 (the player: "just make it more concise don't use
- *  parentheses ... so it's just not one string"): how Armory cards come,
- *  one short line each, true to the rules (data/armory.ts CARD_DROPS and
- *  cardsFor, SCRAP.duplicate; platform/save.ts recordResult). Shown under
- *  the cards while none is picked. */
-function armoryRulesLines(): string[] {
+/** How Armory cards and Scrap come, one short line each, true to the rules
+ *  (data/armory.ts CARD_DROPS, cardsFor, SCRAP, scrapFor; platform/save.ts
+ *  recordResult). The player (Dec 15): not on each locked card's sheet but
+ *  once, in the box behind the Armory's "i" button, split into how to earn
+ *  cards and how to earn scrap. A card's first find unlocks its ability; a
+ *  repeat only pays Scrap. */
+function armoryCardLines(): string[] {
   return [
     `Clear ${CARD_DROPS.minWaves} waves in a run to earn a card.`,
     'Beat the boss rounds to earn one more.',
     'Clear a map for the first time for an extra card.',
-    `A card you already hold gives ${SCRAP.duplicate} scrap instead.`,
+    'A new card unlocks its ability.',
+  ];
+}
+
+function armoryScrapLines(): string[] {
+  return [
+    `Each wave cleared: ${SCRAP.wave} scrap. Each boss round: ${SCRAP.boss}.`,
+    `Clearing a map: ${SCRAP.clear}, and ${SCRAP.firstClear} more the first time.`,
+    `A card you already hold: ${SCRAP.duplicate} scrap.`,
     'Spend scrap here to level up your cards.',
   ];
 }
 
-function armoryRules(): HTMLElement {
+function armoryRules(lines: string[]): HTMLElement {
   const list = el('ul', 'v3-armory-rules');
   list.dataset.armoryRules = '1';
-  for (const line of armoryRulesLines()) list.append(el('li', '', line));
+  for (const line of lines) list.append(el('li', '', line));
   return list;
 }
 
 /** The line under the cards while none is held in the bay (the player,
- *  Dec 14: the rules live behind a tap on a locked card, not under the
- *  row). */
+ *  Dec 14: the rules live behind a tap, not under the row; Dec 15: behind
+ *  the head's "i" button). */
 function armoryTip(): HTMLElement {
   const tip = el('p', 'v3-hint v3-armory-tip');
   tip.dataset.armoryTip = '1';
-  tip.innerHTML = `${chromeSvg('lock', 13)}<span>Tap a locked card to see how to earn it.</span>`;
+  tip.innerHTML = `${chromeSvg('lock', 13)}<span>Tap a locked card to see what it does.</span>`;
   return tip;
 }
 
@@ -3552,7 +3561,12 @@ export class App {
     count.innerHTML = `<b>${p.scrap.toLocaleString()}</b> scrap`;
     const headEnd = el('div', 'v3-armory-head-end');
     if (recReady) headEnd.append(this.recSwitch(recMap, `Recommended for ${MAPS[recMap].name}`, again));
-    headEnd.append(count);
+    // How cards and Scrap are earned, once, behind a tap (the player, Dec 15).
+    const help = button('', 'v3-armory-help', () => this.armoryHowTo());
+    help.dataset.armoryHelp = '1';
+    help.setAttribute('aria-label', 'How to unlock cards');
+    help.innerHTML = '<span class="v3-armory-help-i" aria-hidden="true">i</span><span class="v3-armory-help-label">How to unlock cards</span>';
+    headEnd.append(help, count);
     // When on: one line under the tabs, every bay's top one or two for the
     // map (a card held is marked), and a star on the cards in the row.
     const strip = rec ? el('div', 'v3-rec-strip') : null;
@@ -3898,11 +3912,59 @@ export class App {
     const top = el('div', 'v3-armory-sheet-top');
     top.append(art, head, x);
     const what = el('div', 'v3-armory-sheet-line new');
-    what.append(el('span', 'v3-armory-sheet-tag', 'What it does'), el('b', '', def.blurb), el('small', '', `First card: ${def.show(1)}`));
-    const how = el('div', 'v3-armory-sheet-line v3-armory-sheet-how');
-    how.append(el('span', 'v3-armory-sheet-tag', 'How to earn a card'), armoryRules());
+    what.append(el('span', 'v3-armory-sheet-tag', 'What it does'), el('b', '', def.blurb), el('small', '', `Ability: ${def.show(1)}`));
     const lines = el('div', 'v3-armory-sheet-lines');
-    lines.append(what, how);
+    lines.append(what);
+    panel.append(top, lines);
+    sheet.append(scrim, panel);
+    this.overlay.append(sheet);
+    x.focus({ preventScroll: true });
+  }
+
+  /** The Armory's "How to unlock cards" box (the head's "i" button): how
+   *  cards are earned and how Scrap is earned, side by side, small. */
+  private armoryHowTo(): void {
+    this.overlay.querySelector('.v3-armory-sheet')?.remove();
+    const sheet = el('div', 'v3-armory-sheet v3-armory-howto');
+    sheet.dataset.armoryHowto = '1';
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.setAttribute('aria-label', 'How to unlock cards');
+    let closed = false;
+    const onKey = (e: KeyboardEvent) => {
+      if (!sheet.isConnected) return close();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close();
+      }
+    };
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      window.removeEventListener('keydown', onKey, true);
+      sheet.remove();
+      this.audio.ui('ui.back');
+    };
+    window.addEventListener('keydown', onKey, true);
+    const scrim = el('div', 'v3-armory-sheet-scrim');
+    scrim.addEventListener('click', () => close());
+    const panel = el('section', 'v3-armory-sheet-panel');
+    const x = button('', 'v3-armory-sheet-x', () => close());
+    x.innerHTML = chromeSvg('close', 18);
+    x.setAttribute('aria-label', 'Close');
+    x.dataset.armoryHowtoClose = '1';
+    const head = el('div', 'v3-armory-sheet-head');
+    head.append(el('h2', 'v3-armory-howto-title', 'How to unlock cards'));
+    const top = el('div', 'v3-armory-sheet-top');
+    top.append(head, x);
+    const cards = el('div', 'v3-armory-sheet-line v3-armory-sheet-how');
+    cards.dataset.howto = 'cards';
+    cards.append(el('span', 'v3-armory-sheet-tag', 'Earn cards'), armoryRules(armoryCardLines()));
+    const scrap = el('div', 'v3-armory-sheet-line v3-armory-sheet-how');
+    scrap.dataset.howto = 'scrap';
+    scrap.append(el('span', 'v3-armory-sheet-tag', 'Earn scrap'), armoryRules(armoryScrapLines()));
+    const lines = el('div', 'v3-armory-sheet-lines');
+    lines.append(cards, scrap);
     panel.append(top, lines);
     sheet.append(scrim, panel);
     this.overlay.append(sheet);
@@ -3920,8 +3982,8 @@ export class App {
 
   /** One Armory card, drawn like a weapon card: a badge, the art, its
    *  name, its level pips, and TWO statements: what the card is (its
-   *  blurb), then what its level does now ("Now: ..."; "First card: ..."
-   *  for one not found yet). What the next level gives and costs is the
+   *  blurb), then what its level does now ("Now: ..."; "Ability: ..."
+   *  for one not found yet: what finding it unlocks). What the next level gives and costs is the
    *  confirm sheet's (armoryConfirm).
    *  `bayTag`: name its bay (on the result screen; in the Armory the tab
    *  already does). */
@@ -3944,7 +4006,7 @@ export class App {
     // A card found again (result screen): no level shown as "Now", it only says
     // it was scrapped, so it can't be read as a level up.
     if (owned) now.append(document.createTextNode(ownedFindText(lv, def.max).line));
-    else now.append(el('i', '', lv ? 'Now: ' : 'First card: '), document.createTextNode(def.show(lv || 1)));
+    else now.append(el('i', '', lv ? 'Now: ' : 'Ability: '), document.createTextNode(def.show(lv || 1)));
     stat.append(now);
     const text = el('span', 'v2-card-text', def.blurb);
     if (lv && !owned) {
