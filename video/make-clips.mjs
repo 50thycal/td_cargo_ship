@@ -404,7 +404,7 @@ function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, sec
   return {
     id,
     title,
-    takes: 2,
+    takes: 3,
     vertical: true,
     camera: true,
     viewport: { width: 1600, height: 900 },
@@ -476,8 +476,9 @@ function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, sec
         hits++;
       } else {
         // The scene opens on the first shot that takes out two or more.
-        for (const w0 = nowMs(); !shots && nowMs() - w0 < 8000; ) {
-          const n = await fireAt(page, (await state(page))?.weapon ?? weapon, 2);
+        // Two or more in the first 10 s; after that a clean single hit opens it rather than losing the take.
+        for (const w0 = nowMs(); !shots && nowMs() - w0 < 20000; ) {
+          const n = await fireAt(page, (await state(page))?.weapon ?? weapon, nowMs() - w0 < 10000 ? 2 : 1);
           if (n) {
             t.start = t.now() - 0.2;
             fired();
@@ -1166,7 +1167,9 @@ const TRAILER = [
   scene({ id: 'railgun', title: 'The Island boss rounds: Railgun (Mass Driver)', map: 'island', weapon: 'railgun', boss: true }),
   scene({ id: 'tesla', title: 'Sharra Delta wave 9: Tesla Arc', map: 'delta', weapon: 'tesla', wave: 9 }),
   scene({ id: 'airstrike', title: "Sowers' Reach boss rounds: Air Strike (Carpet Strike)", map: 'sowers', weapon: 'airstrike', boss: true }),
-  scene({ id: 'orbital', title: 'Dreadnought Pass wave 10: Orbital Strike (Sky Spear)', map: 'dreadnought', weapon: 'orbital', wave: 10, auto: true }),
+  // (The Orbital Strike scene never got its pickup in two renders; Shrapnel's Fragstorm is a tap weapon, as reliable as
+  // Tesla Arc's wave 9, and no other scene shows it.)
+  scene({ id: 'shrapnel', title: 'Dreadnought Pass wave 10: Shrapnel (Fragstorm)', map: 'dreadnought', weapon: 'shrapnel', wave: 10 }),
   scene({ id: 'thermo', title: 'The Citadel boss rounds: Thermobaric Shell', map: 'citadel', weapon: 'thermo', boss: true, seconds: 3 }),
 ];
 
