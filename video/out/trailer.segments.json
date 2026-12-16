@@ -1,0 +1,45 @@
+[
+  {
+    "id": "shrapnel",
+    "title": "The Behemoth Run boss rounds: Shrapnel (Fragstorm)",
+    "dur": 2.6,
+    "notes": [
+      "behemoth, boss rounds, shrapnel level 3: 3 shots at 6 threats",
+      "frames mode: 1834 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+    ],
+    "fx": [
+      {
+        "cue": "shrapnel.burst",
+        "s": 0.3000000000000007
+      },
+      {
+        "cue": "kill.small",
+        "s": 0.3999999999999986
+      },
+      {
+        "cue": "kill.small",
+        "s": 0.5
+      },
+      {
+        "cue": "kill.small",
+        "s": 0.6000000000000014
+      },
+      {
+        "cue": "shrapnel.burst",
+        "s": 1.5
+      },
+      {
+        "cue": "kill.small",
+        "s": 2
+      },
+      {
+        "cue": "kill.small",
+        "s": 2.3000000000000007
+      },
+      {
+        "cue": "shrapnel.burst",
+        "s": 2.5
+      }
+    ]
+  }
+]
