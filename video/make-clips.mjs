@@ -1167,9 +1167,9 @@ const TRAILER = [
   scene({ id: 'railgun', title: 'The Island boss rounds: Railgun (Mass Driver)', map: 'island', weapon: 'railgun', boss: true }),
   scene({ id: 'tesla', title: 'Sharra Delta wave 9: Tesla Arc', map: 'delta', weapon: 'tesla', wave: 9 }),
   scene({ id: 'airstrike', title: "Sowers' Reach boss rounds: Air Strike (Carpet Strike)", map: 'sowers', weapon: 'airstrike', boss: true }),
-  // (The Orbital Strike scene never got its pickup in two renders; Shrapnel's Fragstorm is a tap weapon, as reliable as
-  // Tesla Arc's wave 9, and no other scene shows it.)
-  scene({ id: 'shrapnel', title: 'Dreadnought Pass wave 10: Shrapnel (Fragstorm)', map: 'dreadnought', weapon: 'shrapnel', wave: 10 }),
+  // (Dreadnought Pass wave 10 never got its weapon loaded in three renders, with Orbital Strike or Shrapnel: its field is
+  // the battleship and a few shells. The Behemoth Run's boss rounds are as busy as the other boss scenes.)
+  scene({ id: 'shrapnel', title: 'The Behemoth Run boss rounds: Shrapnel (Fragstorm)', map: 'behemoth', weapon: 'shrapnel', boss: true }),
   scene({ id: 'thermo', title: 'The Citadel boss rounds: Thermobaric Shell', map: 'citadel', weapon: 'thermo', boss: true, seconds: 3 }),
 ];
 
