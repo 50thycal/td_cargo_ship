@@ -375,6 +375,15 @@ const holdOnly = (page, weapon, level) =>
     gm.levels = { [w]: lv };
     gm.slots = [w];
     gm.stats = { ...gm.stats, dropPity: Math.min(gm.stats.dropPity, 8), dropShare: gm.stats.dropShare * 2 };
+    // The run stays alive while a scene films (the first render lost wave 9 and a boss round before the weapon fired):
+    // spare lifeboats and a carrier that never drops under half. Nothing on screen changes but the SUNK pips, hidden.
+    window.__keepAlive ??= setInterval(() => {
+      const g2 = window.__v3?.game();
+      if (!g2 || g2.phase !== 'wave') return;
+      g2.extraLives = Math.max(g2.extraLives ?? 0, 40);
+      if (g2.carrierHp < g2.stats.carrierHp * 0.5) g2.carrierHp = g2.stats.carrierHp * 0.5;
+    }, 50);
+    gm.extraLives = Math.max(gm.extraLives ?? 0, 40);
   }, [weapon, level]);
 
 /**
@@ -409,7 +418,7 @@ function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, sec
         where = `wave ${wave}`;
       }
       // No words over the game: the new-player tips and call-out cards are hidden (the play is the same).
-      await page.addStyleTag({ content: '.v3-tip, .v2-alerts { display: none !important; }' });
+      await page.addStyleTag({ content: '.v3-tip, .v2-alerts, .v2-hud-lost { display: none !important; }' });
       const tPlay = t.now();
       const look = async (z) => {
         const a = await actionAt(page);
@@ -1410,7 +1419,7 @@ const CLIPS = {
       t.hits = [];
       await startFreePlay(page, { wave: 8, weapons: ['thermo', 'airstrike', 'railgun'], map: 'sowers' });
       // No words on screen: the new-player tips and the call-out cards are hidden (the play is the same).
-      await page.addStyleTag({ content: '.v3-tip, .v2-alerts { display: none !important; }' });
+      await page.addStyleTag({ content: '.v3-tip, .v2-alerts, .v2-hud-lost { display: none !important; }' });
       const tPlay = t.now();
       let loaded = null;
       while (!loaded) {
