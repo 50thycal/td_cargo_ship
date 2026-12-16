@@ -18,16 +18,21 @@ import { get, list, put } from '@vercel/blob';
 import { buildReport, reportHtml } from './_report.js';
 import { Limiter, parseRecord, recordPath, type ErrorRecord, type FeedbackRecord, type RunRecord, type SessionRecord } from './_schema.js';
 
+/** The game's public addresses. A record posted anywhere else (a preview,
+ *  a deployment URL, localhost) is a test and is stored marked `test`, so
+ *  the report keeps it out of the player numbers (previews write to the same
+ *  store as production). */
+const PUBLIC_HOSTS = new Set(['straitwatch-game.vercel.app', 'straitwatch-lake.vercel.app']);
 const READ_HOST_RE = /^(straitwatch(-[a-z0-9]{9})?-50cals-projects\.vercel\.app|localhost(:\d+)?)$/;
 const PATH_RE = /^beta\/(runs|feedback|sessions|errors)\/[0-9a-f-]{36}\/[0-9A-Za-z-]{1,80}\.json$/;
 const KINDS = ['runs', 'feedback', 'sessions', 'errors'] as const;
 /** Runs the report reads, newest first (each is one store read). */
 const REPORT_RUNS = 500;
 
-// Per install id: a run log goes after each wave (about 15 a run), feedback
-// rarely. Per IP (hashed in memory only, never stored): a backstop against
+// Per install id: a run log goes after each wave (about 15 a run), once
+// early in wave 1, and on each trip to the background; feedback rarely. Per IP (hashed in memory only, never stored): a backstop against
 // one source minting install ids.
-const perInstall = new Limiter(40, 10 * 60_000);
+const perInstall = new Limiter(90, 10 * 60_000);
 const perInstallFeedback = new Limiter(10, 60 * 60_000);
 // Errors: the game sends at most 5 a visit; a visit record goes once a day.
 const perInstallError = new Limiter(20, 60 * 60_000);
@@ -56,12 +61,21 @@ export async function POST(request: Request): Promise<Response> {
   if (length > 1024 * 1024) return json({ error: 'too large' }, 413);
   if (!perSource.allow(await sourceKey(request))) return json({ error: 'slow down' }, 429);
   const parsed = parseRecord(await request.text());
-  if (!parsed.ok) return json({ error: parsed.error }, parsed.status);
+  if (!parsed.ok) {
+    // The reason only (never the body): a record the game thinks it sent
+    // but the store never got shows up in the function's logs.
+    console.warn(`beta-log rejected: ${parsed.status} ${parsed.error}`);
+    return json({ error: parsed.error }, parsed.status);
+  }
   const r = parsed.record;
   const limiter = r.kind === 'feedback' ? perInstallFeedback : r.kind === 'error' ? perInstallError : perInstall;
-  if (!limiter.allow(r.install)) return json({ error: 'slow down' }, 429);
+  if (!limiter.allow(r.install)) {
+    console.warn(`beta-log rate-limited: ${r.kind}`);
+    return json({ error: 'slow down' }, 429);
+  }
+  const test = !PUBLIC_HOSTS.has((request.headers.get('x-forwarded-host') ?? host ?? '').toLowerCase());
   try {
-    await put(recordPath(r), JSON.stringify({ ...r, receivedAt: new Date().toISOString() }), {
+    await put(recordPath(r), JSON.stringify({ ...r, ...(test ? { test: true } : {}), receivedAt: new Date().toISOString() }), {
       access: 'private',
       contentType: 'application/json',
       addRandomSuffix: false,

@@ -8,6 +8,41 @@ import type { ErrorRecord, FeedbackRecord, RunRecord, SessionRecord } from './_s
 
 /** A run as stored (the endpoint adds receivedAt). */
 type StoredRun = RunRecord & { receivedAt?: string };
+type Stored = { install: string; owner?: boolean; test?: boolean; receivedAt?: string; device?: { ua: string; touch: boolean; dpr: number }; log?: { device?: { ua: string; touch: boolean; dpr: number } } };
+
+/** The owner's own devices from before devices could mark themselves
+ *  (Dec 16, 2026): his iPhone, in Safari on both public addresses and as a
+ *  home-screen app, each with its own storage and so its own id. Anything
+ *  sent from a device marked with ?owner=1 is the owner's too. */
+export const OWNER_INSTALLS: ReadonlySet<string> = new Set([
+  '5041e930-4d6b-482d-920e-0ee61d1020b0',
+  '0e48d500-d904-4afe-a155-788a3b4007a2',
+  '0eb72414-4be9-4b6c-b758-fca840cd7f7a',
+  '2ad028c2-7c8d-4895-9386-ef3f8979623b',
+  'a51d5532-ebad-4a1e-ac0f-a8b3168f7be5',
+]);
+
+/** Before Dec 17, 2026, test runs weren't marked: the automated browsers
+ *  show as a Linux desktop with no touch at 1x. Later ones are marked by the
+ *  game (an automated browser) or the endpoint (any address but the public
+ *  ones), so a real Linux player isn't taken for a test. */
+const UNMARKED_BEFORE = '2026-12-17T00:00:00Z';
+
+/** Who sent a record's device: a player, the owner, or a test. */
+export function classifyInstalls(records: Stored[]): Map<string, 'player' | 'owner' | 'test'> {
+  const out = new Map<string, 'player' | 'owner' | 'test'>();
+  const flags = new Map<string, { owner: boolean; test: boolean; legacyBot: boolean }>();
+  for (const r of records) {
+    const f = flags.get(r.install) ?? { owner: false, test: false, legacyBot: false };
+    if (r.owner) f.owner = true;
+    if (r.test) f.test = true;
+    const d = r.device ?? r.log?.device;
+    if (d && d.ua === 'linux' && !d.touch && d.dpr === 1 && (r.receivedAt ?? '') < UNMARKED_BEFORE) f.legacyBot = true;
+    flags.set(r.install, f);
+  }
+  for (const [install, f] of flags) out.set(install, f.test ? 'test' : f.owner || OWNER_INSTALLS.has(install) ? 'owner' : f.legacyBot ? 'test' : 'player');
+  return out;
+}
 
 interface RunSummary {
   wave?: number;
@@ -31,6 +66,14 @@ export interface MapStats {
   medianMinutes: number;
 }
 
+export interface OwnerPlay {
+  devices: number;
+  runs: number;
+  minutesPlayed: number;
+  lastPlayed: string;
+  maps: MapStats[];
+}
+
 export interface Report {
   generatedAt: string;
   /** Distinct devices seen in any record. */
@@ -51,6 +94,10 @@ export interface Report {
   cards: { card: string; offered: number; picked: number }[];
   devices: { device: string; players: number }[];
   daily: { day: string; players: number; runs: number }[];
+  /** The owner's own play (his marked devices), apart from the players'. */
+  owner: OwnerPlay;
+  /** Test devices and runs left out of everything. */
+  tests: { devices: number; runs: number };
   errors: { message: string; count: number; players: number; lastAt: string; where: string; build: string }[];
   feedback: { at: string; text: string; map?: string; wave?: number; where: string }[];
 }
@@ -68,8 +115,13 @@ function runSummary(r: StoredRun): RunSummary {
   return s && typeof s === 'object' ? (s as RunSummary) : {};
 }
 
+/** How a run ended. 'open': unfinished, the player left mid-run (the app
+ *  went to the background or the tab closed, and it was never continued to
+ *  an end) or the last record came before its end. */
 function runEnd(r: StoredRun): 'won' | 'lost' | 'quit' | 'open' {
-  const end = (r.log as Record<string, unknown>).end;
+  const log = r.log as Record<string, unknown>;
+  if (log.left === true) return 'open';
+  const end = log.end;
   return end === 'won' || end === 'lost' || end === 'quit' ? end : 'open';
 }
 
@@ -78,16 +130,35 @@ function runStart(r: StoredRun): string {
   return typeof at === 'string' ? at : (r.receivedAt ?? '');
 }
 
-/** Everything the report says, from the stored records. */
-export function buildReport(
-  input: { runs: StoredRun[]; sessions: SessionRecord[]; errors: ErrorRecord[]; feedback: FeedbackRecord[]; runsTruncated?: boolean },
-  now = new Date(),
-): Report {
+type Input = { runs: StoredRun[]; sessions: SessionRecord[]; errors: ErrorRecord[]; feedback: FeedbackRecord[]; runsTruncated?: boolean };
+
+/** Everything the report says, from the stored records. The headline is
+ *  players only: the owner's own play has its own section, and test devices
+ *  are left out (counted once at the foot). Errors and feedback keep the
+ *  owner's (they are as useful from him), not the tests'. */
+export function buildReport(input: Input, now = new Date()): Report {
   // Keep each list to its own kind, so a stray record can't break the page.
   const runs = input.runs.filter((r) => r?.kind === 'run' && r.log && typeof r.log === 'object');
   const sessions = input.sessions.filter((r) => r?.kind === 'session');
   const errors = input.errors.filter((r) => r?.kind === 'error');
   const feedback = input.feedback.filter((r) => r?.kind === 'feedback');
+  const who = classifyInstalls([...runs, ...sessions, ...errors, ...feedback] as Stored[]);
+  const is = (k: 'player' | 'owner' | 'test') => (r: { install: string }) => (who.get(r.install) ?? 'player') === k;
+  const notTest = (r: { install: string }) => !is('test')(r);
+  const core = buildCore({ runs: runs.filter(is('player')), sessions: sessions.filter(is('player')), errors: errors.filter(notTest), feedback: feedback.filter(notTest), runsTruncated: input.runsTruncated }, now);
+  const mine = buildCore({ runs: runs.filter(is('owner')), sessions: sessions.filter(is('owner')), errors: [], feedback: [] }, now);
+  const ownerRuns = runs.filter(is('owner'));
+  const ownerDevices = new Set([...ownerRuns, ...sessions.filter(is('owner'))].map((r) => r.install));
+  const last = [...ownerRuns.map((r) => String((r.log as Record<string, unknown>).endedAt ?? runStart(r))), ...sessions.filter(is('owner')).map((s) => s.at)].sort().pop() ?? '';
+  return {
+    ...core,
+    owner: { devices: ownerDevices.size, runs: mine.runs, minutesPlayed: mine.minutesPlayed, lastPlayed: last, maps: mine.maps },
+    tests: { devices: [...who.values()].filter((k) => k === 'test').length, runs: runs.filter(is('test')).length },
+  };
+}
+
+function buildCore(input: Input, now: Date): Omit<Report, 'owner' | 'tests'> {
+  const { runs, sessions, errors, feedback } = input;
   const all = new Set<string>([...runs, ...sessions, ...errors, ...feedback].map((r) => r.install));
   const withRun = new Set(runs.map((r) => r.install));
   const visitors = new Set(sessions.map((s) => s.install));
@@ -240,10 +311,10 @@ h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 8px;color:#9fd3
 .sub{color:#8b98a5;font-size:13px}.stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .stat{background:#16222e;border-radius:8px;padding:10px 14px;min-width:110px}.stat b{display:block;font-size:22px}.stat span{color:#8b98a5;font-size:12px}
 table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #22313f;vertical-align:top}
-th{color:#8b98a5;font-weight:600}.none{color:#8b98a5}.fb{white-space:pre-wrap}
+th{color:#8b98a5;font-weight:600}.none,.note{color:#8b98a5}.note{font-size:12px;margin:6px 0 0}.fb{white-space:pre-wrap}
 </style></head><body>
 <h1>Straitwatch players</h1>
-<div class="sub">Generated ${esc(r.generatedAt.replace('T', ' ').slice(0, 16))} UTC · anonymous records from the public web build${r.runsTruncated ? ' · runs: newest 500 only' : ''}</div>
+<div class="sub">Generated ${esc(r.generatedAt.replace('T', ' ').slice(0, 16))} UTC · anonymous records from the public web build, players only (your own play is further down)${r.runsTruncated ? ' · runs: newest 500 only' : ''}</div>
 <div class="stats">
 ${stat('players', r.players)}${stat('new players', r.newPlayers)}${stat('came back another day', r.returningPlayers)}${stat('visits', r.visits)}
 ${stat('opened, never played', r.visitedNoRun)}${stat('runs', r.runs)}${stat('minutes played', r.minutesPlayed)}${stat('distinct errors', r.errors.length)}
@@ -254,6 +325,7 @@ ${table(
   r.maps.map((m) => [m.map, m.runs, m.players, m.won, m.lost, m.quit, m.open, m.medianWave, m.bestWave, m.medianMinutes]),
   'No runs yet.',
 )}
+<p class="note">Unfinished: the player left mid-run (locked the phone, switched apps, closed the tab) and never came back to finish it. Quit: they quit from the menu.</p>
 <h2>How far a new player's first run gets</h2>
 ${table(['Furthest wave', 'Players'], r.firstRunWaves.map((w) => [w.wave, w.players]), 'No runs yet.')}
 <h2>Errors</h2>
@@ -272,5 +344,13 @@ ${table(['Card', 'Offered', 'Picked', 'Pick rate'], r.cards.map((c) => [c.card, 
 ${table(['Device', 'Players'], r.devices.map((d) => [d.device, d.players]), 'None yet.')}
 <h2>By day (UTC)</h2>
 ${table(['Day', 'Players', 'Runs'], r.daily.map((d) => [d.day, d.players, d.runs]), 'None yet.')}
+<h2>Your own play</h2>
+<div class="stats">${stat('your devices', r.owner.devices)}${stat('runs', r.owner.runs)}${stat('minutes played', r.owner.minutesPlayed)}${stat('last played (UTC)', r.owner.lastPlayed ? r.owner.lastPlayed.replace('T', ' ').slice(0, 16) : '–')}</div>
+${table(
+  ['Map', 'Runs', 'Won', 'Lost', 'Quit', 'Unfinished', 'Median wave', 'Best wave', 'Median min'],
+  r.owner.maps.map((m) => [m.map, m.runs, m.won, m.lost, m.quit, m.open, m.medianWave, m.bestWave, m.medianMinutes]),
+  'No runs of yours yet.',
+)}
+<p class="note">Left out as tests: ${esc(r.tests.devices)} device${r.tests.devices === 1 ? '' : 's'}, ${esc(r.tests.runs)} run${r.tests.runs === 1 ? '' : 's'}.</p>
 </body></html>`;
 }

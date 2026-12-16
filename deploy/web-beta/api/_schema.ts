@@ -9,6 +9,9 @@
 //   { kind: 'feedback', install, ... }   a tester's note from pause or the result screen
 //   { kind: 'session', install, ... }    a visit (one per device per day)
 //   { kind: 'error', install, ... }      a script error: message and file:line frames
+// Any of them may carry `owner: true` (the owner marked this device with
+// ?owner=1) or `test: true` (an automated browser, or ?test=1), so the
+// report can keep the owner's own play and test runs out of its headline.
 
 /** Largest body taken (the playtest endpoint's cap). */
 export const MAX_BYTES = 1024 * 1024;
@@ -40,12 +43,18 @@ export interface Device {
   gh?: number;
 }
 
-export interface RunRecord {
+/** How a device marked itself (betaShare.ts deviceFlags). */
+export interface Flags {
+  owner?: boolean;
+  test?: boolean;
+}
+
+export interface RunRecord extends Flags {
   kind: 'run';
   install: string;
   log: { id: string; v: number; map: string; seed: number; commands: unknown[]; device: Device; [k: string]: unknown };
 }
-export interface FeedbackRecord {
+export interface FeedbackRecord extends Flags {
   kind: 'feedback';
   install: string;
   at: string;
@@ -58,7 +67,7 @@ export interface FeedbackRecord {
 }
 /** A visit: one per device per day (overwritten), sent once play data is
  *  shared. `first`: the device's first visit. */
-export interface SessionRecord {
+export interface SessionRecord extends Flags {
   kind: 'session';
   install: string;
   at: string;
@@ -69,7 +78,7 @@ export interface SessionRecord {
 }
 /** A script error in the game: the message (no addresses) and file:line
  *  frames, the build, and the map and wave if a run was on. */
-export interface ErrorRecord {
+export interface ErrorRecord extends Flags {
   kind: 'error';
   install: string;
   at: string;
@@ -81,6 +90,9 @@ export interface ErrorRecord {
   wave?: number;
 }
 export type BetaRecord = RunRecord | FeedbackRecord | SessionRecord | ErrorRecord;
+
+/** The optional device marks a record may carry (always `true` when sent). */
+const FLAG_KEYS = ['owner', 'test'];
 
 const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 const num = (x: unknown, lo: number, hi: number) => typeof x === 'number' && Number.isFinite(x) && x >= lo && x <= hi;
@@ -126,13 +138,14 @@ export function parseRecord(text: string): { ok: true; record: BetaRecord } | { 
   }
   if (!obj(x)) return { ok: false, status: 400, error: 'not an object' };
   if (typeof x.install !== 'string' || !UUID_RE.test(x.install)) return { ok: false, status: 400, error: 'bad install id' };
+  if (FLAG_KEYS.some((k) => k in x && x[k] !== true)) return { ok: false, status: 400, error: 'bad flag' };
   if (x.kind === 'run') {
-    if (!onlyKeys(x, ['kind', 'install', 'log'])) return { ok: false, status: 400, error: 'unknown fields' };
+    if (!onlyKeys(x, ['kind', 'install', 'log', ...FLAG_KEYS])) return { ok: false, status: 400, error: 'unknown fields' };
     if (!validLog(x.log)) return { ok: false, status: 400, error: 'not a play log' };
     return { ok: true, record: x as unknown as RunRecord };
   }
   if (x.kind === 'feedback') {
-    if (!onlyKeys(x, ['kind', 'install', 'at', 'build', 'where', 'text', 'map', 'wave', 'runId'])) return { ok: false, status: 400, error: 'unknown fields' };
+    if (!onlyKeys(x, ['kind', 'install', 'at', 'build', 'where', 'text', 'map', 'wave', 'runId', ...FLAG_KEYS])) return { ok: false, status: 400, error: 'unknown fields' };
     if (typeof x.at !== 'string' || !ISO_RE.test(x.at)) return { ok: false, status: 400, error: 'bad time' };
     if (typeof x.build !== 'string' || !BUILD_RE.test(x.build)) return { ok: false, status: 400, error: 'bad build' };
     if (x.where !== 'pause' && x.where !== 'result' && x.where !== 'menu') return { ok: false, status: 400, error: 'bad where' };
@@ -143,7 +156,7 @@ export function parseRecord(text: string): { ok: true; record: BetaRecord } | { 
     return { ok: true, record: x as unknown as FeedbackRecord };
   }
   if (x.kind === 'session') {
-    if (!onlyKeys(x, ['kind', 'install', 'at', 'day', 'build', 'first', 'device'])) return { ok: false, status: 400, error: 'unknown fields' };
+    if (!onlyKeys(x, ['kind', 'install', 'at', 'day', 'build', 'first', 'device', ...FLAG_KEYS])) return { ok: false, status: 400, error: 'unknown fields' };
     if (typeof x.at !== 'string' || !ISO_RE.test(x.at)) return { ok: false, status: 400, error: 'bad time' };
     if (typeof x.day !== 'string' || !DAY_RE.test(x.day)) return { ok: false, status: 400, error: 'bad day' };
     if (typeof x.build !== 'string' || !BUILD_RE.test(x.build)) return { ok: false, status: 400, error: 'bad build' };
@@ -152,7 +165,7 @@ export function parseRecord(text: string): { ok: true; record: BetaRecord } | { 
     return { ok: true, record: x as unknown as SessionRecord };
   }
   if (x.kind === 'error') {
-    if (!onlyKeys(x, ['kind', 'install', 'at', 'build', 'type', 'message', 'stack', 'map', 'wave'])) return { ok: false, status: 400, error: 'unknown fields' };
+    if (!onlyKeys(x, ['kind', 'install', 'at', 'build', 'type', 'message', 'stack', 'map', 'wave', ...FLAG_KEYS])) return { ok: false, status: 400, error: 'unknown fields' };
     if (typeof x.at !== 'string' || !ISO_RE.test(x.at)) return { ok: false, status: 400, error: 'bad time' };
     if (typeof x.build !== 'string' || !BUILD_RE.test(x.build)) return { ok: false, status: 400, error: 'bad build' };
     if (x.type !== 'error' && x.type !== 'rejection') return { ok: false, status: 400, error: 'bad type' };

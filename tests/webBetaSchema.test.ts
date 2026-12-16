@@ -75,3 +75,13 @@ describe('web beta log schema', () => {
     expect(l.allow('a', 1011)).toBe(true);
   });
 });
+
+describe('web beta device marks', () => {
+  it('takes owner and test marks only as true', () => {
+    expect(parseRecord(run({ owner: true })).ok).toBe(true);
+    expect(parseRecord(run({ test: true })).ok).toBe(true);
+    expect(parseRecord(fb({ owner: true })).ok).toBe(true);
+    expect(parseRecord(run({ owner: false })).ok).toBe(false);
+    expect(parseRecord(run({ test: 'yes' })).ok).toBe(false);
+  });
+});
