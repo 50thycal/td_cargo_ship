@@ -297,6 +297,7 @@ async function fireAt(page, weapon, minHits = 1) {
     return best && { n: best.n, ...window.__v3.toClient(best.x, best.y) };
   }, [weapon, SKIP]);
   if (!aim || aim.n < minHits) return 0;
+  page.__aim = { x: aim.x, y: aim.y, n: aim.n }; // where the shot went (the trailer's camera looks there)
   if (weapon === 'lance') {
     // Charge Lance: hold to charge (0.7 s is a full lance), let go to fire.
     await page.mouse.move(aim.x, aim.y);
@@ -305,6 +306,249 @@ async function fireAt(page, weapon, minHits = 1) {
     await page.mouse.up();
   } else await page.mouse.click(aim.x, aim.y);
   return aim.n;
+}
+
+// ------------------------------------------------------------------- the trailer's camera
+// The trailer (Dec 16, Calvin: no added shakes or flashes, "they are not part of the actual game"; instead "zooming in on
+// action and panning around the camera"). Each scene records where the action is as it plays (t.cam); the encode turns
+// that into a smooth camera that pans and zooms over the game's own picture. Nothing is drawn on top of the game.
+
+/** Where the action is (client px): a boss or heavy if one is up, else the densest knot of live threats. */
+const actionAt = (page) =>
+  g(page, () => {
+    const gm = window.__v3.game();
+    if (!gm) return null;
+    const c = gm.map.carrier;
+    const live = gm.threats.filter((t) => !t.dead && window.__v3.toClient(t.x, t.y).y > 60);
+    if (!live.length) return { ...window.__v3.toClient(c.x, c.y), n: 0, heavy: false };
+    const heavy = live.find((t) => ['dreadnought', 'citadel', 'mothership', 'tanker'].includes(t.kind));
+    if (heavy) return { ...window.__v3.toClient(heavy.x, heavy.y), n: live.length, heavy: true };
+    let best = null;
+    for (const t of live) {
+      const near = live.filter((u) => Math.hypot(u.x - t.x, u.y - t.y) <= 170);
+      if (!best || near.length > best.length) best = near;
+    }
+    const x = best.reduce((a, u) => a + u.x, 0) / best.length;
+    const y = best.reduce((a, u) => a + u.y, 0) / best.length;
+    return { ...window.__v3.toClient(x, y), n: best.length, heavy: false };
+  });
+
+/** Kills so far (the page's counter), for the hit sounds laid under the trailer. */
+const killCount = (page) => g(page, () => window.__vc?.kills ?? 0);
+
+/** Each weapon's own sound in the game (public/v3/audio), laid under the trailer where it fired. */
+const WEAPON_FX = { railgun: 'rail.beam', thermo: 'thermo.burst', airstrike: 'jet.flyby', well: 'well.open', lance: 'lance.full', orbital: 'orbital.beam', bomberWing: 'sortie.bomb', flak: 'flak.burst', shrapnel: 'shrapnel.burst', scatter: 'scatter.blast', tesla: 'tesla.arc', cutter: 'cutter.swipe', seeker: 'seeker.launch' };
+
+/** The game's own muting and no playtest notes, as Free Play's setup does. */
+async function quietPage(page) {
+  await page.evaluate(() => {
+    localStorage.setItem('straitwatch-v3-audio', JSON.stringify({ volume: 0, music: 0, muted: true }));
+    localStorage.setItem('straitwatch.v3.notes', '0');
+  });
+}
+
+/**
+ * A map's boss rounds, the way the Test Lab plays them: the map's card (?lab=map-<id>, the campaign's own map and waves),
+ * holding one weapon, then the pause menu's "Skip to boss". Weapons drop as often as Free Play's frequent drops.
+ */
+async function startBossRounds(page, map, weapon, level) {
+  if (page.url() === 'about:blank') await openMenu(page);
+  await quietPage(page);
+  await page.goto(`http://localhost:${PORT}/v3.html?lab=map-${map}`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('.playing', { timeout: 20000 });
+  await sleep(400);
+  await holdOnly(page, weapon, level);
+  await page.click('.v2-pause');
+  await page.waitForSelector('[data-lab-skip]', { timeout: 8000 });
+  await page.click('[data-lab-skip]');
+  await page.waitForFunction(() => {
+    const gm = window.__v3?.game();
+    return !!gm && gm.phase === 'wave' && gm.wave > 10;
+  }, null, { timeout: 20000 });
+  await holdOnly(page, weapon, level);
+}
+
+/** Hold just this weapon, at this level (3 is its evolution), with Free Play's frequent drops: every drop is this weapon. */
+const holdOnly = (page, weapon, level) =>
+  g(page, ([w, lv]) => {
+    const gm = window.__v3.game();
+    gm.levels = { [w]: lv };
+    gm.slots = [w];
+    gm.stats = { ...gm.stats, dropPity: Math.min(gm.stats.dropPity, 8), dropShare: gm.stats.dropShare * 2 };
+  }, [weapon, level]);
+
+/**
+ * One trailer scene: a designed wave (Free Play, the campaign's own waves) or a map's boss rounds, one evolved weapon, and
+ * `seconds` from its first real shot. The camera follows the action: close on each shot, wider between them.
+ */
+function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, seconds = 2.6, auto = false }) {
+  return {
+    id,
+    title,
+    takes: 2,
+    vertical: true,
+    camera: true,
+    viewport: { width: 1600, height: 900 },
+    async play(page, t) {
+      t.maxSeconds = seconds;
+      t.vp = { width: 1600, height: 900 };
+      t.cam = [];
+      t.fx = [];
+      let where = null;
+      if (boss) {
+        try {
+          await startBossRounds(page, map, weapon, level);
+          where = 'boss rounds';
+        } catch (e) {
+          t.note(`boss rounds not reached (${e.message.split('\n')[0]}); played wave ${wave} instead`);
+        }
+      }
+      if (!where) {
+        await startFreePlay(page, { wave, weapons: [weapon], map });
+        await holdOnly(page, weapon, level);
+        where = `wave ${wave}`;
+      }
+      // No words over the game: the new-player tips and call-out cards are hidden (the play is the same).
+      await page.addStyleTag({ content: '.v3-tip, .v2-alerts { display: none !important; }' });
+      const tPlay = t.now();
+      const look = async (z) => {
+        const a = await actionAt(page);
+        if (a) t.cam.push({ at: t.now(), x: a.x, y: a.y, z: a.heavy ? Math.max(z, 1.35) : z });
+      };
+      const fired = (z = 1.6) => {
+        const a = page.__aim;
+        if (a) t.cam.push({ at: t.now(), x: a.x, y: a.y, z, hold: 0.8 });
+        if (WEAPON_FX[weapon]) t.fx.push({ at: t.now(), cue: WEAPON_FX[weapon] });
+      };
+      // The normal gun until the field is busy and the weapon is loaded (an auto weapon fires on its own once held).
+      const ready = async () => {
+        if ((await fieldThreats(page)) < (auto ? 4 : 3)) return false;
+        const s = await state(page);
+        if (s?.weapon) return true;
+        const pk = await weaponPickup(page);
+        if (pk) {
+          await page.mouse.click(pk.x, pk.y);
+          await sleep(120);
+        }
+        return auto || !!(await state(page))?.weapon;
+      };
+      await playUntil(page, async () => t.now() - tPlay > 1.5 && (await ready()), { limit: 90 });
+      let shots = 0;
+      let hits = 0;
+      if (auto) {
+        t.start = t.now();
+        await look(1.3);
+      } else {
+        // The scene opens on the first shot that takes out two or more.
+        for (const w0 = nowMs(); !shots && nowMs() - w0 < 8000; ) {
+          const n = await fireAt(page, (await state(page))?.weapon ?? weapon, 2);
+          if (n) {
+            t.start = t.now() - 0.2;
+            fired();
+            shots++;
+            hits += n;
+          } else {
+            await defend(page, 1);
+            await look(1.2);
+            await sleep(90);
+          }
+        }
+        if (!shots) throw new Error(`${weapon} never had a shot worth taking`);
+      }
+      let last = t.now();
+      let kills = await killCount(page);
+      while (t.now() - t.start < seconds) {
+        const s = await state(page);
+        if (s?.phase !== 'wave') break;
+        const k = await killCount(page);
+        if (k > kills) t.fx.push({ at: t.now(), cue: k - kills > 2 ? 'kill.big' : 'kill.small' });
+        kills = k;
+        if (!auto && s?.weapon && s.ammo > 0 && t.now() - last > 0.9) {
+          const n = await fireAt(page, s.weapon, 1);
+          if (n) {
+            fired();
+            shots++;
+            hits += n;
+            last = t.now();
+            await sleep(90);
+            continue;
+          }
+        }
+        if (!s?.weapon) {
+          const pk = await weaponPickup(page);
+          if (pk) await page.mouse.click(pk.x, pk.y);
+        }
+        await defend(page, 1);
+        await grabSupplies(page);
+        await look(auto ? 1.3 : 1.15);
+        await sleep(90);
+      }
+      t.stopAt = Math.min(t.now(), t.start + seconds);
+      t.score = hits + shots * 2 + t.cam.filter((c) => c.at >= t.start).length * 0.01;
+      t.note(`${MAPS_NAME[map] ?? map}, ${where}, ${weapon} level ${level}: ${shots} shots at ${hits} threats`);
+    },
+  };
+}
+const MAPS_NAME = { kesh: 'Kesh', island: 'The Island', delta: 'Sharra Delta', sowers: "Sowers' Reach", dreadnought: 'Dreadnought Pass', citadel: 'The Citadel' };
+
+/**
+ * Smooth the scene's camera marks into keyframes (seconds from the clip's first frame): eases toward each mark, holds a
+ * shot's close-up for its `hold`, and never leaves the picture. Returns [{s, x, y, z}] in the raw capture's pixels.
+ */
+function cameraPath(t, m, mStart, dur, vp) {
+  const marks = (t.cam ?? []).map((c) => ({ ...c, s: m(c.at) - mStart })).sort((a, b) => a.s - b.s);
+  if (!marks.length) return null;
+  const target = (s) => {
+    let cur = marks[0];
+    let shot = null;
+    for (const c of marks) {
+      if (c.s > s) break;
+      cur = c;
+      if (c.hold) shot = c;
+    }
+    // A shot's close-up holds for a moment before a wider mark takes over.
+    return shot && s < shot.s + shot.hold ? shot : cur;
+  };
+  const dt = 1 / 60;
+  const t0 = target(0);
+  let x = t0.x, y = t0.y, z = t0.z ?? 1.2;
+  const keys = [];
+  for (let i = 0, n = Math.ceil(dur / dt); i <= n; i++) {
+    const s = i * dt;
+    const c = target(s);
+    const kp = 1 - Math.exp(-dt / 0.3);
+    const kz = 1 - Math.exp(-dt / ((c.z ?? 1.2) > z ? 0.22 : 0.55));
+    x += (c.x - x) * kp;
+    y += (c.y - y) * kp;
+    z += ((c.z ?? 1.2) - z) * kz;
+    if (i % 4 === 0) {
+      const zz = Math.max(1, Math.min(1.8, z));
+      const ww = vp.width / zz, wh = vp.height / zz;
+      keys.push({ s, x: Math.max(0, Math.min(vp.width - ww, x - ww / 2)), y: Math.max(0, Math.min(vp.height - wh, y - wh / 2)), z: zz });
+    }
+  }
+  return keys;
+}
+
+/** A piecewise-linear ffmpeg expression of time `T` through keyframes (flat, so long paths stay cheap to parse). */
+function lerpExpr(keys, k, T = 'it') {
+  const f = (v) => v.toFixed(3);
+  const parts = [];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    parts.push(`gte(${T},${f(a.s)})*lt(${T},${f(b.s)})*(${f(a[k])}+${f(b[k] - a[k])}*(${T}-${f(a.s)})/${f(b.s - a.s)})`);
+  }
+  const lastK = keys.at(-1);
+  parts.push(`gte(${T},${f(lastK.s)})*${f(lastK[k])}`);
+  return parts.join('+');
+}
+
+/** The trailer's game band: the camera path as a pan and zoom over the capture, framed 1080 x FG_H (no flash, no shake). */
+const FG_H = 820;
+function cameraFilter(keys, vp, fps) {
+  const ow = 1920, oh = Math.round((1920 * vp.height) / vp.width / 2) * 2;
+  const cw = Math.round((oh * 1080) / FG_H / 2) * 2;
+  return `[b]zoompan=z='${lerpExpr(keys, 'z')}':x='${lerpExpr(keys, 'x')}':y='${lerpExpr(keys, 'y')}':d=1:s=${ow}x${oh}:fps=${fps},crop=${cw}:${oh},scale=1080:${FG_H},setsar=1[fg]`;
 }
 
 // ------------------------------------------------------------------- studio mode
@@ -866,17 +1110,31 @@ const DEVLOG1 = [
   },
 ];
 
+// The beta launch trailer (Dec 16, Calvin): "more trailer like", high action, built on the X video study (open on the
+// first shot, something moving every second, short, words in the post not the video) and his notes on the first cut:
+// no added shakes or flashes, the camera zooms in and pans to the action, a different weapon every scene, and the
+// game's own designed waves, the intense ones: boss rounds and waves 9 and 10. Six maps across all four chapters.
+const TRAILER = [
+  scene({ id: 'well', title: 'Kesh boss rounds: Gravity Well (Singularity)', map: 'kesh', weapon: 'well', boss: true, seconds: 2.8 }),
+  scene({ id: 'railgun', title: 'The Island boss rounds: Railgun (Mass Driver)', map: 'island', weapon: 'railgun', boss: true }),
+  scene({ id: 'tesla', title: 'Sharra Delta wave 9: Tesla Arc', map: 'delta', weapon: 'tesla', wave: 9 }),
+  scene({ id: 'airstrike', title: "Sowers' Reach boss rounds: Air Strike (Carpet Strike)", map: 'sowers', weapon: 'airstrike', boss: true }),
+  scene({ id: 'orbital', title: 'Dreadnought Pass wave 10: Orbital Strike (Sky Spear)', map: 'dreadnought', weapon: 'orbital', wave: 10, auto: true }),
+  scene({ id: 'thermo', title: 'The Citadel boss rounds: Thermobaric Shell', map: 'citadel', weapon: 'thermo', boss: true, seconds: 3 }),
+];
+
 /** The end card: the game's mark and wordmark, what is next, the handle. Drawn in the browser, held still. */
-async function endCard(browser, file, secs) {
+async function endCard(browser, file, secs, card = {}) {
+  const { top = 'Next: public playtest,', bottom = 'then the App Store', handle = '@50th_ETH' } = card;
   const icon = readFileSync(join(ROOT, 'public', 'icons', 'icon.svg'), 'utf8');
   const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
   await page.setContent(`<!doctype html><html><body style="margin:0;width:1080px;height:1920px;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#123247 0%,#0a1b27 55%,#050b11 100%);font-family:Inter,'DejaVu Sans',system-ui,sans-serif;color:#eef3f4">
     <div style="position:absolute;left:0;right:0;top:500px;display:flex;flex-direction:column;align-items:center">
       <div style="width:300px;height:300px;border-radius:66px;overflow:hidden;box-shadow:0 0 60px rgba(111,230,255,.35),0 0 0 3px rgba(111,230,255,.5)">${icon.replace('<svg ', '<svg width="300" height="300" ')}</div>
       <div style="margin-top:70px;font-weight:800;font-size:96px;letter-spacing:.2em;padding-left:.2em;color:#eef3f4;text-shadow:0 0 26px rgba(111,230,255,.75),0 0 4px rgba(111,230,255,.9)">STRAITWATCH</div>
-      <div style="margin-top:110px;font-weight:800;font-size:64px;line-height:1.25;text-align:center">Next: public playtest,<br><span style="color:#6fe6ff">then the App Store</span></div>
+      <div style="margin-top:110px;font-weight:800;font-size:64px;line-height:1.25;text-align:center">${top}<br><span style="color:#6fe6ff">${bottom}</span></div>
     </div>
-    <div style="position:absolute;left:0;right:0;bottom:300px;text-align:center;font-weight:700;font-size:40px;letter-spacing:.04em;color:#94aab5">@50th_ETH</div>
+    <div style="position:absolute;left:0;right:0;bottom:300px;text-align:center;font-weight:700;font-size:40px;letter-spacing:.04em;color:#94aab5">${handle}</div>
   </body></html>`);
   const png = file.replace(/\.mp4$/, '.png');
   await page.screenshot({ path: png });
@@ -1224,6 +1482,17 @@ const CLIPS = {
     segments: DEVLOG1,
     endSeconds: 3.2,
   },
+
+  // The beta launch trailer: six scenes, hard cuts, the end card, and the game's own music and sounds. See TRAILER.
+  trailer: {
+    title: 'Beta launch trailer',
+    vertical: true,
+    segments: TRAILER,
+    fps: 60,
+    endSeconds: 2.4,
+    endCard: { top: 'Free beta, out now', bottom: 'Play it in your browser', handle: '@CalvinBuilding' },
+    music: 'battle.intense.1',
+  },
 };
 
 // ---------------------------------------------------------------- recording
@@ -1533,7 +1802,7 @@ function encode(name, { raw, t, end, fps = 30, offset = 0 }, { file = join(OUT, 
   const graph = [
     `[0:v]${[`fps=${fps}`, ...cutFilter].join(',')},split=2[a][b]`,
     `[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=28:4,eq=brightness=-0.12[bg]`,
-    fgFilter(t, m, mStart),
+    t.cam?.length ? cameraFilter(cameraPath(t, m, mStart, dur, t.vp ?? { width: W, height: H }), t.vp ?? { width: W, height: H }, fps) : fgFilter(t, m, mStart),
     `[bg][fg]overlay=0:(H-h)/2[v0]`,
     `[v0]${[...vert, fadeOut].join(',')}[v]`,
   ].join(';');
@@ -1565,6 +1834,37 @@ function fgFilter(t, m, mStart) {
   return `[b]scale=${w}:-2,crop=1080:ih-24:x='(iw-1080)/2${shake}':y='12${shakeY}'${flash}[fg]`;
 }
 
+/**
+ * A sound track from the game's own audio (public/v3/audio, all made for the game, CC0: see its CREDITS.json): the music
+ * under the whole clip, each weapon's sound where it fired and a hit where threats went down. Replaces the silent track.
+ */
+function scoreAudio(file, total, parts, music) {
+  const AUD = join(ROOT, 'public', 'v3', 'audio');
+  const cue = (c) => [1, 2, 3].map((v) => join(AUD, `${c}.${v}.m4a`)).find(existsSync);
+  const events = [];
+  let at = 0;
+  for (const p of parts) {
+    for (const f of p.fx ?? []) if (cue(f.cue)) events.push({ file: cue(f.cue), s: at + f.s });
+    at += p.dur;
+  }
+  const lastHit = [];
+  const kept = events.filter((e) => {
+    if (lastHit.some((x) => Math.abs(x - e.s) < 0.12)) return false; // no pile-ups of the same moment
+    lastHit.push(e.s);
+    return true;
+  });
+  const inputs = ['-i', file, '-stream_loop', '-1', '-i', join(AUD, `${music}.m4a`), ...kept.flatMap((e) => ['-i', e.file])];
+  const fl = [`[1:a]atrim=0:${total.toFixed(2)},aformat=channel_layouts=stereo,volume=0.8,afade=t=out:st=${Math.max(0, total - 0.8).toFixed(2)}:d=0.8[m]`];
+  kept.forEach((e, i) => {
+    const ms = Math.round(e.s * 1000);
+    fl.push(`[${i + 2}:a]aformat=channel_layouts=stereo,adelay=${ms}|${ms},volume=1.1[e${i}]`);
+  });
+  fl.push(`[m]${kept.map((_, i) => `[e${i}]`).join('')}amix=inputs=${kept.length + 1}:normalize=0:duration=first,alimiter=limit=0.9[a]`);
+  const tmp = file.replace(/\.mp4$/, '.scored.mp4');
+  ffmpeg([...inputs, '-filter_complex', fl.join(';'), '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', tmp]);
+  renameSync(tmp, file);
+}
+
 // ---------------------------------------------------------------- composite clips (devlog)
 
 /**
@@ -1589,16 +1889,20 @@ async function composite(browser, name, clip) {
       continue;
     }
     const file = only ? join(OUT, `${name}-${seg.id}-9x16.mp4`) : join(WORK, `${name}-${seg.id}.mp4`);
-    const dur = encode(`${name}-${seg.id}`, rec, { file, fadeOut: false, json: null });
-    parts.push({ id: seg.id, title: seg.title, file, dur, notes: rec.t.notes });
+    const dur = encode(`${name}-${seg.id}`, { ...rec, fps: clip.fps ?? 30 }, { file, fadeOut: false, json: null });
+    // The game's own sounds where the scene's weapon fired and threats went down (seconds from the segment's first frame).
+    const st = Math.max(0, rec.t.start - 0.1);
+    const fx = (rec.t.fx ?? []).map((f) => ({ cue: f.cue, s: f.at - st })).filter((f) => f.s >= 0 && f.s < dur);
+    parts.push({ id: seg.id, title: seg.title, file, dur, notes: rec.t.notes, fx });
   }
   if (failed.length) throw new Error(`${name}: ${failed.join('; ')}`);
   if (only) {
     writeFileSync(join(OUT, `${name}.segments.json`), JSON.stringify(parts.map(({ file, ...p }) => p), null, 2));
     return parts.reduce((s, p) => s + p.dur, 0);
   }
-  const end = { id: 'end', title: 'End card: Next: public playtest, then the App Store', file: join(WORK, `${name}-end.mp4`), dur: clip.endSeconds ?? 3.2, notes: ['a still card'] };
-  await endCard(browser, end.file, end.dur);
+  const ec = clip.endCard ?? {};
+  const end = { id: 'end', title: `End card: ${ec.top ?? 'Next: public playtest,'} ${ec.bottom ?? 'then the App Store'}`, file: join(WORK, `${name}-end.mp4`), dur: clip.endSeconds ?? 3.2, notes: ['a still card'] };
+  await endCard(browser, end.file, end.dur, ec);
   parts.push(end);
 
   // Hard cuts, one encode. The full file is capped at 4 Mbit/s so it stays under 30 MB.
@@ -1607,6 +1911,7 @@ async function composite(browser, name, clip) {
   const join_ = `${parts.map((_, i) => `[${i}:v]setsar=1,fps=60[v${i}];`).join('')}${parts.map((_, i) => `[v${i}][${i}:a]`).join('')}concat=n=${parts.length}:v=1:a=1[v][a]`;
   ffmpeg([...inputs, '-filter_complex', join_, '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-maxrate', '4M', '-bufsize', '8M', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', '60', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', out]);
   const total = parts.reduce((s, p) => s + p.dur, 0);
+  if (clip.music) scoreAudio(out, total, parts, clip.music);
 
   // The small copy: 30 fps, two passes, at about half the full copy's bit rate, and never past about 9 MB.
   const small = join(OUT, `${name}-9x16-small.mp4`);

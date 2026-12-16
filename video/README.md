@@ -29,6 +29,7 @@ H.264 + AAC (a silent track, because X's uploader wants one), 60 fps, +faststart
 | `arsenal` | a natural wave: Thermobaric Shell, Air Strike and Gravity Well as the game drops them |
 | `devlog1` | devlog #1 (vertical, about 45 s): the hook over V3 on Sowers' Reach (chapter 3's pack ice), then V1, V2 and V3 really playing, then the end card |
 | `short1` | a short (vertical, 9.5 s): one wave 8 on Sowers' Reach from the first shot, the camera close with a flash and a jolt on each big hit, no words burned in (the line goes in the post's caption). Render it by pushing with `[clips: short1]` in the commit message |
+| `trailer` | the beta launch trailer (vertical, about 18 s): six scenes on six maps across all four chapters, each the campaign's own designed waves (boss rounds, waves 9 and 10) with a different evolved weapon; a camera that pans and zooms to the action (no added flash or shake); the game's own music and sounds; end card "Free beta, out now / Play it in your browser" and @CalvinBuilding. Render it by pushing with `[clips: trailer]`; `VIDEO_ONLY=well,railgun npm run video -- trailer` checks single scenes |
 
 ## How it stays smooth: frames mode (the standard)
 
