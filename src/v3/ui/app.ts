@@ -1113,12 +1113,16 @@ export class App {
   start(): void {
     void flushUnsent();
     if (__BETA__ && !__CRAZYGAMES__) setInterval(() => this.saveEarly(), 5_000);
-    // Closing the tab mid-run still leaves a log.
+    // Closing the tab mid-run still leaves a log: kept to continue and
+    // sealed as left (unfinished), as on a trip to the background, so this
+    // doesn't overwrite that record with a plain quit. A run that can't be
+    // kept (endless, a replay) ends as a quit.
     window.addEventListener('pagehide', () => {
       if (this.beat) this.finishBeat();
       if (this.game && (this.game.phase === 'wave' || this.game.phase === 'draft')) {
-        this.keepRun();
-        this.endRun('quit');
+        const rec = this.rec;
+        if (rec && this.keepRun()) void storeLog(rec.left());
+        else this.endRun('quit');
       }
     });
     document.addEventListener('visibilitychange', () => {
