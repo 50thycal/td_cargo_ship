@@ -145,7 +145,10 @@ export function buildReport(input: Input, now = new Date()): Report {
   const who = classifyInstalls([...runs, ...sessions, ...errors, ...feedback] as Stored[]);
   const is = (k: 'player' | 'owner' | 'test') => (r: { install: string }) => (who.get(r.install) ?? 'player') === k;
   const notTest = (r: { install: string }) => !is('test')(r);
-  const core = buildCore({ runs: runs.filter(is('player')), sessions: sessions.filter(is('player')), errors: errors.filter(notTest), feedback: feedback.filter(notTest), runsTruncated: input.runsTruncated }, now);
+  const players = buildCore({ runs: runs.filter(is('player')), sessions: sessions.filter(is('player')), errors: errors.filter(is('player')), feedback: feedback.filter(is('player')), runsTruncated: input.runsTruncated }, now);
+  // Errors and feedback lists keep the owner's too (not counted as players).
+  const notes = buildCore({ runs: [], sessions: [], errors: errors.filter(notTest), feedback: feedback.filter(notTest) }, now);
+  const core = { ...players, errors: notes.errors, feedback: notes.feedback };
   const mine = buildCore({ runs: runs.filter(is('owner')), sessions: sessions.filter(is('owner')), errors: [], feedback: [] }, now);
   const ownerRuns = runs.filter(is('owner'));
   const ownerDevices = new Set([...ownerRuns, ...sessions.filter(is('owner'))].map((r) => r.install));

@@ -93,10 +93,12 @@ describe('report split by who played', () => {
     mk(OLDBOT, 't2', {}, { end: 'won', device: desk }, '2026-12-13T16:48:00Z'),
     mk(LINUX, 'p2', {}, { end: 'lost', device: desk }),
   ];
-  const r = buildReport({ runs, sessions: [], errors: [], feedback: [] }, new Date('2026-12-19T00:00:00Z'));
+  const ownerError: ErrorRecord = { kind: 'error', install: OWNER, at: '2026-12-18T10:01:00Z', build: 'b', type: 'error', message: 'audio', stack: [] };
+  const r = buildReport({ runs, sessions: [], errors: [ownerError], feedback: [] }, new Date('2026-12-19T00:00:00Z'));
 
   it('leaves the owner and tests out of the headline', () => {
     expect(r.players).toBe(2);
+    expect(r.errors[0]).toMatchObject({ message: 'audio', players: 1 });
     expect(r.runs).toBe(2);
     expect(r.maps[0]).toMatchObject({ runs: 2, lost: 1, quit: 0, open: 1 });
   });
