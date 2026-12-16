@@ -6,8 +6,8 @@
       "from": 0,
       "to": 2.8,
       "notes": [
-        "Kesh, boss rounds, well level 3: 2 shots at 14 threats",
-        "frames mode: 1512 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "Kesh, boss rounds, well level 3: 3 shots at 11 threats",
+        "frames mode: 1351 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -15,8 +15,8 @@
       "from": 2.8,
       "to": 5.4,
       "notes": [
-        "The Island, boss rounds, railgun level 3: 3 shots at 7 threats",
-        "frames mode: 1677 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "The Island, boss rounds, railgun level 3: 3 shots at 8 threats",
+        "frames mode: 1451 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -24,8 +24,8 @@
       "from": 5.4,
       "to": 8,
       "notes": [
-        "Sharra Delta, wave 9, tesla level 3: 3 shots at 5 threats",
-        "frames mode: 3238 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "Sharra Delta, wave 9, tesla level 3: 3 shots at 7 threats",
+        "frames mode: 905 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -33,17 +33,17 @@
       "from": 8,
       "to": 10.6,
       "notes": [
-        "Sowers' Reach, boss rounds, airstrike level 3: 2 shots at 3 threats",
-        "frames mode: 4502 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "Sowers' Reach, boss rounds, airstrike level 3: 3 shots at 7 threats",
+        "frames mode: 1714 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
-      "beat": "Dreadnought Pass wave 10: Orbital Strike (Sky Spear)",
+      "beat": "The Behemoth Run boss rounds: Shrapnel (Fragstorm)",
       "from": 10.6,
       "to": 13.2,
       "notes": [
-        "Dreadnought Pass, wave 10, orbital level 3: 0 shots at 0 threats",
-        "frames mode: 649 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "behemoth, boss rounds, shrapnel level 3: 3 shots at 8 threats",
+        "frames mode: 1511 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -51,8 +51,8 @@
       "from": 13.2,
       "to": 16.2,
       "notes": [
-        "The Citadel, boss rounds, thermo level 3: 3 shots at 5 threats",
-        "frames mode: 4828 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "The Citadel, boss rounds, thermo level 3: 2 shots at 2 threats",
+        "frames mode: 1479 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
