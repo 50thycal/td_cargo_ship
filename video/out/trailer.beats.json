@@ -1,0 +1,67 @@
+{
+  "seconds": 18.6,
+  "beats": [
+    {
+      "beat": "Kesh boss rounds: Gravity Well (Singularity)",
+      "from": 0,
+      "to": 2.8,
+      "notes": [
+        "Kesh, boss rounds, well level 3: 2 shots at 14 threats",
+        "frames mode: 1512 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+      ]
+    },
+    {
+      "beat": "The Island boss rounds: Railgun (Mass Driver)",
+      "from": 2.8,
+      "to": 5.4,
+      "notes": [
+        "The Island, boss rounds, railgun level 3: 3 shots at 7 threats",
+        "frames mode: 1677 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+      ]
+    },
+    {
+      "beat": "Sharra Delta wave 9: Tesla Arc",
+      "from": 5.4,
+      "to": 8,
+      "notes": [
+        "Sharra Delta, wave 9, tesla level 3: 3 shots at 5 threats",
+        "frames mode: 3238 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+      ]
+    },
+    {
+      "beat": "Sowers' Reach boss rounds: Air Strike (Carpet Strike)",
+      "from": 8,
+      "to": 10.6,
+      "notes": [
+        "Sowers' Reach, boss rounds, airstrike level 3: 2 shots at 3 threats",
+        "frames mode: 4502 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+      ]
+    },
+    {
+      "beat": "Dreadnought Pass wave 10: Orbital Strike (Sky Spear)",
+      "from": 10.6,
+      "to": 13.2,
+      "notes": [
+        "Dreadnought Pass, wave 10, orbital level 3: 0 shots at 0 threats",
+        "frames mode: 649 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+      ]
+    },
+    {
+      "beat": "The Citadel boss rounds: Thermobaric Shell",
+      "from": 13.2,
+      "to": 16.2,
+      "notes": [
+        "The Citadel, boss rounds, thermo level 3: 3 shots at 5 threats",
+        "frames mode: 4828 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+      ]
+    },
+    {
+      "beat": "End card: Free beta, out now Play it in your browser",
+      "from": 16.2,
+      "to": 18.6,
+      "notes": [
+        "a still card"
+      ]
+    }
+  ]
+}
