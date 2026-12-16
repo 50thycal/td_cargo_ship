@@ -1,44 +1,59 @@
 [
   {
-    "id": "shrapnel",
-    "title": "The Behemoth Run boss rounds: Shrapnel (Fragstorm)",
+    "id": "tesla",
+    "title": "Sharra Delta wave 9: Tesla Arc",
     "dur": 2.6,
     "notes": [
-      "behemoth, boss rounds, shrapnel level 3: 3 shots at 6 threats",
-      "frames mode: 1834 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+      "Sharra Delta, wave 9, tesla level 3: 2 shots at 7 threats",
+      "frames mode: 1256 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
     ],
     "fx": [
       {
-        "cue": "shrapnel.burst",
+        "cue": "tesla.arc",
         "s": 0.3000000000000007
       },
       {
         "cue": "kill.small",
-        "s": 0.3999999999999986
+        "s": 0.8999999999999986
       },
       {
         "cue": "kill.small",
-        "s": 0.5
+        "s": 1.1999999999999993
       },
       {
-        "cue": "kill.small",
-        "s": 0.6000000000000014
+        "cue": "tesla.arc",
+        "s": 1.6999999999999993
       },
       {
-        "cue": "shrapnel.burst",
-        "s": 1.5
-      },
-      {
-        "cue": "kill.small",
+        "cue": "kill.big",
         "s": 2
+      }
+    ]
+  },
+  {
+    "id": "thermo",
+    "title": "The Citadel boss rounds: Thermobaric Shell",
+    "dur": 3,
+    "notes": [
+      "The Citadel, boss rounds, thermo level 3: 2 shots at 2 threats",
+      "frames mode: 1448 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+    ],
+    "fx": [
+      {
+        "cue": "thermo.burst",
+        "s": 0.3000000000000007
+      },
+      {
+        "cue": "thermo.burst",
+        "s": 1.3000000000000007
       },
       {
         "cue": "kill.small",
-        "s": 2.3000000000000007
+        "s": 1.6000000000000014
       },
       {
-        "cue": "shrapnel.burst",
-        "s": 2.5
+        "cue": "kill.small",
+        "s": 1.9000000000000021
       }
     ]
   }
