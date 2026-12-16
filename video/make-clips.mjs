@@ -309,28 +309,21 @@ async function fireAt(page, weapon, minHits = 1) {
 }
 
 // ------------------------------------------------------------------- the trailer's camera
-// The trailer (Dec 16, Calvin: no added shakes or flashes, "they are not part of the actual game"; instead "zooming in on
-// action and panning around the camera"). Each scene records where the action is as it plays (t.cam); the encode turns
-// that into a smooth camera that pans and zooms over the game's own picture. Nothing is drawn on top of the game.
+// Trailer v3 (Dec 16, Calvin: the v2 camera felt like "random zoom ins and out and jittery zooming"; he wants "a nice fluid
+// motion"). The v2 camera chased the densest knot of threats ten times a second and zoomed in on every shot and back out
+// between them. Now each shot's camera is planned once, after the scene is recorded, from where its hits landed:
+// hold, one eased move (smootherstep) or none, hold. Zoom only goes one way inside a shot (1.0x to 1.45x, 1.0x is the
+// whole game band), and every shot fires on the music's beat. The move is drawn with ffmpeg's perspective filter, which
+// samples between pixels, so slow moves glide (zoompan rounds to whole pixels and shimmers). No added shake or flash.
 
-/** Where the action is (client px): a boss or heavy if one is up, else the densest knot of live threats. */
-const actionAt = (page) =>
+/** The carrier and the boss or heavy (if one is up) now, client px: what a wide shot keeps in frame. */
+const focusNow = (page) =>
   g(page, () => {
     const gm = window.__v3.game();
     if (!gm) return null;
     const c = gm.map.carrier;
-    const live = gm.threats.filter((t) => !t.dead && window.__v3.toClient(t.x, t.y).y > 60);
-    if (!live.length) return { ...window.__v3.toClient(c.x, c.y), n: 0, heavy: false };
-    const heavy = live.find((t) => ['dreadnought', 'citadel', 'mothership', 'tanker'].includes(t.kind));
-    if (heavy) return { ...window.__v3.toClient(heavy.x, heavy.y), n: live.length, heavy: true };
-    let best = null;
-    for (const t of live) {
-      const near = live.filter((u) => Math.hypot(u.x - t.x, u.y - t.y) <= 170);
-      if (!best || near.length > best.length) best = near;
-    }
-    const x = best.reduce((a, u) => a + u.x, 0) / best.length;
-    const y = best.reduce((a, u) => a + u.y, 0) / best.length;
-    return { ...window.__v3.toClient(x, y), n: best.length, heavy: false };
+    const heavy = gm.threats.find((t) => !t.dead && ['dreadnought', 'citadel', 'mothership', 'tanker'].includes(t.kind));
+    return { carrier: window.__v3.toClient(c.x, c.y), heavy: heavy ? window.__v3.toClient(heavy.x, heavy.y) : null };
   });
 
 /** Kills so far (the page's counter), for the hit sounds laid under the trailer. */
@@ -338,16 +331,6 @@ const killCount = (page) => g(page, () => window.__vc?.kills ?? 0);
 
 /** Each weapon's own sound in the game (public/v3/audio), laid under the trailer where it fired. */
 const WEAPON_FX = { railgun: 'rail.beam', thermo: 'thermo.burst', airstrike: 'jet.flyby', well: 'well.open', lance: 'lance.full', orbital: 'orbital.beam', bomberWing: 'sortie.bomb', flak: 'flak.burst', shrapnel: 'shrapnel.burst', scatter: 'scatter.blast', tesla: 'tesla.arc', cutter: 'cutter.swipe', seeker: 'seeker.launch' };
-
-/** An auto weapon (a passive) held now, and where its strike is locking (client px), if one is. */
-const passiveNow = (page, weapon) =>
-  g(page, (w) => {
-    const gm = window.__v3.game();
-    if (!gm) return null;
-    const held = [gm.weapon, gm.weapon2, gm.wildPassive].some((x) => x?.id === w);
-    const lock = w === 'orbital' && gm.orbital ? gm.threats.find((t) => t.id === gm.orbital.id && !t.dead) : null;
-    return { held, lock: lock ? { id: gm.orbital.id + ':' + gm.orbital.second, ...window.__v3.toClient(lock.x, lock.y) } : null };
-  }, weapon);
 
 /** The game's own muting and no playtest notes, as Free Play's setup does. */
 async function quietPage(page) {
@@ -396,22 +379,35 @@ const holdOnly = (page, weapon, level) =>
     gm.extraLives = Math.max(gm.extraLives ?? 0, 40);
   }, [weapon, level]);
 
+/** The trailer's music: 96 BPM (tools/v3/audio/synth.py), a beat every 0.625 s, a bar every 2.5 s. */
+const BEAT = 60 / 96;
+/** A beat of the trailer, as a whole frame at 60 fps from its first frame (a beat is 37.5 frames, so they round). */
+const beatFrame = (b) => Math.round(b * BEAT * 60);
+
 /**
- * One trailer scene: a designed wave (Free Play, the campaign's own waves) or a map's boss rounds, one evolved weapon, and
- * `seconds` from its first real shot. The camera follows the action: close on each shot, wider between them.
+ * One trailer shot, on the music's grid: it runs from beat `from` to beat `to` of the trailer, the weapon fires on each
+ * beat in `fire`, and `cam` is its one camera move (see shotRects; its `move` is in the trailer's beats too). A scene is a designed wave (Free Play, the
+ * campaign's own waves) or a map's boss rounds, with one evolved weapon.
  */
-function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, seconds = 2.6, auto = false }) {
+function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, from, to, fire, cam }) {
+  const f0 = beatFrame(from);
+  const seconds = (beatFrame(to) - f0) / 60;
+  const fireAt_ = fire.map((b) => (beatFrame(b) - f0) / 60);
+  const move = cam.move ? cam.move.map((b) => (beatFrame(b) - f0) / 60) : null;
   return {
     id,
     title,
     takes: 3,
     vertical: true,
-    camera: true,
     viewport: { width: 1600, height: 900 },
+    // Recorded at 1.5x pixel density (the game draws at up to 3x), so a 1.45x close-up still has more detail than the frame.
+    scale: 1.5,
     async play(page, t) {
       t.maxSeconds = seconds;
       t.vp = { width: 1600, height: 900 };
-      t.cam = [];
+      t.scale = 1.5;
+      t.shot = { ...cam, move, seconds };
+      t.cam = []; // where each shot went (client px), for the camera plan
       t.fx = [];
       let where = null;
       if (boss) {
@@ -430,25 +426,16 @@ function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, sec
       // No words over the game: the new-player tips and call-out cards are hidden (the play is the same).
       await page.addStyleTag({ content: '.v3-tip, .v2-alerts, .v2-hud-lost { display: none !important; }' });
       const tPlay = t.now();
-      const look = async (z) => {
-        const a = await actionAt(page);
-        if (a) t.cam.push({ at: t.now(), x: a.x, y: a.y, z: a.heavy ? Math.max(z, 1.35) : z });
-      };
-      const fired = (z = 1.6) => {
-        const a = page.__aim;
-        if (a) t.cam.push({ at: t.now(), x: a.x, y: a.y, z, hold: 0.8 });
-        if (WEAPON_FX[weapon]) t.fx.push({ at: t.now(), cue: WEAPON_FX[weapon] });
-      };
-      // The normal gun until the field is busy and the weapon is loaded (an auto weapon fires on its own once held).
+      // The normal gun until the field is busy and the weapon is loaded.
       const ready = async (since = 0) => {
-        if ((await fieldThreats(page)) < (auto ? 4 : since > 40 ? 2 : 3)) return false;
+        if ((await fieldThreats(page)) < (since > 40 ? 2 : 3)) return false;
         const s = await state(page);
         if (s?.weapon) return true;
         const pk = await weaponPickup(page);
         if (pk) {
           await page.mouse.click(pk.x, pk.y);
           await sleep(120);
-        } else if (!auto && since > 8) {
+        } else if (since > 8) {
           // A drop is luck (four renders lost a scene waiting 90 s for one). After 8 s the weapon loads the way a
           // pickup loads it (the game's loadWeapon: this weapon, this level, a full clock), with no pickup to fly in.
           await g(page, ([w, lv]) => {
@@ -456,154 +443,148 @@ function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, sec
             if (!gm.weapon) gm.weapon = { id: w, level: lv, t: gm.stats.weaponTime, t0: gm.t };
           }, [weapon, level]);
         }
-        return auto ? !!(await passiveNow(page, weapon))?.held : !!(await state(page))?.weapon;
+        return !!(await state(page))?.weapon;
       };
       await playUntil(page, async (since) => t.now() - tPlay > 1.5 && (await ready(since)), { limit: 90 });
       let shots = 0;
       let hits = 0;
-      let lockSeen = null;
-      if (auto) {
-        // The scene opens as the first strike locks on (its beam lands 0.8 s later), not on an empty sea.
-        for (const w0 = nowMs(); nowMs() - w0 < 12000; ) {
-          const p = await passiveNow(page, weapon);
-          if (p?.lock) {
-            lockSeen = p.lock.id;
-            page.__aim = { x: p.lock.x, y: p.lock.y, n: 1 };
-            break;
-          }
-          await defend(page, 1);
-          await grabSupplies(page);
-          await sleep(60);
-        }
-        if (!lockSeen) throw new Error(`${weapon} never struck`);
-        t.start = t.now() - 0.2;
-        t.cam.push({ at: t.now(), x: page.__aim.x, y: page.__aim.y, z: 1.5, hold: 1.1 });
-        t.fx.push({ at: t.now() + 0.8, cue: WEAPON_FX[weapon] ?? 'orbital.beam' });
+      let late = 0;
+      const landed = (n, planned) => {
+        const a = page.__aim;
+        if (a) t.cam.push({ at: t.now(), x: a.x, y: a.y, n });
+        if (WEAPON_FX[weapon]) t.fx.push({ at: t.now(), cue: WEAPON_FX[weapon] });
         shots++;
-        hits++;
-      } else {
-        // The scene opens on the first shot that takes out two or more.
-        // Two or more in the first 10 s; after that a clean single hit opens it rather than losing the take.
-        for (const w0 = nowMs(); !shots && nowMs() - w0 < 20000; ) {
-          const n = await fireAt(page, (await state(page))?.weapon ?? weapon, nowMs() - w0 < 10000 ? 2 : 1);
-          if (n) {
-            t.start = t.now() - 0.2;
-            fired();
-            shots++;
-            hits += n;
-          } else {
-            await defend(page, 1);
-            await look(1.2);
-            await sleep(90);
-          }
+        hits += n;
+        if (planned != null) late += Math.max(0, t.now() - planned);
+      };
+      // The shot opens on the first shot that takes out two or more (a clean single after 10 s rather than losing the
+      // take), placed so it fires on its beat: the clip's first frame is fire[0] seconds before it.
+      for (const w0 = nowMs(); !shots && nowMs() - w0 < 20000; ) {
+        const n = await fireAt(page, (await state(page))?.weapon ?? weapon, nowMs() - w0 < 10000 ? 2 : 1);
+        if (n) {
+          t.start = t.now() - fireAt_[0] + 0.1; // the encode starts 0.1 s before t.start
+          landed(n, null);
+          const f = await focusNow(page);
+          t.carrier = f?.carrier ?? null;
+          t.boss = f?.heavy ?? null;
+        } else {
+          await defend(page, 1);
+          await sleep(90);
         }
-        if (!shots) throw new Error(`${weapon} never had a shot worth taking`);
       }
-      let last = t.now();
+      if (!shots) throw new Error(`${weapon} never had a shot worth taking`);
+      const v0 = t.start - 0.1; // the shot's first frame on the director's clock
+      let next = 1;
       let kills = await killCount(page);
-      while (t.now() - t.start < seconds) {
+      while (t.now() - v0 < seconds) {
         const s = await state(page);
         if (s?.phase !== 'wave') break;
         const k = await killCount(page);
         if (k > kills) t.fx.push({ at: t.now(), cue: k - kills > 2 ? 'kill.big' : 'kill.small' });
         kills = k;
-        if (!auto && s?.weapon && s.ammo > 0 && t.now() - last > 0.9) {
+        const due = next < fireAt_.length ? v0 + fireAt_[next] : Infinity;
+        if (t.now() >= due && s?.weapon && s.ammo > 0) {
           const n = await fireAt(page, s.weapon, 1);
           if (n) {
-            fired();
-            shots++;
-            hits += n;
-            last = t.now();
-            await sleep(90);
+            landed(n, due);
+            next++;
             continue;
-          }
-        }
-        if (auto) {
-          // Each new strike: the camera closes on its target, and the beam's own sound lands with it.
-          const p = await passiveNow(page, weapon);
-          if (p?.lock && p.lock.id !== lockSeen) {
-            lockSeen = p.lock.id;
-            t.cam.push({ at: t.now(), x: p.lock.x, y: p.lock.y, z: 1.5, hold: 0.9 });
-            t.fx.push({ at: t.now() + 0.8, cue: WEAPON_FX[weapon] ?? 'orbital.beam' });
-            shots++;
-            hits++;
           }
         }
         if (!s?.weapon) {
           const pk = await weaponPickup(page);
           if (pk) await page.mouse.click(pk.x, pk.y);
         }
+        // Close to a beat: just wait for it, so the shot goes off on time.
+        if (due - t.now() < 0.25) {
+          await sleep(16);
+          continue;
+        }
         await defend(page, 1);
         await grabSupplies(page);
-        if (!auto || !(t.cam.length && t.cam.at(-1).hold && t.now() - t.cam.at(-1).at < t.cam.at(-1).hold)) await look(auto ? 1.3 : 1.15);
-        await sleep(90);
+        await sleep(60);
       }
-      t.stopAt = Math.min(t.now(), t.start + seconds);
-      t.score = hits + shots * 2 + t.cam.filter((c) => c.at >= t.start).length * 0.01;
-      t.note(`${MAPS_NAME[map] ?? map}, ${where}, ${weapon} level ${level}: ${shots} shots at ${hits} threats`);
+      t.stopAt = Math.min(t.now(), v0 + seconds);
+      // Best take: hits, every planned shot fired, and fired on the beat.
+      t.score = hits + shots * 2 + (next >= fireAt_.length ? 4 : 0) - late * 4;
+      t.note(`${MAPS_NAME[map] ?? map}, ${where}, ${weapon} level ${level}: ${shots} shots at ${hits} threats; ${next}/${fireAt_.length} shots on the beat (${late.toFixed(2)} s late in all)`);
     },
   };
 }
-const MAPS_NAME = { kesh: 'Kesh', island: 'The Island', delta: 'Sharra Delta', sowers: "Sowers' Reach", dreadnought: 'Dreadnought Pass', citadel: 'The Citadel' };
+const MAPS_NAME = { kesh: 'Kesh', island: 'The Island', delta: 'Sharra Delta', sowers: "Sowers' Reach", behemoth: 'The Behemoth Run', dreadnought: 'Dreadnought Pass', citadel: 'The Citadel' };
+
+/** The trailer's game band in the 9:16 frame: 1080 x FG_H, over a blurred copy of the game. */
+const FG_H = 820;
+const BAND = 1080 / FG_H;
 
 /**
- * Smooth the scene's camera marks into keyframes (seconds from the clip's first frame): eases toward each mark, holds a
- * shot's close-up for its `hold`, and never leaves the picture. Returns [{s, x, y, z}] in the raw capture's pixels.
+ * A shot's camera as two rectangles of the capture (client px) and when it moves between them, from the shot's plan
+ * (`t.shot`) and where its hits landed (`t.cam`, seconds from the shot's first frame):
+ *  - z: [start, end] zoom, 1.0 = the whole band's height of the game (as wide as v2 ever got), never zooming back out;
+ *  - from / to: what each end frames: 'hits' (the middle of every hit in the shot), 'first' (the first hit), 'boss'
+ *    (the boss or heavy, else the last hit) or 'wide' (halfway between the carrier and the boss or the hits);
+ *  - drift: a sideways move, as a share of the frame's width, along the line of the hits (the jets' way);
+ *  - move: [from, to] seconds of the eased move. No move: the camera is locked.
+ * A rectangle never leaves the picture, and the end zoom backs off just enough to keep every hit in frame.
  */
-function cameraPath(t, m, mStart, dur, vp) {
-  const marks = (t.cam ?? []).map((c) => ({ ...c, s: m(c.at) - mStart })).sort((a, b) => a.s - b.s);
-  if (!marks.length) return null;
-  const target = (s) => {
-    let cur = marks[0];
-    let shot = null;
-    for (const c of marks) {
-      if (c.s > s) break;
-      cur = c;
-      if (c.hold) shot = c;
-    }
-    // A shot's close-up holds for a moment before a wider mark takes over.
-    return shot && s < shot.s + shot.hold ? shot : cur;
+function shotRects(t, vp) {
+  const p = t.shot;
+  const v0 = t.start - 0.1;
+  const hits = (t.cam ?? []).filter((c) => c.at - v0 >= -0.05 && c.at - v0 <= p.seconds + 0.05);
+  if (!hits.length) return null;
+  const mid = (pts) => ({ x: pts.reduce((a, q) => a + q.x, 0) / pts.length, y: pts.reduce((a, q) => a + q.y, 0) / pts.length });
+  const focusOf = (what) => {
+    if (what === 'first') return hits[0];
+    if (what === 'boss') return t.boss ?? hits.at(-1);
+    if (what === 'wide') return mid([t.carrier ?? mid(hits), t.boss ?? mid(hits)]);
+    return mid(hits);
   };
-  const dt = 1 / 60;
-  const t0 = target(0);
-  let x = t0.x, y = t0.y, z = t0.z ?? 1.2;
-  const keys = [];
-  for (let i = 0, n = Math.ceil(dur / dt); i <= n; i++) {
-    const s = i * dt;
-    const c = target(s);
-    const kp = 1 - Math.exp(-dt / 0.3);
-    const kz = 1 - Math.exp(-dt / ((c.z ?? 1.2) > z ? 0.22 : 0.55));
-    x += (c.x - x) * kp;
-    y += (c.y - y) * kp;
-    z += ((c.z ?? 1.2) - z) * kz;
-    if (i % 4 === 0) {
-      const zz = Math.max(1, Math.min(1.8, z));
-      const ww = vp.width / zz, wh = vp.height / zz;
-      keys.push({ s, x: Math.max(0, Math.min(vp.width - ww, x - ww / 2)), y: Math.max(0, Math.min(vp.height - wh, y - wh / 2)), z: zz });
-    }
+  // The tightest zoom that still holds every hit with a margin.
+  const pad = 110;
+  const bw = Math.max(...hits.map((q) => q.x)) - Math.min(...hits.map((q) => q.x)) + 2 * pad;
+  const bh = Math.max(...hits.map((q) => q.y)) - Math.min(...hits.map((q) => q.y)) + 2 * pad;
+  const zFit = Math.min(vp.height / bh, (vp.height * BAND) / bw);
+  const zMax = vp.height * BAND > vp.width ? vp.width / (vp.height * BAND) : 1.45;
+  const z1 = Math.max(1, Math.min(p.z.at(-1), zFit, Math.max(zMax, 1)));
+  const z0 = Math.min(p.z[0], z1);
+  const rect = (c, z) => {
+    const h = vp.height / z;
+    const w = Math.min(h * BAND, vp.width);
+    return { x: Math.max(0, Math.min(vp.width - w, c.x - w / 2)), y: Math.max(0, Math.min(vp.height - h, c.y - h / 2)), w, h };
+  };
+  const a = rect(focusOf(p.from ?? 'hits'), z0);
+  let b = rect(focusOf(p.to ?? p.from ?? 'hits'), z1);
+  if (p.drift) {
+    const f = hits[0], l = hits.at(-1);
+    let dx = l.x - f.x, dy = l.y - f.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 30) [dx, dy] = [a.x + a.w / 2 < vp.width / 2 ? 1 : -1, 0];
+    else [dx, dy] = [dx / d, dy / d];
+    const s = p.drift * b.w;
+    b = { ...b, x: Math.max(0, Math.min(vp.width - b.w, a.x + dx * s)), y: Math.max(0, Math.min(vp.height - b.h, a.y + dy * s)) };
   }
-  return keys;
+  return { a, b, move: p.move ?? [0, 0], hits: hits.length };
 }
 
-/** A piecewise-linear ffmpeg expression of time `T` through keyframes (flat, so long paths stay cheap to parse). */
-function lerpExpr(keys, k, T = 'it') {
-  const f = (v) => v.toFixed(3);
-  const parts = [];
-  for (let i = 0; i < keys.length - 1; i++) {
-    const a = keys[i], b = keys[i + 1];
-    parts.push(`gte(${T},${f(a.s)})*lt(${T},${f(b.s)})*(${f(a[k])}+${f(b[k] - a[k])}*(${T}-${f(a.s)})/${f(b.s - a.s)})`);
-  }
-  const lastK = keys.at(-1);
-  parts.push(`gte(${T},${f(lastK.s)})*${f(lastK[k])}`);
-  return parts.join('+');
-}
-
-/** The trailer's game band: the camera path as a pan and zoom over the capture, framed 1080 x FG_H (no flash, no shake). */
-const FG_H = 820;
-function cameraFilter(keys, vp, fps) {
-  const ow = 1920, oh = Math.round((1920 * vp.height) / vp.width / 2) * 2;
-  const cw = Math.round((oh * 1080) / FG_H / 2) * 2;
-  return `[b]zoompan=z='${lerpExpr(keys, 'z')}':x='${lerpExpr(keys, 'x')}':y='${lerpExpr(keys, 'y')}':d=1:s=${ow}x${oh}:fps=${fps},crop=${cw}:${oh},scale=1080:${FG_H},setsar=1[fg]`;
+/**
+ * The trailer's game band: the shot's camera over the capture (sub-pixel, cubic), framed 1080 x FG_H. The rectangle's
+ * edges move from a to b with a smootherstep ease (still, then smooth, then still), so the camera starts and stops gently.
+ */
+function shotFilter(t, vp, fps) {
+  const r = shotRects(t, vp);
+  const sc = t.scale ?? 1;
+  if (!r) return `[b]scale=-2:${FG_H},crop=1080:${FG_H},setsar=1[fg]`;
+  const f = (v) => (v * sc).toFixed(3);
+  const [m0, m1] = r.move;
+  const moving = m1 > m0 && (r.a.x !== r.b.x || r.a.y !== r.b.y || r.a.w !== r.b.w);
+  const u = moving ? `clip((in/${fps}-${m0.toFixed(4)})/${(m1 - m0).toFixed(4)},0,1)` : '0';
+  const S = moving ? `(${u})*(${u})*(${u})*((${u})*((${u})*6-15)+10)` : '0';
+  const ex = (k0, k1) => (Math.abs(k1 - k0) < 1e-6 ? f(k0) : `${f(k0)}+${f(k1 - k0)}*${S}`);
+  const L = ex(r.a.x, r.b.x);
+  const T = ex(r.a.y, r.b.y);
+  const R = ex(r.a.x + r.a.w, r.b.x + r.b.w);
+  const B = ex(r.a.y + r.a.h, r.b.y + r.b.h);
+  return `[b]perspective=x0='${L}':y0='${T}':x1='${R}':y1='${T}':x2='${L}':y2='${B}':x3='${R}':y3='${B}':interpolation=cubic:sense=source:eval=${moving ? 'frame' : 'init'},scale=1080:${FG_H}:flags=lanczos,setsar=1[fg]`;
 }
 
 // ------------------------------------------------------------------- studio mode
@@ -1167,17 +1148,25 @@ const DEVLOG1 = [
 
 // The beta launch trailer (Dec 16, Calvin): "more trailer like", high action, built on the X video study (open on the
 // first shot, something moving every second, short, words in the post not the video) and his notes on the first cut:
-// no added shakes or flashes, the camera zooms in and pans to the action, a different weapon every scene, and the
-// game's own designed waves, the intense ones: boss rounds and waves 9 and 10. Six maps across all four chapters.
+// no added shakes or flashes, a different weapon every scene, and the game's own designed waves, the intense ones: boss
+// rounds and waves 9 and 10. Six maps across all four chapters.
+// v3 (Dec 16, his "nice fluid motion"): every cut and every shot lands on the music's beat (96 BPM, 0.625 s), and each
+// shot has one planned camera move or none: a slow push, a locked frame or a drift with the jets. Cuts on beats
+// 0, 4, 9, 12, 15, 17 and 24 (17.5 s with the end card).
 const TRAILER = [
-  scene({ id: 'well', title: 'Kesh boss rounds: Gravity Well (Singularity)', map: 'kesh', weapon: 'well', boss: true, seconds: 2.8 }),
-  scene({ id: 'railgun', title: 'The Island boss rounds: Railgun (Mass Driver)', map: 'island', weapon: 'railgun', boss: true }),
-  scene({ id: 'tesla', title: 'Sharra Delta wave 9: Tesla Arc', map: 'delta', weapon: 'tesla', wave: 9 }),
-  scene({ id: 'airstrike', title: "Sowers' Reach boss rounds: Air Strike (Carpet Strike)", map: 'sowers', weapon: 'airstrike', boss: true }),
-  // (Dreadnought Pass wave 10 never got its weapon loaded in three renders, with Orbital Strike or Shrapnel: its field is
-  // the battleship and a few shells. The Behemoth Run's boss rounds are as busy as the other boss scenes.)
-  scene({ id: 'shrapnel', title: 'The Behemoth Run boss rounds: Shrapnel (Fragstorm)', map: 'behemoth', weapon: 'shrapnel', boss: true }),
-  scene({ id: 'thermo', title: 'The Citadel boss rounds: Thermobaric Shell', map: 'citadel', weapon: 'thermo', boss: true, seconds: 3 }),
+  // Open on the strongest single hit, already close: a slow push in through both shots.
+  scene({ id: 'railgun', title: 'The Island boss rounds: Railgun (Mass Driver)', map: 'island', weapon: 'railgun', boss: true, from: 0, to: 4, fire: [1, 3], cam: { from: 'hits', to: 'hits', z: [1.3, 1.4], move: [0.5, 3.6] } }),
+  // Wide on the carrier and the field, then one push in to where the well opens.
+  scene({ id: 'well', title: 'Kesh boss rounds: Gravity Well (Singularity)', map: 'kesh', weapon: 'well', boss: true, from: 4, to: 9, fire: [5], cam: { from: 'wide', to: 'first', z: [1, 1.3], move: [5, 8.5] } }),
+  // Locked frame: the arcs move, the camera does not.
+  scene({ id: 'tesla', title: 'Sharra Delta wave 9: Tesla Arc', map: 'delta', weapon: 'tesla', wave: 9, from: 9, to: 12, fire: [10, 11], cam: { from: 'hits', z: [1.25] } }),
+  // A slow drift the way the jets fly.
+  scene({ id: 'airstrike', title: "Sowers' Reach boss rounds: Air Strike (Carpet Strike)", map: 'sowers', weapon: 'airstrike', boss: true, from: 12, to: 15, fire: [13], cam: { from: 'hits', z: [1.2], drift: 0.08, move: [12.4, 14.6] } }),
+  // The shortest shot, locked and close. (Dreadnought Pass wave 10 never got its weapon loaded in three renders; The
+  // Behemoth Run's boss rounds are as busy as the other boss scenes.)
+  scene({ id: 'shrapnel', title: 'The Behemoth Run boss rounds: Shrapnel (Fragstorm)', map: 'behemoth', weapon: 'shrapnel', boss: true, from: 15, to: 17, fire: [16], cam: { from: 'hits', z: [1.35] } }),
+  // The longest shot, last: wide on the boss and the carrier, one long push in to the boss through both blasts.
+  scene({ id: 'thermo', title: 'The Citadel boss rounds: Thermobaric Shell', map: 'citadel', weapon: 'thermo', boss: true, from: 17, to: 24, fire: [18, 22], cam: { from: 'wide', to: 'boss', z: [1.1, 1.45], move: [18, 22.4] } }),
 ];
 
 /** The end card: the game's mark and wordmark, what is next, the handle. Drawn in the browser, held still. */
@@ -1546,7 +1535,7 @@ const CLIPS = {
     vertical: true,
     segments: TRAILER,
     fps: 60,
-    endSeconds: 2.4,
+    endSeconds: 2.5, // four beats
     endCard: { top: 'Free beta, out now', bottom: 'Play it in your browser', handle: '@CalvinBuilding' },
     music: 'battle.intense.1',
   },
@@ -1593,7 +1582,9 @@ async function recordTake(browser, name, clip, take) {
   const fbrowser = framesMode
     ? await chromium.launch({ executablePath: findHeadlessShell(), args: ['--no-sandbox', '--enable-begin-frame-control', '--run-all-compositor-stages-before-draw', '--disable-new-content-rendering-timeout', '--disable-threaded-animation', '--disable-threaded-scrolling', '--disable-checker-imaging', '--disable-image-animation-resync'] })
     : null;
-  const ctx = await (fbrowser ?? browser).newContext({ viewport: vp, ...(cdpMode || framesMode ? {} : { recordVideo: { dir, size: { width: W, height: H } } }) });
+  // clip.scale: the page's pixel density (the trailer records at 1.5x so its close-ups stay sharp; frames are then
+  // viewport x scale, and the camera works in device pixels).
+  const ctx = await (fbrowser ?? browser).newContext({ viewport: vp, ...(clip.scale ? { deviceScaleFactor: clip.scale } : {}), ...(cdpMode || framesMode ? {} : { recordVideo: { dir, size: { width: W, height: H } } }) });
   const page = await ctx.newPage();
   page.__frames = framesMode;
   const t0 = Date.now();
@@ -1610,6 +1601,7 @@ async function recordTake(browser, name, clip, take) {
     const ticks0 = (await fcdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'Timestamp').value * 1000;
     const FR = 1000 / 60;
     let lastShot = null;
+    mkdirSync(join(dir, 'f'), { recursive: true });
     pumping = true;
     VCLOCK = () => nframes;
     pump = (async () => {
@@ -1619,7 +1611,10 @@ async function recordTake(browser, name, clip, take) {
           if (r.screenshotData) lastShot = r.screenshotData; // a frame with nothing changed returns no image: it is the previous one
           if (lastShot) {
             if (firstShotAt < 0) firstShotAt = nframes;
-            shots.push(lastShot);
+            // Each frame goes to disk as it is drawn (a scene can run a minute or more before its first shot, and a
+            // minute of 1.5x frames held in memory is gigabytes). The game's clock waits for the write.
+            writeFileSync(join(dir, 'f', `${String(shots.length).padStart(6, '0')}.jpg`), Buffer.from(lastShot, 'base64'));
+            shots.push(1);
           }
           nframes++;
         } catch {
@@ -1663,13 +1658,15 @@ async function recordTake(browser, name, clip, take) {
     await ctx.close();
     await fbrowser.close();
     if (shots.length < 10) throw new Error('frames mode produced no frames');
-    mkdirSync(join(dir, 'f'), { recursive: true });
-    shots.forEach((d, i) => writeFileSync(join(dir, 'f', `${String(i).padStart(6, '0')}.jpg`), Buffer.from(d, 'base64')));
     raw = join(dir, `${name}.mkv`);
-    ffmpeg(['-framerate', '60', '-i', join(dir, 'f', '%06d.jpg'), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '12', '-pix_fmt', 'yuv420p', raw]);
+    // The raw video starts half a second before the clip does (the warm-up before the first shot is never shown, and at
+    // 1.5x it would fill the runner's disk across a trailer's takes).
+    const skip = Math.max(0, Math.min(shots.length - 10, Math.round((t.start - 0.6) * 60) - firstShotAt));
+    ffmpeg(['-framerate', '60', '-start_number', String(skip), '-i', join(dir, 'f', '%06d.jpg'), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '12', '-pix_fmt', 'yuv420p', raw]);
+    rmSync(join(dir, 'f'), { recursive: true, force: true }); // the raw video holds them now
     t.notes.push(`frames mode: ${shots.length} frames, every one exactly 1/60 s of game time (no dropped or repeated frames)`);
     fps = 60;
-    offset = firstShotAt / 60;
+    offset = (firstShotAt + skip) / 60;
   } else if (cdpMode) {
     await cdp.send('Page.stopScreencast').catch(() => {});
     {
@@ -1848,7 +1845,9 @@ function encode(name, { raw, t, end, fps = 30, offset = 0 }, { file = join(OUT, 
   const silent = ['-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100'];
   const enc = ['-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-r', String(fps), '-c:a', 'aac', '-b:a', '128k', '-shortest', '-movflags', '+faststart'];
   const fadeOut = fade ? `fade=t=out:st=${tail.toFixed(2)}:d=0.6` : 'null';
-  const base = ['-ss', Math.max(0, start - offset).toFixed(3), '-t', rawDur.toFixed(2), '-i', raw];
+  const base = ['-ss', Math.max(0, start - offset).toFixed(3), '-t', rawDur.toFixed(3), '-i', raw];
+  // A trailer shot is exactly its length in frames, so the cuts stay on the music's beat (a short take holds its last frame).
+  const nShot = t.shot ? Math.round(t.shot.seconds * fps) : 0;
 
   // 16:9
   const land = captionFilters(t.cues, mStart, { headSize: 40, subSize: 24, yHead: 'h*0.80', ySub: 'h*0.80+62', boxPad: 14 });
@@ -1857,9 +1856,9 @@ function encode(name, { raw, t, end, fps = 30, offset = 0 }, { file = join(OUT, 
   // 9:16: sharp game in the middle band over a blurred, zoomed copy of itself.
   const vert = captionFilters(t.cues, mStart, { headSize: 62, subSize: 38, yHead: 'h*0.17', ySub: 'h*0.17+112', boxPad: 22 });
   const graph = [
-    `[0:v]${[`fps=${fps}`, ...cutFilter].join(',')},split=2[a][b]`,
+    `[0:v]${[`fps=${fps}`, ...cutFilter, ...(nShot ? ['tpad=stop_mode=clone:stop_duration=2'] : [])].join(',')},split=2[a][b]`,
     `[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=28:4,eq=brightness=-0.12[bg]`,
-    t.cam?.length ? cameraFilter(cameraPath(t, m, mStart, dur, t.vp ?? { width: W, height: H }), t.vp ?? { width: W, height: H }, fps) : fgFilter(t, m, mStart),
+    t.shot ? shotFilter(t, t.vp ?? { width: W, height: H }, fps) : fgFilter(t, m, mStart),
     `[bg][fg]overlay=0:(H-h)/2[v0]`,
     `[v0]${[...vert, fadeOut].join(',')}[v]`,
   ].join(';');
@@ -1869,8 +1868,8 @@ function encode(name, { raw, t, end, fps = 30, offset = 0 }, { file = join(OUT, 
     return { from: +a.toFixed(1), to: +Math.min(a + c.dur, next, dur).toFixed(1), headline: c.head, sub: c.sub ?? null };
   });
   if (json) writeFileSync(json, JSON.stringify({ seconds: +dur.toFixed(1), studio: !!t.studio, notes: t.notes, captions: timeline }, null, 2));
-  ffmpeg([...base, ...silent, '-filter_complex', graph, '-map', '[v]', '-map', '1:a', ...enc, file]);
-  return dur;
+  ffmpeg([...base, ...silent, '-filter_complex', graph, '-map', '[v]', '-map', '1:a', ...(nShot ? ['-frames:v', String(nShot)] : []), ...enc, file]);
+  return nShot ? nShot / fps : dur;
 }
 
 /**
