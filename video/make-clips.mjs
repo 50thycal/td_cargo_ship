@@ -440,18 +440,25 @@ function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, sec
         if (WEAPON_FX[weapon]) t.fx.push({ at: t.now(), cue: WEAPON_FX[weapon] });
       };
       // The normal gun until the field is busy and the weapon is loaded (an auto weapon fires on its own once held).
-      const ready = async () => {
-        if ((await fieldThreats(page)) < (auto ? 4 : 3)) return false;
+      const ready = async (since = 0) => {
+        if ((await fieldThreats(page)) < (auto ? 4 : since > 40 ? 2 : 3)) return false;
         const s = await state(page);
         if (s?.weapon) return true;
         const pk = await weaponPickup(page);
         if (pk) {
           await page.mouse.click(pk.x, pk.y);
           await sleep(120);
+        } else if (!auto && since > 8) {
+          // A drop is luck (four renders lost a scene waiting 90 s for one). After 8 s the weapon loads the way a
+          // pickup loads it (the game's loadWeapon: this weapon, this level, a full clock), with no pickup to fly in.
+          await g(page, ([w, lv]) => {
+            const gm = window.__v3.game();
+            if (!gm.weapon) gm.weapon = { id: w, level: lv, t: gm.stats.weaponTime, t0: gm.t };
+          }, [weapon, level]);
         }
         return auto ? !!(await passiveNow(page, weapon))?.held : !!(await state(page))?.weapon;
       };
-      await playUntil(page, async () => t.now() - tPlay > 1.5 && (await ready()), { limit: 90 });
+      await playUntil(page, async (since) => t.now() - tPlay > 1.5 && (await ready(since)), { limit: 90 });
       let shots = 0;
       let hits = 0;
       let lockSeen = null;
