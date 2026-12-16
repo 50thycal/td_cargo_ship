@@ -339,6 +339,16 @@ const killCount = (page) => g(page, () => window.__vc?.kills ?? 0);
 /** Each weapon's own sound in the game (public/v3/audio), laid under the trailer where it fired. */
 const WEAPON_FX = { railgun: 'rail.beam', thermo: 'thermo.burst', airstrike: 'jet.flyby', well: 'well.open', lance: 'lance.full', orbital: 'orbital.beam', bomberWing: 'sortie.bomb', flak: 'flak.burst', shrapnel: 'shrapnel.burst', scatter: 'scatter.blast', tesla: 'tesla.arc', cutter: 'cutter.swipe', seeker: 'seeker.launch' };
 
+/** An auto weapon (a passive) held now, and where its strike is locking (client px), if one is. */
+const passiveNow = (page, weapon) =>
+  g(page, (w) => {
+    const gm = window.__v3.game();
+    if (!gm) return null;
+    const held = [gm.weapon, gm.weapon2, gm.wildPassive].some((x) => x?.id === w);
+    const lock = w === 'orbital' && gm.orbital ? gm.threats.find((t) => t.id === gm.orbital.id && !t.dead) : null;
+    return { held, lock: lock ? { id: gm.orbital.id + ':' + gm.orbital.second, ...window.__v3.toClient(lock.x, lock.y) } : null };
+  }, weapon);
+
 /** The game's own muting and no playtest notes, as Free Play's setup does. */
 async function quietPage(page) {
   await page.evaluate(() => {
@@ -439,14 +449,31 @@ function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, sec
           await page.mouse.click(pk.x, pk.y);
           await sleep(120);
         }
-        return auto || !!(await state(page))?.weapon;
+        return auto ? !!(await passiveNow(page, weapon))?.held : !!(await state(page))?.weapon;
       };
       await playUntil(page, async () => t.now() - tPlay > 1.5 && (await ready()), { limit: 90 });
       let shots = 0;
       let hits = 0;
+      let lockSeen = null;
       if (auto) {
-        t.start = t.now();
-        await look(1.3);
+        // The scene opens as the first strike locks on (its beam lands 0.8 s later), not on an empty sea.
+        for (const w0 = nowMs(); nowMs() - w0 < 12000; ) {
+          const p = await passiveNow(page, weapon);
+          if (p?.lock) {
+            lockSeen = p.lock.id;
+            page.__aim = { x: p.lock.x, y: p.lock.y, n: 1 };
+            break;
+          }
+          await defend(page, 1);
+          await grabSupplies(page);
+          await sleep(60);
+        }
+        if (!lockSeen) throw new Error(`${weapon} never struck`);
+        t.start = t.now() - 0.2;
+        t.cam.push({ at: t.now(), x: page.__aim.x, y: page.__aim.y, z: 1.5, hold: 1.1 });
+        t.fx.push({ at: t.now() + 0.8, cue: WEAPON_FX[weapon] ?? 'orbital.beam' });
+        shots++;
+        hits++;
       } else {
         // The scene opens on the first shot that takes out two or more.
         for (const w0 = nowMs(); !shots && nowMs() - w0 < 8000; ) {
@@ -483,13 +510,24 @@ function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, sec
             continue;
           }
         }
+        if (auto) {
+          // Each new strike: the camera closes on its target, and the beam's own sound lands with it.
+          const p = await passiveNow(page, weapon);
+          if (p?.lock && p.lock.id !== lockSeen) {
+            lockSeen = p.lock.id;
+            t.cam.push({ at: t.now(), x: p.lock.x, y: p.lock.y, z: 1.5, hold: 0.9 });
+            t.fx.push({ at: t.now() + 0.8, cue: WEAPON_FX[weapon] ?? 'orbital.beam' });
+            shots++;
+            hits++;
+          }
+        }
         if (!s?.weapon) {
           const pk = await weaponPickup(page);
           if (pk) await page.mouse.click(pk.x, pk.y);
         }
         await defend(page, 1);
         await grabSupplies(page);
-        await look(auto ? 1.3 : 1.15);
+        if (!auto || !(t.cam.length && t.cam.at(-1).hold && t.now() - t.cam.at(-1).at < t.cam.at(-1).hold)) await look(auto ? 1.3 : 1.15);
         await sleep(90);
       }
       t.stopAt = Math.min(t.now(), t.start + seconds);
