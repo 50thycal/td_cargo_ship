@@ -74,3 +74,41 @@ describe('report with mixed-up records', () => {
     expect(() => reportHtml(r)).not.toThrow();
   });
 });
+
+describe('report split by who played', () => {
+  const OWNER = '5041e930-4d6b-482d-920e-0ee61d1020b0';
+  const MARKED = '6f1c2a9e-8b7d-4c6e-9a1b-2c3d4e5f6a7b';
+  const BOT = '7f1c2a9e-8b7d-4c6e-9a1b-2c3d4e5f6a7b';
+  const OLDBOT = '8f1c2a9e-8b7d-4c6e-9a1b-2c3d4e5f6a7b';
+  const LINUX = '9f1c2a9e-8b7d-4c6e-9a1b-2c3d4e5f6a7b';
+  const desk = { w: 874, h: 600, dpr: 1, touch: false, ua: 'linux' };
+  const mk = (install: string, id: string, extra: Record<string, unknown> = {}, logExtra: Record<string, unknown> = {}, receivedAt = '2026-12-18T10:00:00Z') =>
+    ({ kind: 'run', install, receivedAt, ...extra, log: { id, v: 100, map: 'strait', seed: 1, commands: [], device, startedAt: '2026-12-18T10:00:00Z', summary: { wave: 4, seconds: 240, cleared: false, drafts: [] }, ...logExtra } }) as unknown as RunRecord;
+  const runs = [
+    mk(A, 'p1', {}, { end: 'quit', left: true }),
+    mk(OWNER, 'o1', {}, { end: 'lost' }),
+    mk(OWNER, 'o2', {}, { end: 'quit', left: true }),
+    mk(MARKED, 'o3', { owner: true }, { end: 'won' }),
+    mk(BOT, 't1', { test: true }, { end: 'won' }),
+    mk(OLDBOT, 't2', {}, { end: 'won', device: desk }, '2026-12-13T16:48:00Z'),
+    mk(LINUX, 'p2', {}, { end: 'lost', device: desk }),
+  ];
+  const ownerError: ErrorRecord = { kind: 'error', install: OWNER, at: '2026-12-18T10:01:00Z', build: 'b', type: 'error', message: 'audio', stack: [] };
+  const r = buildReport({ runs, sessions: [], errors: [ownerError], feedback: [] }, new Date('2026-12-19T00:00:00Z'));
+
+  it('leaves the owner and tests out of the headline', () => {
+    expect(r.players).toBe(2);
+    expect(r.errors[0]).toMatchObject({ message: 'audio', players: 1 });
+    expect(r.runs).toBe(2);
+    expect(r.maps[0]).toMatchObject({ runs: 2, lost: 1, quit: 0, open: 1 });
+  });
+
+  it('shows the owner on his own, with a left run as unfinished', () => {
+    expect(r.owner).toMatchObject({ devices: 2, runs: 3, minutesPlayed: 12 });
+    expect(r.owner.maps[0]).toMatchObject({ won: 1, lost: 1, quit: 0, open: 1 });
+    expect(r.tests).toEqual({ devices: 2, runs: 2 });
+    const html = reportHtml(r);
+    expect(html).toContain('Your own play');
+    expect(html).not.toMatch(/<script/i);
+  });
+});

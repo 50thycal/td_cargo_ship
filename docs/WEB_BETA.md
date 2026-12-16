@@ -69,7 +69,7 @@ Anonymous, kept apart from the playtest data:
 - **Server** (`deploy/web-beta/api/beta-log.ts`, schema in `_schema.ts`):
   `POST /api/beta-log` takes JSON only, same origin only, at most 1 MB, and
   validates strictly (unknown fields, notes, a raw user agent, a malformed id
-  are rejected). Rate limits: 40 records per install per 10 min, 10 feedback
+  are rejected). Rate limits: 90 records per install per 10 min, 10 feedback
   per install per hour, 120 per source per 10 min (the source is a hash of
   the IP, kept in memory only, never stored). Records go to the beta's own
   private Blob store: `beta/runs/<install>/<run>.json` (overwritten as the run
@@ -91,6 +91,29 @@ Anonymous, kept apart from the playtest data:
   new player's first run gets; errors grouped by message; the newest
   feedback; card offer and pick counts; devices; players per day.
   `?summary=1` is the same as JSON. It reads the newest 500 runs.
+  Unfinished means the player left mid-run (locked the phone, switched apps,
+  closed the tab) and never came back to end it; Quit is the menu's Quit.
+  The headline is players only. The owner's own play has its own section,
+  and test devices are left out and counted at the foot.
+- **Owner and test marks** (Dec 16): open the game once with `?owner=1`
+  (`?owner=0` undoes it) and that browser's records carry `owner: true`;
+  `?test=1` marks a test device the same way. The mark stays on that
+  browser and the parameter is taken off the address. Each browser, each
+  public address and each home-screen icon has its own storage, so each is
+  marked on its own. Automated browsers (`navigator.webdriver`) mark
+  themselves as tests, and the endpoint marks anything sent from an address
+  that isn't one of the two public ones (previews, the protected address)
+  as a test. The owner's devices from before the mark existed are listed in
+  `_report.ts` (`OWNER_INSTALLS`).
+- **One address** (Dec 16): a new visitor to the old address
+  (straitwatch-lake) is moved to straitwatch-game, so one phone doesn't
+  become two players. Anyone with a save there, and the home-screen app,
+  stay where they are.
+- **Delivery**: a run is saved 10 s into its first wave, at each wave's end
+  and when the game goes to the background; as the page hides or closes the
+  record goes by `sendBeacon` (kept on the device first, and sent again next
+  visit if it didn't arrive). A 408 or 429 is retried next visit; other
+  rejections are dropped and logged on the server (`beta-log rejected`).
 - **Privacy page**: `/privacy.html` (`deploy/web-beta/privacy.html`), linked
   from the first-launch notice, Settings and the top of the menu.
 

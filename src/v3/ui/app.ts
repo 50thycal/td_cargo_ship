@@ -784,6 +784,23 @@ export class App {
     }
   }
 
+  /** Runs already saved early (log ids), this visit: see `saveEarly`. */
+  private earlySaved = new Set<string>();
+
+  /** The web build: a run is saved once it has had a few seconds of play,
+   *  so a run left in its first wave (the phone locked, the app swiped
+   *  away) still reaches the player report even if the send on leaving
+   *  never gets out. Later saves come at each wave's end and on leaving. */
+  private saveEarly(): void {
+    const g = this.game;
+    const rec = this.rec;
+    if (!g || !rec || rec.game !== g || g.phase !== 'wave' || this.paused || this.playback || this.bot) return;
+    if (this.earlySaved.has(rec.log.id) || g.t < 10) return;
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+    this.earlySaved.add(rec.log.id);
+    void storeLog(rec.snapshot());
+  }
+
   /** The app is going to the background (a call, the home gesture, the
    *  app switcher): pause a wave in progress and save the run so far. */
   background(): void {
@@ -1095,12 +1112,17 @@ export class App {
 
   start(): void {
     void flushUnsent();
-    // Closing the tab mid-run still leaves a log.
+    if (__BETA__ && !__CRAZYGAMES__) setInterval(() => this.saveEarly(), 5_000);
+    // Closing the tab mid-run still leaves a log: kept to continue and
+    // sealed as left (unfinished), as on a trip to the background, so this
+    // doesn't overwrite that record with a plain quit. A run that can't be
+    // kept (endless, a replay) ends as a quit.
     window.addEventListener('pagehide', () => {
       if (this.beat) this.finishBeat();
       if (this.game && (this.game.phase === 'wave' || this.game.phase === 'draft')) {
-        this.keepRun();
-        this.endRun('quit');
+        const rec = this.rec;
+        if (rec && this.keepRun()) void storeLog(rec.left());
+        else this.endRun('quit');
       }
     });
     document.addEventListener('visibilitychange', () => {

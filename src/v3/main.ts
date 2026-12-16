@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { App } from './ui/app';
-import { shareSessionOnLaunch, showConsentOnce, showHomeScreenHintOnce, watchErrors } from './platform/betaShare';
+import { applyDeviceMarks, shareSessionOnLaunch, showConsentOnce, showDeviceMark, showHomeScreenHintOnce, toCanonicalHost, watchErrors } from './platform/betaShare';
 import { betaStyles } from './ui/betaFeedback';
 import { initCrazyGames } from './platform/crazygames';
 
@@ -14,6 +14,13 @@ const root = document.getElementById('app');
 if (!root) throw new Error('missing #app root');
 
 async function boot(el: HTMLElement): Promise<void> {
+  // The web build: a new visitor on the old address goes to the current one
+  // (one player, one address), and ?owner=1 / ?test=1 mark this device.
+  let mark: ReturnType<typeof applyDeviceMarks> = null;
+  if (__BETA__ && !__CRAZYGAMES__) {
+    if (toCanonicalHost()) return;
+    mark = applyDeviceMarks();
+  }
   // The iOS app: storage moves to Preferences before the game reads it.
   let app: App | null = null;
   let ready = (): void => undefined;
@@ -38,6 +45,7 @@ async function boot(el: HTMLElement): Promise<void> {
     betaStyles();
     showConsentOnce(el);
     showHomeScreenHintOnce(el);
+    if (mark) showDeviceMark(el, mark);
   }
   requestAnimationFrame(() => ready());
 }
