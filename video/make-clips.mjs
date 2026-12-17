@@ -223,7 +223,7 @@ async function openMenu(page) {
 }
 
 /** Free Play's own setup (the player's Free Play screen), then Start. */
-async function startFreePlay(page, { wave, weapons = [], map = 'strait', frequentDrops = true, speedClicks = 0 }) {
+async function startFreePlay(page, { wave, weapons = [], map = 'strait', frequentDrops = true, speedClicks = 0, callouts = null }) {
   if (page.url() === 'about:blank') await openMenu(page);
   await page.evaluate(
     (fp) => localStorage.setItem('straitwatch.v3.freeplay', JSON.stringify(fp)),
@@ -233,6 +233,8 @@ async function startFreePlay(page, { wave, weapons = [], map = 'strait', frequen
   await page.evaluate(() => localStorage.setItem('straitwatch-v3-audio', JSON.stringify({ volume: 0, music: 0, muted: true })));
   // The game's playtest notes (Note buttons, the "Rate wave" scorecard after each wave) are not part of the game a viewer sees.
   await page.evaluate(() => localStorage.setItem('straitwatch.v3.notes', '0'));
+  // The Call-outs setting, if the clip sets one ('off': no tips, so no tip slow motion; see quietPage).
+  if (callouts) await page.evaluate((c) => localStorage.setItem('straitwatch.v3.callouts', c), callouts);
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForSelector('[data-screen="menu"]');
   await sleep(600);
@@ -332,11 +334,16 @@ const killCount = (page) => g(page, () => window.__vc?.kills ?? 0);
 /** Each weapon's own sound in the game (public/v3/audio), laid under the trailer where it fired. */
 const WEAPON_FX = { railgun: 'rail.beam', thermo: 'thermo.burst', airstrike: 'jet.flyby', well: 'well.open', lance: 'lance.full', orbital: 'orbital.beam', bomberWing: 'sortie.bomb', flak: 'flak.burst', shrapnel: 'shrapnel.burst', scatter: 'scatter.blast', tesla: 'tesla.arc', cutter: 'cutter.swipe', seeker: 'seeker.launch' };
 
-/** The game's own muting and no playtest notes, as Free Play's setup does. */
+/**
+ * The game's own muting and no playtest notes, as Free Play's setup does, and Call-outs off (Settings): with them on, a
+ * fresh save's first tips ease the game into slow motion (ui/tips.ts) and one holds it still, and the trailer showed
+ * both (Dec 17, Calvin: "the slow downs or slow motion do not make sense").
+ */
 async function quietPage(page) {
   await page.evaluate(() => {
     localStorage.setItem('straitwatch-v3-audio', JSON.stringify({ volume: 0, music: 0, muted: true }));
     localStorage.setItem('straitwatch.v3.notes', '0');
+    localStorage.setItem('straitwatch.v3.callouts', 'off');
   });
 }
 
@@ -416,7 +423,7 @@ function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, fro
         }
       }
       if (!where) {
-        await startFreePlay(page, { wave, weapons: [weapon], map });
+        await startFreePlay(page, { wave, weapons: [weapon], map, callouts: 'off' });
         await holdOnly(page, weapon, level);
         where = `wave ${wave}`;
       }
@@ -541,13 +548,16 @@ function shotRects(t, vp) {
   const bw = Math.max(...hits.map((q) => q.x)) - Math.min(...hits.map((q) => q.x)) + 2 * pad;
   const bh = Math.max(...hits.map((q) => q.y)) - Math.min(...hits.map((q) => q.y)) + 2 * pad;
   const zFit = Math.min(vp.height / bh, (vp.height * BAND) / bw);
-  const zMax = vp.height * BAND > vp.width ? vp.width / (vp.height * BAND) : 1.45;
+  // The game's own HUD rail (wave, score, pause, speed) runs down the right edge: the camera keeps it out of frame.
+  const RAIL = 80;
+  const uw = vp.width - RAIL;
+  const zMax = 1.45;
   const z1 = Math.max(1, Math.min(p.z.at(-1), zFit, Math.max(zMax, 1)));
   const z0 = Math.min(p.z[0], z1);
   const rect = (c, z) => {
     const h = vp.height / z;
-    const w = Math.min(h * BAND, vp.width);
-    return { x: Math.max(0, Math.min(vp.width - w, c.x - w / 2)), y: Math.max(0, Math.min(vp.height - h, c.y - h / 2)), w, h };
+    const w = Math.min(h * BAND, uw);
+    return { x: Math.max(0, Math.min(uw - w, c.x - w / 2)), y: Math.max(0, Math.min(vp.height - h, c.y - h / 2)), w, h };
   };
   const a = rect(focusOf(p.from ?? 'hits'), z0);
   let b = rect(focusOf(p.to ?? p.from ?? 'hits'), z1);
@@ -558,7 +568,7 @@ function shotRects(t, vp) {
     if (d < 30) [dx, dy] = [a.x + a.w / 2 < vp.width / 2 ? 1 : -1, 0];
     else [dx, dy] = [dx / d, dy / d];
     const s = p.drift * b.w;
-    b = { ...b, x: Math.max(0, Math.min(vp.width - b.w, a.x + dx * s)), y: Math.max(0, Math.min(vp.height - b.h, a.y + dy * s)) };
+    b = { ...b, x: Math.max(0, Math.min(uw - b.w, a.x + dx * s)), y: Math.max(0, Math.min(vp.height - b.h, a.y + dy * s)) };
   }
   return { a, b, move: p.move ?? [0, 0], hits: hits.length };
 }
