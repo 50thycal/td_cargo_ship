@@ -6,8 +6,8 @@
       "from": 0,
       "to": 2.5,
       "notes": [
-        "The Island, boss rounds, railgun level 3: 2 shots at 6 threats; 2/2 shots on the beat (0.00 s late in all)",
-        "frames mode: 1404 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "The Island, boss rounds, railgun level 3: 2 shots at 5 threats; 2/2 shots on the beat (0.00 s late in all)",
+        "frames mode: 1408 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -25,7 +25,7 @@
       "to": 7.5,
       "notes": [
         "Sharra Delta, wave 9, tesla level 3: 2 shots at 5 threats; 2/2 shots on the beat (0.00 s late in all)",
-        "frames mode: 1272 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "frames mode: 653 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -34,7 +34,7 @@
       "to": 9.38,
       "notes": [
         "Sowers' Reach, boss rounds, airstrike level 3: 1 shots at 4 threats; 1/1 shots on the beat (0.00 s late in all)",
-        "frames mode: 1630 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "frames mode: 1623 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -43,7 +43,7 @@
       "to": 10.63,
       "notes": [
         "The Behemoth Run, boss rounds, shrapnel level 3: 1 shots at 3 threats; 1/1 shots on the beat (0.00 s late in all)",
-        "frames mode: 1453 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "frames mode: 1385 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -51,7 +51,7 @@
       "from": 10.63,
       "to": 15,
       "notes": [
-        "The Citadel, wave 10, thermo level 3: 2 shots at 5 threats; 2/2 shots on the beat (0.00 s late in all)",
+        "The Citadel, wave 10, thermo level 3: 2 shots at 6 threats; 2/2 shots on the beat (0.00 s late in all)",
         "frames mode: 800 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
