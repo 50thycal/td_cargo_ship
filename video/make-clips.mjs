@@ -400,12 +400,9 @@ function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, fro
     takes: 3,
     vertical: true,
     viewport: { width: 1600, height: 900 },
-    // Recorded at 1.5x pixel density (the game draws at up to 3x), so a 1.45x close-up still has more detail than the frame.
-    scale: 1.5,
     async play(page, t) {
       t.maxSeconds = seconds;
       t.vp = { width: 1600, height: 900 };
-      t.scale = 1.5;
       t.shot = { ...cam, move, seconds };
       t.cam = []; // where each shot went (client px), for the camera plan
       t.fx = [];
@@ -572,7 +569,9 @@ function shotRects(t, vp) {
  */
 function shotFilter(t, vp, fps) {
   const r = shotRects(t, vp);
-  const sc = t.scale ?? 1;
+  // The capture's own pixels per client pixel (read from the raw video: frames mode's screenshots come back at the
+  // viewport's size whatever the page's pixel density).
+  const sc = t.rawWidth ? t.rawWidth / vp.width : 1;
   if (!r) return `[b]scale=-2:${FG_H},crop=1080:${FG_H},setsar=1[fg]`;
   const f = (v) => (v * sc).toFixed(3);
   const [m0, m1] = r.move;
@@ -1165,8 +1164,10 @@ const TRAILER = [
   // The shortest shot, locked and close. (Dreadnought Pass wave 10 never got its weapon loaded in three renders; The
   // Behemoth Run's boss rounds are as busy as the other boss scenes.)
   scene({ id: 'shrapnel', title: 'The Behemoth Run boss rounds: Shrapnel (Fragstorm)', map: 'behemoth', weapon: 'shrapnel', boss: true, from: 15, to: 17, fire: [16], cam: { from: 'hits', z: [1.35] } }),
-  // The longest shot, last: wide on the boss and the carrier, one long push in to the boss through both blasts.
-  scene({ id: 'thermo', title: 'The Citadel boss rounds: Thermobaric Shell', map: 'citadel', weapon: 'thermo', boss: true, from: 17, to: 24, fire: [18, 22], cam: { from: 'wide', to: 'boss', z: [1.1, 1.45], move: [18, 22.4] } }),
+  // The longest shot, last: wide on the boss and the carrier, one long push in to the boss (or the last blast) through
+  // both blasts. Wave 10, not the boss rounds: The Citadel's boss rounds had no packs for the shell (three takes, one
+  // threat each).
+  scene({ id: 'thermo', title: 'The Citadel wave 10: Thermobaric Shell', map: 'citadel', weapon: 'thermo', wave: 10, from: 17, to: 24, fire: [18, 22], cam: { from: 'wide', to: 'boss', z: [1.1, 1.45], move: [18, 22.4] } }),
 ];
 
 /** The end card: the game's mark and wordmark, what is next, the handle. Drawn in the browser, held still. */
@@ -1582,8 +1583,7 @@ async function recordTake(browser, name, clip, take) {
   const fbrowser = framesMode
     ? await chromium.launch({ executablePath: findHeadlessShell(), args: ['--no-sandbox', '--enable-begin-frame-control', '--run-all-compositor-stages-before-draw', '--disable-new-content-rendering-timeout', '--disable-threaded-animation', '--disable-threaded-scrolling', '--disable-checker-imaging', '--disable-image-animation-resync'] })
     : null;
-  // clip.scale: the page's pixel density (the trailer records at 1.5x so its close-ups stay sharp; frames are then
-  // viewport x scale, and the camera works in device pixels).
+  // clip.scale: the page's pixel density, if a clip sets one.
   const ctx = await (fbrowser ?? browser).newContext({ viewport: vp, ...(clip.scale ? { deviceScaleFactor: clip.scale } : {}), ...(cdpMode || framesMode ? {} : { recordVideo: { dir, size: { width: W, height: H } } }) });
   const page = await ctx.newPage();
   page.__frames = framesMode;
@@ -1611,8 +1611,8 @@ async function recordTake(browser, name, clip, take) {
           if (r.screenshotData) lastShot = r.screenshotData; // a frame with nothing changed returns no image: it is the previous one
           if (lastShot) {
             if (firstShotAt < 0) firstShotAt = nframes;
-            // Each frame goes to disk as it is drawn (a scene can run a minute or more before its first shot, and a
-            // minute of 1.5x frames held in memory is gigabytes). The game's clock waits for the write.
+            // Each frame goes to disk as it is drawn (a scene can run a minute or more before its first shot, and that
+            // much video held in memory runs the runner short). The game's clock waits for the write.
             writeFileSync(join(dir, 'f', `${String(shots.length).padStart(6, '0')}.jpg`), Buffer.from(lastShot, 'base64'));
             shots.push(1);
           }
@@ -1659,8 +1659,8 @@ async function recordTake(browser, name, clip, take) {
     await fbrowser.close();
     if (shots.length < 10) throw new Error('frames mode produced no frames');
     raw = join(dir, `${name}.mkv`);
-    // The raw video starts half a second before the clip does (the warm-up before the first shot is never shown, and at
-    // 1.5x it would fill the runner's disk across a trailer's takes).
+    // The raw video starts half a second before the clip does (the warm-up before the first shot is never shown, and
+    // across a trailer's eighteen takes it would fill the runner's disk).
     const skip = Math.max(0, Math.min(shots.length - 10, Math.round((t.start - 0.6) * 60) - firstShotAt));
     ffmpeg(['-framerate', '60', '-start_number', String(skip), '-i', join(dir, 'f', '%06d.jpg'), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '12', '-pix_fmt', 'yuv420p', raw]);
     rmSync(join(dir, 'f'), { recursive: true, force: true }); // the raw video holds them now
@@ -1848,6 +1848,7 @@ function encode(name, { raw, t, end, fps = 30, offset = 0 }, { file = join(OUT, 
   const base = ['-ss', Math.max(0, start - offset).toFixed(3), '-t', rawDur.toFixed(3), '-i', raw];
   // A trailer shot is exactly its length in frames, so the cuts stay on the music's beat (a short take holds its last frame).
   const nShot = t.shot ? Math.round(t.shot.seconds * fps) : 0;
+  if (t.shot) t.rawWidth = Number(spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width', '-of', 'csv=p=0', raw], { encoding: 'utf8' }).stdout.trim()) || null;
 
   // 16:9
   const land = captionFilters(t.cues, mStart, { headSize: 40, subSize: 24, yHead: 'h*0.80', ySub: 'h*0.80+62', boxPad: 14 });
