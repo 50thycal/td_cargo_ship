@@ -526,7 +526,7 @@ const BAND = 1080 / FG_H;
  * (`t.shot`) and where its hits landed (`t.cam`, seconds from the shot's first frame):
  *  - z: [start, end] zoom, 1.0 = the whole band's height of the game (as wide as v2 ever got), never zooming back out;
  *  - from / to: what each end frames: 'hits' (the middle of every hit in the shot), 'first' (the first hit), 'boss'
- *    (the boss or heavy, else the last hit) or 'wide' (halfway between the carrier and the boss or the hits);
+ *    (between the boss or heavy and the last hit, else the last hit) or 'wide' (halfway between the carrier and the boss or the hits);
  *  - drift: a sideways move, as a share of the frame's width, along the line of the hits (the jets' way);
  *  - move: [from, to] seconds of the eased move. No move: the camera is locked.
  * A rectangle never leaves the picture, and the end zoom backs off just enough to keep every hit in frame.
@@ -539,14 +539,15 @@ function shotRects(t, vp) {
   const mid = (pts) => ({ x: pts.reduce((a, q) => a + q.x, 0) / pts.length, y: pts.reduce((a, q) => a + q.y, 0) / pts.length });
   const focusOf = (what) => {
     if (what === 'first') return hits[0];
-    if (what === 'boss') return t.boss ?? hits.at(-1);
+    if (what === 'boss') return t.boss ? mid([t.boss, hits.at(-1)]) : hits.at(-1); // the boss and the last blast both in frame
     if (what === 'wide') return mid([t.carrier ?? mid(hits), t.boss ?? mid(hits)]);
     return mid(hits);
   };
-  // The tightest zoom that still holds every hit with a margin.
+  // The tightest zoom that still holds every hit (and the boss, if the shot ends on it) with a margin.
   const pad = 110;
-  const bw = Math.max(...hits.map((q) => q.x)) - Math.min(...hits.map((q) => q.x)) + 2 * pad;
-  const bh = Math.max(...hits.map((q) => q.y)) - Math.min(...hits.map((q) => q.y)) + 2 * pad;
+  const held = p.to === 'boss' && t.boss ? [...hits, t.boss] : hits;
+  const bw = Math.max(...held.map((q) => q.x)) - Math.min(...held.map((q) => q.x)) + 2 * pad;
+  const bh = Math.max(...held.map((q) => q.y)) - Math.min(...held.map((q) => q.y)) + 2 * pad;
   const zFit = Math.min(vp.height / bh, (vp.height * BAND) / bw);
   // The game's own HUD rail (wave, score, pause, speed) runs down the right edge: the camera keeps it out of frame.
   const RAIL = 80;
