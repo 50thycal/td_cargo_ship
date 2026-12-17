@@ -7,7 +7,7 @@
       "to": 2.5,
       "notes": [
         "The Island, boss rounds, railgun level 3: 2 shots at 5 threats; 2/2 shots on the beat (0.00 s late in all)",
-        "frames mode: 1408 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "frames mode: 1395 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -16,7 +16,7 @@
       "to": 5.63,
       "notes": [
         "Kesh, boss rounds, well level 3: 1 shots at 2 threats; 1/1 shots on the beat (0.00 s late in all)",
-        "frames mode: 1328 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "frames mode: 1318 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -24,8 +24,8 @@
       "from": 5.63,
       "to": 7.5,
       "notes": [
-        "Sharra Delta, wave 9, tesla level 3: 2 shots at 5 threats; 2/2 shots on the beat (0.00 s late in all)",
-        "frames mode: 653 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "Sharra Delta, wave 9, tesla level 3: 2 shots at 8 threats; 2/2 shots on the beat (0.00 s late in all)",
+        "frames mode: 654 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -33,8 +33,8 @@
       "from": 7.5,
       "to": 9.38,
       "notes": [
-        "Sowers' Reach, boss rounds, airstrike level 3: 1 shots at 4 threats; 1/1 shots on the beat (0.00 s late in all)",
-        "frames mode: 1623 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "Sowers' Reach, boss rounds, airstrike level 3: 1 shots at 5 threats; 1/1 shots on the beat (0.00 s late in all)",
+        "frames mode: 1620 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -42,8 +42,8 @@
       "from": 9.38,
       "to": 10.63,
       "notes": [
-        "The Behemoth Run, boss rounds, shrapnel level 3: 1 shots at 3 threats; 1/1 shots on the beat (0.00 s late in all)",
-        "frames mode: 1385 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "The Behemoth Run, boss rounds, shrapnel level 3: 1 shots at 5 threats; 1/1 shots on the beat (0.00 s late in all)",
+        "frames mode: 1680 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -51,8 +51,8 @@
       "from": 10.63,
       "to": 15,
       "notes": [
-        "The Citadel, wave 10, thermo level 3: 2 shots at 6 threats; 2/2 shots on the beat (0.00 s late in all)",
-        "frames mode: 800 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "The Citadel, wave 10, thermo level 3: 2 shots at 5 threats; 2/2 shots on the beat (0.00 s late in all)",
+        "frames mode: 805 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
