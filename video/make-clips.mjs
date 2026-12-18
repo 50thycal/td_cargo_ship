@@ -90,21 +90,37 @@ let lastTap = 0;
  * every `gap` ms, and not while several interceptors are already in the air. (A bot that taps
  * constantly just drains the rack into the reload, which looks like spam.)
  */
-async function defend(page, max = 1, gap = 420) {
-  if (nowMs() - lastTap < gap) return;
-  const pts = await g(page, () => {
+async function defend(page, max = 1, gap = 420, cap = 3) {
+  if (nowMs() - lastTap < gap) return 0;
+  const pts = await g(page, (cap) => {
     const gm = window.__v3.game();
-    if (!gm || gm.phase !== 'wave' || gm.ammo < 1 || gm.interceptors.length >= 3) return [];
+    if (!gm || gm.phase !== 'wave' || gm.ammo < 1 || gm.interceptors.length >= cap) return [];
     return gm.threats
       .filter((t) => !t.dead && !gm.interceptors.some((i) => i.target === t.id))
       .sort((a, b) => b.y - a.y)
       .map((t) => window.__v3.toClient(t.x, t.y))
       .filter((p) => p.x > 5 && p.x < innerWidth - 90 && p.y > 140 && p.y < innerHeight - 5);
-  });
+  }, cap);
   for (const p of pts.slice(0, max)) {
     await page.mouse.click(p.x, p.y);
     lastTap = nowMs();
   }
+  return Math.min(max, pts.length);
+}
+
+/**
+ * Dec 18 (Calvin, on the first three shots: "the ship should be shooting. It looks like it's just taking the beating"):
+ * in those shots the gun keeps a full rack and fires steadily at the threats nearest the convoy, two at a time, with the
+ * gun's own sound under each shot. `sound`: the cue for a tap (a loaded weapon's own, else the gun's).
+ */
+async function guardFire(page, t, sound = 'gun.fire') {
+  await g(page, () => {
+    const gm = window.__v3.game();
+    if (gm?.phase === 'wave') gm.ammo = gm.stats.rack;
+  });
+  const n = await defend(page, 2, 260, 6);
+  for (let i = 0; i < n; i++) t.fx.push({ at: t.now() + i * 0.03, cue: sound });
+  return n;
 }
 
 /** A weapon pickup lying on the water, if any (client coords). */
@@ -465,7 +481,7 @@ const beatFrame = (b) => Math.round(b * BEAT * 60);
  * beat in `fire`, and `cam` is its one camera move (see shotRects; its `move` is in the trailer's beats too). A scene is a designed wave (Free Play, the
  * campaign's own waves) or a map's boss rounds, with one evolved weapon.
  */
-function scene({ id, title, map, weapon = null, level = 3, wave = 10, boss = false, from, to, fire = [], cam, caption = null, minHits = 2, open = 'fire', tap = null, busy = 6 }) {
+function scene({ id, title, map, weapon = null, level = 3, wave = 10, boss = false, from, to, fire = [], cam, caption = null, minHits = 2, open = 'fire', tap = null, busy = 6, guard = false }) {
   const f0 = beatFrame(from);
   const seconds = (beatFrame(to) - f0) / 60;
   // Dec 17 (Calvin: the shots "cut off before ... the actual enemy is destroyed", and should run "5 to 8 seconds"): a
@@ -587,9 +603,10 @@ function scene({ id, title, map, weapon = null, level = 3, wave = 10, boss = fal
           await sleep(16);
           continue;
         }
-        await defend(page, 1);
+        if (guard) await guardFire(page, t);
+        else await defend(page, 1);
         await grabSupplies(page);
-        await sleep(60);
+        await sleep(guard ? 40 : 60);
       }
       t.stopAt = Math.min(t.now(), v0 + capSeconds);
       // Where the shot ends: the weapon's kills are the ones within its window after its last shot (the normal gun
@@ -639,6 +656,7 @@ async function busyShot(page, t, c) {
   let crowd = 0;
   let samples = 0;
   let lastSample = -1;
+  let taps = 0;
   while (t.now() - v0 < seconds) {
     const s = await state(page);
     if (s?.phase !== 'wave') break;
@@ -657,16 +675,16 @@ async function busyShot(page, t, c) {
         samples++;
       }
     }
-    await defend(page, 2);
+    taps += await guardFire(page, t);
     await grabSupplies(page);
-    await sleep(60);
+    await sleep(40);
   }
   t.stopAt = Math.min(t.now(), v0 + seconds);
   t.shot.seconds = seconds;
   if (c.caption) t.cues.push({ atStart: true, head: c.caption[0], sub: c.caption[1] ?? null, dur: seconds + 1 });
   const avg = samples ? crowd / samples : 0;
-  t.score = killed + avg * 3 + (t.now() - v0 >= seconds - 0.1 ? 6 : -20);
-  t.note(`${MAPS_NAME[c.map] ?? c.map}, ${c.where}, the normal gun: ${killed} threats down in the shot, ${avg.toFixed(1)} on the water on average`);
+  t.score = killed * 2 + avg * 3 + Math.min(taps, 20) * 0.5 + (t.now() - v0 >= seconds - 0.1 ? 6 : -20);
+  t.note(`${MAPS_NAME[c.map] ?? c.map}, ${c.where}, the normal gun: ${taps} shots, ${killed} threats down in the shot, ${avg.toFixed(1)} on the water on average`);
 }
 
 /**
@@ -1522,7 +1540,7 @@ const TRAILER = [
   // A late wave on the Crossing (chapter 4): two convoys, fire off both shores and drone swarms, the normal gun against them.
   scene({ id: 'waves', title: 'The Crossing wave 10: the normal gun', map: 'crossing', wave: 10, open: 'busy', busy: 8, from: 8, to: 16, cam: { from: 'wide', to: 'wide', z: [1, 1.1], move: [8.5, 15] }, caption: ['Relentless waves', 'every wave hits harder'] }),
   // Locked frame: the arcs move, the camera does not.
-  scene({ id: 'tesla', title: 'Sharra Delta wave 9: Tesla Arc', map: 'delta', weapon: 'tesla', wave: 9, from: 16, to: 24, fire: [17, 19, 21], cam: { from: 'hits', z: [1.25] }, caption: ['Play the full campaign', '4 chapters, 20 maps'] }),
+  scene({ id: 'tesla', title: 'Sharra Delta wave 9: Tesla Arc', map: 'delta', weapon: 'tesla', wave: 9, from: 16, to: 24, fire: [17, 19, 21], guard: true, cam: { from: 'hits', z: [1.25] }, caption: ['Play the full campaign', '4 chapters, 20 maps'] }),
   // Opens on the Railgun's drop, tapped on beat 26, then three beams; the push goes from the drop to the beams.
   scene({ id: 'railgun', title: 'The Island boss rounds: the Railgun pickup', map: 'island', weapon: 'railgun', boss: true, open: 'pickup', busy: 3, tap: 26, from: 24, to: 34, fire: [27, 29, 31], cam: { from: 'first', to: 'hits', z: [1.25, 1.35], move: [26.5, 32] }, caption: ['Weapon pickups', 'tap a drop to load it'] }),
   // A slow drift the way the jets fly, held while the row burns.
