@@ -121,12 +121,12 @@ async function defend(page, max = 1, gap = 420, cap = 3, armed = false) {
  * in those shots the gun keeps a full rack and fires steadily at the threats nearest the convoy, two at a time, with the
  * gun's own sound under each shot. `sound`: the cue for a tap (a loaded weapon's own, else the gun's).
  */
-async function guardFire(page, t, sound = 'gun.fire') {
+async function guardFire(page, t, sound = 'gun.fire', gap = 300) {
   await g(page, () => {
     const gm = window.__v3.game();
     if (gm?.phase === 'wave') gm.ammo = gm.stats.rack;
   });
-  const n = await defend(page, 1, 300, 6, true);
+  const n = await defend(page, 1, gap, 6, true);
   for (let i = 0; i < n; i++) t.fx.push({ at: t.now() + i * 0.03, cue: sound });
   return n;
 }
@@ -490,6 +490,7 @@ const beatFrame = (b) => Math.round(b * BEAT * 60);
  * campaign's own waves) or a map's boss rounds, with one evolved weapon.
  */
 function scene({ id, title, map, weapon = null, level = 3, wave = 10, boss = false, from, to, fire = [], cam, caption = null, minHits = 2, open = 'fire', tap = null, busy = 6, guard = false }) {
+  // `guard`: true, or the gap in ms between the guard's shots (a loaded weapon fires on each, so a big blast wants a longer gap).
   const f0 = beatFrame(from);
   const seconds = (beatFrame(to) - f0) / 60;
   // Dec 17 (Calvin: the shots "cut off before ... the actual enemy is destroyed", and should run "5 to 8 seconds"): a
@@ -611,7 +612,7 @@ function scene({ id, title, map, weapon = null, level = 3, wave = 10, boss = fal
           await sleep(16);
           continue;
         }
-        if (guard) await guardFire(page, t);
+        if (guard) await guardFire(page, t, 'gun.fire', guard === true ? 300 : guard);
         else await defend(page, 1);
         await grabSupplies(page);
         await sleep(guard ? 40 : 60);
@@ -1556,7 +1557,9 @@ const TRAILER = [
   // A late wave on the Crossing (chapter 4): two convoys, fire off both shores and drone swarms, the normal gun against them.
   scene({ id: 'waves', title: 'The Crossing wave 10: the normal gun', map: 'crossing', wave: 10, open: 'busy', busy: 8, from: 8, to: 16, cam: { from: 'wide', to: 'wide', z: [1, 1.1], move: [8.5, 15] }, caption: ['Relentless waves', 'every wave hits harder'] }),
   // Locked frame: the arcs move, the camera does not.
-  scene({ id: 'tesla', title: 'Sharra Delta wave 9: Tesla Arc', map: 'delta', weapon: 'tesla', wave: 9, from: 16, to: 24, fire: [17, 19, 21], guard: true, cam: { from: 'hits', z: [1.25] }, caption: ['Play the full campaign', '4 chapters, 20 maps'] }),
+  // Dec 18 (Calvin: "instead of the Tesla coil use the Thermo blast for that same scene"); between the beats the ship
+  // keeps firing, and with the Thermobaric loaded each of those is a blast too, so they come 0.7 s apart.
+  scene({ id: 'thermo', title: 'Sharra Delta wave 9: Thermobaric', map: 'delta', weapon: 'thermo', wave: 9, from: 16, to: 24, fire: [17, 19, 21], guard: 700, cam: { from: 'hits', z: [1.25] }, caption: ['Play the full campaign', '4 chapters, 20 maps'] }),
   // Opens on the Railgun's drop, tapped on beat 26, then three beams; the push goes from the drop to the beams.
   scene({ id: 'railgun', title: 'The Island boss rounds: the Railgun pickup', map: 'island', weapon: 'railgun', boss: true, open: 'pickup', busy: 3, tap: 26, from: 24, to: 34, fire: [27, 29, 31], cam: { from: 'first', to: 'hits', z: [1.25, 1.35], move: [26.5, 32] }, caption: ['Weapon pickups', 'tap a drop to load it'] }),
   // A slow drift the way the jets fly, held while the row burns.
