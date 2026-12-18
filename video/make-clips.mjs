@@ -370,23 +370,87 @@ async function startBossRounds(page, map, weapon, level) {
   await holdOnly(page, weapon, level);
 }
 
-/** Hold just this weapon, at this level (3 is its evolution), with Free Play's frequent drops: every drop is this weapon. */
-const holdOnly = (page, weapon, level) =>
-  g(page, ([w, lv]) => {
-    const gm = window.__v3.game();
-    gm.levels = { [w]: lv };
-    gm.slots = [w];
-    gm.stats = { ...gm.stats, dropPity: Math.min(gm.stats.dropPity, 8), dropShare: gm.stats.dropShare * 2 };
-    // The run stays alive while a scene films (the first render lost wave 9 and a boss round before the weapon fired):
-    // spare lifeboats and a carrier that never drops under half. Nothing on screen changes but the SUNK pips, hidden.
+/**
+ * The run stays alive while a scene films (the first render lost wave 9 and a boss round before the weapon fired):
+ * spare lifeboats and a carrier that never drops under half. Nothing on screen changes but the SUNK pips, hidden.
+ */
+const keepAlive = (page) =>
+  g(page, () => {
     window.__keepAlive ??= setInterval(() => {
       const g2 = window.__v3?.game();
       if (!g2 || g2.phase !== 'wave') return;
       g2.extraLives = Math.max(g2.extraLives ?? 0, 40);
       if (g2.carrierHp < g2.stats.carrierHp * 0.5) g2.carrierHp = g2.stats.carrierHp * 0.5;
     }, 50);
-    gm.extraLives = Math.max(gm.extraLives ?? 0, 40);
+    const gm = window.__v3.game();
+    if (gm) gm.extraLives = Math.max(gm.extraLives ?? 0, 40);
+  });
+
+/** Hold just this weapon, at this level (3 is its evolution), with Free Play's frequent drops: every drop is this weapon. */
+const holdOnly = async (page, weapon, level) => {
+  await g(page, ([w, lv]) => {
+    const gm = window.__v3.game();
+    gm.levels = { [w]: lv };
+    gm.slots = [w];
+    gm.stats = { ...gm.stats, dropPity: Math.min(gm.stats.dropPity, 8), dropShare: gm.stats.dropShare * 2 };
   }, [weapon, level]);
+  await keepAlive(page);
+};
+
+/** The Auto weapons (roster.ts calls the passives "Auto"): they work on their own once a pickup loads them. */
+const AUTO = ['gunships', 'orbital', 'droneScreen', 'bomberWing', 'frigate', 'aegis'];
+/** The game's own sounds an Auto weapon makes, laid under its shot where the game played them. */
+const AUTO_FX = ['heli.arrive', 'heli.rockets', 'orbital.lock', 'orbital.beam', 'screen.launch', 'sortie.bomb'];
+
+/**
+ * The game's sound cues since the last call (ids, oldest first). The page's game pushes every sound it plays to
+ * gm.cues, which the app drains each frame; a hook on that array keeps a copy.
+ */
+const drainCues = (page) =>
+  g(page, () => {
+    const gm = window.__v3?.game();
+    window.__cueLog ??= [];
+    if (gm && !gm.cues.__hooked) {
+      const c = gm.cues;
+      const push = c.push.bind(c);
+      c.push = (...a) => {
+        for (const x of a) window.__cueLog.push(x.id);
+        return push(...a);
+      };
+      c.__hooked = true;
+    }
+    const l = window.__cueLog;
+    window.__cueLog = [];
+    return l;
+  });
+
+/** The middle of the threats out over the water now (client px), and how many: the camera's point for a shot with no weapon. */
+const threatMid = (page) =>
+  g(page, () => {
+    const gm = window.__v3.game();
+    if (!gm || gm.phase !== 'wave') return null;
+    const pts = gm.threats.filter((t) => !t.dead).map((t) => window.__v3.toClient(t.x, t.y)).filter((p) => p.x > 0 && p.x < innerWidth - 90 && p.y > 150 && p.y < innerHeight);
+    if (!pts.length) return null;
+    return { x: pts.reduce((a, p) => a + p.x, 0) / pts.length, y: pts.reduce((a, p) => a + p.y, 0) / pts.length, n: pts.length };
+  });
+
+/** Where an Auto weapon is working now (client px): the helicopters and their rockets' targets, the orbital lock. */
+const autoPoint = (page) =>
+  g(page, () => {
+    const gm = window.__v3.game();
+    if (!gm) return null;
+    const tc = (x, y) => window.__v3.toClient(x, y);
+    const pts = [];
+    for (const h of gm.helis ?? []) if (!h.leaving) pts.push(tc(h.x, h.y));
+    for (const f of gm.hellfires ?? []) pts.push(tc(f.tx, f.ty));
+    if (gm.orbital) {
+      const th = gm.threats.find((x) => x.id === gm.orbital.id && !x.dead);
+      if (th) pts.push(tc(th.x, th.y));
+    }
+    const vis = pts.filter((p) => p.x > 0 && p.x < innerWidth - 90 && p.y > 60 && p.y < innerHeight);
+    if (!vis.length) return null;
+    return { x: vis.reduce((a, p) => a + p.x, 0) / vis.length, y: vis.reduce((a, p) => a + p.y, 0) / vis.length, n: vis.length };
+  });
 
 /** How long after a shot its weapon can still be killing (s): the well pulls for 2 s, the jet's row burns for 2 s. */
 const KILL_WINDOW = { well: 4, airstrike: 4, thermo: 1.5, shrapnel: 1.5, railgun: 1, tesla: 1.2 };
@@ -401,7 +465,7 @@ const beatFrame = (b) => Math.round(b * BEAT * 60);
  * beat in `fire`, and `cam` is its one camera move (see shotRects; its `move` is in the trailer's beats too). A scene is a designed wave (Free Play, the
  * campaign's own waves) or a map's boss rounds, with one evolved weapon.
  */
-function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, from, to, fire, cam, caption = null, minHits = 2 }) {
+function scene({ id, title, map, weapon = null, level = 3, wave = 10, boss = false, from, to, fire = [], cam, caption = null, minHits = 2, open = 'fire', tap = null, busy = 6 }) {
   const f0 = beatFrame(from);
   const seconds = (beatFrame(to) - f0) / 60;
   // Dec 17 (Calvin: the shots "cut off before ... the actual enemy is destroyed", and should run "5 to 8 seconds"): a
@@ -434,13 +498,18 @@ function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, fro
         }
       }
       if (!where) {
-        await startFreePlay(page, { wave, weapons: [weapon], map, callouts: 'off' });
-        await holdOnly(page, weapon, level);
+        await startFreePlay(page, { wave, weapons: open === 'busy' ? [] : [weapon], map, callouts: 'off' });
+        if (open === 'busy') await keepAlive(page);
+        else await holdOnly(page, weapon, level);
         where = `wave ${wave}`;
       }
       // No words over the game: the new-player tips and call-out cards are hidden (the play is the same).
       await page.addStyleTag({ content: '.v3-tip, .v2-alerts, .v2-hud-lost { display: none !important; }' });
       const tPlay = t.now();
+      // Dec 18 (the explainer cut): a shot with no weapon, or one that opens on the weapon's drop being picked up.
+      const c = { from, to, f0, fireAt_, capSeconds, capBeats, weapon, level, map, where, tap, busy, caption, window_, tPlay, auto: AUTO.includes(weapon) };
+      if (open === 'busy') return busyShot(page, t, c);
+      if (open === 'pickup') return pickupShot(page, t, c);
       // The normal gun until the field is busy and the weapon is loaded.
       const ready = async (since = 0) => {
         if ((await fieldThreats(page)) < (since > 40 ? 2 : 3)) return false;
@@ -541,7 +610,206 @@ function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, fro
     },
   };
 }
-const MAPS_NAME = { kesh: 'Kesh', island: 'The Island', delta: 'Sharra Delta', sowers: "Sowers' Reach", behemoth: 'The Behemoth Run', dreadnought: 'Dreadnought Pass', citadel: 'The Citadel' };
+/** Where an active weapon's shot ends (see scene()): at its planned beat, or on to the first beat 0.6 s after its last kill. */
+function shotLength(t, c, v0) {
+  const lastShot = (t.cam.filter((q) => q.n > 0).at(-1)?.at ?? v0) - v0;
+  const ownKills = t.fx.filter((f) => f.cue.startsWith('kill.')).map((f) => f.at - v0).filter((s) => s >= lastShot - 0.05 && s <= lastShot + c.window_);
+  const lastKill = ownKills.length ? Math.max(...ownKills) : null;
+  const planned = c.to - c.from;
+  const need = lastKill == null ? planned : Math.ceil((lastKill + 0.6) / BEAT - 1e-6);
+  const beats = Math.min(c.capBeats, Math.max(planned, need));
+  return { beats, lastKill, seconds: (beatFrame(c.from + beats) - c.f0) / 60 };
+}
+
+/**
+ * A shot with no weapon (Dec 18, Calvin: open on "a convoy defense game", "relentless waves of enemies"): the normal
+ * gun on a busy wave, from the moment the field has `busy` threats out. The camera's points are the middle of the
+ * threats every 0.4 s, so a 'wide' shot holds the carrier and the wave.
+ */
+async function busyShot(page, t, c) {
+  await playUntil(page, async (since) => t.now() - c.tPlay > 1.5 && (await fieldThreats(page)) >= (since > 30 ? 3 : c.busy), { limit: 60 });
+  t.start = t.now() + 0.1;
+  const v0 = t.start - 0.1;
+  const seconds = (beatFrame(c.to) - c.f0) / 60;
+  const f = await focusNow(page);
+  t.carrier = f?.carrier ?? null;
+  t.boss = f?.heavy ?? null;
+  let kills = await killCount(page);
+  let killed = 0;
+  let crowd = 0;
+  let samples = 0;
+  let lastSample = -1;
+  while (t.now() - v0 < seconds) {
+    const s = await state(page);
+    if (s?.phase !== 'wave') break;
+    const k = await killCount(page);
+    if (k > kills) {
+      t.fx.push({ at: t.now(), cue: k - kills > 2 ? 'kill.big' : 'kill.small' });
+      killed += k - kills;
+    }
+    kills = k;
+    if (t.now() - lastSample > 0.4) {
+      lastSample = t.now();
+      const m = await threatMid(page);
+      if (m) {
+        t.cam.push({ at: t.now(), ...m });
+        crowd += m.n;
+        samples++;
+      }
+    }
+    await defend(page, 2);
+    await grabSupplies(page);
+    await sleep(60);
+  }
+  t.stopAt = Math.min(t.now(), v0 + seconds);
+  t.shot.seconds = seconds;
+  if (c.caption) t.cues.push({ atStart: true, head: c.caption[0], sub: c.caption[1] ?? null, dur: seconds + 1 });
+  const avg = samples ? crowd / samples : 0;
+  t.score = killed * 2 + avg + (t.now() - v0 >= seconds - 0.1 ? 6 : -20);
+  t.note(`${MAPS_NAME[c.map] ?? c.map}, ${c.where}, the normal gun: ${killed} threats down in the shot, ${avg.toFixed(1)} on the water on average`);
+}
+
+/**
+ * A shot that opens on a weapon drop (Dec 18, Calvin: "weapon pickups", and the Auto weapons): the first frame is 0.3 s
+ * before the drop shows, the pickup is tapped on beat `tap`, and then an active weapon fires on its beats while an Auto
+ * weapon works on its own (the gun stops tapping, so what goes down is the Auto weapon's). The drop is the game's own:
+ * the pity clock is run out so the next kill drops it (every drop is this weapon; see holdOnly). Nothing is loaded
+ * before the shot, and a drop out of frame is taken off the water, so the one filmed is in view.
+ */
+async function pickupShot(page, t, c) {
+  await playUntil(page, async (since) => t.now() - c.tPlay > 1.5 && (await fieldThreats(page)) >= (since > 25 ? 2 : c.busy), { limit: 60 });
+  let seen = null;
+  for (const w0 = nowMs(); !seen && nowMs() - w0 < 30000; ) {
+    seen = await g(page, () => {
+      const gm = window.__v3.game();
+      if (!gm || gm.phase !== 'wave') return null;
+      if (gm.weapon) {
+        gm.weapon = null;
+        gm.helis.length = 0;
+        gm.hellfires.length = 0;
+        gm.orbital = null;
+      }
+      const vis = (p) => {
+        const q = window.__v3.toClient(p.x, p.y);
+        return q.x > 90 && q.x < innerWidth - 170 && q.y > 180 && q.y < innerHeight - 100 ? q : null;
+      };
+      for (let i = gm.pickups.length - 1; i >= 0; i--) {
+        const p = gm.pickups[i];
+        if (p.kind === 'weapon' && (p.chute || !vis(p))) gm.pickups.splice(i, 1);
+      }
+      const p = gm.pickups.find((q) => q.kind === 'weapon');
+      if (p) return vis(p);
+      gm.weaponDropT = 1e9;
+      return null;
+    });
+    if (!seen) {
+      await defend(page, 1);
+      await grabSupplies(page);
+      await sleep(50);
+    }
+  }
+  if (!seen) throw new Error(`no ${c.weapon} drop came down in view`);
+  t.start = t.now() - 0.3 + 0.1;
+  const v0 = t.start - 0.1;
+  t.cam.push({ at: t.now(), x: seen.x, y: seen.y, n: 0 });
+  t.fx.push({ at: t.now(), cue: 'weapon.drop' });
+  const f = await focusNow(page);
+  t.carrier = f?.carrier ?? null;
+  t.boss = f?.heavy ?? null;
+  await drainCues(page);
+  const tapAt = v0 + (beatFrame(c.tap) - c.f0) / 60;
+  const planned = (beatFrame(c.to) - c.f0) / 60;
+  const until = c.auto ? planned : c.capSeconds;
+  let tLoad = null;
+  let next = 0;
+  let shots = 0;
+  let hits = 0;
+  let late = 0;
+  let tapLate = 0;
+  let autoKills = 0;
+  let autoHits = 0;
+  let lastSample = -1;
+  let kills = await killCount(page);
+  while (t.now() - v0 < until) {
+    const s = await state(page);
+    if (s?.phase !== 'wave') break;
+    const k = await killCount(page);
+    if (k > kills) {
+      t.fx.push({ at: t.now(), cue: k - kills > 2 ? 'kill.big' : 'kill.small' });
+      if (tLoad != null) autoKills += k - kills;
+    }
+    kills = k;
+    for (const id of await drainCues(page)) {
+      if (!AUTO_FX.includes(id)) continue;
+      t.fx.push({ at: t.now(), cue: id });
+      if (id === 'heli.rockets' || id === 'orbital.beam') autoHits++;
+    }
+    if (tLoad == null) {
+      // Hands off until the beat: a tap on a threat next to the drop would take it early.
+      if (t.now() < tapAt) {
+        await sleep(16);
+        continue;
+      }
+      const pk = await weaponPickup(page);
+      if (pk) await page.mouse.click(pk.x, pk.y);
+      await sleep(20);
+      if ((await state(page))?.weapon) {
+        tLoad = t.now();
+        tapLate = tLoad - tapAt;
+        t.fx.push({ at: tLoad, cue: 'weapon.load' });
+        if (pk) t.cam.push({ at: tLoad, x: pk.x, y: pk.y, n: 0 });
+      } else if (!pk) break;
+      continue;
+    }
+    if (c.auto) {
+      if (t.now() - lastSample > 0.3) {
+        lastSample = t.now();
+        const m = await autoPoint(page);
+        if (m) t.cam.push({ at: t.now(), ...m, n: 0, auto: true });
+      }
+      await grabSupplies(page);
+      await sleep(40);
+      continue;
+    }
+    const due = next < c.fireAt_.length ? v0 + c.fireAt_[next] : Infinity;
+    if (t.now() >= due && s.weapon && s.ammo > 0) {
+      const n = await fireAt(page, s.weapon, 1);
+      if (n) {
+        const a = page.__aim;
+        t.cam.push({ at: t.now(), x: a.x, y: a.y, n });
+        if (WEAPON_FX[c.weapon]) t.fx.push({ at: t.now(), cue: WEAPON_FX[c.weapon] });
+        shots++;
+        hits += n;
+        late += Math.max(0, t.now() - due);
+        next++;
+        continue;
+      }
+    }
+    if (due - t.now() < 0.25) {
+      await sleep(16);
+      continue;
+    }
+    await defend(page, 1);
+    await grabSupplies(page);
+    await sleep(60);
+  }
+  t.stopAt = Math.min(t.now(), v0 + until);
+  const name = `${MAPS_NAME[c.map] ?? c.map}, ${c.where}, ${c.weapon} level ${c.level}`;
+  const loaded = tLoad == null ? 'the drop was never picked up' : `picked up ${(tLoad - v0).toFixed(2)} s in (${tapLate.toFixed(2)} s after its beat)`;
+  if (c.auto) {
+    t.shot.seconds = planned;
+    t.score = autoKills * 2 + autoHits * 2 + (tLoad != null ? 10 : -40) - tapLate * 4;
+    t.note(`${name}: ${loaded}; then ${autoHits} strikes and ${autoKills} threats down with the gun idle`);
+  } else {
+    const L = shotLength(t, c, v0);
+    t.shot.seconds = L.seconds;
+    const killedInShot = L.lastKill != null && L.lastKill + 0.3 <= L.seconds;
+    t.score = hits + shots * 2 + (next >= c.fireAt_.length ? 4 : 0) - late * 4 - tapLate * 4 + (tLoad != null ? 6 : -40) + (killedInShot ? 6 : -6) - Math.max(0, L.beats - (c.to - c.from));
+    t.note(`${name}: ${loaded}; ${shots} shots at ${hits} threats, ${next}/${c.fireAt_.length} on the beat (${late.toFixed(2)} s late in all); shot length ${L.beats} beats, the last kill ${L.lastKill == null ? 'none' : `${L.lastKill.toFixed(2)} s in`}`);
+  }
+  if (c.caption) t.cues.push({ atStart: true, head: c.caption[0], sub: c.caption[1] ?? null, dur: t.shot.seconds + 1 });
+}
+const MAPS_NAME = { strait: 'The Strait', crossing: 'The Crossing', kesh: 'Kesh', island: 'The Island', delta: 'Sharra Delta', sowers: "Sowers' Reach", behemoth: 'The Behemoth Run', dreadnought: 'Dreadnought Pass', citadel: 'The Citadel' };
 
 /** The trailer's game band in the 9:16 frame: 1080 x FG_H, over a blurred copy of the game. */
 const FG_H = 820;
@@ -1190,26 +1458,25 @@ const DEVLOG1 = [
 // shot has one planned camera move or none: a slow push, a locked frame or a drift with the jets. Cuts on beats
 // 0, 4, 9, 12, 15, 17 and 24 (17.5 s with the end card).
 const TRAILER = [
-  // Dec 17 (Calvin): longer shots, 5 to 8 s, that hold until the weapon's enemies are destroyed, and a caption on each.
-  // The captions sit in the blurred strip above the game band, so no words cover the gameplay. Cuts on beats 0, 8, 18,
-  // 26, 36, 44, 56 (a shot can run on to a later beat if its last kill comes late; see scene()).
-  // Open on the strongest single hit, already close: a slow push in through three beams.
-  scene({ id: 'railgun', title: 'The Island boss rounds: Railgun (Mass Driver)', map: 'island', weapon: 'railgun', boss: true, from: 0, to: 8, fire: [1, 3, 5], cam: { from: 'hits', to: 'hits', z: [1.3, 1.4], move: [0.5, 6] }, caption: ['Railgun', 'one beam through the whole line'] }),
-  // Wide on the carrier and the field, then one push in to where the well opens; held until it implodes. It waits for
-  // a pack of 5 or more, so the swarm is what gets pulled in and crushed, and a second well takes the next swarm (the
-  // Dec 18 render's second swarm flew through the shot's last 3 s untouched). The push ends framing both wells.
-  scene({ id: 'well', title: 'Kesh boss rounds: Gravity Well (Singularity)', map: 'kesh', weapon: 'well', boss: true, from: 8, to: 18, fire: [9, 13], minHits: 5, cam: { from: 'wide', to: 'hits', z: [1, 1.3], move: [9, 14] }, caption: ['Gravity Well', 'pull them in, then crush them'] }),
+  // Dec 18 (Calvin): a game explainer, not a weapon showcase. Open on "a convoy defense game" and "relentless waves",
+  // then the full campaign, weapon pickups and boss waves, then two of the Auto weapons ("passive" in the code). The
+  // captions never name a weapon. He keeps the Railgun and Air Strike scenes, and asked for Orbital Strike or the
+  // gunships (the helicopters): both are in. Cuts on beats 0, 8, 16, 24, 34, 44, 54, 64 (a weapon's shot can run on
+  // to a later beat when its last kill comes late; see scene()). The "wave 10, one blast" Thermobaric shot is gone.
+  // The normal gun on a busy early wave: wide on the carrier and the convoy, one slow push in to the wave.
+  scene({ id: 'convoy', title: 'The Strait wave 6: the normal gun', map: 'strait', wave: 6, open: 'busy', busy: 6, from: 0, to: 8, cam: { from: 'wide', to: 'hits', z: [1, 1.12], move: [0.5, 7] }, caption: ['A convoy defense game', 'get the cargo ships through'] }),
+  // A late wave on the Crossing (chapter 4): two convoys, fire off both shores and drone swarms, the normal gun against them.
+  scene({ id: 'waves', title: 'The Crossing wave 10: the normal gun', map: 'crossing', wave: 10, open: 'busy', busy: 8, from: 8, to: 16, cam: { from: 'wide', to: 'wide', z: [1, 1.1], move: [8.5, 15] }, caption: ['Relentless waves', 'every wave hits harder'] }),
   // Locked frame: the arcs move, the camera does not.
-  scene({ id: 'tesla', title: 'Sharra Delta wave 9: Tesla Arc', map: 'delta', weapon: 'tesla', wave: 9, from: 18, to: 26, fire: [19, 21, 23], cam: { from: 'hits', z: [1.25] }, caption: ['Tesla Arc', 'every hit jumps to the next'] }),
+  scene({ id: 'tesla', title: 'Sharra Delta wave 9: Tesla Arc', map: 'delta', weapon: 'tesla', wave: 9, from: 16, to: 24, fire: [17, 19, 21], cam: { from: 'hits', z: [1.25] }, caption: ['Play the full campaign', '4 chapters, 20 maps'] }),
+  // Opens on the Railgun's drop, tapped on beat 26, then three beams; the push goes from the drop to the beams.
+  scene({ id: 'railgun', title: 'The Island boss rounds: the Railgun pickup', map: 'island', weapon: 'railgun', boss: true, open: 'pickup', busy: 3, tap: 26, from: 24, to: 34, fire: [27, 29, 31], cam: { from: 'first', to: 'hits', z: [1.25, 1.35], move: [26.5, 32] }, caption: ['Weapon pickups', 'tap a drop to load it'] }),
   // A slow drift the way the jets fly, held while the row burns.
-  scene({ id: 'airstrike', title: "Sowers' Reach boss rounds: Air Strike (Carpet Strike)", map: 'sowers', weapon: 'airstrike', boss: true, from: 26, to: 36, fire: [27], cam: { from: 'hits', z: [1.2], drift: 0.08, move: [26.4, 31] }, caption: ['Air Strike', 'call a jet down the row'] }),
-  // Locked and close. (Dreadnought Pass wave 10 never got its weapon loaded in three renders; The Behemoth Run's boss
-  // rounds are as busy as the other boss scenes.)
-  scene({ id: 'shrapnel', title: 'The Behemoth Run boss rounds: Shrapnel (Fragstorm)', map: 'behemoth', weapon: 'shrapnel', boss: true, from: 36, to: 44, fire: [37, 39, 41], cam: { from: 'hits', z: [1.35] }, caption: ['Shrapnel Shell', 'burst it inside the swarm'] }),
-  // The longest shot, last: wide on the boss and the carrier, one long push in to the boss (or the last blast) through
-  // three blasts. Wave 10, not the boss rounds: The Citadel's boss rounds had no packs for the shell (three takes, one
-  // threat each).
-  scene({ id: 'thermo', title: 'The Citadel wave 10: Thermobaric Shell', map: 'citadel', weapon: 'thermo', wave: 10, from: 44, to: 56, fire: [45, 48, 51], cam: { from: 'wide', to: 'boss', z: [1.1, 1.45], move: [45, 52] }, caption: ['Thermobaric Shell', 'wave 10, one blast'] }),
+  scene({ id: 'airstrike', title: "Sowers' Reach boss rounds: Air Strike (Carpet Strike)", map: 'sowers', weapon: 'airstrike', boss: true, from: 34, to: 44, fire: [35], cam: { from: 'hits', z: [1.2], drift: 0.08, move: [34.4, 39] }, caption: ['Boss waves', 'every map ends in a boss fight'] }),
+  // The gunships' drop, tapped on beat 46; the helicopters fly in and work the swarms with the gun idle.
+  scene({ id: 'gunships', title: 'Kesh boss rounds: the Gunship Pair (Auto)', map: 'kesh', weapon: 'gunships', boss: true, open: 'pickup', busy: 5, tap: 46, from: 44, to: 54, cam: { from: 'wide', to: 'hits', z: [1, 1.15], move: [46.5, 52] }, caption: ['Auto weapons', 'they fight on their own'] }),
+  // Orbital Strike's drop, tapped on beat 56; strikes on the toughest threats, the boss among them.
+  scene({ id: 'orbital', title: 'The Behemoth Run boss rounds: Orbital Strike (Auto)', map: 'behemoth', weapon: 'orbital', boss: true, open: 'pickup', busy: 3, tap: 56, from: 54, to: 64, cam: { from: 'wide', to: 'hits', z: [1, 1.2], move: [56.5, 62] }, caption: ['Unlock new weapons', 'every chapter brings more'] }),
 ];
 
 /** The end card: the game's mark and wordmark, what is next, the handle. Drawn in the browser, held still. */
@@ -1572,7 +1839,7 @@ const CLIPS = {
     endSeconds: 3.2,
   },
 
-  // The beta launch trailer: six scenes, hard cuts, the end card, and the game's own music and sounds. See TRAILER.
+  // The beta launch trailer: seven scenes, hard cuts, the end card, and the game's own music and sounds. See TRAILER.
   trailer: {
     title: 'Beta launch trailer',
     vertical: true,
