@@ -399,7 +399,7 @@ const beatFrame = (b) => Math.round(b * BEAT * 60);
  * beat in `fire`, and `cam` is its one camera move (see shotRects; its `move` is in the trailer's beats too). A scene is a designed wave (Free Play, the
  * campaign's own waves) or a map's boss rounds, with one evolved weapon.
  */
-function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, from, to, fire, cam, caption = null }) {
+function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, from, to, fire, cam, caption = null, minHits = 2 }) {
   const f0 = beatFrame(from);
   const seconds = (beatFrame(to) - f0) / 60;
   // Dec 17 (Calvin: the shots "cut off before ... the actual enemy is destroyed", and should run "5 to 8 seconds"): a
@@ -472,8 +472,11 @@ function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, fro
       };
       // The shot opens on the first shot that takes out two or more (a clean single after 10 s rather than losing the
       // take), placed so it fires on its beat: the clip's first frame is fire[0] seconds before it.
-      for (const w0 = nowMs(); !shots && nowMs() - w0 < 20000; ) {
-        const n = await fireAt(page, (await state(page))?.weapon ?? weapon, nowMs() - w0 < 10000 ? 2 : 1);
+      // `minHits`: a scene can wait for a bigger pack (Dec 18: the well's first render caught 2 drones while the swarm
+      // behind them flew through the rest of the shot untouched); after 12 s it settles for 2, after 20 s for 1.
+      for (const w0 = nowMs(); !shots && nowMs() - w0 < 26000; ) {
+        const el = nowMs() - w0;
+        const n = await fireAt(page, (await state(page))?.weapon ?? weapon, el < 12000 ? minHits : el < 20000 ? 2 : 1);
         if (n) {
           t.start = t.now() - fireAt_[0] + 0.1; // the encode starts 0.1 s before t.start
           landed(n, null);
@@ -1190,8 +1193,9 @@ const TRAILER = [
   // 26, 36, 44, 56 (a shot can run on to a later beat if its last kill comes late; see scene()).
   // Open on the strongest single hit, already close: a slow push in through three beams.
   scene({ id: 'railgun', title: 'The Island boss rounds: Railgun (Mass Driver)', map: 'island', weapon: 'railgun', boss: true, from: 0, to: 8, fire: [1, 3, 5], cam: { from: 'hits', to: 'hits', z: [1.3, 1.4], move: [0.5, 6] }, caption: ['Railgun', 'one beam through the whole line'] }),
-  // Wide on the carrier and the field, then one push in to where the well opens; held until it implodes.
-  scene({ id: 'well', title: 'Kesh boss rounds: Gravity Well (Singularity)', map: 'kesh', weapon: 'well', boss: true, from: 8, to: 18, fire: [9], cam: { from: 'wide', to: 'first', z: [1, 1.3], move: [9, 13] }, caption: ['Gravity Well', 'pull them in, then crush them'] }),
+  // Wide on the carrier and the field, then one push in to where the well opens; held until it implodes. It waits for
+  // a pack of 5 or more, so the swarm is what gets pulled in and crushed.
+  scene({ id: 'well', title: 'Kesh boss rounds: Gravity Well (Singularity)', map: 'kesh', weapon: 'well', boss: true, from: 8, to: 18, fire: [9], minHits: 5, cam: { from: 'wide', to: 'first', z: [1, 1.3], move: [9, 13] }, caption: ['Gravity Well', 'pull them in, then crush them'] }),
   // Locked frame: the arcs move, the camera does not.
   scene({ id: 'tesla', title: 'Sharra Delta wave 9: Tesla Arc', map: 'delta', weapon: 'tesla', wave: 9, from: 18, to: 26, fire: [19, 21, 23], cam: { from: 'hits', z: [1.25] }, caption: ['Tesla Arc', 'every hit jumps to the next'] }),
   // A slow drift the way the jets fly, held while the row burns.
