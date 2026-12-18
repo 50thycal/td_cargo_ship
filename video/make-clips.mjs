@@ -665,7 +665,7 @@ async function busyShot(page, t, c) {
   t.shot.seconds = seconds;
   if (c.caption) t.cues.push({ atStart: true, head: c.caption[0], sub: c.caption[1] ?? null, dur: seconds + 1 });
   const avg = samples ? crowd / samples : 0;
-  t.score = killed * 2 + avg + (t.now() - v0 >= seconds - 0.1 ? 6 : -20);
+  t.score = killed + avg * 3 + (t.now() - v0 >= seconds - 0.1 ? 6 : -20);
   t.note(`${MAPS_NAME[c.map] ?? c.map}, ${c.where}, the normal gun: ${killed} threats down in the shot, ${avg.toFixed(1)} on the water on average`);
 }
 
@@ -734,6 +734,11 @@ async function pickupShot(page, t, c) {
   const pkDiag = await g(page, () => ({ spliced: window.__pk.spliced, early: window.__pk.early }));
   t.note(`the drop: ${seen ? (seen.how === 'laid' ? 'laid where a threat went down' : "the game's own") : 'none'} after ${((nowMs() - w0) / 1000).toFixed(1)} s (${pkDiag.spliced} game drops out of frame taken off, ${pkDiag.early} loaded by a stray tap before the shot)`);
   if (!seen) throw new Error(`no ${c.weapon} drop came down in view`);
+  // The pity clock back to normal, so the next kill doesn't drop a second one (the Dec 18 render's Railgun shot had a
+  // second Mass Driver drop sitting on the water to the end).
+  await g(page, () => {
+    window.__v3.game().weaponDropT = 0;
+  });
   t.start = t.now() - 0.3 + 0.1;
   const v0 = t.start - 0.1;
   t.cam.push({ at: t.now(), x: seen.x, y: seen.y, n: 0 });
@@ -755,9 +760,13 @@ async function pickupShot(page, t, c) {
   let autoHits = 0;
   let lastSample = -1;
   let kills = await killCount(page);
+  let ended = null;
   while (t.now() - v0 < until) {
     const s = await state(page);
-    if (s?.phase !== 'wave') break;
+    if (s?.phase !== 'wave') {
+      ended = t.now() - v0;
+      break;
+    }
     const k = await killCount(page);
     if (k > kills) {
       t.fx.push({ at: t.now(), cue: k - kills > 2 ? 'kill.big' : 'kill.small' });
@@ -822,9 +831,13 @@ async function pickupShot(page, t, c) {
   const name = `${MAPS_NAME[c.map] ?? c.map}, ${c.where}, ${c.weapon} level ${c.level}`;
   const loaded = tLoad == null ? 'the drop was never picked up' : `picked up ${(tLoad - v0).toFixed(2)} s in (${tapLate.toFixed(2)} s after its beat)`;
   if (c.auto) {
-    t.shot.seconds = planned;
-    t.score = autoKills * 2 + autoHits * 2 + (tLoad != null ? 10 : -40) - tapLate * 4;
-    t.note(`${name}: ${loaded}; then ${autoHits} strikes and ${autoKills} threats down with the gun idle`);
+    // A round that clears inside the shot ends it on the last beat before the clear (the Dec 18 render held 2 s of empty
+    // water and the next round's card), but never under 6 beats.
+    const planBeats = c.to - c.from;
+    const beats = ended == null ? planBeats : Math.max(6, Math.min(planBeats, Math.floor((ended - 0.15) / BEAT)));
+    t.shot.seconds = (beatFrame(c.from + beats) - c.f0) / 60;
+    t.score = autoKills * 2 + autoHits * 2 + (tLoad != null ? 10 : -40) - tapLate * 4 - (planBeats - beats) * 2;
+    t.note(`${name}: ${loaded}; then ${autoHits} strikes and ${autoKills} threats down with the gun idle; ${ended == null ? 'the wave ran past the cut' : `the round cleared ${ended.toFixed(2)} s in`}, shot length ${beats} beats`);
   } else {
     const L = shotLength(t, c, v0);
     t.shot.seconds = L.seconds;
@@ -1489,7 +1502,7 @@ const TRAILER = [
   // gunships (the helicopters): both are in. Cuts on beats 0, 8, 16, 24, 34, 44, 54, 64 (a weapon's shot can run on
   // to a later beat when its last kill comes late; see scene()). The "wave 10, one blast" Thermobaric shot is gone.
   // The normal gun on a busy early wave: wide on the carrier and the convoy, one slow push in to the wave.
-  scene({ id: 'convoy', title: 'The Strait wave 6: the normal gun', map: 'strait', wave: 6, open: 'busy', busy: 6, from: 0, to: 8, cam: { from: 'wide', to: 'hits', z: [1, 1.12], move: [0.5, 7] }, caption: ['A convoy defense game', 'get the cargo ships through'] }),
+  scene({ id: 'convoy', title: 'The Strait wave 9: the normal gun', map: 'strait', wave: 9, open: 'busy', busy: 8, from: 0, to: 8, cam: { from: 'wide', to: 'hits', z: [1, 1.12], move: [0.5, 7] }, caption: ['A convoy defense game', 'get the cargo ships through'] }),
   // A late wave on the Crossing (chapter 4): two convoys, fire off both shores and drone swarms, the normal gun against them.
   scene({ id: 'waves', title: 'The Crossing wave 10: the normal gun', map: 'crossing', wave: 10, open: 'busy', busy: 8, from: 8, to: 16, cam: { from: 'wide', to: 'wide', z: [1, 1.1], move: [8.5, 15] }, caption: ['Relentless waves', 'every wave hits harder'] }),
   // Locked frame: the arcs move, the camera does not.
@@ -1499,9 +1512,10 @@ const TRAILER = [
   // A slow drift the way the jets fly, held while the row burns.
   scene({ id: 'airstrike', title: "Sowers' Reach boss rounds: Air Strike (Carpet Strike)", map: 'sowers', weapon: 'airstrike', boss: true, from: 34, to: 44, fire: [35], cam: { from: 'hits', z: [1.2], drift: 0.08, move: [34.4, 39] }, caption: ['Boss waves', 'every map ends in a boss fight'] }),
   // The gunships' drop, tapped on beat 46; the helicopters fly in and work the swarms with the gun idle.
-  scene({ id: 'gunships', title: 'Kesh boss rounds: the Gunship Pair (Auto)', map: 'kesh', weapon: 'gunships', boss: true, open: 'pickup', busy: 5, tap: 46, from: 44, to: 54, cam: { from: 'wide', to: 'hits', z: [1, 1.15], move: [46.5, 52] }, caption: ['Auto weapons', 'they fight on their own'] }),
-  // Orbital Strike's drop, tapped on beat 56; strikes on the toughest threats, the boss among them.
-  scene({ id: 'orbital', title: 'The Behemoth Run boss rounds: Orbital Strike (Auto)', map: 'behemoth', weapon: 'orbital', boss: true, open: 'pickup', busy: 3, tap: 56, from: 54, to: 64, cam: { from: 'wide', to: 'hits', z: [1, 1.2], move: [56.5, 62] }, caption: ['Unlock new weapons', 'every chapter brings more'] }),
+  scene({ id: 'gunships', title: 'Kesh boss rounds: the Gunship Pair (Auto)', map: 'kesh', weapon: 'gunships', boss: true, open: 'pickup', busy: 10, tap: 46, from: 44, to: 54, cam: { from: 'wide', to: 'hits', z: [1, 1.15], move: [46.5, 52] }, caption: ['Auto weapons', 'they fight on their own'] }),
+  // Orbital Strike's drop, tapped on beat 56; strikes on the toughest threats. The Citadel's wave 10 (heavies and packs,
+  // and a wave long enough for the strikes): The Behemoth Run's boss round cleared 2 s before the cut on Dec 18.
+  scene({ id: 'orbital', title: 'The Citadel wave 10: Orbital Strike (Auto)', map: 'citadel', weapon: 'orbital', wave: 10, open: 'pickup', busy: 6, tap: 56, from: 54, to: 64, cam: { from: 'wide', to: 'hits', z: [1, 1.2], move: [56.5, 62] }, caption: ['Unlock new weapons', 'every chapter brings more'] }),
 ];
 
 /** The end card: the game's mark and wordmark, what is next, the handle. Drawn in the browser, held still. */
