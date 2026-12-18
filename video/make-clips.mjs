@@ -1565,7 +1565,7 @@ const TRAILER = [
   scene({ id: 'gunships', title: 'Kesh boss rounds: the Gunship Pair (Auto)', map: 'kesh', weapon: 'gunships', boss: true, open: 'pickup', busy: 10, tap: 46, from: 44, to: 54, cam: { from: 'wide', to: 'hits', z: [1, 1.15], move: [46.5, 52] }, caption: ['Auto weapons', 'they fight on their own'] }),
   // Orbital Strike's drop, tapped on beat 56; strikes on the toughest threats. The Citadel's wave 10 (heavies and packs,
   // and a wave long enough for the strikes): The Behemoth Run's boss round cleared 2 s before the cut on Dec 18.
-  scene({ id: 'orbital', title: 'The Citadel wave 10: Orbital Strike (Auto)', map: 'citadel', weapon: 'orbital', wave: 10, open: 'pickup', busy: 6, tap: 56, from: 54, to: 64, cam: { from: 'wide', to: 'hits', z: [1, 1.2], move: [56.5, 62] }, caption: ['Unlock new weapons', 'every chapter brings more'] }),
+  scene({ id: 'orbital', title: 'The Citadel wave 10: Orbital Strike (Auto)', map: 'citadel', weapon: 'orbital', wave: 10, open: 'pickup', busy: 9, tap: 56, from: 54, to: 64, cam: { from: 'wide', to: 'hits', z: [1, 1.2], move: [56.5, 62] }, caption: ['Unlock new weapons', 'every chapter brings more'] }),
 ];
 
 /** The end card: the game's mark and wordmark, what is next, the handle. Drawn in the browser, held still. */
