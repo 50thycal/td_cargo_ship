@@ -94,7 +94,9 @@ async function defend(page, max = 1, gap = 420, cap = 3) {
   if (nowMs() - lastTap < gap) return 0;
   const pts = await g(page, (cap) => {
     const gm = window.__v3.game();
-    if (!gm || gm.phase !== 'wave' || gm.ammo < 1 || gm.interceptors.length >= cap) return [];
+    // Only the gun's own taps count against the cap: an escort's batteries and point defense fill gm.interceptors too,
+    // and counting theirs kept the gun silent through the busy shots (Dec 18 render: 0 shots in both).
+    if (!gm || gm.phase !== 'wave' || gm.ammo < 1 || gm.interceptors.filter((i) => i.tap).length >= cap) return [];
     return gm.threats
       .filter((t) => !t.dead && !gm.interceptors.some((i) => i.target === t.id))
       .sort((a, b) => b.y - a.y)
@@ -683,6 +685,14 @@ async function busyShot(page, t, c) {
   t.shot.seconds = seconds;
   if (c.caption) t.cues.push({ atStart: true, head: c.caption[0], sub: c.caption[1] ?? null, dur: seconds + 1 });
   const avg = samples ? crowd / samples : 0;
+  if (!taps) {
+    const why = await g(page, () => {
+      const gm = window.__v3.game();
+      const pts = gm.threats.filter((t) => !t.dead).map((t) => window.__v3.toClient(t.x, t.y));
+      return { phase: gm.phase, ammo: gm.ammo, rack: gm.stats.rack, icp: gm.interceptors.length, tapIcp: gm.interceptors.filter((i) => i.tap).length, threats: pts.length, inView: pts.filter((p) => p.x > 5 && p.x < innerWidth - 90 && p.y > 140 && p.y < innerHeight - 5).length, w: innerWidth, h: innerHeight };
+    });
+    t.note(`no gun shots: ${JSON.stringify(why)}`);
+  }
   t.score = killed * 2 + avg * 3 + Math.min(taps, 20) * 0.5 + (t.now() - v0 >= seconds - 0.1 ? 6 : -20);
   t.note(`${MAPS_NAME[c.map] ?? c.map}, ${c.where}, the normal gun: ${taps} shots, ${killed} threats down in the shot, ${avg.toFixed(1)} on the water on average`);
 }
