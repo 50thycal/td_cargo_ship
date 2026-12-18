@@ -1,70 +1,78 @@
 {
-  "seconds": 38.13,
+  "seconds": 42.5,
   "beats": [
     {
-      "beat": "The Island boss rounds: Railgun (Mass Driver)",
+      "beat": "The Strait wave 6: the normal gun",
       "from": 0,
       "to": 5,
       "notes": [
-        "shot length 8 beats (5.00 s, planned 8); the weapon's last kill 3.20 s in, 1.80 s before the cut",
-        "The Island, boss rounds, railgun level 3: 3 shots at 4 threats; 3/3 shots on the beat (0.00 s late in all)",
-        "frames mode: 1727 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "The Strait, wave 6, the normal gun: 7 threats down in the shot, 3.2 on the water on average",
+        "frames mode: 2149 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
-      "beat": "Kesh boss rounds: Gravity Well (Singularity)",
+      "beat": "The Crossing wave 10: the normal gun",
       "from": 5,
-      "to": 11.88,
+      "to": 10,
       "notes": [
-        "shot length 11 beats (6.88 s, planned 10); the weapon's last kill 6.00 s in, 0.88 s before the cut",
-        "Kesh, boss rounds, well level 3: 2 shots at 10 threats; 2/2 shots on the beat (0.00 s late in all)",
-        "frames mode: 1641 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "The Crossing, wave 10, the normal gun: 10 threats down in the shot, 10.5 on the water on average",
+        "frames mode: 1460 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
       "beat": "Sharra Delta wave 9: Tesla Arc",
-      "from": 11.88,
-      "to": 16.88,
+      "from": 10,
+      "to": 15,
       "notes": [
-        "shot length 8 beats (5.00 s, planned 8); the weapon's last kill 4.20 s in, 0.80 s before the cut",
-        "Sharra Delta, wave 9, tesla level 3: 3 shots at 11 threats; 3/3 shots on the beat (0.00 s late in all)",
-        "frames mode: 989 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "shot length 8 beats (5.00 s, planned 8); the weapon's last kill 3.95 s in, 1.05 s before the cut",
+        "Sharra Delta, wave 9, tesla level 3: 3 shots at 5 threats; 3/3 shots on the beat (0.00 s late in all)",
+        "frames mode: 1128 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+      ]
+    },
+    {
+      "beat": "The Island boss rounds: the Railgun pickup",
+      "from": 15,
+      "to": 21.25,
+      "notes": [
+        "the drop: laid where a threat went down after 8.4 s (0 game drops out of frame taken off, 0 loaded by a stray tap before the shot)",
+        "The Island, boss rounds, railgun level 3: picked up 1.28 s in (0.03 s after its beat); 3 shots at 10 threats, 3/3 on the beat (0.00 s late in all); shot length 10 beats, the last kill 5.00 s in",
+        "frames mode: 2194 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
       "beat": "Sowers' Reach boss rounds: Air Strike (Carpet Strike)",
-      "from": 16.88,
-      "to": 23.13,
+      "from": 21.25,
+      "to": 27.5,
       "notes": [
-        "shot length 10 beats (6.25 s, planned 10); the weapon's last kill 4.32 s in, 1.93 s before the cut",
+        "shot length 10 beats (6.25 s, planned 10); the weapon's last kill 3.92 s in, 2.33 s before the cut",
         "Sowers' Reach, boss rounds, airstrike level 3: 1 shots at 4 threats; 1/1 shots on the beat (0.00 s late in all)",
-        "frames mode: 1965 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "frames mode: 1955 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
-      "beat": "The Behemoth Run boss rounds: Shrapnel (Fragstorm)",
-      "from": 23.13,
-      "to": 28.13,
+      "beat": "Kesh boss rounds: the Gunship Pair (Auto)",
+      "from": 27.5,
+      "to": 33.75,
       "notes": [
-        "shot length 8 beats (5.00 s, planned 8); the weapon's last kill 4.20 s in, 0.80 s before the cut",
-        "The Behemoth Run, boss rounds, shrapnel level 3: 3 shots at 7 threats; 3/3 shots on the beat (0.00 s late in all)",
-        "frames mode: 1763 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "the drop: laid where a threat went down after 8.4 s (0 game drops out of frame taken off, 0 loaded by a stray tap before the shot)",
+        "Kesh, boss rounds, gunships level 3: picked up 1.28 s in (0.03 s after its beat); then 6 strikes and 25 threats down with the gun idle",
+        "frames mode: 2060 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
-      "beat": "The Citadel wave 10: Thermobaric Shell",
-      "from": 28.13,
-      "to": 35.63,
+      "beat": "The Behemoth Run boss rounds: Orbital Strike (Auto)",
+      "from": 33.75,
+      "to": 40,
       "notes": [
-        "shot length 12 beats (7.50 s, planned 12); the weapon's last kill 5.72 s in, 1.78 s before the cut",
-        "The Citadel, wave 10, thermo level 3: 3 shots at 4 threats; 3/3 shots on the beat (0.02 s late in all)",
-        "frames mode: 1171 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "the drop: laid where a threat went down after 9.7 s (0 game drops out of frame taken off, 0 loaded by a stray tap before the shot)",
+        "The Behemoth Run, boss rounds, orbital level 3: picked up 1.28 s in (0.03 s after its beat); then 3 strikes and 5 threats down with the gun idle",
+        "frames mode: 2274 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
       "beat": "End card: Free beta, out now Play it in your browser",
-      "from": 35.63,
-      "to": 38.13,
+      "from": 40,
+      "to": 42.5,
       "notes": [
         "a still card"
       ]
