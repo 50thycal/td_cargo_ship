@@ -1,14 +1,13 @@
 {
-  "seconds": 40,
+  "seconds": 42.5,
   "beats": [
     {
       "beat": "The Strait wave 9: the normal gun",
       "from": 0,
       "to": 5,
       "notes": [
-        "no gun shots: {\"phase\":\"wave\",\"ammo\":6,\"rack\":6,\"icp\":0,\"tapIcp\":0,\"threats\":12,\"inView\":12,\"w\":1600,\"h\":900}",
-        "The Strait, wave 9, the normal gun: 0 shots, 7 threats down in the shot, 8.3 on the water on average",
-        "frames mode: 2200 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "The Strait, wave 9, the normal gun: 11 shots, 12 threats down in the shot, 3.6 on the water on average",
+        "frames mode: 2397 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -16,9 +15,8 @@
       "from": 5,
       "to": 10,
       "notes": [
-        "no gun shots: {\"phase\":\"wave\",\"ammo\":6,\"rack\":6,\"icp\":0,\"tapIcp\":0,\"threats\":16,\"inView\":16,\"w\":1600,\"h\":900}",
-        "The Crossing, wave 10, the normal gun: 0 shots, 8 threats down in the shot, 13.3 on the water on average",
-        "frames mode: 1420 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "The Crossing, wave 10, the normal gun: 29 shots, 22 threats down in the shot, 6.1 on the water on average",
+        "frames mode: 1523 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -26,9 +24,9 @@
       "from": 10,
       "to": 15,
       "notes": [
-        "shot length 8 beats (5.00 s, planned 8); the weapon's last kill 3.33 s in, 1.67 s before the cut",
-        "Sharra Delta, wave 9, tesla level 3: 3 shots at 4 threats; 3/3 shots on the beat (0.00 s late in all)",
-        "frames mode: 1119 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "shot length 8 beats (5.00 s, planned 8); the weapon's last kill 4.30 s in, 0.70 s before the cut",
+        "Sharra Delta, wave 9, tesla level 3: 3 shots at 6 threats; 3/3 shots on the beat (0.00 s late in all)",
+        "frames mode: 1534 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -36,9 +34,9 @@
       "from": 15,
       "to": 21.25,
       "notes": [
-        "the drop: laid where a threat went down after 8.5 s (0 game drops out of frame taken off, 0 loaded by a stray tap before the shot)",
-        "The Island, boss rounds, railgun level 3: picked up 1.28 s in (0.03 s after its beat); 3 shots at 9 threats, 3/3 on the beat (0.00 s late in all); shot length 10 beats, the last kill 4.45 s in",
-        "frames mode: 2245 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "the drop: the game's own after 1.1 s (0 game drops out of frame taken off, 0 loaded by a stray tap before the shot)",
+        "The Island, boss rounds, railgun level 3: picked up 1.28 s in (0.03 s after its beat); 3 shots at 9 threats, 3/3 on the beat (0.00 s late in all); shot length 10 beats, the last kill 4.92 s in",
+        "frames mode: 1754 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -46,35 +44,35 @@
       "from": 21.25,
       "to": 27.5,
       "notes": [
-        "shot length 10 beats (6.25 s, planned 10); the weapon's last kill 3.57 s in, 2.68 s before the cut",
+        "shot length 10 beats (6.25 s, planned 10); the weapon's last kill 3.53 s in, 2.72 s before the cut",
         "Sowers' Reach, boss rounds, airstrike level 3: 1 shots at 4 threats; 1/1 shots on the beat (0.00 s late in all)",
-        "frames mode: 1980 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "frames mode: 1977 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
       "beat": "Kesh boss rounds: the Gunship Pair (Auto)",
       "from": 27.5,
-      "to": 31.25,
+      "to": 33.75,
       "notes": [
-        "the drop: laid where a threat went down after 9.1 s (0 game drops out of frame taken off, 0 loaded by a stray tap before the shot)",
-        "Kesh, boss rounds, gunships level 3: picked up 1.28 s in (0.03 s after its beat); then 8 strikes and 23 threats down with the gun idle; the round cleared 4.10 s in, shot length 6 beats",
-        "frames mode: 2064 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "the drop: the game's own after 1.4 s (0 game drops out of frame taken off, 1 loaded by a stray tap before the shot)",
+        "Kesh, boss rounds, gunships level 3: picked up 1.30 s in (0.05 s after its beat); then 8 strikes and 20 threats down with the gun idle; the wave ran past the cut, shot length 10 beats",
+        "frames mode: 1764 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
       "beat": "The Citadel wave 10: Orbital Strike (Auto)",
-      "from": 31.25,
-      "to": 37.5,
+      "from": 33.75,
+      "to": 40,
       "notes": [
-        "the drop: laid where a threat went down after 11.4 s (0 game drops out of frame taken off, 0 loaded by a stray tap before the shot)",
-        "The Citadel, wave 10, orbital level 3: picked up 1.30 s in (0.05 s after its beat); then 6 strikes and 9 threats down with the gun idle; the wave ran past the cut, shot length 10 beats",
-        "frames mode: 1477 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "the drop: laid where a threat went down after 9.6 s (0 game drops out of frame taken off, 0 loaded by a stray tap before the shot)",
+        "The Citadel, wave 10, orbital level 3: picked up 1.28 s in (0.03 s after its beat); then 6 strikes and 16 threats down with the gun idle; the wave ran past the cut, shot length 10 beats",
+        "frames mode: 1412 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
       "beat": "End card: Free beta, out now Play it in your browser",
-      "from": 37.5,
-      "to": 40,
+      "from": 40,
+      "to": 42.5,
       "notes": [
         "a still card"
       ]
