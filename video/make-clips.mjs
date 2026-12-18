@@ -761,6 +761,7 @@ async function pickupShot(page, t, c) {
   let lastSample = -1;
   let kills = await killCount(page);
   let ended = null;
+  let emptySince = null;
   while (t.now() - v0 < until) {
     const s = await state(page);
     if (s?.phase !== 'wave') {
@@ -796,6 +797,15 @@ async function pickupShot(page, t, c) {
       continue;
     }
     if (c.auto) {
+      // A boss round can clear while the phase stays 'wave' (the Dec 18 3rd render held 2 s of empty water under the
+      // "BOSS 2/3" card), so an empty field for 0.4 s also ends the shot, at the moment it went empty.
+      const live = await fieldThreats(page);
+      if (live > 0) emptySince = null;
+      else if (emptySince == null) emptySince = t.now() - v0;
+      else if (t.now() - v0 - emptySince > 0.4) {
+        ended = emptySince;
+        break;
+      }
       if (t.now() - lastSample > 0.3) {
         lastSample = t.now();
         const m = await autoPoint(page);
