@@ -386,6 +386,9 @@ const holdOnly = (page, weapon, level) =>
     gm.extraLives = Math.max(gm.extraLives ?? 0, 40);
   }, [weapon, level]);
 
+/** How long after a shot its weapon can still be killing (s): the well pulls for 2 s, the jet's row burns for 2 s. */
+const KILL_WINDOW = { well: 4, airstrike: 4, thermo: 1.5, shrapnel: 1.5, railgun: 1, tesla: 1.2 };
+
 /** The trailer's music: 96 BPM (tools/v3/audio/synth.py), a beat every 0.625 s, a bar every 2.5 s. */
 const BEAT = 60 / 96;
 /** A beat of the trailer, as a whole frame at 60 fps from its first frame (a beat is 37.5 frames, so they round). */
@@ -396,9 +399,15 @@ const beatFrame = (b) => Math.round(b * BEAT * 60);
  * beat in `fire`, and `cam` is its one camera move (see shotRects; its `move` is in the trailer's beats too). A scene is a designed wave (Free Play, the
  * campaign's own waves) or a map's boss rounds, with one evolved weapon.
  */
-function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, from, to, fire, cam }) {
+function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, from, to, fire, cam, caption = null }) {
   const f0 = beatFrame(from);
   const seconds = (beatFrame(to) - f0) / 60;
+  // Dec 17 (Calvin: the shots "cut off before ... the actual enemy is destroyed", and should run "5 to 8 seconds"): a
+  // shot runs at least to its planned beat, and past it to the first beat that comes 0.6 s after its weapon's last kill,
+  // but never past 12 beats (7.5 s).
+  const capBeats = Math.max(to - from, 12);
+  const capSeconds = (beatFrame(from + capBeats) - f0) / 60;
+  const window_ = KILL_WINDOW[weapon] ?? 1.5;
   const fireAt_ = fire.map((b) => (beatFrame(b) - f0) / 60);
   const move = cam.move ? cam.move.map((b) => (beatFrame(b) - f0) / 60) : null;
   return {
@@ -408,7 +417,7 @@ function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, fro
     vertical: true,
     viewport: { width: 1600, height: 900 },
     async play(page, t) {
-      t.maxSeconds = seconds;
+      t.maxSeconds = capSeconds;
       t.vp = { width: 1600, height: 900 };
       t.shot = { ...cam, move, seconds };
       t.cam = []; // where each shot went (client px), for the camera plan
@@ -480,7 +489,7 @@ function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, fro
       const v0 = t.start - 0.1; // the shot's first frame on the director's clock
       let next = 1;
       let kills = await killCount(page);
-      while (t.now() - v0 < seconds) {
+      while (t.now() - v0 < capSeconds) {
         const s = await state(page);
         if (s?.phase !== 'wave') break;
         const k = await killCount(page);
@@ -508,9 +517,21 @@ function scene({ id, title, map, weapon, level = 3, wave = 10, boss = false, fro
         await grabSupplies(page);
         await sleep(60);
       }
-      t.stopAt = Math.min(t.now(), v0 + seconds);
-      // Best take: hits, every planned shot fired, and fired on the beat.
-      t.score = hits + shots * 2 + (next >= fireAt_.length ? 4 : 0) - late * 4;
+      t.stopAt = Math.min(t.now(), v0 + capSeconds);
+      // Where the shot ends: the weapon's kills are the ones within its window after its last shot (the normal gun
+      // keeps shooting between beats; its kills do not hold the shot open).
+      const lastShot = (t.cam.at(-1)?.at ?? v0) - v0;
+      const ownKills = t.fx.filter((f) => f.cue.startsWith('kill.')).map((f) => f.at - v0).filter((s) => s >= lastShot - 0.05 && s <= lastShot + window_);
+      const lastKill = ownKills.length ? Math.max(...ownKills) : null;
+      const plannedBeats = to - from;
+      const needBeats = lastKill == null ? plannedBeats : Math.ceil((lastKill + 0.6) / BEAT - 1e-6);
+      const beats = Math.min(capBeats, Math.max(plannedBeats, needBeats));
+      t.shot.seconds = (beatFrame(from + beats) - f0) / 60;
+      const killedInShot = lastKill != null && lastKill + 0.3 <= t.shot.seconds;
+      if (caption) t.cues.push({ atStart: true, head: caption[0], sub: caption[1] ?? null, dur: t.shot.seconds + 1 });
+      // Best take: hits, every planned shot fired and on the beat, and the last shot's kills landing inside the shot.
+      t.score = hits + shots * 2 + (next >= fireAt_.length ? 4 : 0) - late * 4 + (killedInShot ? 6 : -6) - Math.max(0, beats - plannedBeats);
+      t.note(`shot length ${beats} beats (${t.shot.seconds.toFixed(2)} s, planned ${plannedBeats}); the weapon's last kill ${lastKill == null ? 'none after its last shot' : `${lastKill.toFixed(2)} s in, ${(t.shot.seconds - lastKill).toFixed(2)} s before the cut`}`);
       t.note(`${MAPS_NAME[map] ?? map}, ${where}, ${weapon} level ${level}: ${shots} shots at ${hits} threats; ${next}/${fireAt_.length} shots on the beat (${late.toFixed(2)} s late in all)`);
     },
   };
@@ -1164,21 +1185,24 @@ const DEVLOG1 = [
 // shot has one planned camera move or none: a slow push, a locked frame or a drift with the jets. Cuts on beats
 // 0, 4, 9, 12, 15, 17 and 24 (17.5 s with the end card).
 const TRAILER = [
-  // Open on the strongest single hit, already close: a slow push in through both shots.
-  scene({ id: 'railgun', title: 'The Island boss rounds: Railgun (Mass Driver)', map: 'island', weapon: 'railgun', boss: true, from: 0, to: 4, fire: [1, 3], cam: { from: 'hits', to: 'hits', z: [1.3, 1.4], move: [0.5, 3.6] } }),
-  // Wide on the carrier and the field, then one push in to where the well opens.
-  scene({ id: 'well', title: 'Kesh boss rounds: Gravity Well (Singularity)', map: 'kesh', weapon: 'well', boss: true, from: 4, to: 9, fire: [5], cam: { from: 'wide', to: 'first', z: [1, 1.3], move: [5, 8.5] } }),
+  // Dec 17 (Calvin): longer shots, 5 to 8 s, that hold until the weapon's enemies are destroyed, and a caption on each.
+  // The captions sit in the blurred strip above the game band, so no words cover the gameplay. Cuts on beats 0, 8, 18,
+  // 26, 36, 44, 56 (a shot can run on to a later beat if its last kill comes late; see scene()).
+  // Open on the strongest single hit, already close: a slow push in through three beams.
+  scene({ id: 'railgun', title: 'The Island boss rounds: Railgun (Mass Driver)', map: 'island', weapon: 'railgun', boss: true, from: 0, to: 8, fire: [1, 3, 5], cam: { from: 'hits', to: 'hits', z: [1.3, 1.4], move: [0.5, 6] }, caption: ['Railgun', 'one beam through the whole line'] }),
+  // Wide on the carrier and the field, then one push in to where the well opens; held until it implodes.
+  scene({ id: 'well', title: 'Kesh boss rounds: Gravity Well (Singularity)', map: 'kesh', weapon: 'well', boss: true, from: 8, to: 18, fire: [9], cam: { from: 'wide', to: 'first', z: [1, 1.3], move: [9, 13] }, caption: ['Gravity Well', 'pull them in, then crush them'] }),
   // Locked frame: the arcs move, the camera does not.
-  scene({ id: 'tesla', title: 'Sharra Delta wave 9: Tesla Arc', map: 'delta', weapon: 'tesla', wave: 9, from: 9, to: 12, fire: [10, 11], cam: { from: 'hits', z: [1.25] } }),
-  // A slow drift the way the jets fly.
-  scene({ id: 'airstrike', title: "Sowers' Reach boss rounds: Air Strike (Carpet Strike)", map: 'sowers', weapon: 'airstrike', boss: true, from: 12, to: 15, fire: [13], cam: { from: 'hits', z: [1.2], drift: 0.08, move: [12.4, 14.6] } }),
-  // The shortest shot, locked and close. (Dreadnought Pass wave 10 never got its weapon loaded in three renders; The
-  // Behemoth Run's boss rounds are as busy as the other boss scenes.)
-  scene({ id: 'shrapnel', title: 'The Behemoth Run boss rounds: Shrapnel (Fragstorm)', map: 'behemoth', weapon: 'shrapnel', boss: true, from: 15, to: 17, fire: [16], cam: { from: 'hits', z: [1.35] } }),
+  scene({ id: 'tesla', title: 'Sharra Delta wave 9: Tesla Arc', map: 'delta', weapon: 'tesla', wave: 9, from: 18, to: 26, fire: [19, 21, 23], cam: { from: 'hits', z: [1.25] }, caption: ['Tesla Arc', 'every hit jumps to the next'] }),
+  // A slow drift the way the jets fly, held while the row burns.
+  scene({ id: 'airstrike', title: "Sowers' Reach boss rounds: Air Strike (Carpet Strike)", map: 'sowers', weapon: 'airstrike', boss: true, from: 26, to: 36, fire: [27], cam: { from: 'hits', z: [1.2], drift: 0.08, move: [26.4, 31] }, caption: ['Air Strike', 'call a jet down the row'] }),
+  // Locked and close. (Dreadnought Pass wave 10 never got its weapon loaded in three renders; The Behemoth Run's boss
+  // rounds are as busy as the other boss scenes.)
+  scene({ id: 'shrapnel', title: 'The Behemoth Run boss rounds: Shrapnel (Fragstorm)', map: 'behemoth', weapon: 'shrapnel', boss: true, from: 36, to: 44, fire: [37, 39, 41], cam: { from: 'hits', z: [1.35] }, caption: ['Shrapnel Shell', 'burst it inside the swarm'] }),
   // The longest shot, last: wide on the boss and the carrier, one long push in to the boss (or the last blast) through
-  // both blasts. Wave 10, not the boss rounds: The Citadel's boss rounds had no packs for the shell (three takes, one
+  // three blasts. Wave 10, not the boss rounds: The Citadel's boss rounds had no packs for the shell (three takes, one
   // threat each).
-  scene({ id: 'thermo', title: 'The Citadel wave 10: Thermobaric Shell', map: 'citadel', weapon: 'thermo', wave: 10, from: 17, to: 24, fire: [18, 22], cam: { from: 'wide', to: 'boss', z: [1.1, 1.45], move: [18, 22.4] } }),
+  scene({ id: 'thermo', title: 'The Citadel wave 10: Thermobaric Shell', map: 'citadel', weapon: 'thermo', wave: 10, from: 44, to: 56, fire: [45, 48, 51], cam: { from: 'wide', to: 'boss', z: [1.1, 1.45], move: [45, 52] }, caption: ['Thermobaric Shell', 'wave 10, one blast'] }),
 ];
 
 /** The end card: the game's mark and wordmark, what is next, the handle. Drawn in the browser, held still. */
