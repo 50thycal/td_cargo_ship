@@ -678,36 +678,61 @@ async function busyShot(page, t, c) {
  */
 async function pickupShot(page, t, c) {
   await playUntil(page, async (since) => t.now() - c.tPlay > 1.5 && (await fieldThreats(page)) >= (since > 25 ? 2 : c.busy), { limit: 60 });
+  // The first render (Dec 18) never saw a drop in view in 30 s on any of the three pickup shots, so: the game's own drop
+  // if one comes in view in the first 8 s, else one is laid where a threat just went down in view, as the game lays a
+  // drop (gm.pickups, its 'weapon.drop' sound). The note says which it was.
   let seen = null;
-  for (const w0 = nowMs(); !seen && nowMs() - w0 < 30000; ) {
-    seen = await g(page, () => {
+  const w0 = nowMs();
+  await g(page, () => {
+    window.__pk = { spliced: 0, early: 0, laid: 0, last: new Map() };
+  });
+  while (!seen && nowMs() - w0 < 30000) {
+    seen = await g(page, (lay) => {
       const gm = window.__v3.game();
       if (!gm || gm.phase !== 'wave') return null;
+      const pk = window.__pk;
       if (gm.weapon) {
+        pk.early++;
         gm.weapon = null;
         gm.helis.length = 0;
         gm.hellfires.length = 0;
         gm.orbital = null;
       }
-      const vis = (p) => {
-        const q = window.__v3.toClient(p.x, p.y);
+      const inView = (x, y) => {
+        const q = window.__v3.toClient(x, y);
         return q.x > 90 && q.x < innerWidth - 170 && q.y > 180 && q.y < innerHeight - 100 ? q : null;
       };
       for (let i = gm.pickups.length - 1; i >= 0; i--) {
         const p = gm.pickups[i];
-        if (p.kind === 'weapon' && (p.chute || !vis(p))) gm.pickups.splice(i, 1);
+        if (p.kind === 'weapon' && (p.chute || !inView(p.x, p.y))) {
+          gm.pickups.splice(i, 1);
+          pk.spliced++;
+        }
       }
       const p = gm.pickups.find((q) => q.kind === 'weapon');
-      if (p) return vis(p);
+      if (p) return { ...inView(p.x, p.y), how: p.laid ? 'laid' : 'game' };
       gm.weaponDropT = 1e9;
+      // Threats in view now; one that was in view last time and is gone went down there.
+      const now = new Map(gm.threats.filter((t) => !t.dead && inView(t.x, t.y)).map((t) => [t.id, { x: t.x, y: t.y }]));
+      const gone = [...pk.last.entries()].filter(([id]) => !gm.threats.some((t) => t.id === id && !t.dead));
+      pk.last = now;
+      if (lay && gone.length && gm.slots[0]) {
+        const [, at] = gone[0];
+        gm.pickups.push({ id: gm.nextId++, kind: 'weapon', weapon: gm.slots[0], x: at.x, y: at.y, age: 0, laid: true });
+        gm.cues.push({ id: 'weapon.drop', x: at.x, y: at.y });
+        pk.laid++;
+        return { ...inView(at.x, at.y), how: 'laid' };
+      }
       return null;
-    });
+    }, nowMs() - w0 > 8000);
     if (!seen) {
       await defend(page, 1);
       await grabSupplies(page);
       await sleep(50);
     }
   }
+  const pkDiag = await g(page, () => ({ spliced: window.__pk.spliced, early: window.__pk.early }));
+  t.note(`the drop: ${seen ? (seen.how === 'laid' ? 'laid where a threat went down' : "the game's own") : 'none'} after ${((nowMs() - w0) / 1000).toFixed(1)} s (${pkDiag.spliced} game drops out of frame taken off, ${pkDiag.early} loaded by a stray tap before the shot)`);
   if (!seen) throw new Error(`no ${c.weapon} drop came down in view`);
   t.start = t.now() - 0.3 + 0.1;
   const v0 = t.start - 0.1;
