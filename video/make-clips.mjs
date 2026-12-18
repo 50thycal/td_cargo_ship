@@ -90,13 +90,16 @@ let lastTap = 0;
  * every `gap` ms, and not while several interceptors are already in the air. (A bot that taps
  * constantly just drains the rack into the reload, which looks like spam.)
  */
-async function defend(page, max = 1, gap = 420, cap = 3) {
+async function defend(page, max = 1, gap = 420, cap = 3, armed = false) {
   // The frame clock starts again at 0 with each take's page, so a tap time left over from the last take is in the
   // future: it held the gun silent for whole takes (Dec 18: 0 shots in both busy shots, with a full rack and 12+ threats).
   if (lastTap > nowMs()) lastTap = 0;
   if (nowMs() - lastTap < gap) return 0;
-  const pts = await g(page, (cap) => {
+  const pts = await g(page, ([cap, armed]) => {
     const gm = window.__v3.game();
+    // With a weapon loaded a tap fires the weapon, so only an armed call (the guard in Dec 18's first three shots) taps:
+    // the weapon shots fire on their beats, as they did while the stale tap clock kept this silent.
+    if (gm?.weapon && !armed) return [];
     // Only the gun's own taps count against the cap: an escort's batteries and point defense fill gm.interceptors too,
     // and counting theirs kept the gun silent through the busy shots (Dec 18 render: 0 shots in both).
     if (!gm || gm.phase !== 'wave' || gm.ammo < 1 || gm.interceptors.filter((i) => i.tap).length >= cap) return [];
@@ -105,7 +108,7 @@ async function defend(page, max = 1, gap = 420, cap = 3) {
       .sort((a, b) => b.y - a.y)
       .map((t) => window.__v3.toClient(t.x, t.y))
       .filter((p) => p.x > 5 && p.x < innerWidth - 90 && p.y > 140 && p.y < innerHeight - 5);
-  }, cap);
+  }, [cap, armed]);
   for (const p of pts.slice(0, max)) {
     await page.mouse.click(p.x, p.y);
     lastTap = nowMs();
@@ -123,7 +126,7 @@ async function guardFire(page, t, sound = 'gun.fire') {
     const gm = window.__v3.game();
     if (gm?.phase === 'wave') gm.ammo = gm.stats.rack;
   });
-  const n = await defend(page, 2, 260, 6);
+  const n = await defend(page, 2, 260, 6, true);
   for (let i = 0; i < n; i++) t.fx.push({ at: t.now() + i * 0.03, cue: sound });
   return n;
 }
