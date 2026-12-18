@@ -6,9 +6,9 @@
       "from": 0,
       "to": 5,
       "notes": [
-        "shot length 8 beats (5.00 s, planned 8); the weapon's last kill 3.93 s in, 1.07 s before the cut",
-        "The Island, boss rounds, railgun level 3: 3 shots at 8 threats; 3/3 shots on the beat (0.00 s late in all)",
-        "frames mode: 1721 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "shot length 8 beats (5.00 s, planned 8); the weapon's last kill 3.20 s in, 1.80 s before the cut",
+        "The Island, boss rounds, railgun level 3: 3 shots at 4 threats; 3/3 shots on the beat (0.00 s late in all)",
+        "frames mode: 1727 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -16,9 +16,9 @@
       "from": 5,
       "to": 11.88,
       "notes": [
-        "shot length 11 beats (6.88 s, planned 10); the weapon's last kill 5.93 s in, 0.95 s before the cut",
-        "Kesh, boss rounds, well level 3: 2 shots at 14 threats; 2/2 shots on the beat (0.00 s late in all)",
-        "frames mode: 1661 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "shot length 11 beats (6.88 s, planned 10); the weapon's last kill 6.00 s in, 0.88 s before the cut",
+        "Kesh, boss rounds, well level 3: 2 shots at 10 threats; 2/2 shots on the beat (0.00 s late in all)",
+        "frames mode: 1641 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -26,9 +26,9 @@
       "from": 11.88,
       "to": 16.88,
       "notes": [
-        "shot length 8 beats (5.00 s, planned 8); the weapon's last kill 3.60 s in, 1.40 s before the cut",
-        "Sharra Delta, wave 9, tesla level 3: 3 shots at 8 threats; 3/3 shots on the beat (0.00 s late in all)",
-        "frames mode: 1459 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "shot length 8 beats (5.00 s, planned 8); the weapon's last kill 4.20 s in, 0.80 s before the cut",
+        "Sharra Delta, wave 9, tesla level 3: 3 shots at 11 threats; 3/3 shots on the beat (0.00 s late in all)",
+        "frames mode: 989 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -36,9 +36,9 @@
       "from": 16.88,
       "to": 23.13,
       "notes": [
-        "shot length 10 beats (6.25 s, planned 10); the weapon's last kill 4.52 s in, 1.73 s before the cut",
-        "Sowers' Reach, boss rounds, airstrike level 3: 1 shots at 3 threats; 1/1 shots on the beat (0.00 s late in all)",
-        "frames mode: 1981 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "shot length 10 beats (6.25 s, planned 10); the weapon's last kill 4.32 s in, 1.93 s before the cut",
+        "Sowers' Reach, boss rounds, airstrike level 3: 1 shots at 4 threats; 1/1 shots on the beat (0.00 s late in all)",
+        "frames mode: 1965 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -46,9 +46,9 @@
       "from": 23.13,
       "to": 28.13,
       "notes": [
-        "shot length 8 beats (5.00 s, planned 8); the weapon's last kill 4.13 s in, 0.87 s before the cut",
+        "shot length 8 beats (5.00 s, planned 8); the weapon's last kill 4.20 s in, 0.80 s before the cut",
         "The Behemoth Run, boss rounds, shrapnel level 3: 3 shots at 7 threats; 3/3 shots on the beat (0.00 s late in all)",
-        "frames mode: 1781 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "frames mode: 1763 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -56,9 +56,9 @@
       "from": 28.13,
       "to": 35.63,
       "notes": [
-        "shot length 12 beats (7.50 s, planned 12); the weapon's last kill 4.87 s in, 2.63 s before the cut",
-        "The Citadel, wave 10, thermo level 3: 3 shots at 6 threats; 3/3 shots on the beat (0.03 s late in all)",
-        "frames mode: 1065 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "shot length 12 beats (7.50 s, planned 12); the weapon's last kill 5.72 s in, 1.78 s before the cut",
+        "The Citadel, wave 10, thermo level 3: 3 shots at 4 threats; 3/3 shots on the beat (0.02 s late in all)",
+        "frames mode: 1171 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
