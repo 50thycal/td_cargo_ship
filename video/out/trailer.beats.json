@@ -2,12 +2,12 @@
   "seconds": 42.5,
   "beats": [
     {
-      "beat": "The Strait wave 6: the normal gun",
+      "beat": "The Strait wave 9: the normal gun",
       "from": 0,
       "to": 5,
       "notes": [
-        "The Strait, wave 6, the normal gun: 7 threats down in the shot, 3.2 on the water on average",
-        "frames mode: 2149 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "The Strait, wave 9, the normal gun: 2 threats down in the shot, 9.4 on the water on average",
+        "frames mode: 2229 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -15,8 +15,8 @@
       "from": 5,
       "to": 10,
       "notes": [
-        "The Crossing, wave 10, the normal gun: 10 threats down in the shot, 10.5 on the water on average",
-        "frames mode: 1460 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "The Crossing, wave 10, the normal gun: 5 threats down in the shot, 15.4 on the water on average",
+        "frames mode: 1510 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -24,9 +24,9 @@
       "from": 10,
       "to": 15,
       "notes": [
-        "shot length 8 beats (5.00 s, planned 8); the weapon's last kill 3.95 s in, 1.05 s before the cut",
-        "Sharra Delta, wave 9, tesla level 3: 3 shots at 5 threats; 3/3 shots on the beat (0.00 s late in all)",
-        "frames mode: 1128 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "shot length 8 beats (5.00 s, planned 8); the weapon's last kill 3.33 s in, 1.67 s before the cut",
+        "Sharra Delta, wave 9, tesla level 3: 3 shots at 9 threats; 3/3 shots on the beat (0.00 s late in all)",
+        "frames mode: 993 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -34,9 +34,9 @@
       "from": 15,
       "to": 21.25,
       "notes": [
-        "the drop: laid where a threat went down after 8.4 s (0 game drops out of frame taken off, 0 loaded by a stray tap before the shot)",
-        "The Island, boss rounds, railgun level 3: picked up 1.28 s in (0.03 s after its beat); 3 shots at 10 threats, 3/3 on the beat (0.00 s late in all); shot length 10 beats, the last kill 5.00 s in",
-        "frames mode: 2194 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "the drop: laid where a threat went down after 8.2 s (0 game drops out of frame taken off, 0 loaded by a stray tap before the shot)",
+        "The Island, boss rounds, railgun level 3: picked up 1.28 s in (0.03 s after its beat); 3 shots at 11 threats, 3/3 on the beat (0.02 s late in all); shot length 10 beats, the last kill 4.72 s in",
+        "frames mode: 2181 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -44,9 +44,9 @@
       "from": 21.25,
       "to": 27.5,
       "notes": [
-        "shot length 10 beats (6.25 s, planned 10); the weapon's last kill 3.92 s in, 2.33 s before the cut",
-        "Sowers' Reach, boss rounds, airstrike level 3: 1 shots at 4 threats; 1/1 shots on the beat (0.00 s late in all)",
-        "frames mode: 1955 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "shot length 10 beats (6.25 s, planned 10); the weapon's last kill 3.47 s in, 2.78 s before the cut",
+        "Sowers' Reach, boss rounds, airstrike level 3: 1 shots at 5 threats; 1/1 shots on the beat (0.00 s late in all)",
+        "frames mode: 1958 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -54,19 +54,19 @@
       "from": 27.5,
       "to": 33.75,
       "notes": [
-        "the drop: laid where a threat went down after 8.4 s (0 game drops out of frame taken off, 0 loaded by a stray tap before the shot)",
-        "Kesh, boss rounds, gunships level 3: picked up 1.28 s in (0.03 s after its beat); then 6 strikes and 25 threats down with the gun idle",
-        "frames mode: 2060 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "the drop: laid where a threat went down after 9.3 s (0 game drops out of frame taken off, 0 loaded by a stray tap before the shot)",
+        "Kesh, boss rounds, gunships level 3: picked up 1.28 s in (0.03 s after its beat); then 8 strikes and 21 threats down with the gun idle; the wave ran past the cut, shot length 10 beats",
+        "frames mode: 2160 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
-      "beat": "The Behemoth Run boss rounds: Orbital Strike (Auto)",
+      "beat": "The Citadel wave 10: Orbital Strike (Auto)",
       "from": 33.75,
       "to": 40,
       "notes": [
-        "the drop: laid where a threat went down after 9.7 s (0 game drops out of frame taken off, 0 loaded by a stray tap before the shot)",
-        "The Behemoth Run, boss rounds, orbital level 3: picked up 1.28 s in (0.03 s after its beat); then 3 strikes and 5 threats down with the gun idle",
-        "frames mode: 2274 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "the drop: laid where a threat went down after 8.5 s (0 game drops out of frame taken off, 0 loaded by a stray tap before the shot)",
+        "The Citadel, wave 10, orbital level 3: picked up 1.28 s in (0.03 s after its beat); then 6 strikes and 24 threats down with the gun idle; the wave ran past the cut, shot length 10 beats",
+        "frames mode: 1666 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
