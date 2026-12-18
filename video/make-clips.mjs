@@ -796,6 +796,12 @@ async function pickupShot(page, t, c) {
       } else if (!pk) break;
       continue;
     }
+    // The game only drops a weapon when none is on the water, so once the drop is taken a placeholder far off the map
+    // stands in for one (the Dec 18 3rd render showed a second Mass Driver drop 4.5 s into the Railgun shot).
+    await g(page, () => {
+      const gm = window.__v3.game();
+      if (!gm.pickups.some((q) => q.kind === 'weapon')) gm.pickups.push({ id: gm.nextId++, kind: 'weapon', weapon: gm.slots[0], x: -4000, y: -4000, age: 0, offMap: true });
+    });
     if (c.auto) {
       // A boss round can clear while the phase stays 'wave' (the Dec 18 3rd render held 2 s of empty water under the
       // "BOSS 2/3" card), so an empty field for 0.4 s also ends the shot, at the moment it went empty.
