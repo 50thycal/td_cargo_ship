@@ -273,7 +273,9 @@ async function fireAt(page, weapon, minHits = 1) {
   const aim = await g(page, ([weapon, SKIP]) => {
     const gm = window.__v3.game();
     if (!gm || gm.phase !== 'wave') return null;
-    const th = gm.threats.filter((t) => !t.dead && !SKIP.includes(t.kind) && window.__v3.toClient(t.x, t.y).y > 120 && window.__v3.toClient(t.x, t.y).x < innerWidth - 90);
+    let th = gm.threats.filter((t) => !t.dead && !SKIP.includes(t.kind) && window.__v3.toClient(t.x, t.y).y > 120 && window.__v3.toClient(t.x, t.y).x < innerWidth - 90);
+    // A second well goes to threats no open well is already pulling (the Dec 18 render dropped it on the first one's).
+    if (weapon === 'well') th = th.filter((t) => !(gm.fields ?? []).some((f) => f.kind === 'well' && Math.hypot(t.x - f.x1, t.y - f.y1) < 300));
     if (!th.length) return null;
     const c = gm.map.carrier;
     let best = null;
