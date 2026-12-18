@@ -6,9 +6,9 @@
       "from": 0,
       "to": 5,
       "notes": [
-        "shot length 8 beats (5.00 s, planned 8); the weapon's last kill 3.20 s in, 1.80 s before the cut",
+        "shot length 8 beats (5.00 s, planned 8); the weapon's last kill 3.55 s in, 1.45 s before the cut",
         "The Island, boss rounds, railgun level 3: 3 shots at 8 threats; 3/3 shots on the beat (0.00 s late in all)",
-        "frames mode: 1724 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "frames mode: 1722 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -16,9 +16,9 @@
       "from": 5,
       "to": 11.25,
       "notes": [
-        "shot length 10 beats (6.25 s, planned 10); the weapon's last kill 3.35 s in, 2.90 s before the cut",
-        "Kesh, boss rounds, well level 3: 1 shots at 2 threats; 1/1 shots on the beat (0.00 s late in all)",
-        "frames mode: 1604 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "shot length 10 beats (6.25 s, planned 10); the weapon's last kill 3.30 s in, 2.95 s before the cut",
+        "Kesh, boss rounds, well level 3: 1 shots at 5 threats; 1/1 shots on the beat (0.00 s late in all)",
+        "frames mode: 1649 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -26,9 +26,9 @@
       "from": 11.25,
       "to": 16.25,
       "notes": [
-        "shot length 8 beats (5.00 s, planned 8); the weapon's last kill 3.47 s in, 1.53 s before the cut",
+        "shot length 8 beats (5.00 s, planned 8); the weapon's last kill 3.67 s in, 1.33 s before the cut",
         "Sharra Delta, wave 9, tesla level 3: 3 shots at 8 threats; 3/3 shots on the beat (0.00 s late in all)",
-        "frames mode: 1111 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "frames mode: 993 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -36,9 +36,9 @@
       "from": 16.25,
       "to": 22.5,
       "notes": [
-        "shot length 10 beats (6.25 s, planned 10); the weapon's last kill 4.57 s in, 1.68 s before the cut",
+        "shot length 10 beats (6.25 s, planned 10); the weapon's last kill 4.27 s in, 1.98 s before the cut",
         "Sowers' Reach, boss rounds, airstrike level 3: 1 shots at 4 threats; 1/1 shots on the beat (0.00 s late in all)",
-        "frames mode: 1971 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "frames mode: 1977 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -46,9 +46,9 @@
       "from": 22.5,
       "to": 27.5,
       "notes": [
-        "shot length 8 beats (5.00 s, planned 8); the weapon's last kill 4.20 s in, 0.80 s before the cut",
-        "The Behemoth Run, boss rounds, shrapnel level 3: 3 shots at 7 threats; 3/3 shots on the beat (0.00 s late in all)",
-        "frames mode: 1776 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "shot length 8 beats (5.00 s, planned 8); the weapon's last kill 4.13 s in, 0.87 s before the cut",
+        "The Behemoth Run, boss rounds, shrapnel level 3: 3 shots at 6 threats; 3/3 shots on the beat (0.00 s late in all)",
+        "frames mode: 1771 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
@@ -56,9 +56,9 @@
       "from": 27.5,
       "to": 35,
       "notes": [
-        "shot length 12 beats (7.50 s, planned 12); the weapon's last kill 5.82 s in, 1.68 s before the cut",
-        "The Citadel, wave 10, thermo level 3: 3 shots at 6 threats; 3/3 shots on the beat (0.02 s late in all)",
-        "frames mode: 1011 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
+        "shot length 12 beats (7.50 s, planned 12); the weapon's last kill 5.45 s in, 2.05 s before the cut",
+        "The Citadel, wave 10, thermo level 3: 3 shots at 6 threats; 3/3 shots on the beat (0.00 s late in all)",
+        "frames mode: 1014 frames, every one exactly 1/60 s of game time (no dropped or repeated frames)"
       ]
     },
     {
