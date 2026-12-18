@@ -91,6 +91,9 @@ let lastTap = 0;
  * constantly just drains the rack into the reload, which looks like spam.)
  */
 async function defend(page, max = 1, gap = 420, cap = 3) {
+  // The frame clock starts again at 0 with each take's page, so a tap time left over from the last take is in the
+  // future: it held the gun silent for whole takes (Dec 18: 0 shots in both busy shots, with a full rack and 12+ threats).
+  if (lastTap > nowMs()) lastTap = 0;
   if (nowMs() - lastTap < gap) return 0;
   const pts = await g(page, (cap) => {
     const gm = window.__v3.game();
