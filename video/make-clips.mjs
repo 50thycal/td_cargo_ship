@@ -126,7 +126,7 @@ async function guardFire(page, t, sound = 'gun.fire') {
     const gm = window.__v3.game();
     if (gm?.phase === 'wave') gm.ammo = gm.stats.rack;
   });
-  const n = await defend(page, 2, 260, 6, true);
+  const n = await defend(page, 1, 300, 6, true);
   for (let i = 0; i < n; i++) t.fx.push({ at: t.now() + i * 0.03, cue: sound });
   return n;
 }
@@ -273,11 +273,11 @@ async function startFreePlay(page, { wave, weapons = [], map = 'strait', frequen
 const sinceS = (t0) => (nowMs() - t0) / 1000;
 
 /** Play the normal gun until `until()` says stop, with a hard timeout. */
-async function playUntil(page, until, { limit = 45, tapEvery = 140 } = {}) {
+async function playUntil(page, until, { limit = 45, tapEvery = 140, hold = false } = {}) {
   const t0 = nowMs();
   for (;;) {
     if (sinceS(t0) > limit) throw new Error(`timed out after ${limit}s waiting for the moment`);
-    await defend(page, 2);
+    if (!hold) await defend(page, 2);
     await grabSupplies(page);
     if (await until(sinceS(t0))) return;
     await sleep(tapEvery);
@@ -652,7 +652,7 @@ function shotLength(t, c, v0) {
  * threats every 0.4 s, so a 'wide' shot holds the carrier and the wave.
  */
 async function busyShot(page, t, c) {
-  await playUntil(page, async (since) => t.now() - c.tPlay > 1.5 && (await fieldThreats(page)) >= (since > 30 ? 3 : c.busy), { limit: 60 });
+  await playUntil(page, async (since) => t.now() - c.tPlay > 1.5 && (await fieldThreats(page)) >= (since > 30 ? 3 : c.busy), { limit: 60, hold: true });
   t.start = t.now() + 0.1;
   const v0 = t.start - 0.1;
   const seconds = (beatFrame(c.to) - c.f0) / 60;
@@ -711,7 +711,7 @@ async function busyShot(page, t, c) {
  * before the shot, and a drop out of frame is taken off the water, so the one filmed is in view.
  */
 async function pickupShot(page, t, c) {
-  await playUntil(page, async (since) => t.now() - c.tPlay > 1.5 && (await fieldThreats(page)) >= (since > 25 ? 2 : c.busy), { limit: 60 });
+  await playUntil(page, async (since) => t.now() - c.tPlay > 1.5 && (await fieldThreats(page)) >= (since > 25 ? 2 : c.busy), { limit: 60, hold: true });
   // The first render (Dec 18) never saw a drop in view in 30 s on any of the three pickup shots, so: the game's own drop
   // if one comes in view in the first 8 s, else one is laid where a threat just went down in view, as the game lays a
   // drop (gm.pickups, its 'weapon.drop' sound). The note says which it was.
