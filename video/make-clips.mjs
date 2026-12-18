@@ -1194,8 +1194,9 @@ const TRAILER = [
   // Open on the strongest single hit, already close: a slow push in through three beams.
   scene({ id: 'railgun', title: 'The Island boss rounds: Railgun (Mass Driver)', map: 'island', weapon: 'railgun', boss: true, from: 0, to: 8, fire: [1, 3, 5], cam: { from: 'hits', to: 'hits', z: [1.3, 1.4], move: [0.5, 6] }, caption: ['Railgun', 'one beam through the whole line'] }),
   // Wide on the carrier and the field, then one push in to where the well opens; held until it implodes. It waits for
-  // a pack of 5 or more, so the swarm is what gets pulled in and crushed.
-  scene({ id: 'well', title: 'Kesh boss rounds: Gravity Well (Singularity)', map: 'kesh', weapon: 'well', boss: true, from: 8, to: 18, fire: [9], minHits: 5, cam: { from: 'wide', to: 'first', z: [1, 1.3], move: [9, 13] }, caption: ['Gravity Well', 'pull them in, then crush them'] }),
+  // a pack of 5 or more, so the swarm is what gets pulled in and crushed, and a second well takes the next swarm (the
+  // Dec 18 render's second swarm flew through the shot's last 3 s untouched). The push ends framing both wells.
+  scene({ id: 'well', title: 'Kesh boss rounds: Gravity Well (Singularity)', map: 'kesh', weapon: 'well', boss: true, from: 8, to: 18, fire: [9, 13], minHits: 5, cam: { from: 'wide', to: 'hits', z: [1, 1.3], move: [9, 14] }, caption: ['Gravity Well', 'pull them in, then crush them'] }),
   // Locked frame: the arcs move, the camera does not.
   scene({ id: 'tesla', title: 'Sharra Delta wave 9: Tesla Arc', map: 'delta', weapon: 'tesla', wave: 9, from: 18, to: 26, fire: [19, 21, 23], cam: { from: 'hits', z: [1.25] }, caption: ['Tesla Arc', 'every hit jumps to the next'] }),
   // A slow drift the way the jets fly, held while the row burns.
