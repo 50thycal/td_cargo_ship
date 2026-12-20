@@ -3089,6 +3089,17 @@ body {
   color: var(--accent);
 }
 
+/* The web beta's Bounty button (docs/BOUNTY.md): the X handle once set,
+   as typed (lower case), cut short on a narrow bar. */
+.v3-bounty-btn span {
+  max-width: 10em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v3-bounty-btn[data-handle] span {
+  text-transform: none;
+}
+
 .v3-top-btn.icon {
   width: 40px;
   padding: 0;

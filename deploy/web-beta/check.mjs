@@ -62,6 +62,7 @@ const SECRET = [
   [/localhost|127\.0\.0\.1/, 'a local address'],
   [/(?:ghp|gho|github_pat)_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[bp]-/, 'a token'],
   [/process\.env|import\.meta\.env\.(?!BASE_URL)/, 'an environment value'],
+  [/BOUNTY_SECRET|bounty\/runs\//, "the bounty secret or the bounty store's paths (server only)"],
   [/@[a-z0-9.-]+\.(?:com|net|org)\b/i, 'an email address'],
 ];
 // The only addresses the page may name.

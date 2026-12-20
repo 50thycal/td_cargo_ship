@@ -53,6 +53,7 @@ const FORBIDDEN = [
   ['sendBeacon', 'a beacon (telemetry)'],
   ['/api/beta-log', "the beta's log endpoint"],
   ['/api/playlog', 'the playtest log endpoint'],
+  ['/api/run/', "the beta's bounty run endpoints"],
   ['Send feedback', "the beta's feedback box"],
   ['Share play data', "the beta's play-data switch"],
   ['privacy.html', "the beta's privacy page"],
