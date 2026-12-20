@@ -97,6 +97,14 @@ export function openBountySheet(root: HTMLElement, onClose: () => void = () => u
       return;
     }
     status.textContent = kept ? `Runs now count for @${kept}.` : 'Handle cleared.';
+    // The menu's button shows the handle (also when the sheet was opened by
+    // a bounty link, not by the button).
+    for (const b of document.querySelectorAll<HTMLElement>('.v3-bounty-btn')) {
+      const label = b.querySelector('span');
+      if (label) label.textContent = bountyLabel();
+      if (kept) b.dataset.handle = kept;
+      else delete b.dataset.handle;
+    }
     setTimeout(close, 700);
   };
   save.addEventListener('click', commit);

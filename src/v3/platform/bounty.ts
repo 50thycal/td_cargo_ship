@@ -220,6 +220,7 @@ export async function endBountyRun(logId: string, g: Game, result: 'won' | 'lost
     keepRun(logId, kept);
     return { ok: true, code: r.data.code, run: kept };
   }
+  if (r && r.status === 503 && r.data.error === 'not set up') return { ok: false, retry: true, message: "Bounty logging isn't switched on yet." };
   if (!r || r.status >= 500 || r.status === 408 || r.status === 429) return { ok: false, retry: true, message: "Couldn't reach the server to log this run." };
   if (r.status === 409 && run.code) return { ok: true, code: run.code, run };
   return { ok: false, retry: false, message: "The server didn't accept this run for the bounty." };
