@@ -2,7 +2,8 @@
 // (behind the menu's Bounty button, so the menu stays lean) and the claim
 // strip on the end screen (the one screen a player screenshots as proof).
 
-import { DEV_HANDLE, bountyHandle, bountyTag, clearBountyTag, setBountyHandle } from '../platform/bounty';
+import type { Game } from '../sim/game';
+import { DEV_HANDLE, bountyHandle, bountyRun, bountyTag, clearBountyTag, endBountyRun, setBountyHandle } from '../platform/bounty';
 import { betaStyles } from './betaFeedback';
 
 const STYLE = `
@@ -154,4 +155,18 @@ export function claimStrip(view: ClaimView): HTMLElement {
     el.append(retry);
   }
   return el;
+}
+
+/** A bounty run ends: ask the server for the claim code and `show` it when
+ *  it comes, or why not with a retry. The game never makes a code itself.
+ *  Nothing happens for a run played without a handle. */
+export function claimBounty(logId: string, g: Game, result: 'won' | 'lost', reached: string, show: (view: ClaimView) => void): void {
+  const run = bountyRun(logId);
+  if (!run) return;
+  show({ state: 'wait', handle: run.handle, bounty: run.bounty });
+  void endBountyRun(logId, g, result).then((r) => {
+    if (!r) return;
+    if (r.ok) show({ state: 'code', handle: r.run.handle, bounty: r.run.bounty, code: r.code, score: g.score, wave: reached });
+    else show({ state: 'fail', handle: run.handle, bounty: run.bounty, message: r.message, retry: r.retry ? () => claimBounty(logId, g, result, reached, show) : null });
+  });
 }

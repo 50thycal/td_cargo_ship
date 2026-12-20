@@ -152,8 +152,8 @@ import { resultScene, type SceneKind } from './resultScene';
 import { REVEALED_KEY, clearSeen, hasSeen, isRevealed, meet, reveal, seenTypes, type SeenId } from '../platform/seen';
 import { mapDebutsFoe } from '../data/mapRules';
 import { BETA, BETA_SHARE, CRAZYGAMES, PRIVACY_URL, STORE, VERSION } from '../platform/flavor';
-import { bountyHandle, bountyRun, endBountyRun, startBountyRun } from '../platform/bounty';
-import { bountyLabel, claimStrip, openBountySheet, type ClaimView } from './bountyUi';
+import { bountyHandle, startBountyRun } from '../platform/bounty';
+import { bountyLabel, claimBounty, claimStrip, openBountySheet, type ClaimView } from './bountyUi';
 import { waveClearedSub } from './waveStamp';
 import { NEW_PLAYER_HELP, PORTAL, mapShown, nextShownMap, portalOpen, shownChapters, shownMaps } from '../platform/portal';
 import { setShare, shareOn } from '../platform/betaShare';
@@ -6093,30 +6093,18 @@ export class App {
     const rec = this.rec;
     const log = this.endRun(won ? 'won' : 'lost');
     this.review = { g, won, res, best: res?.best ?? false, log, ghosted: false, rec };
-    if (BETA_SHARE && log && bountyRun(log.id)) this.claimBounty(this.review, log.id, won ? 'won' : 'lost');
+    // A bounty run (the web beta, docs/BOUNTY.md): the server's claim code
+    // joins the end screen when it comes (a function, not a method, so the
+    // CrazyGames build drops it).
+    if (BETA_SHARE && log) {
+      const view = this.review;
+      const reached = g.endless || g.wave <= RULES.wavesToClear ? String(g.wave) : `boss ${g.wave - RULES.wavesToClear}`;
+      claimBounty(log.id, g, won ? 'won' : 'lost', reached, (next) => {
+        view.bounty = next;
+        if (this.review === view) this.overlay.querySelector('.v3-bounty-claim')?.replaceWith(claimStrip(next));
+      });
+    }
     this.renderResult();
-  }
-
-  /** The web beta's bounty run ends (docs/BOUNTY.md): ask the server for the
-   *  claim code and show it on the end screen when it comes, or why not with
-   *  a retry. The game never makes a code itself. */
-  private claimBounty(view: NonNullable<App['review']>, logId: string, result: 'won' | 'lost'): void {
-    const run = bountyRun(logId);
-    if (!run) return;
-    const g = view.g;
-    const reached = g.endless || g.wave <= RULES.wavesToClear ? String(g.wave) : `boss ${g.wave - RULES.wavesToClear}`;
-    const show = (next: ClaimView): void => {
-      view.bounty = next;
-      if (this.review !== view) return;
-      const old = this.overlay.querySelector('.v3-bounty-claim');
-      if (old) old.replaceWith(claimStrip(next));
-    };
-    show({ state: 'wait', handle: run.handle, bounty: run.bounty });
-    void endBountyRun(logId, g, result).then((r) => {
-      if (!r) return;
-      if (r.ok) show({ state: 'code', handle: r.run.handle, bounty: r.run.bounty, code: r.code, score: g.score, wave: reached });
-      else show({ state: 'fail', handle: run.handle, bounty: run.bounty, message: r.message, retry: r.retry ? () => this.claimBounty(view, logId, result) : null });
-    });
   }
 
   /** The result screen, from the run kept in `review` (shown again after
