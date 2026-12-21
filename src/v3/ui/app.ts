@@ -152,6 +152,8 @@ import { resultScene, type SceneKind } from './resultScene';
 import { REVEALED_KEY, clearSeen, hasSeen, isRevealed, meet, reveal, seenTypes, type SeenId } from '../platform/seen';
 import { mapDebutsFoe } from '../data/mapRules';
 import { BETA, BETA_SHARE, CRAZYGAMES, PRIVACY_URL, STORE, VERSION } from '../platform/flavor';
+import { bountyHandle, startBountyRun } from '../platform/bounty';
+import { bountyLabel, claimBounty, claimStrip, openBountySheet, type ClaimView } from './bountyUi';
 import { waveClearedSub } from './waveStamp';
 import { NEW_PLAYER_HELP, PORTAL, mapShown, nextShownMap, portalOpen, shownChapters, shownMaps } from '../platform/portal';
 import { setShare, shareOn } from '../platform/betaShare';
@@ -434,7 +436,7 @@ export class App {
   private bombBtn = button('', 'v3-gold-bomb', () => this.tapGoldBomb());
   private notesOn = !STORE && notesEnabled();
   /** The result screen's run, kept for its review (and a replay's way back). */
-  private review: { g: Game; won: boolean; res: ReturnType<typeof recordResult> | null; best: boolean; log: PlayLog | null; ghosted: boolean; rec: Recorder | null } | null = null;
+  private review: { g: Game; won: boolean; res: ReturnType<typeof recordResult> | null; best: boolean; log: PlayLog | null; ghosted: boolean; rec: Recorder | null; bounty?: ClaimView } | null = null;
   /** "Watch it": a marked moment playing back, and where it stops. */
   private playback: { pb: Playback; until: number; from: number; stop: number; after?: () => void; lab?: { g: Game; ended: 'done' | 'length' | 'lost' } } | null = null;
   /** Round 14: running power-ups count down here, in the rail, instead of
@@ -3454,6 +3456,17 @@ export class App {
     settings.innerHTML = chromeSvg('gear', 20);
     settings.setAttribute('aria-label', 'Settings');
     bar.append(armory);
+    // The web beta's bounty runs (docs/BOUNTY.md): the X handle sits behind
+    // one small button (the handle once set), not on the menu itself.
+    if (BETA_SHARE) {
+      const bounty = button('', 'v3-top-btn v3-bounty-btn', () => openBountySheet(this.root, () => this.showMenu()));
+      bounty.innerHTML = `${chromeSvg('target', 16)}<span></span>`;
+      bounty.querySelector('span')!.textContent = bountyLabel();
+      bounty.dataset.bounty = '1';
+      if (bountyHandle()) bounty.dataset.handle = bountyHandle()!;
+      bounty.setAttribute('aria-label', 'Bounty runs: your X handle');
+      bar.append(bounty);
+    }
     // Free Play's any-map, any-weapon setup is a test tool: not in the web beta.
     if (!BETA) {
       const freePlay = button('', 'v3-top-btn v3-free-btn', () => this.showFreePlay());
@@ -5369,6 +5382,9 @@ export class App {
       this.journalRun = this.rec.log.id;
       this.journal({ kind: 'run_started', runId: this.rec.log.id, map: id, armory: heldLevels(this.game.armory), held: heldLevels(this.progress.armory), scrap: this.progress.scrap, ...(skipsRun ? { tools: true as const } : {}) });
     }
+    // The web beta's bounty runs (docs/BOUNTY.md): a real campaign run played
+    // with an X handle set gets a server-issued run id now.
+    if (BETA_SHARE && !free && !lab && !jump && !this.dev && !toolsRun && !watch) startBountyRun(this.rec.log.id, id);
     // A skip is not a whole run: no Map & Convoy Lab telemetry for it.
     if (!jump && this.telWanted(!!lab)) {
       this.rec.telemetry(lab ? 'lab' : watch ? 'watch' : free ? 'freePlay' : 'campaign', watch ? botId : 'human', {
@@ -6077,6 +6093,18 @@ export class App {
     const rec = this.rec;
     const log = this.endRun(won ? 'won' : 'lost');
     this.review = { g, won, res, best: res?.best ?? false, log, ghosted: false, rec };
+    // A bounty run (the web beta, docs/BOUNTY.md): the server's claim code
+    // joins the end screen when it comes (a function, not a method, so the
+    // CrazyGames build drops it).
+    if (BETA_SHARE && log) {
+      const view = this.review;
+      const reached = g.endless || g.wave <= RULES.wavesToClear ? String(g.wave) : `boss ${g.wave - RULES.wavesToClear}`;
+      const earned = { cards: (res?.cards ?? []).filter((c) => !c.dup).map((c) => c.id as string), boss: bonusWon(g) };
+      claimBounty(log.id, g, won ? 'won' : 'lost', reached, earned, (next) => {
+        view.bounty = next;
+        if (this.review === view) this.overlay.querySelector('.v3-bounty-claim')?.replaceWith(claimStrip(next));
+      });
+    }
     this.renderResult();
   }
 
@@ -6109,6 +6137,8 @@ export class App {
     const sub = free ? `Free Play · ${cleared ? 'cleared' : reason}` : this.tools ? `Lab tools · ${cleared ? 'cleared, nothing banked' : reason}` : cleared ? unlocked : reason;
     head.append(el('span', 'v3-res-kicker', kicker), el('h2', '', title), el('p', 'v2-sub', sub));
     if (bossAt) head.append(el('span', 'v3-res-round', `Lost in boss round ${bossAt} of ${bossRuns}`));
+    // A bounty run: its claim code, under the title, in the screenshot.
+    if (BETA_SHARE && view.bounty) head.append(claimStrip(view.bounty));
 
     // ---- Stats: a compact grid.
     const stats = el('div', 'v2-stats v3-res-stats');

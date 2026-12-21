@@ -3,6 +3,8 @@ import { App } from './ui/app';
 import { applyDeviceMarks, shareSessionOnLaunch, showConsentOnce, showDeviceMark, showHomeScreenHintOnce, toCanonicalHost, watchErrors } from './platform/betaShare';
 import { betaStyles } from './ui/betaFeedback';
 import { initCrazyGames } from './platform/crazygames';
+import { applyBountyParam, bountyHandle } from './platform/bounty';
+import { openBountySheet } from './ui/bountyUi';
 
 // iOS Safari ignores user-scalable=no; the non-standard gesture events are the
 // only reliable way to stop pinch zoom from fighting the taps.
@@ -17,9 +19,13 @@ async function boot(el: HTMLElement): Promise<void> {
   // The web build: a new visitor on the old address goes to the current one
   // (one player, one address), and ?owner=1 / ?test=1 mark this device.
   let mark: ReturnType<typeof applyDeviceMarks> = null;
+  // ?bounty=POIDH1599 tags this device's runs with a playtest bounty
+  // (docs/BOUNTY.md).
+  let tagged: string | null = null;
   if (__BETA__ && !__CRAZYGAMES__) {
     if (toCanonicalHost()) return;
     mark = applyDeviceMarks();
+    tagged = applyBountyParam();
   }
   // The iOS app: storage moves to Preferences before the game reads it.
   let app: App | null = null;
@@ -46,6 +52,8 @@ async function boot(el: HTMLElement): Promise<void> {
     showConsentOnce(el);
     showHomeScreenHintOnce(el);
     if (mark) showDeviceMark(el, mark);
+    // A bounty link and no handle yet: ask for it once, before the first run.
+    if (tagged && !bountyHandle()) openBountySheet(el);
   }
   requestAnimationFrame(() => ready());
 }
