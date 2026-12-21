@@ -63,6 +63,7 @@ export const KEYS = [
   'straitwatch.v3.bounty.handle',
   'straitwatch.v3.bounty.tag',
   'straitwatch.v3.bounty.runs',
+  'straitwatch.v3.bounty.standing',
 ] as const;
 
 /** Set once the localStorage → Preferences copy has run. */

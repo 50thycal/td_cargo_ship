@@ -19,6 +19,8 @@ export const DEV_HANDLE = 'CalvinBuilding';
 const HANDLE_KEY = 'straitwatch.v3.bounty.handle';
 const TAG_KEY = 'straitwatch.v3.bounty.tag';
 const RUNS_KEY = 'straitwatch.v3.bounty.runs';
+const STANDING_KEY = 'straitwatch.v3.bounty.standing';
+export const RUN_STANDING = '/api/run/standing';
 /** A bounty tag from a link is kept this long (a bounty runs a week or two). */
 const TAG_DAYS = 30;
 /** Bounty runs remembered on this device (a run can be continued later). */
@@ -136,6 +138,55 @@ export function bountyRun(logId: string): BountyRun | null {
   return runs()[logId] ?? null;
 }
 
+/** A player's bounty score and its parts, as the server worked it out. */
+export interface PlayerStanding {
+  score: number;
+  mapsCleared: number;
+  bosses: number;
+  cards: number;
+  points: number;
+  maps: { map: string; best: number; cleared: boolean; boss: boolean }[];
+  runs: number;
+}
+
+function isStanding(x: unknown): x is PlayerStanding {
+  const s = x as PlayerStanding;
+  return !!s && typeof s === 'object' && typeof s.score === 'number' && typeof s.mapsCleared === 'number' && typeof s.bosses === 'number' && typeof s.cards === 'number' && typeof s.points === 'number' && Array.isArray(s.maps);
+}
+
+function keepStanding(handle: string, bounty: string | null, standing: PlayerStanding): void {
+  write(STANDING_KEY, JSON.stringify({ handle, bounty, standing, at: Date.now() }));
+}
+
+/** The last bounty score this device saw for the current handle and bounty. */
+export function lastStanding(): PlayerStanding | null {
+  try {
+    const k = JSON.parse(read(STANDING_KEY) ?? 'null') as { handle: string; bounty: string | null; standing: unknown } | null;
+    if (!k || k.handle !== bountyHandle() || k.bounty !== bountyTag() || !isStanding(k.standing)) return null;
+    return k.standing;
+  } catch {
+    return null;
+  }
+}
+
+/** Ask the server for the current handle's bounty score now (it counts runs
+ *  from any device). Null if there's no handle or the server can't say. */
+export async function fetchStanding(): Promise<PlayerStanding | null> {
+  const handle = bountyHandle();
+  if (!handle) return null;
+  const bounty = bountyTag();
+  try {
+    const res = await fetch(`${RUN_STANDING}?handle=${encodeURIComponent(handle)}${bounty ? `&bounty=${encodeURIComponent(bounty)}` : ''}`, { credentials: 'same-origin' });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { standing?: unknown };
+    if (!isStanding(data.standing)) return null;
+    keepStanding(handle, bounty, data.standing);
+    return data.standing;
+  } catch {
+    return null;
+  }
+}
+
 const starting = new Map<string, Promise<void>>();
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -231,6 +282,7 @@ export async function endBountyRun(logId: string, g: Game, result: 'won' | 'lost
   if (r && r.status === 200 && typeof r.data.code === 'string') {
     const kept = { ...run, code: r.data.code, score: g.score, wave: g.wave, ...(typeof r.data.bountyScore === 'number' ? { bountyScore: r.data.bountyScore } : {}) };
     keepRun(logId, kept);
+    if (isStanding(r.data.standing)) keepStanding(run.handle, run.bounty, r.data.standing);
     return { ok: true, code: r.data.code, run: kept };
   }
   if (r && r.status === 503 && r.data.error === 'not set up') return { ok: false, retry: true, message: "Bounty logging isn't switched on yet." };

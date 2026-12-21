@@ -4,13 +4,25 @@
 
 import type { Game } from '../sim/game';
 import { WEIGHTS } from '../../../deploy/web-beta/api/_bounty';
-import { DEV_HANDLE, bountyHandle, bountyRun, bountyTag, clearBountyTag, endBountyRun, setBountyHandle, type RunEarned } from '../platform/bounty';
+import { MAPS } from '../data/maps';
+import type { MapId } from '../data/mapTypes';
+import { DEV_HANDLE, bountyHandle, bountyRun, bountyTag, clearBountyTag, endBountyRun, fetchStanding, lastStanding, setBountyHandle, type PlayerStanding, type RunEarned } from '../platform/bounty';
 import { betaStyles } from './betaFeedback';
 
 const STYLE = `
 .bounty-in{display:block;box-sizing:border-box;width:100%;min-height:46px;border-radius:8px;border:1px solid #2a4552;background:#071016;color:#e6f0f4;font:17px/1.3 system-ui,sans-serif;padding:8px 10px}
 .bounty-tag{display:inline-block;margin:0 0 8px;padding:2px 8px;border-radius:6px;background:#11232d;color:#5fd4e6;font:600 12px system-ui,sans-serif;letter-spacing:.06em}
 .bounty-tag button{margin-left:6px;border:0;background:none;color:#9fb3bd;font:12px system-ui,sans-serif;cursor:pointer;text-decoration:underline}
+.bounty-score{margin:0 0 8px;padding:8px 10px;border-radius:8px;background:#11232d}
+.bounty-score .bs-num{display:block;font:700 26px/1.1 ui-monospace,Menlo,Consolas,monospace;color:#fff}
+.bounty-score .bs-label{display:block;font:600 11px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#5fd4e6}
+.bounty-score details{margin-top:4px;font-size:13px;color:#cfdde3}
+.bounty-score summary{cursor:pointer;color:#5fd4e6}
+.bounty-score table{width:100%;border-collapse:collapse;margin-top:4px}
+.bounty-score td{padding:2px 0}
+.bounty-score td:last-child{text-align:right;font-family:ui-monospace,Menlo,Consolas,monospace}
+.bounty-score .bs-maps td{color:#9fb3bd;font-size:12px}
+.v3-bounty-claim .bc-score{border:0;background:none;padding:0;color:#e6f0f4;font:inherit;text-decoration:underline dotted;cursor:pointer}
 .bounty-how{margin:0 0 8px;color:#9fb3bd;font-size:13px}
 .bounty-how summary{cursor:pointer;color:#5fd4e6}
 .bounty-how p{margin:6px 0 0}
@@ -42,6 +54,43 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''
 /** How the bounty is scored, in one line for players (docs/BOUNTY.md). */
 export const BOUNTY_RULE = `Maps 1-5, played in order from map 1. Each map cleared ${WEIGHTS.mapCleared.toLocaleString('en-US')}, each boss beaten ${WEIGHTS.bossBeaten.toLocaleString('en-US')}, each new Armory card ${WEIGHTS.card}, plus your best score on each map ÷ ${WEIGHTS.pointsDivisor}. Highest verified bounty score wins.`;
 
+const fmt = (n: number) => n.toLocaleString('en-US');
+
+/** The player's bounty score, big, and what it is made of behind a tap. */
+function scoreBlock(s: PlayerStanding | null, loading: boolean): HTMLElement {
+  const box = make('div', 'bounty-score');
+  box.dataset.bountyScore = s ? String(s.score) : '';
+  box.append(make('span', 'bs-label', 'Your bounty score'));
+  if (!s) {
+    box.append(make('span', 'bs-num', loading ? '…' : '0'));
+    if (!loading) box.append(make('span', '', 'No bounty runs yet: play map 1 to start.'));
+    return box;
+  }
+  box.append(make('span', 'bs-num', fmt(s.score)));
+  const more = make('details');
+  more.append(make('summary', '', 'Breakdown'));
+  const t = make('table');
+  const row = (label: string, value: string, cls = '') => {
+    const tr = make('tr', cls);
+    tr.append(make('td', '', label), make('td', '', value));
+    t.append(tr);
+  };
+  row(`Maps cleared ${s.mapsCleared}/5`, fmt(s.mapsCleared * WEIGHTS.mapCleared));
+  row(`Bosses beaten ${s.bosses}`, fmt(s.bosses * WEIGHTS.bossBeaten));
+  row(`New Armory cards ${s.cards}`, fmt(s.cards * WEIGHTS.card));
+  row(`Best scores ÷ ${WEIGHTS.pointsDivisor}`, fmt(s.points));
+  for (const m of s.maps) {
+    const name = MAPS[m.map as MapId]?.name ?? m.map;
+    row(`${name}${m.cleared ? ' ✓' : ''}${m.boss ? ' ☠' : ''}`, m.best ? fmt(m.best) : '–', 'bs-maps');
+  }
+  more.append(t);
+  // Where the next points are: the next map to clear, in order from map 1.
+  const next = s.maps.find((m) => !m.cleared);
+  if (next) more.append(make('p', '', `Next: clear ${MAPS[next.map as MapId]?.name ?? next.map} for ${fmt(WEIGHTS.mapCleared)}, its boss rounds for ${fmt(WEIGHTS.bossBeaten)} more.`));
+  box.append(more);
+  return box;
+}
+
 /** The menu button's label: the handle once set. */
 export function bountyLabel(): string {
   const h = bountyHandle();
@@ -69,7 +118,21 @@ export function openBountySheet(root: HTMLElement, onClose: () => void = () => u
     });
     tagEl.append(drop);
   }
-  const h = make('h2', '', 'Playing for a bounty?');
+  const h = make('h2', '', bountyHandle() ? 'Bounty' : 'Playing for a bounty?');
+  // The player's score so far (the last one seen, then the server's now).
+  let score: HTMLElement | null = null;
+  if (bountyHandle()) {
+    const seen = lastStanding();
+    score = scoreBlock(seen, !seen);
+    void fetchStanding().then((fresh) => {
+      if (!score?.isConnected) return;
+      const open = score.querySelector('details')?.open ?? false;
+      const next = scoreBlock(fresh ?? seen, false);
+      if (open) next.querySelector('details')?.setAttribute('open', '');
+      score.replaceWith(next);
+      score = next;
+    });
+  }
   const p = make('p', '', 'Add your X handle before the run. Each run then ends with a claim code: post a screenshot of the end screen as proof. Leave it empty to play without one.');
   const box = make('input', 'bounty-in');
   box.type = 'text';
@@ -119,7 +182,7 @@ export function openBountySheet(root: HTMLElement, onClose: () => void = () => u
   // How it's scored: behind a tap, the sheet stays short.
   const how = make('details', 'bounty-how');
   how.append(make('summary', '', 'How the bounty score works'), make('p', '', BOUNTY_RULE));
-  card.append(...(tagEl ? [tagEl] : []), h, p, how, box, row);
+  card.append(...(tagEl ? [tagEl] : []), h, ...(score ? [score] : []), p, how, box, row);
   wrap.append(card);
   wrap.addEventListener('keydown', (e) => {
     e.stopPropagation();
@@ -155,10 +218,22 @@ export function claimStrip(view: ClaimView): HTMLElement {
     el.append(
       make('span', 'bc-label', `Claim code${bounty}`),
       make('span', 'bc-code', view.code),
-      who(
-        `@${view.handle}${view.bountyScore !== undefined ? ` · bounty score ${view.bountyScore.toLocaleString('en-US')}` : ''} · run ${view.score.toLocaleString('en-US')} pts, wave ${view.wave}`,
-      ),
+      who(`@${view.handle} · run ${view.score.toLocaleString('en-US')} pts, wave ${view.wave}`),
     );
+    // The bounty score, after the handle: a tap opens the Bounty sheet with
+    // its breakdown.
+    if (view.bountyScore !== undefined) {
+      const line = el.querySelector('.bc-who')!;
+      const b = make('button', 'bc-score', `bounty score ${view.bountyScore.toLocaleString('en-US')}`);
+      b.type = 'button';
+      b.dataset.bountyScoreOpen = '1';
+      b.addEventListener('click', () => {
+        const root = document.getElementById('app');
+        if (root) openBountySheet(root);
+      });
+      line.firstChild!.textContent = ` · run ${view.score.toLocaleString('en-US')} pts, wave ${view.wave}`;
+      line.prepend(`@${view.handle} · `, b);
+    }
     return el;
   }
   el.append(make('span', 'bc-label', `Bounty run${bounty}`));

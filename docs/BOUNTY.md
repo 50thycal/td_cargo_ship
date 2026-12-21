@@ -65,8 +65,12 @@ Worked examples:
 - Clears all five, beats 2 bosses, unlocks 5 cards, 25,000 best on each:
   10,000 + 6,000 + 2,500 + 12,500 = **31,000**.
 
-Players see their bounty score beside the claim code on the end screen, and
-the rule behind "How the bounty score works" in the Bounty sheet. The owner's
+Players see their bounty score beside the claim code on the end screen (a tap
+opens the Bounty sheet). The Bounty sheet (menu button) shows their score big,
+the breakdown behind a tap (maps cleared, bosses, cards, best scores, each map,
+and the next thing to clear), and the rule behind "How the bounty score
+works". The sheet asks `GET /api/run/standing?handle=&bounty=` (public, a
+handle's score parts only: no runs, codes, flags or devices). The owner's
 board: `/api/run/verify?key=OWNER_KEY&board=POIDH1599`. A claim code's page
 shows that handle's score too.
 

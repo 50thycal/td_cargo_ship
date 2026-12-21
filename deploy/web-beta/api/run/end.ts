@@ -57,7 +57,7 @@ export async function POST(request: Request): Promise<Response> {
     const ids = byHandle.map((b) => /([0-9a-f]{32})\.json$/.exec(b.pathname)?.[1]).filter((id): id is string => !!id && id !== row.runId).slice(0, 300);
     const mine = (await readRows(ids.map(runPath))).filter((r) => r.bountyId === row.bountyId);
     const board = standing(row.handle, [...mine, next]);
-    return json({ code: showCode(code), bountyScore: board.score });
+    return json({ code: showCode(code), bountyScore: board.score, standing: { score: board.score, mapsCleared: board.mapsCleared, bosses: board.bosses, cards: board.cards, points: board.points, maps: board.maps, runs: board.runs } });
   } catch (e) {
     console.error('run/end store failed:', e instanceof Error ? e.message : 'unknown');
     return json({ error: 'storage unavailable' }, 503);
