@@ -1,6 +1,8 @@
 // GET /api/run/verify?key=OWNER_KEY&...   the owner's bounty desk (docs/BOUNTY.md)
 //   &code=XXXX-XXXX     the run behind a claim code, and whether it verifies
 //   &run=<runId>        one run by its id
+//   &board=POIDH1599    that bounty's board: each handle's bounty score
+//                       (maps 1-5 cleared, bosses, cards, points), best first
 //   &bounty=POIDH1599   that bounty's runs, best first (&bounty=none: runs
 //                       with no bounty tag); owner and test runs left out
 //                       unless &all=1, runs not ended left out unless &open=1
@@ -8,7 +10,7 @@
 // A page in a browser (or &format=html), JSON otherwise (&format=json).
 // Gated by OWNER_KEY (an env var); without it set, the desk stays shut.
 
-import { FLAG_TEXT, PREFIX, bestFirst, claimCode, codePath, normalizeBounty, normalizeCode, publicRow, runPath, sameSecret, showCode, RUN_ID_RE, type RunRow } from '../_bounty.js';
+import { FLAG_TEXT, PREFIX, WEIGHTS, bestFirst, board, claimCode, codePath, normalizeBounty, normalizeCode, publicRow, runPath, sameSecret, showCode, standing, RUN_ID_RE, type RunRow, type Standing } from '../_bounty.js';
 import { json, listAll, listFolders, readJson, readRows, sourceKey } from '../_bountyStore.js';
 import { Limiter } from '../_schema.js';
 
@@ -30,6 +32,16 @@ const marks = (r: RunRow) => [r.owner ? 'owner' : '', r.test ? 'test' : ''].filt
 function rowHtml(r: RunRow, i?: number): string {
   const flags = (r.flags ?? []).map((f) => `<span class="flag">⚑ ${esc(FLAG_TEXT[f])}</span>`).join('');
   return `<tr>${i !== undefined ? `<td>${i + 1}</td>` : ''}<td>@${esc(r.handle)}<span class="dim"> ${esc(marks(r))}</span></td><td><b>${r.score?.toLocaleString('en-US') ?? '<span class="dim">open</span>'}</b></td><td>${esc(r.wave ?? '')}</td><td>${esc(r.map)}<span class="dim"> ${esc(r.result ?? '')}</span></td><td>${esc(mins(r.durationMs))}</td><td class="code">${r.code ? esc(showCode(r.code)) : ''}</td><td>${flags || '<span class="ok">clean</span>'}</td><td class="dim">${esc(time(r.endedAt ?? r.startedAt))}</td></tr>`;
+}
+
+const standingCells = (s: Standing) =>
+  `<td><b>${s.score.toLocaleString('en-US')}</b></td><td>${s.mapsCleared}/5</td><td>${s.bosses}</td><td>${s.cards}</td><td>${s.points.toLocaleString('en-US')}</td><td class="dim">${s.maps.map((m) => `${esc(m.map)} ${m.best.toLocaleString('en-US')}${m.cleared ? ' ✓' : ''}${m.boss ? ' ☠' : ''}`).join(' · ')}</td><td>${s.runs}${s.flagged ? ` <span class="flag" style="display:inline">⚑ ${s.flagged} flagged</span>` : ''}</td>`;
+const FORMULA = `Bounty score = ${WEIGHTS.mapCleared.toLocaleString('en-US')} a map cleared + ${WEIGHTS.bossBeaten.toLocaleString('en-US')} a boss beaten + ${WEIGHTS.card} a new Armory card + best score on each map ÷ ${WEIGHTS.pointsDivisor} (maps 1-5, in order from map 1).`;
+
+/** The rows of one bounty (`null`: runs with no tag). */
+async function bountyRows(bounty: string | null): Promise<RunRow[]> {
+  const pointers = await listAll(`${PREFIX}by/${bounty ?? '_'}/`);
+  return readRows(pointers.map((p) => runPath(p.pathname.split('/').pop()!.replace(/\.json$/, ''))));
 }
 
 const HEAD = (rank: boolean) => `<tr>${rank ? '<th>#</th>' : ''}<th>Handle</th><th>Score</th><th>Wave</th><th>Map</th><th>Time</th><th>Code</th><th>Flags</th><th>When</th></tr>`;
@@ -62,14 +74,31 @@ export async function GET(request: Request): Promise<Response> {
       const remade = secret && row.code && row.score !== undefined && row.wave !== undefined ? await claimCode(secret, row.runId, row.handle, row.score, row.wave) : null;
       const valid = !!remade && remade === row.code;
       const superseded = !!code && row.code !== code;
-      if (!html) return json({ found: true, valid, superseded, run: publicRow(row) });
+      const mine = (await bountyRows(row.bountyId)).filter((r) => r.handle === row.handle);
+      const stand = standing(row.handle, mine);
+      if (!html) return json({ found: true, valid, superseded, run: publicRow(row), standing: stand });
       const verdict = valid ? (superseded ? '<span class="bad">Old code: this run went on into Endless and has a newer one</span>' : '<span class="ok">Valid claim</span>') : '<span class="bad">Does not verify</span>';
       const tag = row.bountyId ? `<a href="?key=${esc(encodeURIComponent(key))}&bounty=${esc(row.bountyId)}">${esc(row.bountyId)}</a>` : 'no bounty tag';
       const w = row.summary;
       const facts = w
         ? `<p>${w.wavesCleared} waves cleared · ${w.delivered} ships through · ${w.lost} sunk · ${w.kills} shot down · ${Math.round(w.damage)} damage taken · ${Math.round(w.simSeconds)} s game time · weapons: ${esc(w.weapons.join(', ') || 'none')}${w.playLog ? ` · play log <code>${esc(w.playLog)}</code>` : ''}</p>`
         : '';
-      return page(`Run @${row.handle}`, `<h1>${verdict}</h1><p>${tag} · started ${esc(time(row.startedAt))} · build ${esc(row.build)}</p><table>${HEAD(false)}${rowHtml(row)}</table>${facts}`);
+      const standHtml = `<h2 style="font-size:1rem;margin:18px 0 4px">@${esc(row.handle)}'s bounty score now</h2><table><tr><th>Score</th><th>Maps</th><th>Bosses</th><th>Cards</th><th>Points</th><th>Per map</th><th>Runs</th></tr><tr>${standingCells(stand)}</tr></table>`;
+      return page(`Run @${row.handle}`, `<h1>${verdict}</h1><p>${tag} · started ${esc(time(row.startedAt))} · build ${esc(row.build)}</p><table>${HEAD(false)}${rowHtml(row)}</table>${facts}${standHtml}`);
+    }
+
+    // A bounty's board: each handle's bounty score, best first.
+    const rawBoard = q.get('board');
+    if (rawBoard !== null) {
+      const bounty = rawBoard.toLowerCase() === 'none' ? null : normalizeBounty(rawBoard);
+      if (rawBoard.toLowerCase() !== 'none' && !bounty) return json({ error: 'bad bounty' }, 400);
+      const all = q.get('all') === '1';
+      const ranked = board(await bountyRows(bounty), all);
+      if (!html) return json({ bounty, formula: FORMULA, count: ranked.length, board: ranked });
+      const k = esc(encodeURIComponent(key));
+      const rows = ranked.map((s, i) => `<tr><td>${i + 1}</td><td>@${esc(s.handle)}</td>${standingCells(s)}</tr>`).join('');
+      const left = all ? '' : ` Owner and test runs are left out (<a href="?key=${k}&board=${esc(rawBoard)}&all=1">show them</a>).`;
+      return page(`Board ${bounty ?? 'none'}`, `<h1>${esc(bounty ?? 'No bounty tag')}: bounty board</h1><p>${esc(FORMULA)}${left} Each handle's runs: <a href="?key=${k}&bounty=${esc(rawBoard)}">run list</a>. Flagged runs: ask for a short video before paying.</p><table><tr><th>#</th><th>Handle</th><th>Score</th><th>Maps</th><th>Bosses</th><th>Cards</th><th>Points</th><th>Per map (✓ cleared, ☠ boss)</th><th>Runs</th></tr>${rows}</table>`);
     }
 
     // A bounty's runs, best first.
@@ -79,8 +108,7 @@ export async function GET(request: Request): Promise<Response> {
       if (rawBounty.toLowerCase() !== 'none' && !bounty) return json({ error: 'bad bounty' }, 400);
       const all = q.get('all') === '1';
       const open = q.get('open') === '1';
-      const pointers = await listAll(`${PREFIX}by/${bounty ?? '_'}/`);
-      const rows = (await readRows(pointers.map((p) => runPath(p.pathname.split('/').pop()!.replace(/\.json$/, '')))))
+      const rows = (await bountyRows(bounty))
         .filter((r) => (all || (!r.owner && !r.test)) && (open || r.endedAt))
         .sort(bestFirst);
       if (!html) return json({ bounty, count: rows.length, runs: rows.map(publicRow) });
@@ -91,7 +119,7 @@ export async function GET(request: Request): Promise<Response> {
     // The bounty tags seen so far.
     const tags = await listFolders(`${PREFIX}by/`);
     if (!html) return json({ bounties: tags.map((t) => (t === '_' ? 'none' : t)) });
-    const links = tags.map((t) => `<li><a href="?key=${esc(encodeURIComponent(key))}&bounty=${esc(t === '_' ? 'none' : t)}">${esc(t === '_' ? 'No bounty tag' : t)}</a></li>`).join('');
+    const links = tags.map((t) => { const id = t === '_' ? 'none' : t; const k = esc(encodeURIComponent(key)); return `<li>${esc(t === '_' ? 'No bounty tag' : t)}: <a href="?key=${k}&board=${esc(id)}">board</a> · <a href="?key=${k}&bounty=${esc(id)}">runs</a></li>`; }).join('');
     return page('Bounty runs', `<h1>Bounty runs</h1><p>Look up a code with <code>&amp;code=XXXX-XXXX</code>.</p><ul>${links || '<li class="dim">No runs yet.</li>'}</ul>`);
   } catch (e) {
     return json({ error: 'storage unavailable', detail: e instanceof Error ? e.message : String(e) }, 503);

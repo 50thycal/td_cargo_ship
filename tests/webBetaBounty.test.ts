@@ -3,8 +3,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   CODE_RE,
+  WEIGHTS,
   bestFirst,
+  board,
   canEnd,
+  endedRow,
   claimCode,
   maxScore,
   normalizeBounty,
@@ -17,6 +20,7 @@ import {
   sanityFlags,
   scoreAddsUp,
   showCode,
+  standing,
   type EndBody,
   type RunRow,
   type Summary,
@@ -146,5 +150,66 @@ describe('sanity flags', () => {
     const a = { score: 10 } as RunRow;
     const b = { score: 20 } as RunRow;
     expect([a, b].sort(bestFirst)[0]).toBe(b);
+  });
+});
+
+describe('bounty score (maps 1-5)', () => {
+  let n = 0;
+  const ran = (handle: string, map: string, o: { score: number; cleared?: boolean; boss?: boolean; cards?: string[]; owner?: true; test?: true }): RunRow => {
+    const id = (n++).toString(16).padStart(32, '0');
+    const row: RunRow = { runId: id, handle, bountyId: 'B1', install, map, build: 'b', startedAt: '2026-12-22T00:00:00Z', ...(o.owner ? { owner: true } : {}), ...(o.test ? { test: true } : {}) };
+    const waves = o.cleared ? 10 : 4;
+    const e = end({ score: o.score, wave: o.boss ? 13 : waves + 1, result: o.boss ? 'won' : 'lost' }, { wavesCleared: waves, cleared: o.cleared, boss: o.boss, cards: o.cards, waves: [] });
+    return endedRow(row, e, 'AAAAAAAA', [], 600_000, Date.parse('2026-12-22T00:10:00Z'));
+  };
+
+  it('adds clears, bosses, new cards and best scores, as the formula says', () => {
+    const rows = [
+      ran('ann', 'strait', { score: 30_000, cleared: true, boss: true, cards: ['warhead'] }),
+      ran('ann', 'strait', { score: 12_000 }),
+      ran('ann', 'kesh', { score: 28_000, cleared: true, boss: true, cards: ['hull', 'warhead'] }),
+      ran('ann', 'marrow', { score: 31_000, cleared: true, cards: ['supply'] }),
+      ran('ann', 'gauntlet', { score: 12_000 }),
+    ];
+    const s = standing('ann', rows);
+    expect(s).toMatchObject({ mapsCleared: 3, bosses: 2, cards: 3, points: 10_100 });
+    expect(s.score).toBe(3 * WEIGHTS.mapCleared + 2 * WEIGHTS.bossBeaten + 3 * WEIGHTS.card + 10_100);
+    expect(s.score).toBe(23_600);
+  });
+
+  it('counts maps in order from map 1: a later map before the earlier ones are cleared counts nothing', () => {
+    const s = standing('bob', [ran('bob', 'marrow', { score: 40_000, cleared: true, boss: true, cards: ['x'] }), ran('bob', 'strait', { score: 9_000 })]);
+    expect(s).toMatchObject({ mapsCleared: 0, bosses: 0, points: 900 });
+    // Cards found on any bounty map still count.
+    expect(s.cards).toBe(1);
+  });
+
+  it('ignores maps past 5', () => {
+    expect(standing('cy', [ran('cy', 'island', { score: 50_000, cleared: true })]).score).toBe(0);
+  });
+
+  it('keeps the score at the clear when the run goes on into Endless', () => {
+    const r = ran('dee', 'strait', { score: 30_000, cleared: true });
+    const more = endedRow(r, end({ runId: r.runId, score: 90_000, wave: 25, result: 'lost' }, { wavesCleared: 24, endless: true, waves: [] }), 'BBBBBBBB', [], 900_000, Date.now());
+    expect(more.boardScore).toBe(30_000);
+    expect(standing('dee', [more]).points).toBe(3_000);
+  });
+
+  it("won't take a clear without wave 10, or a boss without the clear", () => {
+    const row: RunRow = { runId, handle: 'eve', bountyId: null, install, map: 'strait', build: 'b', startedAt: 'x' };
+    const fake = endedRow(row, end({ wave: 4 }, { wavesCleared: 3, cleared: true, boss: true }), 'C', [], 1, 1);
+    expect(fake.cleared).toBeUndefined();
+    expect(fake.boss).toBeUndefined();
+  });
+
+  it('ranks the board best first, owner and test runs left out', () => {
+    const rows = [
+      ran('ann', 'strait', { score: 30_000, cleared: true }),
+      ran('bob', 'strait', { score: 20_000 }),
+      ran('cal', 'strait', { score: 99_000, cleared: true, boss: true, owner: true }),
+      ran('tst', 'strait', { score: 99_000, cleared: true, boss: true, test: true }),
+    ];
+    expect(board(rows).map((s) => s.handle)).toEqual(['ann', 'bob']);
+    expect(board(rows, true).map((s) => s.handle)).toEqual(['cal', 'tst', 'ann', 'bob']);
   });
 });

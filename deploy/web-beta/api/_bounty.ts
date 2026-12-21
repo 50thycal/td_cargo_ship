@@ -44,6 +44,23 @@ export const MANY_RUNS_PER_HOUR = 20;
 /** Handles on one device before its runs are flagged. */
 export const HANDLES_PER_DEVICE = 3;
 
+/** The bounty's maps: chapter 1 (Home Waters), played in order from map 1
+ *  (data/maps.ts MAP_ORDER). */
+export const BOUNTY_MAPS: readonly string[] = ['strait', 'kesh', 'marrow', 'gauntlet', 'harbor'];
+
+/** The bounty score's weights (docs/BOUNTY.md):
+ *    2,000 for each map cleared (wave 10), in order from map 1
+ *  + 3,000 for each map's boss rounds beaten
+ *  +   500 for each new Armory card unlocked in a bounty run
+ *  + the best single-run score on each map, divided by 10.
+ *  A map counts only once the maps before it are cleared, so the board
+ *  rewards how far a player got first and how well they played second (one
+ *  more map and its boss is 5,000, more than a whole map's score is worth). */
+export const WEIGHTS = { mapCleared: 2000, bossBeaten: 3000, card: 500, pointsDivisor: 10 } as const;
+/** Most Armory cards a run can find: one for the run, one for a first clear,
+ *  one for the boss rounds (data/armory.ts CARD_DROPS). */
+export const MAX_CARDS_PER_RUN = 3;
+
 export const HANDLE_RE = /^[a-z0-9_]{1,15}$/;
 export const BOUNTY_RE = /^[A-Z0-9_-]{1,32}$/;
 export const RUN_ID_RE = /^[0-9a-f]{32}$/;
@@ -53,6 +70,7 @@ const ID_RE = /^[0-9A-Za-z-]{1,64}$/;
 const MAP_RE = /^[a-z0-9-]{1,32}$/;
 const BUILD_RE = /^[0-9A-Za-z:.\-T]{1,32}$/;
 const WEAPON_RE = /^[A-Za-z0-9_-]{1,32}$/;
+const CARD_RE = /^[A-Za-z0-9_-]{1,32}$/;
 
 export type Flag =
   | 'too_fast'
@@ -102,6 +120,12 @@ export interface Summary {
   waves: WaveDigest[];
   /** The run's play log id (betaShare's run record), if play data is shared. */
   playLog?: string;
+  /** The map's wave 10 was survived (the map cleared). */
+  cleared?: boolean;
+  /** Every boss round after the clear was survived. */
+  boss?: boolean;
+  /** Armory cards this run unlocked (new to the player, not repeats). */
+  cards?: string[];
 }
 
 export interface RunRow {
@@ -129,6 +153,13 @@ export interface RunRow {
   code?: string;
   codes?: string[];
   flags?: Flag[];
+  /** For the bounty score: the score as the map ended (a cleared map carried
+   *  on into Endless keeps the score it had at the clear), whether the map
+   *  was cleared and its boss rounds beaten, and the cards it unlocked. */
+  boardScore?: number;
+  cleared?: boolean;
+  boss?: boolean;
+  cards?: string[];
 }
 
 export interface StartBody {
@@ -217,7 +248,9 @@ export function parseStart(text: string): Parsed<StartBody> {
 
 function parseSummary(s: unknown): Summary | null {
   if (!obj(s)) return null;
-  if (!onlyKeys(s, ['wavesCleared', 'delivered', 'lost', 'kills', 'damage', 'simSeconds', 'events', 'weapons', 'endless', 'waves', 'playLog'])) return null;
+  if (!onlyKeys(s, ['wavesCleared', 'delivered', 'lost', 'kills', 'damage', 'simSeconds', 'events', 'weapons', 'endless', 'waves', 'playLog', 'cleared', 'boss', 'cards'])) return null;
+  if ((s.cleared !== undefined && typeof s.cleared !== 'boolean') || (s.boss !== undefined && typeof s.boss !== 'boolean')) return null;
+  if (s.cards !== undefined && (!Array.isArray(s.cards) || s.cards.length > MAX_CARDS_PER_RUN || !s.cards.every((c) => typeof c === 'string' && CARD_RE.test(c)))) return null;
   if (!int(s.wavesCleared, 0, 999) || !int(s.delivered, 0, 100_000) || !int(s.lost, 0, 100_000) || !int(s.kills, 0, 1_000_000)) return null;
   if (!num(s.damage, 0, 1e9) || !num(s.simSeconds, 0, 1e7) || !int(s.events, 0, 999) || typeof s.endless !== 'boolean') return null;
   if (!Array.isArray(s.weapons) || s.weapons.length > 40 || !s.weapons.every((w) => typeof w === 'string' && WEAPON_RE.test(w))) return null;
@@ -240,6 +273,9 @@ function parseSummary(s: unknown): Summary | null {
     endless: s.endless,
     waves,
     ...(s.playLog ? { playLog: s.playLog as string } : {}),
+    ...(s.cleared ? { cleared: true } : {}),
+    ...(s.boss ? { boss: true } : {}),
+    ...(Array.isArray(s.cards) && s.cards.length ? { cards: [...new Set(s.cards as string[])] } : {}),
   };
 }
 
@@ -392,3 +428,100 @@ export const codePath = (code: string) => `${PREFIX}codes/${code}.json`;
 export const listPath = (bountyId: string | null, runId: string) => `${PREFIX}by/${bountyId ?? '_'}/${runId}.json`;
 export const handlePath = (handle: string, at: string, runId: string) => `${PREFIX}handles/${handle}/${at.replace(/[:.]/g, '-')}-${runId}.json`;
 export const devicePath = (install: string, handle: string) => `${PREFIX}devices/${install}/${handle}.json`;
+
+/** The run's row after this end: the code, the flags, and what the bounty
+ *  score reads. A map clear needs wave 10 survived; boss rounds need the
+ *  clear and a wave past 10. A cleared map carried on into Endless keeps the
+ *  score it had at the clear, and what its first end earned. */
+export function endedRow(row: RunRow, end: EndBody, code: string, flags: Flag[], elapsedMs: number, now: number): RunRow {
+  const s = end.summary;
+  const extending = !!row.endedAt;
+  const cleared = !!row.cleared || (!!s.cleared && s.wavesCleared >= REGULAR_WAVES);
+  const boss = !!row.boss || (cleared && !!s.boss && end.wave > REGULAR_WAVES);
+  const cards = [...new Set([...(row.cards ?? []), ...(s.cards ?? [])])].slice(0, MAX_CARDS_PER_RUN * 2);
+  return {
+    ...row,
+    endedAt: new Date(now).toISOString(),
+    result: end.result,
+    score: end.score,
+    wave: end.wave,
+    durationMs: elapsedMs,
+    clientMs: Math.round(end.durationMs),
+    summary: s,
+    code,
+    codes: [...(row.codes ?? []), code],
+    flags: [...new Set([...(row.flags ?? []), ...flags])],
+    boardScore: extending && row.boardScore !== undefined ? row.boardScore : end.score,
+    ...(cleared ? { cleared: true } : {}),
+    ...(boss ? { boss: true } : {}),
+    ...(cards.length ? { cards } : {}),
+  };
+}
+
+export interface MapStanding {
+  map: string;
+  /** Best single-run score on the map (0 if it doesn't count yet). */
+  best: number;
+  cleared: boolean;
+  boss: boolean;
+}
+
+export interface Standing {
+  handle: string;
+  score: number;
+  mapsCleared: number;
+  bosses: number;
+  cards: number;
+  points: number;
+  maps: MapStanding[];
+  runs: number;
+  flagged: number;
+}
+
+/** A handle's bounty score from its ended runs in one bounty (docs/BOUNTY.md).
+ *  Maps count in order: map k's clear, boss and points count only once maps
+ *  1 to k-1 are cleared, so the board starts at map 1 for everyone, whatever
+ *  an older save on the device had opened. */
+export function standing(handle: string, rows: RunRow[]): Standing {
+  const ended = rows.filter((r) => r.endedAt && r.handle === handle);
+  const per = BOUNTY_MAPS.map((map) => {
+    const on = ended.filter((r) => r.map === map);
+    return {
+      map,
+      best: Math.max(0, ...on.map((r) => r.boardScore ?? r.score ?? 0)),
+      cleared: on.some((r) => r.cleared),
+      boss: on.some((r) => r.boss),
+    };
+  });
+  // Maps reached in order: every map up to the first one not cleared.
+  const firstOpen = per.findIndex((m) => !m.cleared);
+  const reached = firstOpen < 0 ? per.length : firstOpen + 1;
+  const maps: MapStanding[] = per.map((m, i) => (i < reached ? m : { map: m.map, best: 0, cleared: false, boss: false }));
+  const mapsCleared = maps.filter((m) => m.cleared).length;
+  const bosses = maps.filter((m) => m.boss).length;
+  const cards = new Set(ended.filter((r) => BOUNTY_MAPS.includes(r.map)).flatMap((r) => r.cards ?? [])).size;
+  const points = Math.floor(maps.reduce((a, m) => a + m.best, 0) / WEIGHTS.pointsDivisor);
+  return {
+    handle,
+    score: mapsCleared * WEIGHTS.mapCleared + bosses * WEIGHTS.bossBeaten + cards * WEIGHTS.card + points,
+    mapsCleared,
+    bosses,
+    cards,
+    points,
+    maps,
+    runs: ended.length,
+    flagged: ended.filter((r) => r.flags?.length).length,
+  };
+}
+
+/** The board: every handle's standing in a bounty, best first (ties: more
+ *  maps cleared, then the fewer runs it took). Owner and test runs are left
+ *  out unless asked. */
+export function board(rows: RunRow[], withOwnerAndTest = false): Standing[] {
+  const counted = rows.filter((r) => withOwnerAndTest || (!r.owner && !r.test));
+  const handles = [...new Set(counted.map((r) => r.handle))];
+  return handles
+    .map((h) => standing(h, counted))
+    .filter((s) => s.runs > 0)
+    .sort((a, b) => b.score - a.score || b.mapsCleared - a.mapsCleared || a.runs - b.runs || a.handle.localeCompare(b.handle));
+}

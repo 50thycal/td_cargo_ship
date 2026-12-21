@@ -1,14 +1,14 @@
 // POST /api/run/end   { runId, score, wave, durationMs, result, summary }
-//                  -> { code: "XXXX-XXXX" }
+//                  -> { code: "XXXX-XXXX", bountyScore }
 // A bounty run ends (docs/BOUNTY.md). Refused: a run id the server didn't
 // issue (404), a run already ended (409), a run ended faster than anyone
 // can play its waves (422). Otherwise the claim code is made from the run
 // with BOUNTY_SECRET (never in the game's bundle), and the run is stored
 // with the sanity flags the owner sees on the verify page (the player
-// never does).
+// never does), and the handle's bounty score so far (docs/BOUNTY.md).
 
-import { MAX_BODY, canEnd, claimCode, codePath, listPath, parseEnd, refuseEnd, runPath, sanityFlags, showCode, PREFIX, type RunRow } from '../_bounty.js';
-import { gate, json, listAll, readJson, sourceKey, writeJson } from '../_bountyStore.js';
+import { MAX_BODY, canEnd, claimCode, codePath, endedRow, listPath, parseEnd, refuseEnd, runPath, sanityFlags, showCode, standing, PREFIX, type RunRow } from '../_bounty.js';
+import { gate, json, listAll, readJson, readRows, sourceKey, writeJson } from '../_bountyStore.js';
 import { Limiter } from '../_schema.js';
 
 const perSource = new Limiter(60, 10 * 60_000);
@@ -49,22 +49,15 @@ export async function POST(request: Request): Promise<Response> {
       deviceHandles: byDevice.length,
     });
     const code = await claimCode(secret, row.runId, row.handle, end.score, end.wave);
-    const next: RunRow = {
-      ...row,
-      endedAt: new Date(now).toISOString(),
-      result: end.result,
-      score: end.score,
-      wave: end.wave,
-      durationMs: elapsedMs,
-      clientMs: Math.round(end.durationMs),
-      summary: end.summary,
-      code,
-      codes: [...(row.codes ?? []), code],
-      flags: [...new Set([...(row.flags ?? []), ...flags])],
-    };
+    const next = endedRow(row, end, code, flags, elapsedMs, now);
     await writeJson(runPath(row.runId), next);
     await Promise.all([writeJson(codePath(code), { runId: row.runId }), writeJson(listPath(row.bountyId, row.runId), { runId: row.runId })]);
-    return json({ code: showCode(code) });
+    // The handle's bounty score, from its runs in this bounty (this one as
+    // just stored: a read straight after the write may still see the old).
+    const ids = byHandle.map((b) => /([0-9a-f]{32})\.json$/.exec(b.pathname)?.[1]).filter((id): id is string => !!id && id !== row.runId).slice(0, 300);
+    const mine = (await readRows(ids.map(runPath))).filter((r) => r.bountyId === row.bountyId);
+    const board = standing(row.handle, [...mine, next]);
+    return json({ code: showCode(code), bountyScore: board.score });
   } catch (e) {
     console.error('run/end store failed:', e instanceof Error ? e.message : 'unknown');
     return json({ error: 'storage unavailable' }, 503);

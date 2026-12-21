@@ -6099,7 +6099,8 @@ export class App {
     if (BETA_SHARE && log) {
       const view = this.review;
       const reached = g.endless || g.wave <= RULES.wavesToClear ? String(g.wave) : `boss ${g.wave - RULES.wavesToClear}`;
-      claimBounty(log.id, g, won ? 'won' : 'lost', reached, (next) => {
+      const earned = { cards: (res?.cards ?? []).filter((c) => !c.dup).map((c) => c.id as string), boss: bonusWon(g) };
+      claimBounty(log.id, g, won ? 'won' : 'lost', reached, earned, (next) => {
         view.bounty = next;
         if (this.review === view) this.overlay.querySelector('.v3-bounty-claim')?.replaceWith(claimStrip(next));
       });

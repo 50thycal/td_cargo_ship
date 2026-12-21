@@ -35,6 +35,45 @@ site or the CrazyGames build (`check:crazygames` fails on `/api/run/`).
 Records live in the beta's own Blob store (the one `/api/beta-log` uses) under
 `bounty/`, so the beta-log index and report never count them.
 
+## Bounty score (the playtest bounty: maps 1-5)
+
+The first bounty is the campaign's chapter 1 (Home Waters, maps 1-5). Each
+handle's score is worked out on the server from its logged runs in that bounty
+(`standing`, `deploy/web-beta/api/_bounty.ts`), never from the browser's save:
+
+    bounty score = 2,000 x maps cleared (wave 10)
+                 + 3,000 x maps whose boss rounds were beaten
+                 +   500 x new Armory cards unlocked in bounty runs
+                 + (best single-run score on each map) / 10
+
+- **In order from map 1.** Map k's clear, boss and points count only once maps
+  1 to k-1 are cleared in this bounty, so a device whose older save already
+  opened map 4 still starts at map 1.
+- **Progress first, skill second.** One more map and its boss is 5,000: more
+  than a whole map's score (25-40k) is worth at /10.
+- **Endless doesn't pad it.** A cleared map carried on into Endless keeps the
+  score it had at the clear.
+- **Cards** are the ones a run unlocked (new to the player, not repeats), at
+  most 3 a run (the run's card, a first clear's, the boss rounds').
+- **Ties**: more maps cleared, then fewer runs.
+
+Worked examples:
+
+- Clears maps 1-3, beats the bosses on maps 1 and 2, unlocks 3 cards, best
+  scores 30,000 / 28,000 / 31,000 and 12,000 on map 4: 6,000 + 6,000 + 1,500 +
+  10,100 = **23,600**.
+- Clears all five, beats 2 bosses, unlocks 5 cards, 25,000 best on each:
+  10,000 + 6,000 + 2,500 + 12,500 = **31,000**.
+
+Players see their bounty score beside the claim code on the end screen, and
+the rule behind "How the bounty score works" in the Bounty sheet. The owner's
+board: `/api/run/verify?key=OWNER_KEY&board=POIDH1599`. A claim code's page
+shows that handle's score too.
+
+Player line: *"Maps 1-5, played in order from map 1. Each map cleared 2,000,
+each boss beaten 3,000, each new Armory card 500, plus your best score on each
+map ÷ 10. Highest verified bounty score wins."*
+
 ## Sanity flags (flag, don't refuse)
 
 Flagged runs get asked for a short run video; clean runs win on the screenshot.
@@ -84,7 +123,7 @@ codes stop verifying with a new `BOUNTY_SECRET`.
 - "Play at https://straitwatch-game.vercel.app/?bounty=POIDH1599. Tap Bounty on
   the menu and enter your X handle before the run."
 - "Post a screenshot of your end screen with the claim code."
-- "Winner is picked from the game's run log. No valid code, no claim."
+- "Highest bounty score on the game's run log wins (it's on your end screen). No valid code, no claim."
 - "Top runs may be asked for a short video."
 
 ## Honest limits

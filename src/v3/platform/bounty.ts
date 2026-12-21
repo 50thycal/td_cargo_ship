@@ -112,6 +112,8 @@ export interface BountyRun {
   code?: string;
   score?: number;
   wave?: number;
+  /** The handle's bounty score after this run (the server's). */
+  bountyScore?: number;
 }
 
 function runs(): Record<string, BountyRun> {
@@ -176,8 +178,15 @@ export function startBountyRun(logId: string, map: string): void {
   void go.finally(() => starting.delete(logId));
 }
 
+/** What the run earned toward the bounty score that the game knows at its
+ *  end: the Armory cards it unlocked and whether the boss rounds fell. */
+export interface RunEarned {
+  cards: string[];
+  boss: boolean;
+}
+
 /** The small digest of the run the server checks the score against. */
-export function runDigest(g: Game, logId: string): Record<string, unknown> {
+export function runDigest(g: Game, logId: string, earned: RunEarned = { cards: [], boss: false }): Record<string, unknown> {
   const sum = (o: Record<string, number> | Partial<Record<string, number>>) => Object.values(o).reduce<number>((a, b) => a + (b ?? 0), 0);
   let killsBefore = 0;
   const waves = g.history.map((h) => {
@@ -202,21 +211,25 @@ export function runDigest(g: Game, logId: string): Record<string, unknown> {
     waves: waves.slice(-400),
     // The run's play log, if play data is shared (the owner can look it up).
     ...(shareOn() ? { playLog: logId } : {}),
+    // For the bounty score (docs/BOUNTY.md).
+    ...(g.cleared ? { cleared: true } : {}),
+    ...(earned.boss ? { boss: true } : {}),
+    ...(earned.cards.length ? { cards: earned.cards.slice(0, 3) } : {}),
   };
 }
 
 export type ClaimResult = { ok: true; code: string; run: BountyRun } | { ok: false; retry: boolean; message: string };
 
 /** A run ends: the server's claim code, or why there is none. */
-export async function endBountyRun(logId: string, g: Game, result: 'won' | 'lost' | 'quit'): Promise<ClaimResult | null> {
+export async function endBountyRun(logId: string, g: Game, result: 'won' | 'lost' | 'quit', earned?: RunEarned): Promise<ClaimResult | null> {
   if (!bountyRun(logId)) return null;
   await starting.get(logId);
   const run = bountyRun(logId)!;
   if (!run.runId) return { ok: false, retry: false, message: "This run wasn't logged for the bounty: the game was offline when it started." };
   if (run.code && run.score === g.score && run.wave === g.wave) return { ok: true, code: run.code, run };
-  const r = await postJson(RUN_END, { runId: run.runId, score: g.score, wave: g.wave, durationMs: Math.max(0, Date.now() - run.at), result, summary: runDigest(g, logId) });
+  const r = await postJson(RUN_END, { runId: run.runId, score: g.score, wave: g.wave, durationMs: Math.max(0, Date.now() - run.at), result, summary: runDigest(g, logId, earned) });
   if (r && r.status === 200 && typeof r.data.code === 'string') {
-    const kept = { ...run, code: r.data.code, score: g.score, wave: g.wave };
+    const kept = { ...run, code: r.data.code, score: g.score, wave: g.wave, ...(typeof r.data.bountyScore === 'number' ? { bountyScore: r.data.bountyScore } : {}) };
     keepRun(logId, kept);
     return { ok: true, code: r.data.code, run: kept };
   }

@@ -3,13 +3,17 @@
 // strip on the end screen (the one screen a player screenshots as proof).
 
 import type { Game } from '../sim/game';
-import { DEV_HANDLE, bountyHandle, bountyRun, bountyTag, clearBountyTag, endBountyRun, setBountyHandle } from '../platform/bounty';
+import { WEIGHTS } from '../../../deploy/web-beta/api/_bounty';
+import { DEV_HANDLE, bountyHandle, bountyRun, bountyTag, clearBountyTag, endBountyRun, setBountyHandle, type RunEarned } from '../platform/bounty';
 import { betaStyles } from './betaFeedback';
 
 const STYLE = `
 .bounty-in{display:block;box-sizing:border-box;width:100%;min-height:46px;border-radius:8px;border:1px solid #2a4552;background:#071016;color:#e6f0f4;font:17px/1.3 system-ui,sans-serif;padding:8px 10px}
 .bounty-tag{display:inline-block;margin:0 0 8px;padding:2px 8px;border-radius:6px;background:#11232d;color:#5fd4e6;font:600 12px system-ui,sans-serif;letter-spacing:.06em}
 .bounty-tag button{margin-left:6px;border:0;background:none;color:#9fb3bd;font:12px system-ui,sans-serif;cursor:pointer;text-decoration:underline}
+.bounty-how{margin:0 0 8px;color:#9fb3bd;font-size:13px}
+.bounty-how summary{cursor:pointer;color:#5fd4e6}
+.bounty-how p{margin:6px 0 0}
 .v3-bounty-claim{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;column-gap:10px;margin:6px 0 0;padding:6px 12px;border-radius:10px;border:1px solid #2a6b78;background:rgba(9,30,38,.92);text-align:center;color:#e6f0f4;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
 .v3-bounty-claim .bc-label{font:600 11px system-ui,sans-serif;letter-spacing:.14em;color:#5fd4e6;text-transform:uppercase}
 .v3-bounty-claim .bc-code{font:700 clamp(22px,5vw,32px)/1.15 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;color:#fff;user-select:all}
@@ -34,6 +38,9 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''
   if (text) e.textContent = text;
   return e;
 };
+
+/** How the bounty is scored, in one line for players (docs/BOUNTY.md). */
+export const BOUNTY_RULE = `Maps 1-5, played in order from map 1. Each map cleared ${WEIGHTS.mapCleared.toLocaleString('en-US')}, each boss beaten ${WEIGHTS.bossBeaten.toLocaleString('en-US')}, each new Armory card ${WEIGHTS.card}, plus your best score on each map ÷ ${WEIGHTS.pointsDivisor}. Highest verified bounty score wins.`;
 
 /** The menu button's label: the handle once set. */
 export function bountyLabel(): string {
@@ -109,7 +116,10 @@ export function openBountySheet(root: HTMLElement, onClose: () => void = () => u
   };
   save.addEventListener('click', commit);
   row.append(status, cancel, save);
-  card.append(...(tagEl ? [tagEl] : []), h, p, box, row);
+  // How it's scored: behind a tap, the sheet stays short.
+  const how = make('details', 'bounty-how');
+  how.append(make('summary', '', 'How the bounty score works'), make('p', '', BOUNTY_RULE));
+  card.append(...(tagEl ? [tagEl] : []), h, p, how, box, row);
   wrap.append(card);
   wrap.addEventListener('keydown', (e) => {
     e.stopPropagation();
@@ -124,7 +134,7 @@ export function openBountySheet(root: HTMLElement, onClose: () => void = () => u
 
 export type ClaimView =
   | { state: 'wait'; handle: string; bounty: string | null }
-  | { state: 'code'; handle: string; bounty: string | null; code: string; score: number; wave: string }
+  | { state: 'code'; handle: string; bounty: string | null; code: string; score: number; wave: string; bountyScore?: number }
   | { state: 'fail'; handle: string; bounty: string | null; message: string; retry: (() => void) | null };
 
 /** The claim strip on the end screen: the code big, the handle, score,
@@ -145,7 +155,9 @@ export function claimStrip(view: ClaimView): HTMLElement {
     el.append(
       make('span', 'bc-label', `Claim code${bounty}`),
       make('span', 'bc-code', view.code),
-      who(`@${view.handle} · ${view.score.toLocaleString('en-US')} pts · wave ${view.wave}`),
+      who(
+        `@${view.handle}${view.bountyScore !== undefined ? ` · bounty score ${view.bountyScore.toLocaleString('en-US')}` : ''} · run ${view.score.toLocaleString('en-US')} pts, wave ${view.wave}`,
+      ),
     );
     return el;
   }
@@ -168,13 +180,13 @@ export function claimStrip(view: ClaimView): HTMLElement {
 /** A bounty run ends: ask the server for the claim code and `show` it when
  *  it comes, or why not with a retry. The game never makes a code itself.
  *  Nothing happens for a run played without a handle. */
-export function claimBounty(logId: string, g: Game, result: 'won' | 'lost', reached: string, show: (view: ClaimView) => void): void {
+export function claimBounty(logId: string, g: Game, result: 'won' | 'lost', reached: string, earned: RunEarned, show: (view: ClaimView) => void): void {
   const run = bountyRun(logId);
   if (!run) return;
   show({ state: 'wait', handle: run.handle, bounty: run.bounty });
-  void endBountyRun(logId, g, result).then((r) => {
+  void endBountyRun(logId, g, result, earned).then((r) => {
     if (!r) return;
-    if (r.ok) show({ state: 'code', handle: r.run.handle, bounty: r.run.bounty, code: r.code, score: g.score, wave: reached });
-    else show({ state: 'fail', handle: run.handle, bounty: run.bounty, message: r.message, retry: r.retry ? () => claimBounty(logId, g, result, reached, show) : null });
+    if (r.ok) show({ state: 'code', handle: r.run.handle, bounty: r.run.bounty, code: r.code, score: g.score, wave: reached, bountyScore: r.run.bountyScore });
+    else show({ state: 'fail', handle: run.handle, bounty: run.bounty, message: r.message, retry: r.retry ? () => claimBounty(logId, g, result, reached, earned, show) : null });
   });
 }
