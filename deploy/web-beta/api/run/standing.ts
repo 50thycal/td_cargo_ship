@@ -30,7 +30,7 @@ export async function GET(request: Request): Promise<Response> {
     const secret = process.env.BOUNTY_SECRET;
     const claim = secret && secret.length >= 16 ? await scoreClaim(secret, bounty, s, Date.now()) : null;
     if (claim) await writeJson(scorePath(claim.code), claim.record);
-    return json({ standing: { score: s.score, mapsCleared: s.mapsCleared, bosses: s.bosses, cards: s.cards, points: s.points, maps: s.maps, runs: s.runs, of: BOUNTY_MAPS.length, ...(claim ? { code: showCode(claim.code) } : {}) } });
+    return json({ standing: { score: s.score, waves: s.waves, mapsCleared: s.mapsCleared, bosses: s.bosses, cards: s.cards, points: s.points, maps: s.maps, runs: s.runs, of: BOUNTY_MAPS.length, ...(claim ? { code: showCode(claim.code) } : {}) } });
   } catch (e) {
     return json({ error: 'storage unavailable', detail: e instanceof Error ? e.message : String(e) }, 503);
   }

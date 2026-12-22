@@ -7,6 +7,9 @@ import {
   bestFirst,
   board,
   canEnd,
+  MAX_ENDS,
+  projectScore,
+  wavesOf,
   claimedRow,
   endedRow,
   claimCode,
@@ -121,14 +124,28 @@ describe('run start and end bodies', () => {
 
 describe('run end rules', () => {
   const row = (o: Partial<RunRow> = {}): RunRow => ({ runId, handle: 'cal', bountyId: null, install, map: 'strait', build: 'b', startedAt: '2026-12-20T00:00:00Z', ...o });
-  it('ends a run once; a cleared map carried into Endless ends once more, further on', () => {
+  it('ends a lost run once; a run banked between waves, left, or carried into Endless ends again further on', () => {
     expect(canEnd(row(), end()).ok).toBe(true);
     expect(canEnd(row({ endedAt: 'x', result: 'lost', score: 6000, wave: 6, codes: ['A'] }), end()).ok).toBe(false);
     const won = row({ endedAt: 'x', result: 'won', score: 30_000, wave: 10, codes: ['A'] });
     expect(canEnd(won, end({ wave: 12, score: 34_000 })).ok).toBe(true);
     expect(canEnd(won, end({ wave: 10, score: 30_000 })).ok).toBe(false);
     expect(canEnd(won, end({ wave: 12, score: 1 })).ok).toBe(false);
-    expect(canEnd({ ...won, codes: ['A', 'B'] }, end({ wave: 14, score: 40_000 })).ok).toBe(false);
+    expect(canEnd({ ...won, codes: Array(MAX_ENDS).fill('A') }, end({ wave: 14, score: 40_000 })).ok).toBe(false);
+    // Banked after wave 4 ('quit'): the next wave's bank and the real end go on.
+    const banked = row({ endedAt: 'x', result: 'quit', score: 4_000, wave: 4, codes: ['A'] });
+    expect(canEnd(banked, end({ wave: 5, score: 5_200 })).ok).toBe(true);
+    expect(canEnd(banked, end({ wave: 4, score: 4_000 })).ok).toBe(false);
+    expect(canEnd(banked, end({ wave: 6, score: 100 })).ok).toBe(false);
+  });
+
+  it('counts a later end of a banked run in full; only Endless keeps the score at the clear', () => {
+    const r = row({ bountyId: null });
+    const first = endedRow(r, end({ wave: 4, score: 4_000, result: 'quit' }, { wavesCleared: 3, waves: [] }), 'A', [], 120_000, 1);
+    const later = endedRow(first, end({ wave: 8, score: 12_000, result: 'lost' }, { wavesCleared: 7, waves: [] }), 'B', [], 300_000, 2);
+    expect(later.boardScore).toBe(12_000);
+    expect(wavesOf(later)).toBe(7);
+    expect(later.codes).toEqual(['A', 'B']);
   });
   it('refuses an end faster than anyone can play the waves', () => {
     expect(refuseEnd(5_000, summary())).toBe('too fast');
@@ -191,22 +208,42 @@ describe('bounty score (maps 1-5)', () => {
       ran('ann', 'gauntlet', { score: 12_000 }),
     ];
     const s = standing('ann', rows);
-    expect(s).toMatchObject({ mapsCleared: 3, bosses: 2, cards: 3, points: 10_100 });
-    expect(s.score).toBe(3 * WEIGHTS.mapCleared + 2 * WEIGHTS.bossBeaten + 3 * WEIGHTS.card + 10_100);
-    expect(s.score).toBe(23_600);
+    // Waves: 10 on strait (its best run), 10 on kesh, 10 on marrow, 4 on gauntlet.
+    expect(s).toMatchObject({ waves: 34, mapsCleared: 3, bosses: 2, cards: 3, points: 10_100 });
+    expect(s.score).toBe(34 * WEIGHTS.wave + 3 * WEIGHTS.mapCleared + 2 * WEIGHTS.bossBeaten + 3 * WEIGHTS.card + 10_100);
+    expect(s.score).toBe(27_000);
+  });
+
+  it('counts each wave once per map: replaying early waves adds nothing', () => {
+    const once = standing('fay', [ran('fay', 'strait', { score: 5_000 })]);
+    const again = standing('fay', [ran('fay', 'strait', { score: 5_000 }), ran('fay', 'strait', { score: 5_000 }), ran('fay', 'strait', { score: 4_000 })]);
+    expect(once.waves).toBe(4);
+    expect(again.waves).toBe(4);
+    expect(again.score).toBe(once.score);
+  });
+
+  it('projects the score a run in play would make, the way standing counts it', () => {
+    const before = standing('gus', [ran('gus', 'strait', { score: 30_000, cleared: true })]);
+    // A first run on kesh, 6 waves in at 9,000 points.
+    const mid = projectScore(before, 'kesh', { wavesCleared: 6, score: 9_000, cleared: false });
+    expect(mid).toBe(before.score + 6 * WEIGHTS.wave + 900);
+    // Replaying strait's early waves below its best adds nothing.
+    expect(projectScore(before, 'strait', { wavesCleared: 5, score: 10_000, cleared: false })).toBe(before.score);
+    // A map past 5 adds nothing.
+    expect(projectScore(before, 'island', { wavesCleared: 10, score: 99_000, cleared: true })).toBe(before.score);
   });
 
   it('counts any of maps 1-5 in any order: map 3 cleared before map 1 counts', () => {
     const s = standing('bob', [ran('bob', 'marrow', { score: 40_000, cleared: true, boss: true, cards: ['x'] }), ran('bob', 'strait', { score: 9_000 })]);
-    expect(s).toMatchObject({ mapsCleared: 1, bosses: 1, cards: 1, points: 4_900 });
-    expect(s.score).toBe(WEIGHTS.mapCleared + WEIGHTS.bossBeaten + WEIGHTS.card + 4_900);
+    expect(s).toMatchObject({ waves: 14, mapsCleared: 1, bosses: 1, cards: 1, points: 4_900 });
+    expect(s.score).toBe(14 * WEIGHTS.wave + WEIGHTS.mapCleared + WEIGHTS.bossBeaten + WEIGHTS.card + 4_900);
   });
 
   it('comes with the record of the score it stands for, and none for a score of 0', async () => {
     const s = standing('ann', [ran('ann', 'kesh', { score: 20_000, cleared: true })]);
     const c = await scoreClaim(SECRET, null, s, Date.parse('2026-12-22T03:00:00Z'));
     expect(c?.code).toBe(await scoreCode(SECRET, 'ann', null, s.score));
-    expect(c?.record).toMatchObject({ handle: 'ann', bounty: null, score: 4_000, mapsCleared: 1, at: '2026-12-22T03:00:00.000Z' });
+    expect(c?.record).toMatchObject({ handle: 'ann', bounty: null, score: 5_000, waves: 10, mapsCleared: 1, at: '2026-12-22T03:00:00.000Z' });
     expect(await scoreClaim(SECRET, null, standing('nobody', []), 0)).toBeNull();
   });
 

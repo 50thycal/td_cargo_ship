@@ -38,8 +38,8 @@ function rowHtml(r: RunRow, i?: number): string {
 }
 
 const standingCells = (s: Standing) =>
-  `<td><b>${s.score.toLocaleString('en-US')}</b></td><td>${s.mapsCleared}/5</td><td>${s.bosses}</td><td>${s.cards}</td><td>${s.points.toLocaleString('en-US')}</td><td class="dim">${s.maps.map((m) => `${esc(m.map)} ${m.best.toLocaleString('en-US')}${m.cleared ? ' ✓' : ''}${m.boss ? ' ☠' : ''}`).join(' · ')}</td><td>${s.runs}${s.flagged ? ` <span class="flag" style="display:inline">⚑ ${s.flagged} flagged</span>` : ''}</td>`;
-const FORMULA = `Bounty score = ${WEIGHTS.mapCleared.toLocaleString('en-US')} a map cleared + ${WEIGHTS.bossBeaten.toLocaleString('en-US')} a boss beaten + ${WEIGHTS.card} a new Armory card + best score on each map ÷ ${WEIGHTS.pointsDivisor} (maps 1-5, any order).`;
+  `<td><b>${s.score.toLocaleString('en-US')}</b></td><td>${s.waves}/50</td><td>${s.mapsCleared}/5</td><td>${s.bosses}</td><td>${s.cards}</td><td>${s.points.toLocaleString('en-US')}</td><td class="dim">${s.maps.map((m) => `${esc(m.map)} ${m.best.toLocaleString('en-US')} w${m.waves}${m.cleared ? ' ✓' : ''}${m.boss ? ' ☠' : ''}`).join(' · ')}</td><td>${s.runs}${s.flagged ? ` <span class="flag" style="display:inline">⚑ ${s.flagged} flagged</span>` : ''}</td>`;
+const FORMULA = `Bounty score = ${WEIGHTS.wave} a wave cleared (once per map) + ${WEIGHTS.mapCleared.toLocaleString('en-US')} a map cleared + ${WEIGHTS.bossBeaten.toLocaleString('en-US')} a boss beaten + ${WEIGHTS.card} a new Armory card + best score on each map ÷ ${WEIGHTS.pointsDivisor} (maps 1-5, any order).`;
 
 /** The rows of one bounty (`null`: runs with no tag). */
 async function bountyRows(bounty: string | null): Promise<RunRow[]> {
@@ -79,7 +79,7 @@ export async function GET(request: Request): Promise<Response> {
         const since = now.score === scored.score ? 'Their score is the same now.' : `They have played on since: their score now is ${now.score.toLocaleString('en-US')}.`;
         const flagged = now.flagged ? ` <span class="flag" style="display:inline">⚑ ${now.flagged} flagged run${now.flagged === 1 ? '' : 's'}: ask for a short video before paying</span>` : '';
         const k = esc(encodeURIComponent(key));
-        return page(`Score @${scored.handle}`, `<h1>${verdict}</h1><p>@${esc(scored.handle)} · bounty score <b>${scored.score.toLocaleString('en-US')}</b> · ${esc(scored.bounty ?? 'no bounty tag')} · code made ${esc(time(scored.at))}. ${esc(since)}${flagged}</p><table><tr><th>Score</th><th>Maps</th><th>Bosses</th><th>Cards</th><th>Points</th><th>Per map</th><th>Runs</th></tr><tr>${standingCells(now)}</tr></table><p><a href="?key=${k}&board=${esc(scored.bounty ?? 'none')}">Board</a> · <a href="?key=${k}&bounty=${esc(scored.bounty ?? 'none')}">runs</a></p>`);
+        return page(`Score @${scored.handle}`, `<h1>${verdict}</h1><p>@${esc(scored.handle)} · bounty score <b>${scored.score.toLocaleString('en-US')}</b> · ${esc(scored.bounty ?? 'no bounty tag')} · code made ${esc(time(scored.at))}. ${esc(since)}${flagged}</p><table><tr><th>Score</th><th>Waves</th><th>Maps</th><th>Bosses</th><th>Cards</th><th>Points</th><th>Per map</th><th>Runs</th></tr><tr>${standingCells(now)}</tr></table><p><a href="?key=${k}&board=${esc(scored.bounty ?? 'none')}">Board</a> · <a href="?key=${k}&bounty=${esc(scored.bounty ?? 'none')}">runs</a></p>`);
       }
       const id = code ? (await readJson<{ runId: string }>(codePath(code)))?.runId : runId;
       const row = id ? await readJson<RunRow>(runPath(id)) : null;
@@ -99,7 +99,7 @@ export async function GET(request: Request): Promise<Response> {
       const facts = w
         ? `<p>${w.wavesCleared} waves cleared · ${w.delivered} ships through · ${w.lost} sunk · ${w.kills} shot down · ${Math.round(w.damage)} damage taken · ${Math.round(w.simSeconds)} s game time · weapons: ${esc(w.weapons.join(', ') || 'none')}${w.playLog ? ` · play log <code>${esc(w.playLog)}</code>` : ''}</p>`
         : '';
-      const standHtml = stand ? `<h2 style="font-size:1rem;margin:18px 0 4px">@${esc(row.handle ?? '')}'s bounty score now</h2><table><tr><th>Score</th><th>Maps</th><th>Bosses</th><th>Cards</th><th>Points</th><th>Per map</th><th>Runs</th></tr><tr>${standingCells(stand)}</tr></table>` : '<p class="dim">No handle yet: this run counts once its device adds one.</p>';
+      const standHtml = stand ? `<h2 style="font-size:1rem;margin:18px 0 4px">@${esc(row.handle ?? '')}'s bounty score now</h2><table><tr><th>Score</th><th>Waves</th><th>Maps</th><th>Bosses</th><th>Cards</th><th>Points</th><th>Per map</th><th>Runs</th></tr><tr>${standingCells(stand)}</tr></table>` : '<p class="dim">No handle yet: this run counts once its device adds one.</p>';
       return page(row.handle ? `Run @${row.handle}` : 'Run (no handle yet)', `<h1>${verdict}</h1><p>${tag} · started ${esc(time(row.startedAt))} · build ${esc(row.build)}</p><table>${HEAD(false)}${rowHtml(row)}</table>${facts}${standHtml}`);
     }
 
@@ -114,7 +114,7 @@ export async function GET(request: Request): Promise<Response> {
       const k = esc(encodeURIComponent(key));
       const rows = ranked.map((s, i) => `<tr><td>${i + 1}</td><td>@${esc(s.handle)}</td>${standingCells(s)}</tr>`).join('');
       const left = all ? '' : ` Owner and test runs are left out (<a href="?key=${k}&board=${esc(rawBoard)}&all=1">show them</a>).`;
-      return page(`Board ${bounty ?? 'none'}`, `<h1>${esc(bounty ?? 'No bounty tag')}: bounty board</h1><p>${esc(FORMULA)}${left} Each handle's runs: <a href="?key=${k}&bounty=${esc(rawBoard)}">run list</a>. Flagged runs: ask for a short video before paying.</p><table><tr><th>#</th><th>Handle</th><th>Score</th><th>Maps</th><th>Bosses</th><th>Cards</th><th>Points</th><th>Per map (✓ cleared, ☠ boss)</th><th>Runs</th></tr>${rows}</table>`);
+      return page(`Board ${bounty ?? 'none'}`, `<h1>${esc(bounty ?? 'No bounty tag')}: bounty board</h1><p>${esc(FORMULA)}${left} Each handle's runs: <a href="?key=${k}&bounty=${esc(rawBoard)}">run list</a>. Flagged runs: ask for a short video before paying.</p><table><tr><th>#</th><th>Handle</th><th>Score</th><th>Waves</th><th>Maps</th><th>Bosses</th><th>Cards</th><th>Points</th><th>Per map (✓ cleared, ☠ boss)</th><th>Runs</th></tr>${rows}</table>`);
     }
 
     // A bounty's runs, best first.

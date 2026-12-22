@@ -1828,6 +1828,15 @@ body {
   opacity: 0.85;
 }
 
+/* The web beta's bounty runs: what the wave added to the bounty score, in
+   the stamp's own small line (docs/BOUNTY.md). */
+.v2-stamp .v3-stamp-bounty {
+  margin-top: 4px;
+  color: #5fd4e6;
+  letter-spacing: 0.08em;
+  opacity: 1;
+}
+
 /* Round 13: a cleared wave is stamped too, in gold. */
 .v2-stamp.cleared {
   border-color: var(--gold);

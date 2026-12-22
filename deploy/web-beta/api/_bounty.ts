@@ -49,16 +49,21 @@ export const HANDLES_PER_DEVICE = 3;
 export const BOUNTY_MAPS: readonly string[] = ['strait', 'kesh', 'marrow', 'gauntlet', 'harbor'];
 
 /** The bounty score's weights (docs/BOUNTY.md):
- *    2,000 for each map cleared (wave 10)
+ *      100 for each regular wave (1-10) cleared on each map, counted once
+ *          per map: the most waves any one run cleared there
+ *  + 2,000 for each map cleared (wave 10)
  *  + 3,000 for each map's boss rounds beaten
  *  +   500 for each new Armory card unlocked in a bounty run
  *  + the best single-run score on each map, divided by 10.
  *  Any of maps 1-5 counts, in any order (Dec 21: the owner's call), so a
  *  player can claim whenever and the score is worked out from all their
- *  logged play. The board still rewards how far a player got first and how
- *  well they played second (one more map and its boss is 5,000, more than a
- *  whole map's score is worth). */
-export const WEIGHTS = { mapCleared: 2000, bossBeaten: 3000, card: 500, pointsDivisor: 10 } as const;
+ *  logged play. Waves (Dec 22, the owner's call) make the score climb during
+ *  a map, not only at its clear; a map's ten waves (1,000) are worth half
+ *  its clear, so getting further still beats replaying, and replaying the
+ *  early waves adds nothing. The board still rewards how far a player got
+ *  first and how well they played second (one more map and its boss is
+ *  6,000, more than a whole map's score is worth). */
+export const WEIGHTS = { wave: 100, mapCleared: 2000, bossBeaten: 3000, card: 500, pointsDivisor: 10 } as const;
 /** Most Armory cards a run can find: one for the run, one for a first clear,
  *  one for the boss rounds (data/armory.ts CARD_DROPS). */
 export const MAX_CARDS_PER_RUN = 3;
@@ -348,6 +353,7 @@ export interface ScoreRecord {
   handle: string;
   bounty: string | null;
   score: number;
+  waves: number;
   mapsCleared: number;
   bosses: number;
   cards: number;
@@ -430,14 +436,24 @@ export function sanityFlags(end: EndBody, ctx: FlagContext): Flag[] {
   return flags;
 }
 
-/** May this end be taken for this row? A run ends once; a cleared map
- *  carried on into Endless (its first end 'won') may end once more, further
- *  on and no lower. */
+/** Most ends one run takes: one after each wave of a map and its boss
+ *  rounds (the game banks its progress between waves), its last, and an
+ *  Endless one, with room to spare. */
+export const MAX_ENDS = 24;
+
+/** May this end be taken for this row? A run's first end, or a later one
+ *  further on and no lower: after a run's progress was banked between waves
+ *  or when it was left ('quit'), or a cleared map carried on into Endless
+ *  ('won'). A lost run is over. */
 export function canEnd(row: RunRow, end: EndBody): { ok: true } | { ok: false; status: number; error: string } {
   if (!row.endedAt) return { ok: true };
-  if (row.result === 'won' && (row.codes?.length ?? 0) < 2 && end.wave > (row.wave ?? 0) && end.score >= (row.score ?? 0)) return { ok: true };
+  const goesOn = row.result === 'quit' || row.result === 'won';
+  if (goesOn && (row.codes?.length ?? 0) < MAX_ENDS && end.wave > (row.wave ?? 0) && end.score >= (row.score ?? 0)) return { ok: true };
   return { ok: false, status: 409, error: 'run already ended' };
 }
+
+/** Regular waves (1-10) a run has cleared, for the bounty's wave points. */
+export const wavesOf = (r: Pick<RunRow, 'summary' | 'cleared'>): number => (r.cleared ? REGULAR_WAVES : Math.max(0, Math.min(REGULAR_WAVES, r.summary?.wavesCleared ?? 0)));
 
 /** Best first: score, then wave, then the earlier end. */
 export function bestFirst(a: RunRow, b: RunRow): number {
@@ -470,7 +486,7 @@ export const scorePath = (code: string) => `${PREFIX}scores/${code}.json`;
 export async function scoreClaim(secret: string, bounty: string | null, s: Standing, now: number): Promise<{ code: string; record: ScoreRecord } | null> {
   if (s.score <= 0) return null;
   const code = await scoreCode(secret, s.handle, bounty, s.score);
-  return { code, record: { handle: s.handle, bounty, score: s.score, mapsCleared: s.mapsCleared, bosses: s.bosses, cards: s.cards, points: s.points, runs: s.runs, flagged: s.flagged, at: new Date(now).toISOString() } };
+  return { code, record: { handle: s.handle, bounty, score: s.score, waves: s.waves, mapsCleared: s.mapsCleared, bosses: s.bosses, cards: s.cards, points: s.points, runs: s.runs, flagged: s.flagged, at: new Date(now).toISOString() } };
 }
 
 /** Most handle-less runs one claim attaches (a device plays a few a day). */
@@ -512,7 +528,9 @@ export function endedRow(row: RunRow, end: EndBody, code: string | null, flags: 
     summary: s,
     ...(code ? { code, codes: [...(row.codes ?? []), code] } : {}),
     flags: [...new Set([...(row.flags ?? []), ...flags])],
-    boardScore: extending && row.boardScore !== undefined ? row.boardScore : end.score,
+    // Endless past a clear doesn't pad the map's points; any other later end
+    // (the run banked between waves, or picked up again) counts in full.
+    boardScore: extending && s.endless && row.boardScore !== undefined ? row.boardScore : end.score,
     ...(cleared ? { cleared: true } : {}),
     ...(boss ? { boss: true } : {}),
     ...(cards.length ? { cards } : {}),
@@ -523,6 +541,8 @@ export interface MapStanding {
   map: string;
   /** Best single-run score on the map (0 if not played yet). */
   best: number;
+  /** Most regular waves (0-10) one run cleared on the map. */
+  waves: number;
   cleared: boolean;
   boss: boolean;
 }
@@ -530,6 +550,8 @@ export interface MapStanding {
 export interface Standing {
   handle: string;
   score: number;
+  /** Waves cleared, counted once per map (0-50). */
+  waves: number;
   mapsCleared: number;
   bosses: number;
   cards: number;
@@ -549,17 +571,20 @@ export function standing(handle: string, rows: RunRow[]): Standing {
     return {
       map,
       best: Math.max(0, ...on.map((r) => r.boardScore ?? r.score ?? 0)),
+      waves: Math.max(0, ...on.map(wavesOf)),
       cleared: on.some((r) => r.cleared),
       boss: on.some((r) => r.boss),
     };
   });
+  const waves = maps.reduce((a, m) => a + m.waves, 0);
   const mapsCleared = maps.filter((m) => m.cleared).length;
   const bosses = maps.filter((m) => m.boss).length;
   const cards = new Set(ended.filter((r) => BOUNTY_MAPS.includes(r.map)).flatMap((r) => r.cards ?? [])).size;
   const points = Math.floor(maps.reduce((a, m) => a + m.best, 0) / WEIGHTS.pointsDivisor);
   return {
     handle,
-    score: mapsCleared * WEIGHTS.mapCleared + bosses * WEIGHTS.bossBeaten + cards * WEIGHTS.card + points,
+    score: waves * WEIGHTS.wave + mapsCleared * WEIGHTS.mapCleared + bosses * WEIGHTS.bossBeaten + cards * WEIGHTS.card + points,
+    waves,
     mapsCleared,
     bosses,
     cards,
@@ -568,6 +593,24 @@ export function standing(handle: string, rows: RunRow[]): Standing {
     runs: ended.length,
     flagged: ended.filter((r) => r.flags?.length).length,
   };
+}
+
+/** What a run in play would make a bounty score, from the last standing the
+ *  game saw: its waves, clear and score on its map counted the way
+ *  `standing` counts them. For the game's "wave cleared" line; the server's
+ *  own count comes back when the run's progress is banked. */
+export function projectScore(
+  s: { score: number; maps: { map: string; best: number; waves?: number; cleared: boolean }[] },
+  map: string,
+  run: { wavesCleared: number; score: number; cleared: boolean },
+): number {
+  const m = s.maps.find((x) => x.map === map);
+  if (!m || !BOUNTY_MAPS.includes(map)) return s.score;
+  const waves = Math.max(0, Math.min(REGULAR_WAVES, run.cleared ? REGULAR_WAVES : run.wavesCleared) - (m.waves ?? 0));
+  const clear = run.cleared && !m.cleared ? WEIGHTS.mapCleared : 0;
+  const sum = s.maps.reduce((a, x) => a + x.best, 0);
+  const points = Math.floor((sum - m.best + Math.max(m.best, run.score)) / WEIGHTS.pointsDivisor) - Math.floor(sum / WEIGHTS.pointsDivisor);
+  return s.score + waves * WEIGHTS.wave + clear + points;
 }
 
 /** The board: every handle's standing in a bounty, best first (ties: more

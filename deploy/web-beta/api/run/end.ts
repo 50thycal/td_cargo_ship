@@ -65,7 +65,7 @@ export async function POST(request: Request): Promise<Response> {
     const claim = await scoreClaim(secret, row.bountyId, board, now);
     if (claim) await writeJson(scorePath(claim.code), claim.record);
     const sc = claim ? showCode(claim.code) : null;
-    return json({ code: showCode(code), bountyScore: board.score, ...(sc ? { scoreCode: sc } : {}), standing: { score: board.score, mapsCleared: board.mapsCleared, bosses: board.bosses, cards: board.cards, points: board.points, maps: board.maps, runs: board.runs, ...(sc ? { code: sc } : {}) } });
+    return json({ code: showCode(code), bountyScore: board.score, ...(sc ? { scoreCode: sc } : {}), standing: { score: board.score, waves: board.waves, mapsCleared: board.mapsCleared, bosses: board.bosses, cards: board.cards, points: board.points, maps: board.maps, runs: board.runs, ...(sc ? { code: sc } : {}) } });
   } catch (e) {
     console.error('run/end store failed:', e instanceof Error ? e.message : 'unknown');
     return json({ error: 'storage unavailable' }, 503);

@@ -3,7 +3,7 @@
 // strip on the end screen (the one screen a player screenshots as proof).
 
 import type { Game } from '../sim/game';
-import { BOUNTY_MAPS, WEIGHTS } from '../../../deploy/web-beta/api/_bounty';
+import { BOUNTY_MAPS, WEIGHTS, projectScore } from '../../../deploy/web-beta/api/_bounty';
 import { MAPS } from '../data/maps';
 import type { MapId } from '../data/mapTypes';
 import { DEV_HANDLE, bountyAsked, bountyHandle, bountyRun, bountyTag, claimRuns, clearBountyTag, endBountyRun, fetchStanding, lastStanding, setBountyAsked, setBountyHandle, type PlayerStanding, type RunEarned } from '../platform/bounty';
@@ -73,7 +73,7 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''
 };
 
 /** How the bounty is scored, in one line for players (docs/BOUNTY.md). */
-export const BOUNTY_RULE = `The bounty is for the first area, Home Waters: maps 1 to 5, in any order. Maps after map 5 don't count. Each map cleared ${WEIGHTS.mapCleared.toLocaleString('en-US')}, each boss beaten ${WEIGHTS.bossBeaten.toLocaleString('en-US')}, each new Armory card ${WEIGHTS.card}, plus your best score on each map ÷ ${WEIGHTS.pointsDivisor}. Your score adds up all your runs. Highest verified bounty score wins.`;
+export const BOUNTY_RULE = `The bounty is for the first area, Home Waters: maps 1 to 5, in any order. Maps after map 5 don't count. Each wave cleared ${WEIGHTS.wave} (once per map: replaying a wave you've cleared there adds nothing), each map cleared ${WEIGHTS.mapCleared.toLocaleString('en-US')}, each boss beaten ${WEIGHTS.bossBeaten.toLocaleString('en-US')}, each new Armory card ${WEIGHTS.card}, plus your best score on each map ÷ ${WEIGHTS.pointsDivisor}. Your score adds up all your runs. Highest verified bounty score wins.`;
 
 /** What to post, and when: once, at the end (docs/BOUNTY.md). */
 export const POST_ONCE = 'Post once, when you\'re done playing: a screenshot of your bounty score and its code. Your latest code counts.';
@@ -106,18 +106,19 @@ function scoreBlock(s: PlayerStanding | null, loading: boolean): HTMLElement {
     tr.append(make('td', '', label), make('td', '', value));
     t.append(tr);
   };
+  if (s.waves !== undefined) row(`Waves cleared ${s.waves}/50`, fmt(s.waves * WEIGHTS.wave));
   row(`Maps cleared ${s.mapsCleared}/5`, fmt(s.mapsCleared * WEIGHTS.mapCleared));
   row(`Bosses beaten ${s.bosses}/5`, fmt(s.bosses * WEIGHTS.bossBeaten));
   row(`New Armory cards ${s.cards}`, fmt(s.cards * WEIGHTS.card));
   row(`Best scores ÷ ${WEIGHTS.pointsDivisor}`, fmt(s.points));
   for (const m of s.maps) {
     const name = MAPS[m.map as MapId]?.name ?? m.map;
-    row(`${name}${m.cleared ? ' ✓' : ''}${m.boss ? ' ☠' : ''}`, m.best ? fmt(m.best) : '–', 'bs-maps');
+    row(`${name}${m.waves !== undefined ? ` · wave ${m.waves}/10` : ''}${m.cleared ? ' ✓' : ''}${m.boss ? ' ☠' : ''}`, m.best ? fmt(m.best) : '–', 'bs-maps');
   }
   more.append(t);
   // Where the next points are: a map not cleared yet (any order).
   const next = s.maps.find((m) => !m.cleared);
-  if (next) more.append(make('p', '', `Next: clear ${MAPS[next.map as MapId]?.name ?? next.map} for ${fmt(WEIGHTS.mapCleared)}, its boss rounds for ${fmt(WEIGHTS.bossBeaten)} more.`));
+  if (next) more.append(make('p', '', `Next: each new wave on ${MAPS[next.map as MapId]?.name ?? next.map} adds ${WEIGHTS.wave}, clearing it ${fmt(WEIGHTS.mapCleared)}, its boss rounds ${fmt(WEIGHTS.bossBeaten)} more.`));
   box.append(more);
   return box;
 }
@@ -171,7 +172,7 @@ export function openBountySheet(root: HTMLElement, onClose: () => void = () => u
       score = next;
     });
   }
-  const p = make('p', '', 'The bounty is for the first area, Home Waters (maps 1 to 5, any order). To be eligible, add your X handle: runs you already played in this browser count too. Your bounty score adds up all your runs; post it once, when you\'re done playing.');
+  const p = make('p', '', 'The bounty is for the first area, Home Waters (maps 1 to 5, any order). To be eligible, add your X handle: runs you already played in this browser count too. Your bounty score climbs with each new wave you clear; post it once, when you\'re done playing.');
   const box = make('input', 'bounty-in');
   box.type = 'text';
   box.inputMode = 'text';
@@ -337,6 +338,28 @@ export function claimBounty(logId: string, g: Game, result: 'won' | 'lost', reac
     if (r.ok) show({ state: 'code', handle: r.run.handle, bounty: r.run.bounty, code: r.code, score: g.score, wave: reached, bountyScore: r.run.bountyScore, scoreCode: r.run.scoreCode, outside: !BOUNTY_MAPS.includes(g.map.id) });
     else show({ state: 'fail', handle, bounty: run.bounty, message: r.message, retry: r.retry ? () => claimBounty(logId, g, result, reached, earned, show) : null });
   });
+}
+
+/** Bank a bounty run's progress between waves (and when it is left), so the
+ *  score climbs wave by wave on the server too, not only at the run's end.
+ *  Only on the bounty's maps and before Endless; nothing for other runs. */
+export function bankBounty(logId: string, g: Game): void {
+  if (!bountyRun(logId) || g.endless || !BOUNTY_MAPS.includes(g.map.id)) return;
+  void endBountyRun(logId, g, 'quit', { cards: [], boss: false });
+}
+
+/** The line under a "Wave N cleared" stamp: the bounty score now and what
+ *  the wave added, from the last score the server sent (the server's own
+ *  count follows when the wave is banked). Null when the wave added
+ *  nothing (a wave already cleared on this map) or it isn't a bounty run. */
+export function bountyStampLine(logId: string, g: Game): string | null {
+  const run = bountyRun(logId);
+  if (!run || !(run.handle ?? bountyHandle()) || g.endless || !BOUNTY_MAPS.includes(g.map.id)) return null;
+  const base: PlayerStanding = lastStanding() ?? { score: 0, mapsCleared: 0, bosses: 0, cards: 0, points: 0, maps: BOUNTY_MAPS.map((map) => ({ map, best: 0, waves: 0, cleared: false, boss: false })), runs: 0 };
+  const wavesCleared = g.history.filter((h) => h.outcome === 'cleared').length;
+  const now = projectScore(base, g.map.id, { wavesCleared, score: g.score, cleared: !!g.cleared });
+  const added = now - base.score;
+  return added > 0 ? `Bounty score ${fmt(now)} (+${fmt(added)})` : null;
 }
 
 /** The first run on this device asks once: "Playing for the bounty?". Yes
