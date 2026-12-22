@@ -214,6 +214,15 @@ function motherPod(c: CanvasPath): void {
   c.closePath();
 }
 
+/** A Mothership is drawn at MOTHER_K, its brood hung under the wing at
+ *  MINI_HUNG of that, and a mini-drone it launches flies at MINI_FLY: the
+ *  size it was hanging there (the player, Dec 21: "make sure it's all
+ *  consistent"). Before, a launched one flew at 0.7, almost twice the 0.4
+ *  it hung at. */
+export const MOTHER_K = 2;
+export const MINI_HUNG = 0.25;
+export const MINI_FLY = MOTHER_K * MINI_HUNG;
+
 const paintMother = (fill: string): Paint => (c, shadow) => {
   c.lineJoin = 'round';
   const body = shadow ? SHADOW : fill;
@@ -259,10 +268,11 @@ const paintMother = (fill: string): Paint => (c, shadow) => {
   c.stroke();
   // Its brood: mini-drones hung under the wing, two a side.
   c.fillStyle = '#2f3b33';
-  for (const yy of [-13, -9.2, 9.2, 13]) {
+  // (At MINI_HUNG: on a MOTHER_K Mothership, the size each one flies at.)
+  for (const yy of [-14.6, -8.2, 8.2, 14.6]) {
     c.save();
     c.translate(1.2, yy);
-    c.scale(0.2, 0.2);
+    c.scale(MINI_HUNG, MINI_HUNG);
     miniFill(c);
     c.restore();
   }

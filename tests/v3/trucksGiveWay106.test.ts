@@ -73,7 +73,7 @@ describe('log v106: trucks give way', () => {
   });
 
   it('is log 106', () => {
-    expect(LOG_VERSION).toBe(106);
+    expect(LOG_VERSION).toBe(107);
     expect(LOG_REPLAYS).toContain(105);
     expect(LOG_REPLAYS).toContain(106);
   });
