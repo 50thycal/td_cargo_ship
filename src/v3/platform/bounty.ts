@@ -131,6 +131,8 @@ export interface BountyRun {
   wave?: number;
   /** The handle's bounty score after this run (the server's). */
   bountyScore?: number;
+  /** That score's code: the one a player posts, once, when done. */
+  scoreCode?: string;
 }
 
 function runs(): Record<string, BountyRun> {
@@ -156,12 +158,16 @@ export function bountyRun(logId: string): BountyRun | null {
 /** A player's bounty score and its parts, as the server worked it out. */
 export interface PlayerStanding {
   score: number;
+  /** Waves cleared, counted once per map (older servers: missing). */
+  waves?: number;
   mapsCleared: number;
   bosses: number;
   cards: number;
   points: number;
-  maps: { map: string; best: number; cleared: boolean; boss: boolean }[];
+  maps: { map: string; best: number; waves?: number; cleared: boolean; boss: boolean }[];
   runs: number;
+  /** The bounty score code (XXXX-XXXX) the player posts when done. */
+  code?: string;
 }
 
 function isStanding(x: unknown): x is PlayerStanding {
@@ -229,6 +235,8 @@ export function startBountyRun(logId: string, map: string): void {
   if ((!handle && !shareOn()) || bountyRun(logId)) return;
   const run: BountyRun = { handle, bounty: bountyTag(), at: Date.now() };
   keepRun(logId, run);
+  // The score as the run starts, for the "wave cleared" line's sums.
+  if (handle) void fetchStanding();
   const body = { ...(handle ? { handle } : {}), ...(run.bounty ? { bountyId: run.bounty } : {}), install: installId(), map, build: __BUILD__, ...deviceFlags() };
   const go = (async () => {
     for (const delay of [0, 3_000, 10_000, 30_000]) {
@@ -288,9 +296,25 @@ export function runDigest(g: Game, logId: string, earned: RunEarned = { cards: [
 
 export type ClaimResult = { ok: true; code: string; run: BountyRun & { handle: string } } | { ok: false; retry: boolean; message: string };
 
+/** Ends in flight, per run: the next waits for the one before, so a run's
+ *  progress banked between waves never races its real end. */
+const banking = new Map<string, Promise<unknown>>();
+
 /** A run ends: the server's claim code, or why there is none. Null for a
- *  run with no handle (logged quietly, to count if a handle is added). */
-export async function endBountyRun(logId: string, g: Game, result: 'won' | 'lost' | 'quit', earned?: RunEarned): Promise<ClaimResult | null> {
+ *  run with no handle (logged quietly, to count if a handle is added).
+ *  'quit' also banks a run's progress so far (between waves, or when it is
+ *  left): the server takes a later end of the same run further on. */
+export function endBountyRun(logId: string, g: Game, result: 'won' | 'lost' | 'quit', earned?: RunEarned): Promise<ClaimResult | null> {
+  const before = banking.get(logId) ?? Promise.resolve();
+  const next = before.catch(() => undefined).then(() => endBountyRunNow(logId, g, result, earned));
+  banking.set(logId, next);
+  void next.finally(() => {
+    if (banking.get(logId) === next) banking.delete(logId);
+  });
+  return next;
+}
+
+async function endBountyRunNow(logId: string, g: Game, result: 'won' | 'lost' | 'quit', earned?: RunEarned): Promise<ClaimResult | null> {
   if (!bountyRun(logId)) return null;
   await starting.get(logId);
   const run = bountyRun(logId)!;
@@ -299,7 +323,7 @@ export async function endBountyRun(logId: string, g: Game, result: 'won' | 'lost
   if (handle && run.code && run.score === g.score && run.wave === g.wave) return { ok: true, code: run.code, run: { ...run, handle } };
   const r = await postJson(RUN_END, { runId: run.runId, score: g.score, wave: g.wave, durationMs: Math.max(0, Date.now() - run.at), result, summary: runDigest(g, logId, earned) });
   if (r && r.status === 200 && typeof r.data.code === 'string' && handle) {
-    const kept = { ...run, handle, code: r.data.code, score: g.score, wave: g.wave, ...(typeof r.data.bountyScore === 'number' ? { bountyScore: r.data.bountyScore } : {}) };
+    const kept = { ...run, handle, code: r.data.code, score: g.score, wave: g.wave, ...(typeof r.data.bountyScore === 'number' ? { bountyScore: r.data.bountyScore } : {}), ...(typeof r.data.scoreCode === 'string' ? { scoreCode: r.data.scoreCode } : {}) };
     keepRun(logId, kept);
     if (isStanding(r.data.standing)) keepStanding(handle, run.bounty, r.data.standing);
     return { ok: true, code: r.data.code, run: kept };

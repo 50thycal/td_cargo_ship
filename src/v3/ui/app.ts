@@ -153,7 +153,7 @@ import { REVEALED_KEY, clearSeen, hasSeen, isRevealed, meet, reveal, seenTypes, 
 import { mapDebutsFoe } from '../data/mapRules';
 import { BETA, BETA_SHARE, CRAZYGAMES, PRIVACY_URL, STORE, VERSION } from '../platform/flavor';
 import { bountyHandle, startBountyRun } from '../platform/bounty';
-import { askBountyFirst, bountyLabel, claimBounty, claimStrip, openBountySheet, type ClaimView } from './bountyUi';
+import { askBountyFirst, bankBounty, bountyLabel, bountyStampLine, claimBounty, claimStrip, openBountySheet, type ClaimView } from './bountyUi';
 import { waveClearedSub } from './waveStamp';
 import { NEW_PLAYER_HELP, PORTAL, mapShown, nextShownMap, portalOpen, shownChapters, shownMaps } from '../platform/portal';
 import { setShare, shareOn } from '../platform/betaShare';
@@ -761,6 +761,8 @@ export class App {
     }
     const log = this.rec.finish(end);
     const g = this.rec.game;
+    // A bounty run left partway: its waves so far count (docs/BOUNTY.md).
+    if (BETA_SHARE && end === 'quit') bankBounty(log.id, g);
     if (g.tel) {
       if (end === 'quit') g.tel.leave(g);
       this.lastTel = g.tel.sidecar(g);
@@ -3033,6 +3035,8 @@ export class App {
     } else if (g.phase === 'draft') {
       this.draftWave = g.wave;
       this.saveProgress();
+      // A bounty run banks each wave cleared, so its score climbs as it goes.
+      if (BETA_SHARE && this.rec && this.rec.game === g) bankBounty(this.rec.log.id, g);
       // Straight out of a wave: a beat first. A dev stride's second draft
       // (draft → draft) comes up at once.
       if (from === 'wave' && this.skipJump) {
@@ -3125,6 +3129,11 @@ export class App {
       // Log v102: wave 10 survived clears the map; the boss rounds a bonus.
       else if (g.cleared && bonusRule(g) && wave === RULES.wavesToClear) this.setStamp('won', 'MAP CLEARED', `All ${wave} waves survived`);
       else this.setStamp('won', `WAVE ${wave} CLEARED`, waveClearedSub(wave, g.history, shipsSunk(g), lossLimit(g)));
+      // A bounty run: what the wave added to the bounty score.
+      if (BETA_SHARE && kind === 'clear' && this.rec && this.rec.game === g) {
+        const line = bountyStampLine(this.rec.log.id, g);
+        if (line) this.stamp.append(el('span', 'v2-stamp-sub v3-stamp-bounty', line));
+      }
       requestAnimationFrame(() => this.stamp.classList.add('show'));
     }
     this.beat = { kind, t: performance.now(), dur, focus };

@@ -25,8 +25,9 @@ and the share card could show any number by editing its link.
    4 s a cleared wave (422). It makes the claim code
    `base32(HMAC_SHA256(BOUNTY_SECRET, runId|handle|score|wave)).slice(0, 8)`,
    shown `XXXX-XXXX`, and stores the run with its sanity flags.
-4. **End screen.** Under the title: the claim code, the handle, score, wave,
-   the bounty tag and **@CalvinBuilding**. If the end can't reach the server it
+4. **End screen.** Under the title: the bounty score code (the handle's whole
+   score so far; see "Post once, when done" below), the handle, bounty score,
+   this run's score and wave, the bounty tag and **@CalvinBuilding**. If the end can't reach the server it
    says so with a **Retry**; the game never makes a code itself.
 
 Only the web beta (`BETA_SHARE`) has any of this: not the iOS app, the playtest
@@ -41,16 +42,32 @@ The first bounty is the campaign's chapter 1 (Home Waters, maps 1-5). Each
 handle's score is worked out on the server from its logged runs in that bounty
 (`standing`, `deploy/web-beta/api/_bounty.ts`), never from the browser's save:
 
-    bounty score = 2,000 x maps cleared (wave 10)
+    bounty score =   100 x waves cleared (1-10, counted once per map:
+                           the most waves one run cleared there)
+                 + 2,000 x maps cleared (wave 10)
                  + 3,000 x maps whose boss rounds were beaten
                  +   500 x new Armory cards unlocked in bounty runs
                  + (best single-run score on each map) / 10
 
-- **In order from map 1.** Map k's clear, boss and points count only once maps
-  1 to k-1 are cleared in this bounty, so a device whose older save already
-  opened map 4 still starts at map 1.
-- **Progress first, skill second.** One more map and its boss is 5,000: more
-  than a whole map's score (25-40k) is worth at /10.
+- **Any order.** Any of maps 1-5 counts: each map's clear, boss and best
+  score count wherever the player started (Dec 21, the owner's call: a
+  player can claim whenever, and the score is worked out from all their
+  logged play).
+- **The score climbs wave by wave** (Dec 22, the owner's call), so players see
+  progress during a map, not only at its clear. Each wave counts once per map:
+  replaying a map's early waves adds nothing, and a map's ten waves (1,000)
+  are worth half its clear.
+- **Banked between waves.** The game sends each bounty run's progress at every
+  wave's end (an end with result `quit`), and again when the run is left
+  partway; the server takes a later end of the same run further on (up to
+  `MAX_ENDS`), so waves cleared count even if the run never finishes. A lost
+  run is over. Each end is checked and flagged the same way.
+- **During play** the "Wave N cleared" stamp says what the wave added:
+  *Bounty score 11,114 (+100)* (worked out from the last score the server
+  sent, `projectScore`; the server's own count comes back as the wave banks).
+  Nothing when the wave added nothing.
+- **Progress first, skill second.** One more map and its boss is 6,000 with its
+  waves: more than a whole map's score (25-40k) is worth at /10.
 - **Endless doesn't pad it.** A cleared map carried on into Endless keeps the
   score it had at the clear.
 - **Cards** are the ones a run unlocked (new to the player, not repeats), at
@@ -60,12 +77,23 @@ handle's score is worked out on the server from its logged runs in that bounty
 Worked examples:
 
 - Clears maps 1-3, beats the bosses on maps 1 and 2, unlocks 3 cards, best
-  scores 30,000 / 28,000 / 31,000 and 12,000 on map 4: 6,000 + 6,000 + 1,500 +
-  10,100 = **23,600**.
+  scores 30,000 / 28,000 / 31,000 and 12,000 on map 4 (4 waves there): 3,400
+  (34 waves) + 6,000 + 6,000 + 1,500 + 10,100 = **27,000**.
 - Clears all five, beats 2 bosses, unlocks 5 cards, 25,000 best on each:
-  10,000 + 6,000 + 2,500 + 12,500 = **31,000**.
+  5,000 + 10,000 + 6,000 + 2,500 + 12,500 = **36,000**.
 
-Players see their bounty score beside the claim code on the end screen (a tap
+**Post once, when done.** A player doesn't post every run. Their bounty score
+adds up all their logged runs, and it has its own code, the **bounty score
+code**: base32(HMAC-SHA256(BOUNTY_SECRET, `score|handle|bounty|score`)), 8
+characters, shown as XXXX-XXXX. The end screen shows it big (in place of the
+run's claim code, which the owner's desk still has), and the Bounty sheet shows
+it under the score. They post one screenshot of it when they're done playing;
+their latest code counts. Each code the server makes is kept under
+`bounty/scores/<code>.json` with the score it stands for, so the owner's desk
+(`&code=XXXX-XXXX`) finds a posted code even after the player played on, and
+says whether their score has changed since.
+
+Players see their bounty score beside that code on the end screen (a tap
 opens the Bounty sheet). The Bounty sheet (menu button) shows their score big,
 the breakdown behind a tap (maps cleared, bosses, cards, best scores, each map,
 and the next thing to clear), and the rule behind "How the bounty score
@@ -79,9 +107,10 @@ code (marked "This map isn't part of the bounty" on the end screen) but add
 nothing to the score, and their cards don't count either.
 
 Player line: *"The bounty is for the first area, Home Waters: maps 1 to 5,
-played in order from map 1. Maps after map 5 don't count. Each map cleared 2,000,
-each boss beaten 3,000, each new Armory card 500, plus your best score on each
-map ÷ 10. Highest verified bounty score wins."*
+in any order. Maps after map 5 don't count. Each wave cleared 100 (once per
+map: replaying a wave you've cleared there adds nothing), each map cleared
+2,000, each boss beaten 3,000, each new Armory card 500, plus your best score on each map ÷ 10.
+Your score adds up all your runs. Highest verified bounty score wins."*
 
 ## Runs before the handle, and the first-run question
 
