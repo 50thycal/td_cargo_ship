@@ -7,6 +7,7 @@ import {
   bestFirst,
   board,
   canEnd,
+  claimedRow,
   endedRow,
   claimCode,
   maxScore,
@@ -88,6 +89,10 @@ describe('run start and end bodies', () => {
   it('takes a start, and turns away junk', () => {
     const ok = parseStart(start({ bountyId: 'poidh1599', owner: true }));
     expect(ok.ok && ok.value).toMatchObject({ handle: 'cal', bountyId: 'POIDH1599', owner: true });
+    // No handle yet: the run is logged for the device, to claim later.
+    const anon = parseStart(JSON.stringify({ install, map: 'strait', build: '2026-12-20T03:00' }));
+    expect(anon.ok && anon.value.handle).toBe(null);
+    expect(parseStart(start({ handle: null })).ok).toBe(true);
     for (const bad of [start({ handle: '' }), start({ install: 'x' }), start({ email: 'a' }), start({ owner: false }), start({ bountyId: '!!' }), 'nope', '[]'])
       expect(parseStart(bad).ok).toBe(false);
   });
@@ -211,5 +216,34 @@ describe('bounty score (maps 1-5)', () => {
     ];
     expect(board(rows).map((s) => s.handle)).toEqual(['ann', 'bob']);
     expect(board(rows, true).map((s) => s.handle)).toEqual(['cal', 'tst', 'ann', 'bob']);
+  });
+});
+
+describe('runs played before a handle was added', () => {
+  const at = Date.parse('2026-12-22T01:00:00Z');
+  const anonRow = (over: Partial<RunRow> = {}): RunRow => ({ runId, handle: null, bountyId: null, install, map: 'strait', build: 'b', startedAt: '2026-12-22T00:00:00Z', ...over });
+  const ended = (over: Partial<RunRow> = {}) => endedRow(anonRow(over), end({ score: 31_000, wave: 11, result: 'won' }, { wavesCleared: 10, cleared: true, waves: [] }), null, [], 600_000, at - 60_000);
+
+  it('ends without a code, and counts for nobody', () => {
+    const row = ended();
+    expect(row.code).toBeUndefined();
+    expect(row.cleared).toBe(true);
+    expect(board([row])).toEqual([]);
+  });
+
+  it('is attached to the handle its device adds, with a code for that handle, once', () => {
+    const row = ended();
+    const claimed = claimedRow(row, install, 'cal', 'BBBBBBBB', at);
+    expect(claimed).toMatchObject({ handle: 'cal', code: 'BBBBBBBB', claimedAt: '2026-12-22T01:00:00.000Z', cleared: true, durationMs: 600_000 });
+    expect(standing('cal', [claimed!]).mapsCleared).toBe(1);
+    // A run with a handle never moves; another device can't take it.
+    expect(claimedRow(claimed!, install, 'bob', 'CCCCCCCC', at)).toBe(null);
+    expect(claimedRow(row, '00000000-0000-4000-8000-000000000000', 'bob', 'CCCCCCCC', at)).toBe(null);
+  });
+
+  it('attaches a run still being played, which gets its code at its end', () => {
+    const claimed = claimedRow(anonRow(), install, 'cal', null, at);
+    expect(claimed).toMatchObject({ handle: 'cal' });
+    expect(claimed!.code).toBeUndefined();
   });
 });

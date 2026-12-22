@@ -1,5 +1,7 @@
 // POST /api/run/end   { runId, score, wave, durationMs, result, summary }
 //                  -> { code: "XXXX-XXXX", bountyScore }
+//                     (a run with no handle yet: { code: null }, kept for a
+//                     later claim: POST /api/run/claim)
 // A bounty run ends (docs/BOUNTY.md). Refused: a run id the server didn't
 // issue (404), a run already ended (409), a run ended faster than anyone
 // can play its waves (422). Otherwise the claim code is made from the run
@@ -42,16 +44,18 @@ export async function POST(request: Request): Promise<Response> {
       return json({ error: refused }, 422);
     }
     const hourAgo = now - 3600_000;
-    const [byHandle, byDevice] = await Promise.all([listAll(`${PREFIX}handles/${row.handle}/`), listAll(`${PREFIX}devices/${row.install}/`)]);
+    // A handle-less run counts its device's handle-less runs for many_runs.
+    const [byHandle, byDevice] = await Promise.all([listAll(row.handle ? `${PREFIX}handles/${row.handle}/` : `${PREFIX}anon/${row.install}/`), listAll(`${PREFIX}devices/${row.install}/`)]);
     const flags = sanityFlags(end, {
       elapsedMs,
       handleRunsLastHour: byHandle.filter((b) => +new Date(b.uploadedAt) >= hourAgo).length,
       deviceHandles: byDevice.length,
     });
-    const code = await claimCode(secret, row.runId, row.handle, end.score, end.wave);
+    const code = row.handle ? await claimCode(secret, row.runId, row.handle, end.score, end.wave) : null;
     const next = endedRow(row, end, code, flags, elapsedMs, now);
     await writeJson(runPath(row.runId), next);
-    await Promise.all([writeJson(codePath(code), { runId: row.runId }), writeJson(listPath(row.bountyId, row.runId), { runId: row.runId })]);
+    await Promise.all([...(code ? [writeJson(codePath(code), { runId: row.runId })] : []), writeJson(listPath(row.bountyId, row.runId), { runId: row.runId })]);
+    if (!row.handle || !code) return json({ code: null });
     // The handle's bounty score, from its runs in this bounty (this one as
     // just stored: a read straight after the write may still see the old).
     const ids = byHandle.map((b) => /([0-9a-f]{32})\.json$/.exec(b.pathname)?.[1]).filter((id): id is string => !!id && id !== row.runId).slice(0, 300);

@@ -27,11 +27,12 @@ function page(title: string, body: string): Response {
 
 const time = (iso?: string) => (iso ? iso.slice(0, 16).replace('T', ' ') + ' UTC' : '');
 const mins = (ms?: number) => (ms === undefined ? '' : `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`);
-const marks = (r: RunRow) => [r.owner ? 'owner' : '', r.test ? 'test' : ''].filter(Boolean).join(' ');
+const marks = (r: RunRow) => [r.owner ? 'owner' : '', r.test ? 'test' : '', r.claimedAt ? 'claimed later' : ''].filter(Boolean).join(' ');
+const who = (r: RunRow) => (r.handle ? `@${esc(r.handle)}` : '<span class="dim">no handle yet</span>');
 
 function rowHtml(r: RunRow, i?: number): string {
   const flags = (r.flags ?? []).map((f) => `<span class="flag">⚑ ${esc(FLAG_TEXT[f])}</span>`).join('');
-  return `<tr>${i !== undefined ? `<td>${i + 1}</td>` : ''}<td>@${esc(r.handle)}<span class="dim"> ${esc(marks(r))}</span></td><td><b>${r.score?.toLocaleString('en-US') ?? '<span class="dim">open</span>'}</b></td><td>${esc(r.wave ?? '')}</td><td>${esc(r.map)}<span class="dim"> ${esc(r.result ?? '')}</span></td><td>${esc(mins(r.durationMs))}</td><td class="code">${r.code ? esc(showCode(r.code)) : ''}</td><td>${flags || '<span class="ok">clean</span>'}</td><td class="dim">${esc(time(r.endedAt ?? r.startedAt))}</td></tr>`;
+  return `<tr>${i !== undefined ? `<td>${i + 1}</td>` : ''}<td>${who(r)}<span class="dim"> ${esc(marks(r))}</span></td><td><b>${r.score?.toLocaleString('en-US') ?? '<span class="dim">open</span>'}</b></td><td>${esc(r.wave ?? '')}</td><td>${esc(r.map)}<span class="dim"> ${esc(r.result ?? '')}</span></td><td>${esc(mins(r.durationMs))}</td><td class="code">${r.code ? esc(showCode(r.code)) : ''}</td><td>${flags || '<span class="ok">clean</span>'}</td><td class="dim">${esc(time(r.endedAt ?? r.startedAt))}</td></tr>`;
 }
 
 const standingCells = (s: Standing) =>
@@ -71,11 +72,11 @@ export async function GET(request: Request): Promise<Response> {
       const secret = process.env.BOUNTY_SECRET;
       // The code made again from the stored run: a row edited in the store
       // after the fact wouldn't match.
-      const remade = secret && row.code && row.score !== undefined && row.wave !== undefined ? await claimCode(secret, row.runId, row.handle, row.score, row.wave) : null;
+      const remade = secret && row.handle && row.code && row.score !== undefined && row.wave !== undefined ? await claimCode(secret, row.runId, row.handle, row.score, row.wave) : null;
       const valid = !!remade && remade === row.code;
       const superseded = !!code && row.code !== code;
-      const mine = (await bountyRows(row.bountyId)).filter((r) => r.handle === row.handle);
-      const stand = standing(row.handle, mine);
+      const mine = row.handle ? (await bountyRows(row.bountyId)).filter((r) => r.handle === row.handle) : [];
+      const stand = row.handle ? standing(row.handle, mine) : null;
       if (!html) return json({ found: true, valid, superseded, run: publicRow(row), standing: stand });
       const verdict = valid ? (superseded ? '<span class="bad">Old code: this run went on into Endless and has a newer one</span>' : '<span class="ok">Valid claim</span>') : '<span class="bad">Does not verify</span>';
       const tag = row.bountyId ? `<a href="?key=${esc(encodeURIComponent(key))}&bounty=${esc(row.bountyId)}">${esc(row.bountyId)}</a>` : 'no bounty tag';
@@ -83,8 +84,8 @@ export async function GET(request: Request): Promise<Response> {
       const facts = w
         ? `<p>${w.wavesCleared} waves cleared · ${w.delivered} ships through · ${w.lost} sunk · ${w.kills} shot down · ${Math.round(w.damage)} damage taken · ${Math.round(w.simSeconds)} s game time · weapons: ${esc(w.weapons.join(', ') || 'none')}${w.playLog ? ` · play log <code>${esc(w.playLog)}</code>` : ''}</p>`
         : '';
-      const standHtml = `<h2 style="font-size:1rem;margin:18px 0 4px">@${esc(row.handle)}'s bounty score now</h2><table><tr><th>Score</th><th>Maps</th><th>Bosses</th><th>Cards</th><th>Points</th><th>Per map</th><th>Runs</th></tr><tr>${standingCells(stand)}</tr></table>`;
-      return page(`Run @${row.handle}`, `<h1>${verdict}</h1><p>${tag} · started ${esc(time(row.startedAt))} · build ${esc(row.build)}</p><table>${HEAD(false)}${rowHtml(row)}</table>${facts}${standHtml}`);
+      const standHtml = stand ? `<h2 style="font-size:1rem;margin:18px 0 4px">@${esc(row.handle ?? '')}'s bounty score now</h2><table><tr><th>Score</th><th>Maps</th><th>Bosses</th><th>Cards</th><th>Points</th><th>Per map</th><th>Runs</th></tr><tr>${standingCells(stand)}</tr></table>` : '<p class="dim">No handle yet: this run counts once its device adds one.</p>';
+      return page(row.handle ? `Run @${row.handle}` : 'Run (no handle yet)', `<h1>${verdict}</h1><p>${tag} · started ${esc(time(row.startedAt))} · build ${esc(row.build)}</p><table>${HEAD(false)}${rowHtml(row)}</table>${facts}${standHtml}`);
     }
 
     // A bounty's board: each handle's bounty score, best first.

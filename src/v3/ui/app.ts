@@ -153,7 +153,7 @@ import { REVEALED_KEY, clearSeen, hasSeen, isRevealed, meet, reveal, seenTypes, 
 import { mapDebutsFoe } from '../data/mapRules';
 import { BETA, BETA_SHARE, CRAZYGAMES, PRIVACY_URL, STORE, VERSION } from '../platform/flavor';
 import { bountyHandle, startBountyRun } from '../platform/bounty';
-import { bountyLabel, claimBounty, claimStrip, openBountySheet, type ClaimView } from './bountyUi';
+import { askBountyFirst, bountyLabel, claimBounty, claimStrip, openBountySheet, type ClaimView } from './bountyUi';
 import { waveClearedSub } from './waveStamp';
 import { NEW_PLAYER_HELP, PORTAL, mapShown, nextShownMap, portalOpen, shownChapters, shownMaps } from '../platform/portal';
 import { setShare, shareOn } from '../platform/betaShare';
@@ -4802,7 +4802,9 @@ export class App {
       b.classList.toggle('cleared', p.cleared.includes(id));
       info.append(b);
     }
-    const go = button('', 'v2-btn primary v3-sail', () => this.play(id));
+    // The web beta asks once, before the first run, whether it's for the
+    // bounty (docs/BOUNTY.md); a function, so the CrazyGames build drops it.
+    const go = button('', 'v2-btn primary v3-sail', () => (BETA_SHARE ? askBountyFirst(this.root, () => this.play(id)) : this.play(id)));
     go.innerHTML = `<span>Sail</span>${chromeSvg('arrow', 18)}`;
     go.dataset.start = '1';
     // Sail sits under the map's description, leaving the loadout the whole
