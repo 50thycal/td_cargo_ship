@@ -16,6 +16,7 @@ const PATHS = {
   /** The boss rounds (text round 1): lit on a map card once they are beaten. */
   skull: '<path d="M12 3a8 8 0 0 0-8 8c0 2.7 1.2 4.6 3 5.7V20a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3.3c1.8-1.1 3-3 3-5.7a8 8 0 0 0-8-8z"/><circle cx="9" cy="11.5" r="1.7" fill="currentColor"/><circle cx="15" cy="11.5" r="1.7" fill="currentColor"/><path d="M10.5 21v-2.5M13.5 21v-2.5"/>',
   /** Bounty runs (the web beta's menu button, docs/BOUNTY.md). */
+  chat: '<path d="M4 5.5h16v10H9.5L5 19.5v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/>',
   target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
   /** Sound (the pause menu's Settings). */
   sound: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',

@@ -3487,6 +3487,15 @@ export class App {
       note.innerHTML = `${chromeSvg('note', 17)}<span>Note</span>`;
       bar.append(note);
     }
+    // The web beta: a feedback button beside Settings, for notes that aren't
+    // about one run (the same box and log as the pause and end screens).
+    if (BETA_SHARE) {
+      const fb = button('', 'v3-top-btn icon v3-menu-feedback', () => openFeedback(this.root, { where: 'menu' }, () => this.showMenu()));
+      fb.innerHTML = chromeSvg('chat', 20);
+      fb.setAttribute('aria-label', 'Send feedback');
+      fb.dataset.menuFeedback = '1';
+      bar.append(fb);
+    }
     bar.append(settings);
     // The older builds (the classic game, V2) are off the menu: Settings'
     // Developer card links them, on the developer route only (UI overhaul).
