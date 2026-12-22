@@ -1047,8 +1047,16 @@ import type { EncounterSetup } from '../data/encounters';
  *      way from its mount, so when it lands moves a little. The hit area is
  *      unchanged. Gated on rulesFrom(g, 105): 81-104 fire from the centre
  *      and replay unchanged. The look (ui/cruiser.ts) is not in the log.
- *      docs/design/v3-player-ship.md. */
-export const LOG_VERSION = 105;
+ *      docs/design/v3-player-ship.md.
+ * 106: trucks give way (2026-12-22, the player's playtest note on The Kesh
+ *      Hook, wave 10: two trucks "got stuck together ... it did pass
+ *      through, but it left a long dead spot"). A runner and a pop-up each
+ *      stood in the other's way and both waited out LANES.holdMax (10 s).
+ *      Now, both waiting LANES.yieldAfter s, the younger backs off along
+ *      its road while the older one waits, stands while it drives by, and
+ *      goes on once it is LANES.yieldClear px off (sim/trucks.ts). Gated on
+ *      rulesFrom(g, 106): 81-105 replay unchanged. */
+export const LOG_VERSION = 106;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -1101,8 +1109,10 @@ export const LOG_VERSION = 105;
  *  104 (the bent pop-up roads, the drifting ice, the truck's wait) is gated
  *  on rulesFrom(g, 104): 81-103 replay unchanged.
  *  105 (the missile cruiser's mounts: a shot leaves from the fore or aft
- *  gun in turn) is gated on rulesFrom(g, 105): 81-104 replay unchanged. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105];
+ *  gun in turn) is gated on rulesFrom(g, 105): 81-104 replay unchanged.
+ *  106 (trucks give way) is gated on rulesFrom(g, 106): 81-105 replay
+ *  unchanged. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

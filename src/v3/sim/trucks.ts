@@ -45,6 +45,17 @@ export const LANES = {
   /** Log v95: stuck this long with no steered way (s), it falls back on the
    *  log v76 rule (sliding across where it stands), so nothing stalls. */
   slideAfter: 2,
+  /** Log v106: two trucks each in the other's way (both waiting), the
+   *  younger gives way after this long (s): it backs off along its road
+   *  while the older one waits, then stands, until the older one is
+   *  `yieldClear` px off (or `holdMax` s have gone). */
+  yieldAfter: 0.25,
+  /** Log v106: how near (px, centre to centre) a waiting older truck must
+   *  be for a younger one stuck beside it to give way to it. */
+  yieldNear: 120,
+  /** Log v106: how far off (px) the older truck must get before the one
+   *  that gave way drives on. */
+  yieldClear: 130,
 };
 /** A truck that could not be put on its road waits this long (s) and tries again. */
 export const TRUCK_RETRY = 0.25;
@@ -53,6 +64,9 @@ export const TRUCK_RETRY = 0.25;
 export interface Lane {
   lat?: number;
   held?: number;
+  /** Log v106: the older truck it is giving way to, and for how long (s). */
+  yieldTo?: number;
+  yieldT?: number;
   /** Log v95: its nose turned off the road's heading while it steers across
    *  (rad; drawn and tested with it). */
   yaw?: number;
@@ -99,6 +113,25 @@ function steerStep(g: Game, id: number, kind: string, path: Point[], dist: numbe
   const now = roadPose(path, dist, lat0);
   const nowBody = truckBody(id, kind, now.x, now.y, now.heading + yaw0, scale);
   const others = groundBodies(g, false, false).filter((b) => b.id !== id && (b.id < id || overlapDepth(nowBody, b) === 0));
+  // Log v106: giving way to an older truck (see below): back off while it
+  // still waits, then stand, until it is clear of this one.
+  if (lane.yieldTo !== undefined) {
+    const yieldsTo = groundBodies(g, false, false).find((b) => b.id === lane.yieldTo);
+    lane.yieldT = (lane.yieldT ?? 0) + dt;
+    if (move > 0 && yieldsTo && lane.yieldT < LANES.holdMax && Math.hypot(yieldsTo.x - now.x, yieldsTo.y - now.y) < LANES.yieldClear) {
+      lane.held = undefined;
+      if (!((laneOf(g, yieldsTo.id)?.held ?? 0) > 0)) return dist;
+      // Backing off: where it is clear of the rest, and further from the
+      // one it gives way to (they may stand closer than the gap now).
+      const back = Math.max(0, dist - move);
+      const at = roadPose(path, back, lat0);
+      const rest = others.filter((b) => b.id !== yieldsTo.id);
+      const further = Math.hypot(yieldsTo.x - at.x, yieldsTo.y - at.y) > Math.hypot(yieldsTo.x - now.x, yieldsTo.y - now.y);
+      return back < dist && further && truckClear(truckBody(id, kind, at.x, at.y, at.heading + yaw0, scale), rest) ? back : dist;
+    }
+    lane.yieldTo = undefined;
+    lane.yieldT = undefined;
+  }
   const W = laneWidth(scale);
   const sign = move > 0 ? 1 : -1;
   const across = Math.abs(move) * LANES.steer;
@@ -147,12 +180,37 @@ function steerStep(g: Game, id: number, kind: string, path: Point[], dist: numbe
   // the old rule.
   const held = (lane.held ?? 0) + dt;
   lane.held = held;
+  // Log v106 (the player, The Kesh Hook, wave 10: "the trucks kinda got
+  // stuck together ... it did pass through, but it left a long dead spot"):
+  // a runner and a pop-up each stood in the other's way, both waiting out
+  // LANES.holdMax (10 s) before one drove through the other. Now, both
+  // waiting, the younger gives way: it backs off along its road and lets
+  // the older one by.
+  if (rulesFrom(g, 106) && move > 0 && held >= LANES.yieldAfter) {
+    const older = others
+      .filter((b) => b.id < id && Math.hypot(b.x - now.x, b.y - now.y) < LANES.yieldNear && (laneOf(g, b.id)?.held ?? 0) > 0)
+      .sort((a, b) => a.id - b.id)[0];
+    if (older) {
+      lane.yieldTo = older.id;
+      lane.yieldT = 0;
+      lane.held = undefined;
+      return dist;
+    }
+  }
   if (yaw0 !== 0) {
     const yaw = approach(yaw0, 0, LANES.yawRate * dt);
     if (clearAt(dist, lat0, yaw)) lane.yaw = yaw === 0 ? undefined : yaw;
   }
   if (held < LANES.slideAfter) return dist;
   return slideStep(g, id, kind, path, dist, want, lane, scale, dt);
+}
+
+/** The lane state (lat, held, yield) of the truck with this id: a raider's
+ *  own, a Rocket Truck's on its foe state. */
+function laneOf(g: Game, id: number): Lane | undefined {
+  const r = g.raiders.find((x) => x.id === id);
+  if (r) return r;
+  return g.threats.find((t) => t.id === id && t.kind === 'rocketTruck')?.foe;
 }
 
 /** Is a truck that backs out (a pop-up, a Rocket Truck) on this road? */
