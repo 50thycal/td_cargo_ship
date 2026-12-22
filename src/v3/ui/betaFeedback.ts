@@ -59,7 +59,7 @@ export function openFeedback(root: HTMLElement, ctx: FeedbackContext, onClose: (
   const h = document.createElement('h2');
   h.textContent = 'Send feedback';
   const p = document.createElement('p');
-  p.textContent = 'What felt good, too hard, unclear or broken? It is sent anonymously with the map and wave. Please leave out names and contact details.';
+  p.textContent = `What felt good, too hard, unclear or broken? It is sent anonymously${ctx.where === 'menu' ? '' : ' with the map and wave'}. Please leave out names and contact details.`;
   const box = document.createElement('textarea');
   box.maxLength = 2000;
   box.setAttribute('aria-label', 'Your feedback');
