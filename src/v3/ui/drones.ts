@@ -12,6 +12,7 @@
 // shape's -13..18 by +-16 at scale 1). The static parts are stamped from the
 // sprite cache (art.ts); only the props turn live.
 
+import { sizeK } from './scale';
 import { poly, stamp } from './art';
 
 const INK = '#1b1b1b';
@@ -55,7 +56,7 @@ function droneBody(c: CanvasPath): void {
   c.closePath();
 }
 
-const paintDrone = (fill: string): Paint => (c, shadow) => {
+export const paintDrone = (fill: string): Paint => (c, shadow) => {
   c.lineJoin = 'round';
   c.fillStyle = shadow ? SHADOW : fill;
   c.beginPath();
@@ -154,7 +155,7 @@ function miniFill(c: CanvasRenderingContext2D): void {
   c.fill();
 }
 
-const paintMini = (fill: string): Paint => (c, shadow) => {
+export const paintMini = (fill: string): Paint => (c, shadow) => {
   c.lineJoin = 'round';
   c.fillStyle = shadow ? SHADOW : fill;
   if (shadow) {
@@ -219,11 +220,11 @@ function motherPod(c: CanvasPath): void {
  *  size it was hanging there (the player, Dec 21: "make sure it's all
  *  consistent"). Before, a launched one flew at 0.7, almost twice the 0.4
  *  it hung at. */
-export const MOTHER_K = 2;
+export const MOTHER_K = 2 * sizeK('mothership');
 export const MINI_HUNG = 0.25;
 export const MINI_FLY = MOTHER_K * MINI_HUNG;
 
-const paintMother = (fill: string): Paint => (c, shadow) => {
+export const paintMother = (fill: string): Paint => (c, shadow) => {
   c.lineJoin = 'round';
   const body = shadow ? SHADOW : fill;
   // Twin booms and the tailplane between them.
@@ -320,7 +321,7 @@ export function drawMotherDrone(ctx: CanvasRenderingContext2D, x: number, y: num
 
 // --- The guard drone (a ducted fan) -----------------------------------------
 
-const paintGuard = (fill: string): Paint => (c, shadow) => {
+export const paintGuard = (fill: string): Paint => (c, shadow) => {
   c.fillStyle = shadow ? SHADOW : fill;
   c.beginPath();
   c.arc(0, 0, 13.5, 0, Math.PI * 2);
@@ -384,7 +385,7 @@ export function drawGuardDrone(ctx: CanvasRenderingContext2D, x: number, y: numb
 const ARM_WING = [8, -5, -7, -16, -12.5, -16, -11, -5];
 const ARM_BODY = [18.5, -2, 14, -6, -12, -6, -15.5, -3.5];
 
-const paintArmored = (fill: string): Paint => (c, shadow) => {
+export const paintArmored = (fill: string): Paint => (c, shadow) => {
   c.lineJoin = 'round';
   c.fillStyle = shadow ? SHADOW : fill;
   c.beginPath();

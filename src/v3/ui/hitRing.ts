@@ -9,6 +9,8 @@
 // own big bars (the Dreadnought, its turrets, the Citadel, the rigs, the
 // siege battery's gun pit). Render only: nothing in the sim reads it.
 
+import { sizeK, type UnitId } from './scale';
+
 /** The threat a ring belongs to (any threat; a few fields are read). */
 export interface HpOwner {
   id: number;
@@ -20,6 +22,17 @@ export interface HpOwner {
 /** Half the size of the long or wide ones, which the bar's height above
  *  them undersells (the ring goes round them, not through them). */
 const REACH: Record<string, number> = { heavy: 40, bomber: 54, strafer: 44, stealthBomber: 58, attackHeli: 40, mothership: 34 };
+
+/** The kinds drawn smaller on the one scale (ui/scale.ts) whose bar sits
+ *  where the old, bigger sprite put it: the ring closes in by as much. */
+const RING_UNIT: Record<string, UnitId> = {
+  heavy: 'heavy', bomber: 'h6', strafer: 'strikeJet', attackHeli: 'attackHeli', mothership: 'mothership', rocketTruck: 'rocketTruck',
+  stealthJet: 'stealthJet', spotter: 'spotter', cloud: 'cloud', armored: 'armored', guided: 'guided', scavenger: 'scavenger', drone: 'drone',
+};
+function ringK(kind: string | undefined): number {
+  const id = RING_UNIT[kind ?? ''];
+  return id ? sizeK(id) : 1;
+}
 
 /** An armoured threat's plate (left, of n), drawn ahead of its hits. */
 export type Plate = [number, number];
@@ -68,7 +81,9 @@ export function ringAlpha(since: number, last: boolean, pulse = 0): number {
 export function drawHitRing(ctx: CanvasRenderingContext2D, who: HpOwner, barY: number, hp: number, max: number, plate?: Plate): void {
   const left = Math.max(0, Math.ceil(hp - 1e-6));
   // How far above the enemy its bar would sit: its rough size.
-  const off = Math.max(18, who.y - barY, (REACH[who.kind ?? ''] ?? 0) / 0.78);
+  // (Round the unit as drawn on the one scale, ui/scale.ts.)
+  const f = ringK(who.kind);
+  const off = Math.max(18, (who.y - barY) * f, ((REACH[who.kind ?? ''] ?? 0) / 0.78) * f);
   const since = sinceHit(who, hp + (plate ? plate[0] : 0));
   const r = off * 0.78;
   const total = max + (plate ? plate[1] : 0);

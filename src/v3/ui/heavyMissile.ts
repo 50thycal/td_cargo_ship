@@ -10,6 +10,8 @@
 // player's playtest note: "the heavy missile is wildly bigger than the
 // launcher it comes from").
 
+import { sizeK } from './scale';
+
 const BODY = '#5d5a52';
 const BODY_LIT = '#7d796d';
 const BODY_DARK = '#3b3933';
@@ -79,7 +81,7 @@ function flame(c: CanvasRenderingContext2D, x: number, y: number, len: number, w
  *  about 22 across, so the whole of it, fires included, is no longer than
  *  the truck (65) and close to the old flat heavy's footprint (80 by 23).
  *  tools/v3/scale/lineup.ts shows it beside the trucks and the rest. */
-export const HEAVY_SCALE = 0.65;
+export const HEAVY_SCALE = 0.65 * sizeK('heavy');
 
 /** The heavy cruise missile at (x, y), nose along `heading`, drawn `k`
  *  times its 1:1 size (HEAVY_SCALE in play). */
