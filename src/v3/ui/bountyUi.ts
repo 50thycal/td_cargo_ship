@@ -157,7 +157,7 @@ export function openBountySheet(root: HTMLElement, onClose: () => void = () => u
       score = next;
     });
   }
-  const p = make('p', '', 'The bounty is for the first area, Home Waters (maps 1 to 5). To be eligible, add your X handle before you play. Each run then ends with a claim code: post a screenshot of the end screen as proof.');
+  const p = make('p', '', 'The bounty is for the first area, Home Waters (maps 1 to 5). To be eligible, add your X handle: runs you already played in this browser count too. Each run then ends with a claim code: post a screenshot of the end screen as proof.');
   const box = make('input', 'bounty-in');
   box.type = 'text';
   box.inputMode = 'text';
