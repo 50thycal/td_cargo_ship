@@ -13,7 +13,7 @@ export interface FeedbackContext {
 }
 
 const STYLE = `
-.beta-fb{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-start;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 16px 10px;background:rgba(3,8,12,.78)}
+.beta-fb{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-start;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 16px 10px;background:rgba(3,8,12,.78);overflow-y:auto;overscroll-behavior:contain}
 .beta-fb-card{width:min(560px,100%);background:#0c1820;border:1px solid #2a4552;border-radius:12px;padding:14px;color:#e6f0f4;font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.5)}
 .beta-fb-card h2{margin:0 0 4px;font-size:17px;letter-spacing:.04em}
 .beta-fb-card p{margin:0 0 8px;color:#9fb3bd;font-size:13px}
@@ -106,5 +106,8 @@ export function openFeedback(root: HTMLElement, ctx: FeedbackContext, onClose: (
   // A text box may be used with the phone upright: no "turn your phone".
   root.classList.add('noting');
   root.append(wrap);
-  box.focus();
+  // The keyboard comes when the player taps the box, not over the sheet as
+  // it opens (Dec 21 playtest); Escape still closes it.
+  card.tabIndex = -1;
+  card.focus({ preventScroll: true });
 }

@@ -229,7 +229,11 @@ export function openBountySheet(root: HTMLElement, onClose: () => void = () => u
   wrap.addEventListener('pointerdown', (e) => e.stopPropagation());
   root.classList.add('noting');
   root.append(wrap);
-  box.focus();
+  // Focus the card, not the field: on a phone a focused field brings the
+  // keyboard up over the sheet before the player has read it (Dec 21
+  // playtest). The keyboard comes when they tap the field.
+  card.tabIndex = -1;
+  card.focus({ preventScroll: true });
 }
 
 export type ClaimView =
