@@ -131,6 +131,8 @@ export interface BountyRun {
   wave?: number;
   /** The handle's bounty score after this run (the server's). */
   bountyScore?: number;
+  /** That score's code: the one a player posts, once, when done. */
+  scoreCode?: string;
 }
 
 function runs(): Record<string, BountyRun> {
@@ -162,6 +164,8 @@ export interface PlayerStanding {
   points: number;
   maps: { map: string; best: number; cleared: boolean; boss: boolean }[];
   runs: number;
+  /** The bounty score code (XXXX-XXXX) the player posts when done. */
+  code?: string;
 }
 
 function isStanding(x: unknown): x is PlayerStanding {
@@ -299,7 +303,7 @@ export async function endBountyRun(logId: string, g: Game, result: 'won' | 'lost
   if (handle && run.code && run.score === g.score && run.wave === g.wave) return { ok: true, code: run.code, run: { ...run, handle } };
   const r = await postJson(RUN_END, { runId: run.runId, score: g.score, wave: g.wave, durationMs: Math.max(0, Date.now() - run.at), result, summary: runDigest(g, logId, earned) });
   if (r && r.status === 200 && typeof r.data.code === 'string' && handle) {
-    const kept = { ...run, handle, code: r.data.code, score: g.score, wave: g.wave, ...(typeof r.data.bountyScore === 'number' ? { bountyScore: r.data.bountyScore } : {}) };
+    const kept = { ...run, handle, code: r.data.code, score: g.score, wave: g.wave, ...(typeof r.data.bountyScore === 'number' ? { bountyScore: r.data.bountyScore } : {}), ...(typeof r.data.scoreCode === 'string' ? { scoreCode: r.data.scoreCode } : {}) };
     keepRun(logId, kept);
     if (isStanding(r.data.standing)) keepStanding(handle, run.bounty, r.data.standing);
     return { ok: true, code: r.data.code, run: kept };
