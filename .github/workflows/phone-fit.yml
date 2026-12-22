@@ -1,0 +1,66 @@
+name: Phone fit
+
+# The game at phone sizes, sideways and upright, in a real browser: the
+# menu, the Armory and the map briefing fit, and the game sizes itself on
+# load and when iOS changes the size without an event
+# (e2e/v3-phone-fit.mjs, e2e/v3-ios-viewport.mjs). Uploads a screenshot of
+# each screen at each size as the "phone-fit-shots" artifact.
+on:
+  pull_request:
+    paths:
+      - 'src/v3/**'
+      - 'v3.html'
+      - 'index.html'
+      - 'public/**'
+      - 'e2e/v3-phone-fit.mjs'
+      - 'e2e/v3-ios-viewport.mjs'
+      - '.github/workflows/phone-fit.yml'
+  workflow_dispatch:
+
+jobs:
+  fit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /opt/pw-browsers
+      BASE_URL: http://localhost:4173
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Playwright chromium
+        run: |
+          sudo mkdir -p "$PLAYWRIGHT_BROWSERS_PATH" && sudo chown "$USER" "$PLAYWRIGHT_BROWSERS_PATH"
+          npx playwright-core install chromium chromium-headless-shell
+      - run: npm run build
+      - name: Serve the build
+        run: |
+          npm run preview -- --port 4173 --strictPort > preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf "$BASE_URL/v3.html" > /dev/null && exit 0; sleep 1; done
+          cat preview.log; exit 1
+      - name: Phone sizes
+        run: SHOT_DIR=shots/phone-fit node e2e/v3-phone-fit.mjs
+      - name: iOS sizing on launch
+        if: always()
+        run: SHOT_DIR=shots/ios node e2e/v3-ios-viewport.mjs
+      # The player's own screen size, every Armory tab, readable from this
+      # job's log too (base64 JPEGs between markers) where the artifact
+      # can't be downloaded.
+      - name: Print the key screenshots
+        if: always()
+        run: |
+          for f in shots/phone-fit/print-*.jpg; do
+            [ -f "$f" ] || continue
+            echo "=== SHOT $(basename "$f") ==="
+            base64 -w 2000 "$f"
+            echo "=== END SHOT ==="
+          done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-fit-shots
+          path: shots/
+          if-no-files-found: ignore

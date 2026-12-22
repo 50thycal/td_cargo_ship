@@ -7,7 +7,8 @@
 // On a phone held sideways (874x402), held upright, and a desktop:
 // - the menu loads with no errors, no CSP violation and no request off the
 //   site;
-// - chapters 1-2 are open to unlock, chapters 3-4 say "coming soon";
+// - all four chapters are open to unlock in campaign order, none flagged
+//   "coming soon" or "full game";
 // - Settings has no purchase or Game Center rows;
 // - the Armory opens;
 // - a run starts on The Strait and wave 1 is played to its end;
@@ -196,20 +197,18 @@ const browser = await chromium.launch({ executablePath: findChromium(), args: ['
   await page.click('[data-chapter="2"]');
   await page.waitForTimeout(300);
   check((await page.$$('.v3-full-flag')).length === 0, 'desktop: chapter 2 has no "full game"/"coming soon" flag');
-  // Chapter 3: coming soon, tapping a map says so and opens no purchase.
+  // Chapters 3 and 4: open to unlock by play like chapter 2, no flag, and a
+  // locked map opens no purchase.
   await page.click('[data-chapter="3"]');
   await page.waitForTimeout(300);
-  const flag = await page.textContent('.v3-full-flag').catch(() => null);
-  check(flag === 'COMING SOON', `desktop: chapter 3 is flagged COMING SOON (${flag})`);
+  check((await page.$$('.v3-full-flag')).length === 0, 'desktop: chapter 3 has no "full game"/"coming soon" flag');
   await page.click('[data-map]');
   await page.waitForTimeout(400);
-  const toast = await page.textContent('.v3-menu-toast');
-  check(/coming soon/i.test(toast ?? ''), `desktop: a chapter 3 map says "${toast}"`);
   check((await screen(page)) !== 'unlock', 'desktop: no purchase screen');
   await page.screenshot({ path: `${SHOTS}/desktop-chapter3.png` });
   await page.click('[data-chapter="4"]');
   await page.waitForTimeout(300);
-  check((await page.textContent('.v3-full-flag').catch(() => null)) === 'COMING SOON', 'desktop: chapter 4 is flagged COMING SOON');
+  check((await page.$$('.v3-full-flag')).length === 0, 'desktop: chapter 4 has no "full game"/"coming soon" flag');
   await page.click('[data-chapter="1"]');
   // Settings: no purchase, restore or Game Center rows; no developer rows.
   await page.click('.v2-settings-btn');
@@ -305,7 +304,7 @@ const browser = await chromium.launch({ executablePath: findChromium(), args: ['
   await page.waitForSelector('[data-map]');
   await page.tap('[data-chapter="3"]');
   await page.waitForTimeout(300);
-  check((await page.textContent('.v3-full-flag').catch(() => null)) === 'COMING SOON', 'phone landscape: chapter 3 is flagged COMING SOON');
+  check((await page.$$('.v3-full-flag')).length === 0, 'phone landscape: chapter 3 has no "coming soon" flag');
   await page.tap('[data-chapter="1"]');
   await page.waitForTimeout(300);
   // Opted out from the first-launch notice: Settings shows it off, and its

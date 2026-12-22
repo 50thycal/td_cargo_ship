@@ -26,8 +26,11 @@ export const CRAZYGAMES: boolean = __CRAZYGAMES__;
  *  beta only, never the CrazyGames build. */
 export const BETA_SHARE: boolean = BETA && !CRAZYGAMES;
 
-/** Chapters the beta opens; later ones show as "coming soon". */
-export const BETA_CHAPTERS = 2;
+/** Chapters the web build opens: all four, played in campaign order (the
+ *  player's call, 2026-12-15: "I want all chapters playable through the
+ *  campaign"). The CrazyGames build keeps its first two (its portal look,
+ *  platform/portal.ts); later ones show there as "coming soon". */
+export const BETA_CHAPTERS: number = CRAZYGAMES ? 2 : 4;
 
 /** Chapters past 1 that the beta plays rebuilt (data/rollout.ts), set at
  *  build time (vite.config.ts, BETA_ROLLOUT). Empty outside the beta. */

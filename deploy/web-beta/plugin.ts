@@ -30,18 +30,21 @@ export function betaRollout(env: string | undefined = process.env.BETA_ROLLOUT):
   return [...new Set(list)].sort();
 }
 
-/** The beta's public address, for the share card's absolute URLs (X needs
- *  them): BETA_SITE_URL, else the Vercel project's production domain. */
+/** The game's public address (plain straitwatch.vercel.app belongs to
+ *  someone else; straitwatch-lake.vercel.app still works too). */
+export const SITE_URL = 'https://straitwatch-game.vercel.app';
+
+/** The address for the share card's absolute URLs and the canonical link (X
+ *  needs them absolute): BETA_SITE_URL, else SITE_URL. Not Vercel's
+ *  VERCEL_PROJECT_PRODUCTION_URL, which could pick either production domain. */
 export function betaSiteUrl(): string {
   const explicit = process.env.BETA_SITE_URL?.trim();
   if (explicit) return explicit.replace(/\/+$/, '');
-  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
-  if (vercel) return `https://${vercel.replace(/\/+$/, '')}`;
-  return 'https://straitwatch.vercel.app';
+  return SITE_URL;
 }
 
 export const SHARE = {
-  title: 'Straitwatch — free public beta',
+  title: 'Straitwatch: free convoy defence in your browser',
   description: 'Escort the convoy through the strait. A tactical convoy-defence game: read the attack, pick your weapons, and get every ship home. Free in your browser, no sign-up.',
   imageAlt: 'Straitwatch: a convoy under attack in a narrow strait',
 };
@@ -78,12 +81,12 @@ export function betaPage(): Plugin {
         `<meta name="robots" content="index,follow" />`,
       ].join('\n    ');
       return html
-        .replace(/<title>[^<]*<\/title>/, `<title>Straitwatch · Public beta</title>\n    ${meta}`)
+        .replace(/<title>[^<]*<\/title>/, `<title>Straitwatch · Convoy defence</title>\n    ${meta}`)
         .replace('<meta name="app-flavor" content="store" />', '<meta name="app-flavor" content="beta" />')
         .replace('<meta charset="UTF-8" />', '<meta charset="UTF-8" />\n    <meta name="referrer" content="no-referrer" />')
         // The privacy page's link, top centre of the menu only (clear of the
         // status line, the Armory and Settings, and the map cards).
-        .replace('</head>', `    <style>#beta-privacy{display:none;position:fixed;left:50%;transform:translateX(-50%);top:max(8px,env(safe-area-inset-top));z-index:50;padding:4px 8px;font:12px system-ui,sans-serif;color:#7f939d}body:has(.open[data-screen="menu"]) #beta-privacy{display:block}</style>\n  </head>`)
+        .replace('</head>', `    <style>#beta-privacy{display:none;position:fixed;left:50%;transform:translateX(-50%);top:max(8px,env(safe-area-inset-top));z-index:50;padding:4px 8px;font:12px system-ui,sans-serif;color:#7f939d}body:has(.open[data-screen="menu"]) #beta-privacy{display:block}body:has(.beta-fb) #beta-privacy{display:none!important}</style>\n  </head>`)
         .replace('<body>', '<body>\n    <a id="beta-privacy" href="./privacy.html" target="_blank" rel="noopener">Privacy</a>');
     },
     closeBundle() {

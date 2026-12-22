@@ -3,8 +3,12 @@
 // "I've always thought this is weird looking; ... more closely match a
 // large, heavy-hitting, slow object"). A chunky banded core with two
 // strap-on boosters, a blunt tan nose, three fires and a thick dark plume,
-// its shadow on the water. It keeps the old flat missile's footprint (about
-// 70 long, nose at +x) and the enemy's colours; the hitbox is the sim's.
+// its shadow on the water. The enemy's colours; the hitbox is the sim's.
+// Drawn at 1:1 it is about 66 long (nose at +x) and 47 across its fins,
+// twice the bulk of the flat missile it replaced and as big as the truck it
+// is launched from; in play it is drawn at HEAVY_SCALE (2026-12-22, the
+// player's playtest note: "the heavy missile is wildly bigger than the
+// launcher it comes from").
 
 const BODY = '#5d5a52';
 const BODY_LIT = '#7d796d';
@@ -70,13 +74,22 @@ function flame(c: CanvasRenderingContext2D, x: number, y: number, len: number, w
   c.fill();
 }
 
-/** The heavy cruise missile at (x, y), nose along `heading`. */
-export function drawHeavyMissile(c: CanvasRenderingContext2D, x: number, y: number, heading: number, t: number, seed: number): void {
+/** The in-game size of the heavy missile: its body (about 43 long) the
+ *  length of the missile lying on a missile truck's bed (48), its boosters
+ *  about 22 across, so the whole of it, fires included, is no longer than
+ *  the truck (65) and close to the old flat heavy's footprint (80 by 23).
+ *  tools/v3/scale/lineup.ts shows it beside the trucks and the rest. */
+export const HEAVY_SCALE = 0.65;
+
+/** The heavy cruise missile at (x, y), nose along `heading`, drawn `k`
+ *  times its 1:1 size (HEAVY_SCALE in play). */
+export function drawHeavyMissile(c: CanvasRenderingContext2D, x: number, y: number, heading: number, t: number, seed: number, k = 1): void {
   c.save();
   // Its shadow on the water: offset down-right, as the other fliers'.
   c.save();
-  c.translate(x + 10, y + 16);
+  c.translate(x + 10 * k, y + 16 * k);
   c.rotate(heading);
+  c.scale(k, k);
   c.fillStyle = 'rgba(0,0,0,0.28)';
   c.beginPath();
   c.ellipse(0, 0, 34, 6, 0, 0, Math.PI * 2);
@@ -84,6 +97,7 @@ export function drawHeavyMissile(c: CanvasRenderingContext2D, x: number, y: numb
   c.restore();
   c.translate(x, y);
   c.rotate(heading);
+  c.scale(k, k);
   c.lineJoin = 'round';
   boosted(c, t, seed);
   c.restore();

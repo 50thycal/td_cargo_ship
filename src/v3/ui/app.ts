@@ -69,7 +69,7 @@ import { BotRun, Mimic, PERSONAS, PERSONA_ORDER, YOU, lostByWave, type BotIO } f
 import { LOG_GAME, LOG_VERSION, Playback, Recorder, logTelemetry, playControl, playKind, replay, replayTo, type Controller, type PlayLog } from '../sim/playlog';
 import { Restorer, printDiff, runPrint, samePrint } from '../sim/resume';
 import { canContinue, canSaveRuns, clearRun, loadRun, makeRunSave, saveRun, timeAgo, type RunSave } from '../platform/runSave';
-import { CAT_LABEL, GESTURE_HINT, ROSTER, gestureOf, isBoost, isPrototype, draftPool, newInChapter, type WeaponCategory } from '../data/roster';
+import { CAT_LABEL, GESTURE_HINT, ROSTER, gestureOf, isBoost, isPrototype, newInChapter, type WeaponCategory } from '../data/roster';
 import { FOES, FOES_BUILT, RED_FOES, foeDebutTag, newOnTag, foesInChapter, type FoeSetting } from '../data/foes';
 import { foeSetting, launchFoe, mapDebut, redShots, tappedRedShot } from '../sim/foes';
 import { applyEncounters, applyLab, canSkipWave, focusBank } from '../sim/game';
@@ -152,7 +152,10 @@ import { resultScene, type SceneKind } from './resultScene';
 import { REVEALED_KEY, clearSeen, hasSeen, isRevealed, meet, reveal, seenTypes, type SeenId } from '../platform/seen';
 import { mapDebutsFoe } from '../data/mapRules';
 import { BETA, BETA_SHARE, CRAZYGAMES, PRIVACY_URL, STORE, VERSION } from '../platform/flavor';
-import { PORTAL, mapShown, nextShownMap, shownChapters, shownMaps } from '../platform/portal';
+import { bountyHandle, startBountyRun } from '../platform/bounty';
+import { askBountyFirst, bountyLabel, claimBounty, claimStrip, openBountySheet, type ClaimView } from './bountyUi';
+import { waveClearedSub } from './waveStamp';
+import { NEW_PLAYER_HELP, PORTAL, mapShown, nextShownMap, portalOpen, shownChapters, shownMaps } from '../platform/portal';
 import { setShare, shareOn } from '../platform/betaShare';
 import { openFeedback } from './betaFeedback';
 import { haptic, hapticForCue, hapticsAvailable, hapticsEnabled, setHapticsEnabled } from '../platform/haptics';
@@ -214,6 +217,13 @@ const RAIL_W = 72;
 const WEAPONS_PAD = 6;
 /** Margin kept on the landscape side WITHOUT the Dynamic Island (rounded corners only). */
 const CORNER_INSET = 16;
+/** A phone's short side, in CSS px (the largest iPhone is 440); past it, a
+ *  tablet. */
+const PHONE_SHORT_SIDE = 500;
+/** How far short of the screen a home-screen app's size reading can be and
+ *  still be taken for a stale one: an upright status bar (up to 62 px on an
+ *  iPhone with a Dynamic Island) and the home bar (21 px). */
+const STALE_BAR_MAX = 90;
 /** Launched from the home screen (iOS's standalone web app): the page has
  *  the whole screen, with no browser toolbar to come and go. */
 const STANDALONE =
@@ -332,26 +342,45 @@ function cardKindChip(kind: CardKind): HTMLElement {
   return chip;
 }
 
-/** Text round 1 (the player: "just make it more concise don't use
- *  parentheses ... so it's just not one string"): how Armory cards come,
- *  one short line each, true to the rules (data/armory.ts CARD_DROPS and
- *  cardsFor, SCRAP.duplicate; platform/save.ts recordResult). Shown under
- *  the cards while none is picked. */
-function armoryRulesLines(): string[] {
+/** How Armory cards and Scrap come, one short line each, true to the rules
+ *  (data/armory.ts CARD_DROPS, cardsFor, SCRAP, scrapFor; platform/save.ts
+ *  recordResult). The player (Dec 15): not on each locked card's sheet but
+ *  once, in the box behind the Armory's "i" button, split into how to earn
+ *  cards and how to earn scrap. A card's first find unlocks its ability; a
+ *  repeat only pays Scrap. */
+function armoryCardLines(): string[] {
   return [
     `Clear ${CARD_DROPS.minWaves} waves in a run to earn a card.`,
     'Beat the boss rounds to earn one more.',
     'Clear a map for the first time for an extra card.',
-    `A card you already hold gives ${SCRAP.duplicate} scrap instead.`,
+    'A new card unlocks its ability.',
+  ];
+}
+
+function armoryScrapLines(): string[] {
+  return [
+    `Each wave cleared: ${SCRAP.wave} scrap. Each boss round: ${SCRAP.boss}.`,
+    `Clearing a map: ${SCRAP.clear}, and ${SCRAP.firstClear} more the first time.`,
+    `A card you already hold: ${SCRAP.duplicate} scrap.`,
     'Spend scrap here to level up your cards.',
   ];
 }
 
-function armoryRules(): HTMLElement {
-  const list = el('ul', 'v3-hint v3-armory-rules');
+function armoryRules(lines: string[]): HTMLElement {
+  const list = el('ul', 'v3-armory-rules');
   list.dataset.armoryRules = '1';
-  for (const line of armoryRulesLines()) list.append(el('li', '', line));
+  for (const line of lines) list.append(el('li', '', line));
   return list;
+}
+
+/** The line under the cards while none is held in the bay (the player,
+ *  Dec 14: the rules live behind a tap, not under the row; Dec 15: behind
+ *  the head's "i" button). */
+function armoryTip(): HTMLElement {
+  const tip = el('p', 'v3-hint v3-armory-tip');
+  tip.dataset.armoryTip = '1';
+  tip.innerHTML = `${chromeSvg('lock', 13)}<span>Tap a locked card to see what it does.</span>`;
+  return tip;
 }
 
 export class App {
@@ -407,7 +436,7 @@ export class App {
   private bombBtn = button('', 'v3-gold-bomb', () => this.tapGoldBomb());
   private notesOn = !STORE && notesEnabled();
   /** The result screen's run, kept for its review (and a replay's way back). */
-  private review: { g: Game; won: boolean; res: ReturnType<typeof recordResult> | null; best: boolean; log: PlayLog | null; ghosted: boolean; rec: Recorder | null } | null = null;
+  private review: { g: Game; won: boolean; res: ReturnType<typeof recordResult> | null; best: boolean; log: PlayLog | null; ghosted: boolean; rec: Recorder | null; bounty?: ClaimView } | null = null;
   /** "Watch it": a marked moment playing back, and where it stops. */
   private playback: { pb: Playback; until: number; from: number; stop: number; after?: () => void; lab?: { g: Game; ended: 'done' | 'length' | 'lost' } } | null = null;
   /** Round 14: running power-ups count down here, in the rail, instead of
@@ -503,6 +532,11 @@ export class App {
   private dangerEdge = el('div', 'v2-danger');
   /** When the draft appeared (taps on its cards wait DRAFT_ARM_MS). */
   private draftShownAt = 0;
+  /** The portal look's first-time lines (no briefing there: each system is
+   *  taught as it comes up). The draft's line stays while that draft is
+   *  redrawn (a swap, a free level-up); the result's, for that result. */
+  private teachDraft: Game | null = null;
+  private teachResult: { cards: CardFind[]; lines: string[] } | null = null;
   /** The frozen scene last drawn (see `draw`). */
   private drawnKey = '';
   private botIO: BotIO = {
@@ -750,6 +784,23 @@ export class App {
       void storeLog(this.rec.snapshot());
       this.keepRun();
     }
+  }
+
+  /** Runs already saved early (log ids), this visit: see `saveEarly`. */
+  private earlySaved = new Set<string>();
+
+  /** The web build: a run is saved once it has had a few seconds of play,
+   *  so a run left in its first wave (the phone locked, the app swiped
+   *  away) still reaches the player report even if the send on leaving
+   *  never gets out. Later saves come at each wave's end and on leaving. */
+  private saveEarly(): void {
+    const g = this.game;
+    const rec = this.rec;
+    if (!g || !rec || rec.game !== g || g.phase !== 'wave' || this.paused || this.playback || this.bot) return;
+    if (this.earlySaved.has(rec.log.id) || g.t < 10) return;
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+    this.earlySaved.add(rec.log.id);
+    void storeLog(rec.snapshot());
   }
 
   /** The app is going to the background (a call, the home gesture, the
@@ -1054,14 +1105,26 @@ export class App {
     return g !== null && (g.phase === 'wave' || g.phase === 'draft') && !this.paused;
   }
 
+  /** The map and wave on screen, if a run is: the web build's error
+   *  reports say where they happened (platform/betaShare.ts). */
+  where(): { map?: string; wave?: number } {
+    const g = this.game;
+    return g ? { map: g.map.id, wave: g.wave } : {};
+  }
+
   start(): void {
     void flushUnsent();
-    // Closing the tab mid-run still leaves a log.
+    if (__BETA__ && !__CRAZYGAMES__) setInterval(() => this.saveEarly(), 5_000);
+    // Closing the tab mid-run still leaves a log: kept to continue and
+    // sealed as left (unfinished), as on a trip to the background, so this
+    // doesn't overwrite that record with a plain quit. A run that can't be
+    // kept (endless, a replay) ends as a quit.
     window.addEventListener('pagehide', () => {
       if (this.beat) this.finishBeat();
       if (this.game && (this.game.phase === 'wave' || this.game.phase === 'draft')) {
-        this.keepRun();
-        this.endRun('quit');
+        const rec = this.rec;
+        if (rec && this.keepRun()) void storeLog(rec.left());
+        else this.endRun('quit');
       }
     });
     document.addEventListener('visibilitychange', () => {
@@ -1995,8 +2058,19 @@ export class App {
       const long = Math.max(screen.width, screen.height);
       const short = Math.min(screen.width, screen.height);
       const wide = w >= h;
-      w = Math.min(w, wide ? long : short);
-      h = Math.min(h, wide ? short : long);
+      const sw = wide ? long : short;
+      const sh = wide ? short : long;
+      w = Math.min(w, sw);
+      h = Math.min(h, sh);
+      // ...and never less (the player, Dec 13, a home-screen app on an
+      // iPhone 16 Pro launched sideways: every reading, the window's, the
+      // visual viewport's and the size probe's, said 874×340 on an 874×402
+      // screen, a black band under the game until a rotation). iOS took the
+      // upright phone's status bar (62 px) off the height and never put it
+      // back. The app owns the whole screen, so a reading short of it by no
+      // more than a status bar and a home bar is the stale one. Phones only:
+      // a tablet's home-screen app can share its screen (Split View).
+      if (short <= PHONE_SHORT_SIDE && w === sw && sh - h > 0 && sh - h <= STALE_BAR_MAX) h = sh;
     }
     return { w, h };
   }
@@ -2069,8 +2143,8 @@ export class App {
     const availW = w - sa.r - RAIL_W;
     const availH = h - sa.t - sa.b;
     this.scale = Math.max(0.05, Math.min(availW / VIEW.width, availH / VIEW.height));
-    // Small-screen readability (ui/render.ts): the portal look only for now.
-    setReadScale(PORTAL ? this.scale : 1);
+    // Small-screen readability (ui/render.ts): the portal look and the web build.
+    setReadScale(NEW_PLAYER_HELP ? this.scale : 1);
     const mapW = VIEW.width * this.scale;
     const mapH = VIEW.height * this.scale;
     this.offX = Math.max(0, Math.min(sa.l, availW - mapW));
@@ -2397,7 +2471,7 @@ export class App {
           const first = ev.wave === 1 && g.map.id === MAP_ORDER[0] && !this.free && !this.labRun && (!g.convoy || rolledOut(g.map.id));
           if (first && this.explain('tip:basics', 'tip')) {
             const shots = g.taps.fire;
-            this.showTip({ id: 'basics', ...BASICS_TIP, target: this.threatMark(), done: (gg) => gg.taps.fire > shots, slow: true, hold: PORTAL });
+            this.showTip({ id: 'basics', ...BASICS_TIP, target: this.threatMark(), done: (gg) => gg.taps.fire > shots, slow: true, hold: NEW_PLAYER_HELP });
           }
           // A map's own system is a new type too: said the first time the
           // player plays that map, in any mode, not on every run of it.
@@ -3050,7 +3124,7 @@ export class App {
       if (kind === 'won') this.setStamp('won', 'MAP CLEARED', wave > RULES.wavesToClear ? 'Every wave and boss round survived' : `All ${wave} waves survived`);
       // Log v102: wave 10 survived clears the map; the boss rounds a bonus.
       else if (g.cleared && bonusRule(g) && wave === RULES.wavesToClear) this.setStamp('won', 'MAP CLEARED', `All ${wave} waves survived`);
-      else this.setStamp('won', `WAVE ${wave} CLEARED`, `+${(200 * wave).toLocaleString()} bonus`);
+      else this.setStamp('won', `WAVE ${wave} CLEARED`, waveClearedSub(wave, g.history, shipsSunk(g), lossLimit(g)));
       requestAnimationFrame(() => this.stamp.classList.add('show'));
     }
     this.beat = { kind, t: performance.now(), dur, focus };
@@ -3198,7 +3272,9 @@ export class App {
     // The store build: chapters past the free one also need the unlock.
     const bought = (id: MapId) => chapterOwned(chapterOf(id));
     // (The Test Lab's tools open every map, as developer mode does.)
-    const open = (id: MapId) => this.dev || this.toolsOn() || (isUnlocked(p, id) && bought(id));
+    // The portal look opens every map it shows from the start (portalOpen).
+    const unlocked = (id: MapId) => isUnlocked(p, id) || portalOpen(id);
+    const open = (id: MapId) => this.dev || this.toolsOn() || (unlocked(id) && bought(id));
     if (!this.menuChapter) {
       const furthest = shownMaps().reverse().find(open) ?? MAP_ORDER[0];
       this.menuChapter = chapterOf(furthest);
@@ -3251,6 +3327,7 @@ export class App {
       }
     }
     const shown = MAP_ORDER.map((id, i) => ({ id, i })).filter(({ id }) => chapterOf(id) === this.menuChapter);
+    const firstNew = shown.find(({ id }) => !p.best[id])?.id ?? null;
     const cards = shown.map(({ id, i }, k) => {
       const m = MAPS[id];
       const locked = !open(id);
@@ -3259,7 +3336,9 @@ export class App {
       const cleared = p.cleared.includes(id);
       // NEW marks the maps the save itself has opened and not yet played
       // (developer mode opens every map; those aren't new to the player).
-      const fresh = !locked && !best && isUnlocked(p, id);
+      // (The portal look, with all ten open: NEW only on the first map not
+      // played yet, so it still points the way.)
+      const fresh = !locked && !best && (PORTAL ? id === firstNew : isUnlocked(p, id));
       const card = button('', `v2-map-card${locked ? ' locked' : ''}${fresh ? ' next' : ''}`, () => {
         if (!locked) {
           this.prepare(id);
@@ -3348,7 +3427,7 @@ export class App {
     // else the furthest map open anywhere.
     const here = shown.map(({ id }) => id);
     const behind =
-      here.find((id) => isUnlocked(p, id) && !p.best[id]) ?? [...here].reverse().find((id) => isUnlocked(p, id)) ?? [...MAP_ORDER].reverse().find((id) => isUnlocked(p, id)) ?? MAP_ORDER[0];
+      here.find((id) => unlocked(id) && !p.best[id]) ?? [...here].reverse().find((id) => unlocked(id)) ?? [...MAP_ORDER].reverse().find((id) => unlocked(id)) ?? MAP_ORDER[0];
     this.setBackdrop(behind);
     // The top bar: the Armory, Free Play, Settings (and the note button
     // while playtest notes are on), all one style.
@@ -3377,6 +3456,17 @@ export class App {
     settings.innerHTML = chromeSvg('gear', 20);
     settings.setAttribute('aria-label', 'Settings');
     bar.append(armory);
+    // The web beta's bounty runs (docs/BOUNTY.md): the X handle sits behind
+    // one small button (the handle once set), not on the menu itself.
+    if (BETA_SHARE) {
+      const bounty = button('', 'v3-top-btn v3-bounty-btn', () => openBountySheet(this.root, () => this.showMenu()));
+      bounty.innerHTML = `${chromeSvg('target', 16)}<span></span>`;
+      bounty.querySelector('span')!.textContent = bountyLabel();
+      bounty.dataset.bounty = '1';
+      if (bountyHandle()) bounty.dataset.handle = bountyHandle()!;
+      bounty.setAttribute('aria-label', 'Bounty runs: your X handle');
+      bar.append(bounty);
+    }
     // Free Play's any-map, any-weapon setup is a test tool: not in the web beta.
     if (!BETA) {
       const freePlay = button('', 'v3-top-btn v3-free-btn', () => this.showFreePlay());
@@ -3397,6 +3487,15 @@ export class App {
       note.innerHTML = `${chromeSvg('note', 17)}<span>Note</span>`;
       bar.append(note);
     }
+    // The web beta: a feedback button beside Settings, for notes that aren't
+    // about one run (the same box and log as the pause and end screens).
+    if (BETA_SHARE) {
+      const fb = button('', 'v3-top-btn icon v3-menu-feedback', () => openFeedback(this.root, { where: 'menu' }, () => this.showMenu()));
+      fb.innerHTML = chromeSvg('chat', 20);
+      fb.setAttribute('aria-label', 'Send feedback');
+      fb.dataset.menuFeedback = '1';
+      bar.append(fb);
+    }
     bar.append(settings);
     // The older builds (the classic game, V2) are off the menu: Settings'
     // Developer card links them, on the developer route only (UI overhaul).
@@ -3404,9 +3503,9 @@ export class App {
     title.innerHTML = MARK_SVG;
     const words = el('div', 'v3-title-words');
     const sub = el('span', 'v3-title-sub', 'Convoy defence · combat information centre');
-    // The playthrough tag ("V1") is a playtest marker: the portal look reads
-    // as a finished game without it.
-    if (!PORTAL) {
+    // The playthrough tag ("V1") is a playtest marker: the portal look and
+    // the public web build read as a finished game without it.
+    if (!PORTAL && !BETA) {
       const tag = el('i', 'v3-campaign-tag', CAMPAIGN_LABEL);
       tag.dataset.campaign = CAMPAIGN_LABEL;
       tag.setAttribute('aria-label', `Campaign playthrough ${CAMPAIGN_LABEL}`);
@@ -3506,7 +3605,12 @@ export class App {
     count.innerHTML = `<b>${p.scrap.toLocaleString()}</b> scrap`;
     const headEnd = el('div', 'v3-armory-head-end');
     if (recReady) headEnd.append(this.recSwitch(recMap, `Recommended for ${MAPS[recMap].name}`, again));
-    headEnd.append(count);
+    // How cards and Scrap are earned, once, behind a tap (the player, Dec 15).
+    const help = button('', 'v3-armory-help', () => this.armoryHowTo());
+    help.dataset.armoryHelp = '1';
+    help.setAttribute('aria-label', 'How to unlock cards');
+    help.innerHTML = '<span class="v3-armory-help-i" aria-hidden="true">i</span><span class="v3-armory-help-label">How to unlock cards</span>';
+    headEnd.append(help, count);
     // When on: one line under the tabs, every bay's top one or two for the
     // map (a card held is marked), and a star on the cards in the row.
     const strip = rec ? el('div', 'v3-rec-strip') : null;
@@ -3561,7 +3665,14 @@ export class App {
         const lv = armoryLevel(p.armory, id);
         const on = p.equipped[bay] === id;
         const card = this.armoryCard(id, lv, on ? 'EQUIPPED' : '', () => {
-          if (!lv || id === pick) return;
+          // A card not found yet: its detail sheet, with how cards are
+          // earned (the player, Dec 14: nest it behind the tap).
+          if (!lv) {
+            this.audio.ui('ui.tap');
+            this.armoryInfo(id);
+            return;
+          }
+          if (id === pick) return;
           this.audio.ui('ui.tap');
           this.armoryPick = id;
           again();
@@ -3574,12 +3685,14 @@ export class App {
           card.append(el('span', 'v3-rec-chip', `★ Top ${rank + 1}`));
         }
         card.classList.toggle('locked', !lv);
-        card.disabled = !lv;
-        card.setAttribute('aria-pressed', String(id === pick));
+        if (!lv) {
+          card.setAttribute('aria-haspopup', 'dialog');
+          card.setAttribute('aria-label', `${ARMORY[id].name}, not found yet. Tap for how to earn it.`);
+        } else card.setAttribute('aria-pressed', String(id === pick));
         return card;
       }),
     );
-    const bar = pick ? this.armoryBar(pick, again) : armoryRules();
+    const bar = pick ? this.armoryBar(pick, again) : armoryTip();
     return { row, bar };
   }
 
@@ -3798,6 +3911,110 @@ export class App {
     confirm.focus({ preventScroll: true });
   }
 
+  /** A locked Armory card's detail sheet (the player, Dec 14: "All that
+   *  text at the bottom should be revealed when you are tapping a locked
+   *  card"): the card, what it does, its first level, and how cards are
+   *  earned. The X, Escape and a tap outside close it. */
+  private armoryInfo(id: ArmoryId): void {
+    const def = ARMORY[id];
+    this.overlay.querySelector('.v3-armory-sheet')?.remove();
+    const sheet = el('div', 'v3-armory-sheet v3-armory-info');
+    sheet.dataset.armoryInfo = id;
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.setAttribute('aria-label', `${def.name}, not found yet`);
+    sheet.style.setProperty('--card-color', BAYS[def.bay].color);
+    let closed = false;
+    const onKey = (e: KeyboardEvent) => {
+      if (!sheet.isConnected) return close();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close();
+      }
+    };
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      window.removeEventListener('keydown', onKey, true);
+      sheet.remove();
+      this.audio.ui('ui.back');
+    };
+    window.addEventListener('keydown', onKey, true);
+    const scrim = el('div', 'v3-armory-sheet-scrim');
+    scrim.addEventListener('click', () => close());
+    const panel = el('section', 'v3-armory-sheet-panel');
+    const x = button('', 'v3-armory-sheet-x', () => close());
+    x.innerHTML = chromeSvg('close', 18);
+    x.setAttribute('aria-label', 'Close');
+    x.dataset.armoryInfoClose = '1';
+    const art = el('span', 'v3-armory-sheet-art');
+    art.innerHTML = armoryArtSvg(id);
+    const head = el('div', 'v3-armory-sheet-head');
+    const status = el('p', 'v3-armory-sheet-lv v3-armory-sheet-locked');
+    status.innerHTML = `${chromeSvg('lock', 13)}<span>Not found yet</span>`;
+    head.append(el('h2', '', def.name), status);
+    const top = el('div', 'v3-armory-sheet-top');
+    top.append(art, head, x);
+    const what = el('div', 'v3-armory-sheet-line new');
+    what.append(el('span', 'v3-armory-sheet-tag', 'What it does'), el('b', '', def.blurb), el('small', '', `Ability: ${def.show(1)}`));
+    const lines = el('div', 'v3-armory-sheet-lines');
+    lines.append(what);
+    panel.append(top, lines);
+    sheet.append(scrim, panel);
+    this.overlay.append(sheet);
+    x.focus({ preventScroll: true });
+  }
+
+  /** The Armory's "How to unlock cards" box (the head's "i" button): how
+   *  cards are earned and how Scrap is earned, side by side, small. */
+  private armoryHowTo(): void {
+    this.overlay.querySelector('.v3-armory-sheet')?.remove();
+    const sheet = el('div', 'v3-armory-sheet v3-armory-howto');
+    sheet.dataset.armoryHowto = '1';
+    sheet.setAttribute('role', 'dialog');
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.setAttribute('aria-label', 'How to unlock cards');
+    let closed = false;
+    const onKey = (e: KeyboardEvent) => {
+      if (!sheet.isConnected) return close();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close();
+      }
+    };
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      window.removeEventListener('keydown', onKey, true);
+      sheet.remove();
+      this.audio.ui('ui.back');
+    };
+    window.addEventListener('keydown', onKey, true);
+    const scrim = el('div', 'v3-armory-sheet-scrim');
+    scrim.addEventListener('click', () => close());
+    const panel = el('section', 'v3-armory-sheet-panel');
+    const x = button('', 'v3-armory-sheet-x', () => close());
+    x.innerHTML = chromeSvg('close', 18);
+    x.setAttribute('aria-label', 'Close');
+    x.dataset.armoryHowtoClose = '1';
+    const head = el('div', 'v3-armory-sheet-head');
+    head.append(el('h2', 'v3-armory-howto-title', 'How to unlock cards'));
+    const top = el('div', 'v3-armory-sheet-top');
+    top.append(head, x);
+    const cards = el('div', 'v3-armory-sheet-line v3-armory-sheet-how');
+    cards.dataset.howto = 'cards';
+    cards.append(el('span', 'v3-armory-sheet-tag', 'Earn cards'), armoryRules(armoryCardLines()));
+    const scrap = el('div', 'v3-armory-sheet-line v3-armory-sheet-how');
+    scrap.dataset.howto = 'scrap';
+    scrap.append(el('span', 'v3-armory-sheet-tag', 'Earn scrap'), armoryRules(armoryScrapLines()));
+    const lines = el('div', 'v3-armory-sheet-lines');
+    lines.append(cards, scrap);
+    panel.append(top, lines);
+    sheet.append(scrim, panel);
+    this.overlay.append(sheet);
+    x.focus({ preventScroll: true });
+  }
+
   /** Can any card held take a level with the Scrap banked? */
   private canLevel(): boolean {
     const p = this.progress;
@@ -3809,8 +4026,8 @@ export class App {
 
   /** One Armory card, drawn like a weapon card: a badge, the art, its
    *  name, its level pips, and TWO statements: what the card is (its
-   *  blurb), then what its level does now ("Now: ..."; "First card: ..."
-   *  for one not found yet). What the next level gives and costs is the
+   *  blurb), then what its level does now ("Now: ..."; "Ability: ..."
+   *  for one not found yet: what finding it unlocks). What the next level gives and costs is the
    *  confirm sheet's (armoryConfirm).
    *  `bayTag`: name its bay (on the result screen; in the Armory the tab
    *  already does). */
@@ -3833,7 +4050,7 @@ export class App {
     // A card found again (result screen): no level shown as "Now", it only says
     // it was scrapped, so it can't be read as a level up.
     if (owned) now.append(document.createTextNode(ownedFindText(lv, def.max).line));
-    else now.append(el('i', '', lv ? 'Now: ' : 'First card: '), document.createTextNode(def.show(lv || 1)));
+    else now.append(el('i', '', lv ? 'Now: ' : 'Ability: '), document.createTextNode(def.show(lv || 1)));
     stat.append(now);
     const text = el('span', 'v2-card-text', def.blurb);
     if (lv && !owned) {
@@ -3870,8 +4087,24 @@ export class App {
         .map(([k, v]) => `<span>${k} ${v.toLocaleString()}</span>`)
         .join('') +
       `<span class="v3-scrap-bank">banked ${p.scrap.toLocaleString()}</span>`;
+    // The portal look: the first cards and the first Scrap say what they
+    // are for, once (no briefing there to say it).
+    let teach: string[] = [];
+    if (NEW_PLAYER_HELP) {
+      if (this.teachResult?.cards === cards) teach = this.teachResult.lines;
+      else {
+        if (cards.length && this.explain('tip:cards', 'tip')) teach.push('Upgrade cards stay with you between runs. Equip them in the Armory from the menu.');
+        if (scrap.total > 0 && this.explain('tip:scrap', 'tip')) teach.push('Scrap stays with you too: spend it in the Armory to level up your cards.');
+        this.teachResult = { cards, lines: teach };
+      }
+    }
+    const teachLines = teach.map((t) => {
+      const line = el('p', 'v2-sub v3-first-line', `New player tip: ${t}`);
+      line.dataset.firstLine = t.startsWith('Scrap') ? 'scrap' : 'cards';
+      return line;
+    });
     if (!cards.length) {
-      box.append(ledger, el('p', 'v2-sub', `No Armory card this time: clear ${CARD_DROPS.minWaves} waves to find one.`));
+      box.append(ledger, el('p', 'v2-sub', `No Armory card this time: clear ${CARD_DROPS.minWaves} waves to find one.`), ...teachLines);
       return box;
     }
     const row = el('div', 'v3-won-cards');
@@ -3896,7 +4129,7 @@ export class App {
             el('span', 'v3-flip-name', ARMORY[c.id].name),
             el('b', 'v3-flip-amt', `+${SCRAP.duplicate}`),
             el('span', 'v3-flip-unit', 'SCRAP'),
-            el('span', 'v3-flip-note', `Owned. ${ownedFindText(lv, ARMORY[c.id].max).held}.`),
+            el('span', 'v3-flip-note', 'Already owned. Scrapped'),
           );
           card.append(back);
           card.style.setProperty('--flip', `${i * 260 + 700}ms`);
@@ -3915,7 +4148,7 @@ export class App {
     // than one (text review round 1: boss rounds, never "bonus").
     const why = [firstClear ? '+1 first clear' : '', bonus ? '+1 boss rounds' : ''].filter(Boolean).join(' · ');
     if (why) box.append(el('span', 'v2-draft-eyebrow v3-won-why', why));
-    box.append(row, ledger);
+    box.append(row, ledger, ...teachLines);
     return box;
   }
 
@@ -4442,7 +4675,12 @@ export class App {
     const watch = this.dev && this.devSettings.watch;
     // (With the Test Lab's tools the briefing's loadout is not the Armory
     // played, so straight in.)
-    if ((!bays.length && !brief) || watch || (this.dev && this.devSettings.armory !== 'yours') || (!this.dev && this.toolsOn())) {
+    // The portal look has no briefing at all (Calvin, Dec 12: "when they
+    // start, they just jump right into the battle, and then they learn the
+    // other stuff as it continues"): a map's card starts it, with the cards
+    // equipped in the Armory; each system is taught the first time it comes
+    // up in play (showTip, the draft's and the result's first-time lines).
+    if ((!bays.length && !brief) || watch || (this.dev && this.devSettings.armory !== 'yours') || (!this.dev && this.toolsOn()) || (PORTAL && !this.dev)) {
       this.play(id);
       return;
     }
@@ -4573,7 +4811,9 @@ export class App {
       b.classList.toggle('cleared', p.cleared.includes(id));
       info.append(b);
     }
-    const go = button('', 'v2-btn primary v3-sail', () => this.play(id));
+    // The web beta asks once, before the first run, whether it's for the
+    // bounty (docs/BOUNTY.md); a function, so the CrazyGames build drops it.
+    const go = button('', 'v2-btn primary v3-sail', () => (BETA_SHARE ? askBountyFirst(this.root, () => this.play(id)) : this.play(id)));
     go.innerHTML = `<span>Sail</span>${chromeSvg('arrow', 18)}`;
     go.dataset.start = '1';
     // Sail sits under the map's description, leaving the loadout the whole
@@ -4596,41 +4836,14 @@ export class App {
       chip.append(el('b', 'v3-hidden-mark', '?'), el('b', '', kind === 'weapon' ? 'New weapon' : 'New enemy'), el('i', '', kind === 'weapon' ? 'not used yet' : 'not met yet'));
       return chip;
     };
-    // Text round 1 (brief-panels, the player: "shouldn't they be aligned for
-    // player weapon pick ups too or a card? Rather I only see the enemy
-    // weapons here"): the player's side beside the enemy's, what this map
-    // offers: the weapon draft (and the chapter's new weapons), what kills
-    // drop, and the Armory cards a run here can find (data/armory.ts
-    // CARD_DROPS: a first clear only while the map is not cleared).
-    const yours = el('div', 'v3-brief-new v3-brief-yours');
-    yours.dataset.briefYours = id;
-    yours.append(el('span', 'v3-eyebrow', 'On your side'));
-    const facts = el('dl', 'v3-yours-list');
-    const fact = (key: string, label: string, ...what: (string | Node)[]) => {
-      const dt = el('dt', '', label);
-      const dd = el('dd', '');
-      dd.dataset.yours = key;
-      dd.append(...what);
-      facts.append(dt, dd);
-      return dd;
-    };
-    const pool = draftPool(chapterOf(id)).length;
-    // Plain words, not the game's own terms (CrazyGames resubmission: the
-    // review found "Draft", "Drops" and "Armory" read as jargon to a new
-    // player). The keys stay: tests and the review page read them.
-    const draft = fact('draft', 'New weapons', `Pick one after every wave, from ${pool}`);
-    fact('drops', 'Pickups', 'Downed enemies drop power-ups and weapons. Tap to collect');
-    const offer = [`${CARD_DROPS.run} for surviving ${CARD_DROPS.minWaves} waves`];
-    if (!p.cleared.includes(id)) offer.push(`+${CARD_DROPS.firstClear} for a first clear`);
-    if (EVENT_MAPS[id]) offer.push(`+${CARD_DROPS.bonus} for boss rounds`);
-    fact('armory', 'Upgrade cards', offer.join(' · '));
-    yours.append(facts);
-    boxes.push(yours);
+    // The "On your side" panel (new weapons, pickups, upgrade cards) is gone
+    // (the player, Dec 13: it doesn't need to be there; the first wave's tips
+    // and the result screen teach the same). A chapter that brings new
+    // weapons into the draft still names them, in a box of their own.
     if (arrivals.length) {
-      // The chapter's new weapons, under the draft they join.
-      const box = draft;
-      yours.dataset.newWeapons = arrivals.join(' ');
-      box.append(el('span', 'v3-yours-new', `New in ${CHAPTERS[chapterOf(id) - 1].name}:`));
+      const box = el('div', 'v3-brief-new v3-brief-weapons');
+      box.dataset.newWeapons = arrivals.join(' ');
+      box.append(el('span', 'v3-eyebrow', `New weapons in ${CHAPTERS[chapterOf(id) - 1].name}`));
       const list = el('div', 'v3-new-list');
       for (const a of arrivals) {
         if (!showAll && !isRevealed(`weapon:${a}`)) {
@@ -4644,6 +4857,7 @@ export class App {
         list.append(chip);
       }
       box.append(list);
+      boxes.push(box);
     }
     // The enemy build: the chapter's new enemies, the one this map leads
     // with marked (its border, on the map that is its debut). A chip reads
@@ -4769,7 +4983,7 @@ export class App {
     }
     const game: HTMLElement[] = [this.calloutRow(), this.tipsRow()];
     // The web beta's anonymous play logs: on by default, off here.
-    if (BETA_SHARE) game.push(this.switchRow('beta-share', 'Share play data', 'Anonymous run logs (no names or emails) help tune the beta. Feedback you write is sent either way.', shareOn(), (on) => setShare(on)));
+    if (BETA_SHARE) game.push(this.switchRow('beta-share', 'Share play data', 'Anonymous run logs (no names or emails) help tune the game. Feedback you write is sent either way.', shareOn(), (on) => setShare(on)));
     if (!BETA && !ownsFullGame()) {
       const row = this.infoRow('Full game', `Chapter ${FREE_CHAPTERS} is free. One purchase opens chapters 2–4: fifteen more maps.`);
       row.append(button('Unlock', 'v2-btn primary v3-set-btn', () => this.showUnlock()));
@@ -5179,6 +5393,9 @@ export class App {
       this.journalRun = this.rec.log.id;
       this.journal({ kind: 'run_started', runId: this.rec.log.id, map: id, armory: heldLevels(this.game.armory), held: heldLevels(this.progress.armory), scrap: this.progress.scrap, ...(skipsRun ? { tools: true as const } : {}) });
     }
+    // The web beta's bounty runs (docs/BOUNTY.md): a real campaign run played
+    // with an X handle set gets a server-issued run id now.
+    if (BETA_SHARE && !free && !lab && !jump && !this.dev && !toolsRun && !watch) startBountyRun(this.rec.log.id, id);
     // A skip is not a whole run: no Map & Convoy Lab telemetry for it.
     if (!jump && this.telWanted(!!lab)) {
       this.rec.telemetry(lab ? 'lab' : watch ? 'watch' : free ? 'freePlay' : 'campaign', watch ? botId : 'human', {
@@ -5764,6 +5981,13 @@ export class App {
     const more = g.draftsLeft > 1 ? [el('p', 'v2-sub v2-dev-more', `Dev: ${g.draftsLeft} cards to pick before the next wave.`)] : [];
     const head = el('div', 'v2-draft-head');
     head.append(el('span', 'v2-draft-eyebrow', title), el('h2', '', swapping ? 'Choose what it replaces' : freeing ? 'Choose a weapon to level' : 'Choose your weapon'));
+    // The portal look: the first draft says what it is, once.
+    if (NEW_PLAYER_HELP && !g.freePlay && !this.labRun && (this.teachDraft === g || this.explain('tip:draft', 'tip'))) {
+      this.teachDraft = g;
+      const line = el('p', 'v2-sub v3-first-line', 'New player tip: after every wave, pick a new weapon or level one up. It stays for this run.');
+      line.dataset.firstLine = 'draft';
+      head.append(line);
+    }
     // A test's full map run (round 10) has a draft after every wave, and
     // Done works then too: in the draft's own header (pause-menu round; the
     // bar it was on is gone).
@@ -5880,6 +6104,18 @@ export class App {
     const rec = this.rec;
     const log = this.endRun(won ? 'won' : 'lost');
     this.review = { g, won, res, best: res?.best ?? false, log, ghosted: false, rec };
+    // A bounty run (the web beta, docs/BOUNTY.md): the server's claim code
+    // joins the end screen when it comes (a function, not a method, so the
+    // CrazyGames build drops it).
+    if (BETA_SHARE && log) {
+      const view = this.review;
+      const reached = g.endless || g.wave <= RULES.wavesToClear ? String(g.wave) : `boss ${g.wave - RULES.wavesToClear}`;
+      const earned = { cards: (res?.cards ?? []).filter((c) => !c.dup).map((c) => c.id as string), boss: bonusWon(g) };
+      claimBounty(log.id, g, won ? 'won' : 'lost', reached, earned, (next) => {
+        view.bounty = next;
+        if (this.review === view) this.overlay.querySelector('.v3-bounty-claim')?.replaceWith(claimStrip(next));
+      });
+    }
     this.renderResult();
   }
 
@@ -5912,6 +6148,8 @@ export class App {
     const sub = free ? `Free Play · ${cleared ? 'cleared' : reason}` : this.tools ? `Lab tools · ${cleared ? 'cleared, nothing banked' : reason}` : cleared ? unlocked : reason;
     head.append(el('span', 'v3-res-kicker', kicker), el('h2', '', title), el('p', 'v2-sub', sub));
     if (bossAt) head.append(el('span', 'v3-res-round', `Lost in boss round ${bossAt} of ${bossRuns}`));
+    // A bounty run: its claim code, under the title, in the screenshot.
+    if (BETA_SHARE && view.bounty) head.append(claimStrip(view.bounty));
 
     // ---- Stats: a compact grid.
     const stats = el('div', 'v2-stats v3-res-stats');
@@ -5939,39 +6177,38 @@ export class App {
     }
     const moments = runMoments(g);
     if (cleared && moments.best) debrief.push(resultLine('Best wave', `${capFirst(waveName(moments.best.wave))}: ${moments.best.kills} shot down`));
-    if (cleared && moments.close) debrief.push(resultLine('Closest call', `${capFirst(waveName(moments.close.wave))}: ${moments.close.lost} ${moments.close.lost === 1 ? 'ship' : 'ships'} lost`));
-    // The boss rounds (and a bonus event), one line: each round, how it went.
-    const met = g.eventLog.filter((e) => e.outcome !== 'rerun');
-    if (met.length) {
-      const ev = el('p', 'v3-res-line v3-result-event');
-      ev.dataset.resultEvent = met.map((e) => `${e.id}:${e.outcome}`).join(' ');
-      const whole = endingOutcome(g);
-      if (whole) ev.dataset.resultEnding = whole;
-      const boss = met.filter((e) => e.kind !== 'bonus' && e.runs);
-      const other = met.filter((e) => !(e.kind !== 'bonus' && e.runs));
-      if (boss.length) {
-        ev.append(el('i', '', 'Boss rounds'), el('b', '', eventName(boss[0].id, g.map.id, g.enc?.setup.rev)));
-        for (const e of boss) {
-          const chip = el('span', `v3-result-event-chip ${e.outcome}`);
-          chip.append(el('em', '', `${e.run} ${OUTCOME_NAME[e.outcome as EventOutcome]}`));
-          chip.title = `${bossRound(e.run!, e.runs!)}: ${OUTCOME_NAME[e.outcome as EventOutcome]}`;
-          ev.append(chip);
-        }
-      }
-      for (const e of other) {
-        const chip = el('span', `v3-result-event-chip ${e.outcome}`);
-        chip.append(el('b', '', e.kind === 'bonus' ? EVENTS[e.id].name : eventName(e.id, g.map.id, g.enc?.setup.rev)), el('em', '', OUTCOME_NAME[e.outcome as EventOutcome]));
-        ev.append(chip);
-      }
-      debrief.push(ev);
+    // The player, Dec 14: no Closest call and no Boss rounds row here; what
+    // hurt the convoy most and what hit back hardest instead.
+    const hurt = topDamager(g);
+    if (hurt) {
+      const line = resultLine('Most damaged by', threatPlural(hurt.kind));
+      line.title = `${Math.round(hurt.n)} damage`;
+      line.dataset.resultDamagedBy = hurt.kind;
+      debrief.push(line);
     }
-    // The one-line read of the run; after the boss rounds, how they went
-    // (their card won, or the round that ended them).
-    const assess = el('p', `v3-res-assess${cleared && bonusRule(g) ? ` v3-result-bonus ${bossAt ? 'lost' : 'won'}` : ''}`, assessment(g, kind, top, best, bossAt, bossRuns));
-    assess.dataset.resultAssess = kind;
-    if (cleared && bonusRule(g)) assess.dataset.resultBonus = bossAt ? `lost:${bossAt}` : 'won';
-    debrief.push(assess);
+    const dealt = topDealer(g);
+    if (dealt) {
+      const line = resultLine('Most damage dealt', dealtName(dealt.src));
+      line.title = `${Math.round(dealt.n)} damage`;
+      line.dataset.resultDealtBy = dealt.src;
+      debrief.push(line);
+    }
+    // The boss rounds' outcomes stay on the section for the tests and logs,
+    // no longer as a line of chips.
+    const met = g.eventLog.filter((e) => e.outcome !== 'rerun');
+    const whole = endingOutcome(g);
+    // The one-line read of the run. Lost in the boss rounds: nothing more
+    // (the head already says which round; the player, Dec 14: "Don't need
+    // any of that").
+    const assess = bossAt ? null : el('p', `v3-res-assess${cleared && bonusRule(g) ? ' v3-result-bonus won' : ''}`, assessment(g, kind, top, best, bossAt, bossRuns));
+    if (assess) {
+      assess.dataset.resultAssess = kind;
+      debrief.push(assess);
+    }
     const debriefSec = resultSection('debrief', 'Debrief', debrief);
+    if (met.length) debriefSec.dataset.resultEvent = met.map((e) => `${e.id}:${e.outcome}`).join(' ');
+    if (met.length && whole) debriefSec.dataset.resultEnding = whole;
+    if (cleared && bonusRule(g)) debriefSec.dataset.resultBonus = bossAt ? `lost:${bossAt}` : 'won';
 
     // ---- Next run: only what the game can back up. After a loss, what
     // answers the threat that did the most (its own advice line, as the
@@ -6019,6 +6256,14 @@ export class App {
     const found = res?.cards.length ?? 0;
     const rewards = res ? this.wonCards(res.cards, res.firstClear, res.scrap, res.bonus) : null;
     const rewardSec = rewards ? resultSection('reward', found ? (found > 1 ? 'Cards found' : 'Card found') : 'Scrap', [rewards]) : null;
+    // The summary's label over what was earned (the player, Dec 14: "so the
+    // player knows that is what they got"); the full report keeps its heading.
+    if (rewardSec && found) {
+      const label = el('span', 'v3-res-rewards-label');
+      label.dataset.rewardsLabel = '1';
+      label.innerHTML = `${chromeSvg('anchor', 14)}<b>Rewards</b>`;
+      rewardSec.querySelector('.v3-res-h')?.after(label);
+    }
     // No card: keep the Scrap breakdown in the full report.
     rewardSec?.classList.toggle('slim', !found);
     // Why more than one card, beside the heading.
@@ -6529,6 +6774,46 @@ function topThreat(g: Game): { kind: ThreatKind; n: number } | null {
   const kinds = Object.keys(g.sunkBy) as ThreatKind[];
   const kind = kinds.sort((a, b) => g.sunkBy[b] - g.sunkBy[a])[0];
   return kind && g.sunkBy[kind] > 0 ? { kind, n: g.sunkBy[kind] } : null;
+}
+
+/** What did the most damage to the convoy and the carrier this run. */
+function topDamager(g: Game): { kind: ThreatKind; n: number } | null {
+  let best: { kind: ThreatKind; n: number } | null = null;
+  for (const kind of Object.keys(g.shipDamageBy ?? {}) as ThreatKind[]) {
+    const n = (g.shipDamageBy[kind] ?? 0) + (g.carrierDamageBy?.[kind] ?? 0);
+    if (n > 0 && (!best || n > best.n)) best = { kind, n };
+  }
+  return best;
+}
+
+/** The weapon (or the gun, or a helper) that dealt the most damage. */
+function topDealer(g: Game): { src: string; n: number } | null {
+  let best: { src: string; n: number } | null = null;
+  for (const [src, n] of Object.entries(g.dealtBy ?? {})) {
+    if (src === 'other' || !n || n <= 0) continue;
+    if (!best || n > best.n) best = { src, n };
+  }
+  return best;
+}
+
+/** A damage source's name for the player. */
+const DEALT_NAME: Record<string, string> = {
+  gun: 'Main gun',
+  blast: 'Blasts',
+  burn: 'Fire',
+  nuke: 'Nuke',
+  reflect: 'Shield',
+  ram: 'Ramming',
+  gunship: 'Gunships',
+  pointDefense: 'Point defense',
+  battery: 'Shore battery',
+  broadside: 'Broadside',
+};
+function dealtName(src: string): string {
+  if (DEALT_NAME[src]) return DEALT_NAME[src];
+  const ab = (ABILITIES as Record<string, { name: string } | undefined>)[src];
+  if (ab) return ab.name;
+  return capFirst(src.replace(/([A-Z])/g, ' $1').toLowerCase());
 }
 
 /** A threat's name, more than one of it ("Attack drones"). */

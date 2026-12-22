@@ -1,0 +1,166 @@
+# Playtest bounties (web beta)
+
+A real player wins a playtest bounty (poidh or similar) with one screenshot; a
+scammer with an edited share card or a made-up score can't. The server decides
+who scored, never the screenshot or the browser.
+
+Why: in the Proof or Rug contest (Dec 2026) scores lived in the player's browser
+and the share card could show any number by editing its link.
+
+## How it works
+
+1. **Handle.** The web beta's menu has a small **Bounty** button (it shows the
+   handle once set). It opens a sheet with one optional field: the player's X
+   handle. Stored bare and lower case (`@Cal_Van` → `cal_van`), remembered on
+   the device. A game link with `?bounty=POIDH1599` tags the device's runs with
+   that bounty for 30 days and, with no handle yet, opens the sheet once.
+2. **Run start.** A campaign run played with a handle set calls
+   `POST /api/run/start` (`deploy/web-beta/api/run/start.ts`). The server
+   issues the run id (128 random bits) and takes **its own** time as the start.
+3. **Run end.** The result screen calls `POST /api/run/end` with the score,
+   wave and a small digest of the run (waves and their game times and scores,
+   ships, kills, damage taken, weapons, the play log id). The server refuses a
+   run id it didn't issue (404), a run already ended (409; a cleared map carried
+   on into Endless may end once more, further on) and a run ended faster than
+   4 s a cleared wave (422). It makes the claim code
+   `base32(HMAC_SHA256(BOUNTY_SECRET, runId|handle|score|wave)).slice(0, 8)`,
+   shown `XXXX-XXXX`, and stores the run with its sanity flags.
+4. **End screen.** Under the title: the claim code, the handle, score, wave,
+   the bounty tag and **@CalvinBuilding**. If the end can't reach the server it
+   says so with a **Retry**; the game never makes a code itself.
+
+Only the web beta (`BETA_SHARE`) has any of this: not the iOS app, the playtest
+site or the CrazyGames build (`check:crazygames` fails on `/api/run/`).
+
+Records live in the beta's own Blob store (the one `/api/beta-log` uses) under
+`bounty/`, so the beta-log index and report never count them.
+
+## Bounty score (the playtest bounty: maps 1-5)
+
+The first bounty is the campaign's chapter 1 (Home Waters, maps 1-5). Each
+handle's score is worked out on the server from its logged runs in that bounty
+(`standing`, `deploy/web-beta/api/_bounty.ts`), never from the browser's save:
+
+    bounty score = 2,000 x maps cleared (wave 10)
+                 + 3,000 x maps whose boss rounds were beaten
+                 +   500 x new Armory cards unlocked in bounty runs
+                 + (best single-run score on each map) / 10
+
+- **In order from map 1.** Map k's clear, boss and points count only once maps
+  1 to k-1 are cleared in this bounty, so a device whose older save already
+  opened map 4 still starts at map 1.
+- **Progress first, skill second.** One more map and its boss is 5,000: more
+  than a whole map's score (25-40k) is worth at /10.
+- **Endless doesn't pad it.** A cleared map carried on into Endless keeps the
+  score it had at the clear.
+- **Cards** are the ones a run unlocked (new to the player, not repeats), at
+  most 3 a run (the run's card, a first clear's, the boss rounds').
+- **Ties**: more maps cleared, then fewer runs.
+
+Worked examples:
+
+- Clears maps 1-3, beats the bosses on maps 1 and 2, unlocks 3 cards, best
+  scores 30,000 / 28,000 / 31,000 and 12,000 on map 4: 6,000 + 6,000 + 1,500 +
+  10,100 = **23,600**.
+- Clears all five, beats 2 bosses, unlocks 5 cards, 25,000 best on each:
+  10,000 + 6,000 + 2,500 + 12,500 = **31,000**.
+
+Players see their bounty score beside the claim code on the end screen (a tap
+opens the Bounty sheet). The Bounty sheet (menu button) shows their score big,
+the breakdown behind a tap (maps cleared, bosses, cards, best scores, each map,
+and the next thing to clear), and the rule behind "How the bounty score
+works". The sheet asks `GET /api/run/standing?handle=&bounty=` (public, a
+handle's score parts only: no runs, codes, flags or devices). The owner's
+board: `/api/run/verify?key=OWNER_KEY&board=POIDH1599`. A claim code's page
+shows that handle's score too.
+
+Only the five Home Waters maps count: runs on map 6 and later still get a claim
+code (marked "This map isn't part of the bounty" on the end screen) but add
+nothing to the score, and their cards don't count either.
+
+Player line: *"The bounty is for the first area, Home Waters: maps 1 to 5,
+played in order from map 1. Maps after map 5 don't count. Each map cleared 2,000,
+each boss beaten 3,000, each new Armory card 500, plus your best score on each
+map ÷ 10. Highest verified bounty score wins."*
+
+## Runs before the handle, and the first-run question
+
+- **The first run asks once.** Before the first Sail on a device with no
+  handle, the game asks "Playing for the bounty?". *Yes, add my handle* opens
+  the handle sheet and the run starts when it closes; *Just play* starts the
+  run. Either way it isn't asked again; the Bounty button stays on the menu.
+- **Runs before the handle still count.** With play data shared, every
+  campaign run gets a server run id at its start even with no handle
+  (`/api/run/start` without `handle`), filed under the browser's install id
+  (`bounty/anon/<install>/`). Its end is checked and flagged the same way but
+  makes no code. When the player saves a handle, `POST /api/run/claim
+  {install, handle}` attaches that install's handle-less runs to the handle
+  and makes their codes; the owner's page marks them "claimed later".
+- **Why that stays tamper-safe.** A claimed run is the same run, timed by the
+  same server clock from its start, with the same flags; only a run with no
+  handle can be claimed, so a run never moves between handles; and the
+  install id is a random id that lives only in that browser's storage. What
+  can't count: a run started before this shipped (no server start, so no
+  server time), such as a saved run resumed later.
+
+## Sanity flags (flag, don't refuse)
+
+Flagged runs get asked for a short run video; clean runs win on the screenshot.
+
+| Flag | When |
+| --- | --- |
+| too_fast | under 12 s of real time a cleared wave (waves take 28-70 s of game time in the beta's logs, and players top out at 2x) |
+| faster_than_game | more game time than real time allows at 2x |
+| short_waves | under 24 s of game time a cleared wave |
+| no_damage | 5+ waves with no damage taken and no ship lost |
+| score_mismatch | score above what the waves, ships and events allow, a wave's score below the one before, or the end below the last wave's |
+| duration_mismatch | the game's clock says over a minute longer than the server saw |
+| many_runs | 20+ runs from one handle in an hour |
+| shared_device | one device (install id) played under 3+ handles |
+
+Owner (`?owner=1`) and test runs (`?test=1`, an automated browser, or any address
+but the two public ones, so every preview run) are stored marked and left out of
+a bounty's list.
+
+## The owner's desk
+
+`/api/run/verify?key=OWNER_KEY` (a page in a browser, JSON with `&format=json`):
+
+- `&code=ABCD-EFGH`: the run behind a code (handle, score, wave, map, time,
+  flags), and whether it verifies (the code is made again from the stored run).
+  An edited or made-up code finds nothing.
+- `&bounty=POIDH1599`: that bounty's runs, best first, flags shown. `&all=1`
+  adds owner and test runs, `&open=1` runs not ended. `&bounty=none`: runs with
+  no tag.
+- nothing else: the bounty tags seen so far.
+
+## Setting it up (Vercel project `straitwatch`)
+
+Two environment variables, set as **Sensitive**, for Production (and Preview to
+test on a preview):
+
+- `BOUNTY_SECRET`: 32+ random characters (`openssl rand -base64 32`). Without
+  it, run ends answer 503 and no code is made.
+- `OWNER_KEY`: 24+ random characters, kept to yourself. Without it the desk
+  stays shut.
+
+Redeploy after setting them. If either leaks, rotate it between bounties: old
+codes stop verifying with a new `BOUNTY_SECRET`.
+
+## Bounty text
+
+- "The bounty is for the first area, Home Waters: maps 1 to 5."
+- "Play at https://straitwatch-game.vercel.app/?bounty=POIDH1599. Tap Bounty on
+  the menu and enter your X handle before the run: no handle, not eligible."
+- "Post a screenshot of your end screen with the claim code."
+- "Highest bounty score on the game's run log wins (it's on your end screen). No valid code, no claim."
+- "Top runs may be asked for a short video."
+
+## Honest limits
+
+A determined cheater can still script the game itself and play "for real"
+through the API. Timing checks and the digest make that harder, not impossible;
+the video ask on flagged runs is the backstop. A stronger check, if a bounty
+gets big: the play log (`playLog` on the run) replays exactly, so the winner's
+score can be re-run from their inputs with the sim's own replay
+(`replayTo`, `src/v3/sim/playlog.ts`). Not built yet.

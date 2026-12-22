@@ -44,9 +44,44 @@ describe('web beta log schema', () => {
     expect(recordPath(f.record, Date.UTC(2026, 11, 6, 15, 20), 'abc123')).toBe(`beta/feedback/${install}/2026-12-06T15-20-00-000Z-abc123.json`);
   });
 
+  it('takes a visit and an error report, strictly', () => {
+    const device = { w: 874, h: 402, dpr: 3, touch: true, ua: 'ios' };
+    const ses = (over: Record<string, unknown> = {}) => JSON.stringify({ kind: 'session', install, at: '2026-12-13T16:00:00.000Z', day: '2026-12-13', build: '2026-12-13T15:20', first: true, device, ...over });
+    const err = (over: Record<string, unknown> = {}) =>
+      JSON.stringify({ kind: 'error', install, at: '2026-12-13T16:00:00.000Z', build: '2026-12-13T15:20', type: 'error', message: "TypeError: Cannot read properties of null (reading 'x')", stack: ['v3-abc.js:1:2345'], map: 'strait', wave: 3, ...over });
+    expect(parseRecord(ses()).ok).toBe(true);
+    expect(parseRecord(err()).ok).toBe(true);
+    expect(parseRecord(err({ map: undefined, wave: undefined, stack: [] })).ok).toBe(true);
+    const bad = (t: string) => expect(parseRecord(t).ok).toBe(false);
+    bad(ses({ device: { ...device, ua: 'Mozilla/5.0' } }));
+    bad(ses({ day: 'today' }));
+    bad(ses({ referrer: 'x.com' }));
+    bad(err({ message: 'failed at https://example.com/page?u=me' }));
+    bad(err({ message: 'x'.repeat(201) }));
+    bad(err({ stack: ['https://straitwatch-lake.vercel.app/assets/v3.js:1:2'] }));
+    bad(err({ stack: Array(7).fill('a.js:1') }));
+    bad(err({ type: 'warning' }));
+    bad(err({ email: 'x' }));
+    const s = parseRecord(ses());
+    const e = parseRecord(err());
+    if (!s.ok || !e.ok) throw new Error('parse');
+    expect(recordPath(s.record)).toBe(`beta/sessions/${install}/2026-12-13.json`);
+    expect(recordPath(e.record, Date.UTC(2026, 11, 13, 16), 'abc123')).toBe(`beta/errors/${install}/2026-12-13T16-00-00-000Z-abc123.json`);
+  });
+
   it('rate-limits per key over a sliding window', () => {
     const l = new Limiter(2, 1000);
     expect([l.allow('a', 0), l.allow('a', 10), l.allow('a', 20), l.allow('b', 20)]).toEqual([true, true, false, true]);
     expect(l.allow('a', 1011)).toBe(true);
+  });
+});
+
+describe('web beta device marks', () => {
+  it('takes owner and test marks only as true', () => {
+    expect(parseRecord(run({ owner: true })).ok).toBe(true);
+    expect(parseRecord(run({ test: true })).ok).toBe(true);
+    expect(parseRecord(fb({ owner: true })).ok).toBe(true);
+    expect(parseRecord(run({ owner: false })).ok).toBe(false);
+    expect(parseRecord(run({ test: 'yes' })).ok).toBe(false);
   });
 });

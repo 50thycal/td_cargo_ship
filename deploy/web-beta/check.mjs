@@ -51,7 +51,6 @@ const FORBIDDEN = [
   ['Restore purchase', 'the purchase screen'],
   ['GameCenter', 'Game Center code'],
   ['capacitorjs.com', 'the Capacitor runtime'],
-  ['sendBeacon', 'a beacon (telemetry)'],
 ];
 // 2. Secrets, private addresses and the play-log store.
 const SECRET = [
@@ -63,10 +62,13 @@ const SECRET = [
   [/localhost|127\.0\.0\.1/, 'a local address'],
   [/(?:ghp|gho|github_pat)_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[bp]-/, 'a token'],
   [/process\.env|import\.meta\.env\.(?!BASE_URL)/, 'an environment value'],
+  [/BOUNTY_SECRET|bounty\/runs\//, "the bounty secret or the bounty store's paths (server only)"],
   [/@[a-z0-9.-]+\.(?:com|net|org)\b/i, 'an email address'],
 ];
 // The only addresses the page may name.
-const ALLOWED_URLS = [/^https?:\/\/www\.w3\.org\//, /^https:\/\/app-farm-legal\.vercel\.app\/straitwatch\/privacy$/];
+// The main public address is named once, to move new visitors from the old
+// one (betaShare.ts toCanonicalHost).
+const ALLOWED_URLS = [/^https?:\/\/www\.w3\.org\//, /^https:\/\/app-farm-legal\.vercel\.app\/straitwatch\/privacy$/, /^https:\/\/straitwatch-game\.vercel\.app(\$\{|\/|$)/];
 
 for (const p of code) {
   const s = text(p);
@@ -76,6 +78,9 @@ for (const p of code) {
   for (const [re, what] of SECRET) if (re.test(s)) fail(`${p}: matches ${re} (${what})`);
   if (p.endsWith('.js')) {
     for (const url of s.match(/https?:\/\/[^"'`\s)\\]+/g) ?? []) if (!ALLOWED_URLS.some((re) => re.test(url))) fail(`${p}: names ${url}, not on the beta's list of addresses`);
+    // A beacon only for the beta's own log, sent as the page closes
+    // (betaShare.ts post), never to anyone else.
+    if (s.includes('sendBeacon') && !s.includes('/api/beta-log')) fail(`${p}: has a beacon that isn't the beta's own log`);
     if (/\bfetch\(/.test(s) && !/fetch\([^)]*v3\/audio|fetch\([\w$]+\+[\w$]+\)/.test(s)) fail(`${p}: has a fetch() that isn't the audio loader`);
   }
 }

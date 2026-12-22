@@ -6,9 +6,10 @@ flavour (`beta`) and its own Vercel project, kept apart from the playtest site
 
 ## What is in it
 
-- **Chapters 1 and 2** (maps 1-10), unlocked in the normal campaign order.
-  Chapters 3 and 4 show in the menu, locked, flagged **COMING SOON**. Tapping
-  one says so. Nothing is for sale.
+- **All four chapters** (maps 1-20), unlocked in the normal campaign order
+  (the player's call, 2026-12-15). Nothing is for sale. (`BETA_CHAPTERS`,
+  `src/v3/platform/flavor.ts`; the CrazyGames build keeps chapters 1-2 and
+  shows 3-4 as **COMING SOON**.)
 - Chapter 2 plays its **rebuilt** waves and bosses by default (the Test Lab
   version). Set at build time with `BETA_ROLLOUT`: `2` (default), `none`, or
   e.g. `2,3`. Since log v97 the main campaign's rollout
@@ -51,6 +52,16 @@ Anonymous, kept apart from the playtest data:
   or the briefing's Sail button. Logs are on by default (OK);
   **Settings → Share play data** turns them off or on later (off drops
   anything pending).
+- **Visits** (Dec 13): one `session` record per device per day (its
+  install id, the day, whether it is the device's first visit, the build and
+  the device class), sent once the first-launch card is answered OK and on
+  each later launch while logs are on. It counts players who opened the game
+  and left without starting a run, and players who came back.
+- **Errors** (Dec 13): uncaught script errors and promise rejections
+  (`watchErrors`, set up before the game starts), while logs are on: the
+  message (web addresses removed, 200 characters), up to 6 `file:line`
+  frames, the build, and the map and wave on screen. At most 5 a visit,
+  each message once.
 - **Feedback** (`ui/betaFeedback.ts`): "Send feedback" on the pause menu and
   the result screen opens a plain text box (2,000 characters), sent with the
   map, wave and run id. No voice, ratings or Test Lab tags. Feedback is sent
@@ -58,16 +69,51 @@ Anonymous, kept apart from the playtest data:
 - **Server** (`deploy/web-beta/api/beta-log.ts`, schema in `_schema.ts`):
   `POST /api/beta-log` takes JSON only, same origin only, at most 1 MB, and
   validates strictly (unknown fields, notes, a raw user agent, a malformed id
-  are rejected). Rate limits: 40 records per install per 10 min, 10 feedback
+  are rejected). Rate limits: 90 records per install per 10 min, 10 feedback
   per install per hour, 120 per source per 10 min (the source is a hash of
   the IP, kept in memory only, never stored). Records go to the beta's own
   private Blob store: `beta/runs/<install>/<run>.json` (overwritten as the run
-  goes) and `beta/feedback/<install>/<time>-<rand>.json`. Nothing about the
+  goes), `beta/feedback/<install>/<time>-<rand>.json`,
+  `beta/sessions/<install>/<day>.json` and
+  `beta/errors/<install>/<time>-<rand>.json` (errors: 20 per install per hour). Nothing about the
   sender (IP, headers, user agent) is stored.
-- **Reading them** is like the playtest logs, on a protected deployment URL
-  only (`straitwatch-<hash>-50cals-projects.vercel.app`, behind Vercel
-  login): `GET /api/beta-log` (index, `?kind=runs|feedback`),
-  `?path=<path>` (one record), `?all=1&kind=feedback&limit=50`.
+- **Reading them** is like the playtest logs, on a protected address only
+  (`straitwatch-<hash>-50cals-projects.vercel.app`, or the fixed
+  `straitwatch-50cals-projects.vercel.app` that follows production; both
+  behind Vercel login): `GET /api/beta-log` (index, `?kind=runs|feedback`),
+  `?path=<path>` (one record), `?all=1&kind=feedback&limit=50`
+  (`kind`: `runs`, `feedback`, `sessions`, `errors`).
+- **The player report** (`deploy/web-beta/api/_report.ts`):
+  `GET /api/beta-log?report=1` on the same protected address is a page (the
+  fixed link: https://straitwatch-50cals-projects.vercel.app/api/beta-log?report=1): players,
+  new and returning, visits that never started a run, runs and minutes; per
+  map runs, won / lost / quit / unfinished, median and best wave; how far a
+  new player's first run gets; errors grouped by message; the newest
+  feedback; card offer and pick counts; devices; players per day.
+  `?summary=1` is the same as JSON. It reads the newest 500 runs.
+  Unfinished means the player left mid-run (locked the phone, switched apps,
+  closed the tab) and never came back to end it; Quit is the menu's Quit.
+  The headline is players only. The owner's own play has its own section,
+  and test devices are left out and counted at the foot.
+- **Owner and test marks** (Dec 16): open the game once with `?owner=1`
+  (`?owner=0` undoes it) and that browser's records carry `owner: true`;
+  `?test=1` marks a test device the same way. The mark stays on that
+  browser and the parameter is taken off the address. Each browser, each
+  public address and each home-screen icon has its own storage, so each is
+  marked on its own. Automated browsers (`navigator.webdriver`) mark
+  themselves as tests, and the endpoint marks anything sent from an address
+  that isn't one of the two public ones (previews, the protected address)
+  as a test. The owner's devices from before the mark existed are listed in
+  `_report.ts` (`OWNER_INSTALLS`).
+- **One address** (Dec 16): a new visitor to the old address
+  (straitwatch-lake) is moved to straitwatch-game, so one phone doesn't
+  become two players. Anyone with a save there, and the home-screen app,
+  stay where they are.
+- **Delivery**: a run is saved 10 s into its first wave, at each wave's end
+  and when the game goes to the background; as the page hides or closes the
+  record goes by `sendBeacon` (kept on the device first, and sent again next
+  visit if it didn't arrive). A 408 or 429 is retried next visit; other
+  rejections are dropped and logged on the server (`beta-log rejected`).
 - **Privacy page**: `/privacy.html` (`deploy/web-beta/privacy.html`), linked
   from the first-launch notice, Settings and the top of the menu.
 
@@ -110,7 +156,7 @@ A renamed method or field only warns at build time; then
   Vercel project's real headers and a stand-in `/api/beta-log` that judges
   each post with the endpoint's own schema and plays it on a phone held sideways
   (874x402), upright (the "turn your phone" screen) and a desktop: menu,
-  chapter 3 coming soon, Settings, Armory, wave 1 of The Strait, reload and
+  chapters 3-4 open with no flag, Settings, Armory, wave 1 of The Strait, reload and
   Continue, storage refused, the first-launch notice (OK and Turn off), a run log sent, feedback
   from the pause menu, Share play data off (then no log), the privacy page.
   It fails on any error, CSP violation, request off the site or a post the
@@ -120,8 +166,8 @@ A renamed method or field only warns at build time; then
 
 `betaPage` sets the title, description, Open Graph and Twitter/X card
 (`summary_large_image`, `og.png` from `deploy/web-beta/og.png`), a `/`
-manifest and `robots.txt`. The card's absolute URLs use `BETA_SITE_URL`, else
-Vercel's `VERCEL_PROJECT_PRODUCTION_URL`.
+manifest and `robots.txt`. The card's absolute URLs and the canonical link use
+`BETA_SITE_URL`, else `SITE_URL` (https://straitwatch-game.vercel.app).
 
 ## Deploy (Vercel)
 
@@ -148,8 +194,11 @@ the production domain is public once live.
 
 - Vercel project **straitwatch** (team 50cal's projects), root directory
   `deploy/web-beta`, Node 22, not linked to Git.
-- Public address: **https://straitwatch-lake.vercel.app** (plain
-  `straitwatch.vercel.app` belongs to someone else).
+- Public address: **https://straitwatch-game.vercel.app** (added 2026-12-15;
+  plain `straitwatch.vercel.app` belongs to someone else). The first one,
+  https://straitwatch-lake.vercel.app, still works.
+- The player report has a fixed link, behind Vercel login:
+  https://straitwatch-50cals-projects.vercel.app/api/beta-log?report=1
 - Until the owner says go, **every** deployment, production included, is
   behind Vercel login (Deployment Protection: Vercel Authentication on "All
   Deployments"), so X can't read the share card yet either.

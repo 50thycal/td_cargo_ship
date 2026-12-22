@@ -3089,6 +3089,17 @@ body {
   color: var(--accent);
 }
 
+/* The web beta's Bounty button (docs/BOUNTY.md): the X handle once set,
+   as typed (lower case), cut short on a narrow bar. */
+.v3-bounty-btn span {
+  max-width: 10em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v3-bounty-btn[data-handle] span {
+  text-transform: none;
+}
+
 .v3-top-btn.icon {
   width: 40px;
   padding: 0;
@@ -3701,43 +3712,9 @@ body {
   gap: 6px;
 }
 
-/* Text round 1: the player's side of the briefing, a short line a fact. */
-.v3-yours-list {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 4px 12px;
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.3;
-}
-
-.v3-yours-list dt {
-  font-weight: 700;
-  color: var(--accent);
-}
-
-.v3-yours-list dd {
-  margin: 0;
-  color: var(--ink);
-  opacity: 0.88;
-}
-
-.v3-yours-list .v3-yours-new {
-  display: block;
-  margin: 6px 0 5px;
-  color: var(--muted);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
 @media (max-height: 430px) {
-  .v3-yours-list {
-    font-size: 12px;
-    gap: 3px 10px;
-  }
-  /* With the player's side added, the right column keeps to a phone's
-     height: tighter boxes and chips (two to a row at 667 px). */
+  /* The right column keeps to a phone's height: tighter boxes and chips
+     (two to a row at 667 px). */
   .v3-brief .v3-brief-side {
     gap: 8px;
   }
@@ -4159,6 +4136,167 @@ body {
   .v3-hint {
     font-size: 11px;
   }
+}
+
+/* The Armory fits its screen (the player, Dec 14, an iPhone in Safari held
+ * sideways with the toolbar up: the card row was taller than the room left
+ * between the tabs and the rules or the bar, so it was squeezed and cut its
+ * cards' foot lines, which looked like text behind the cards). The panel
+ * takes the screen's height; the card row takes what the head, the tabs and
+ * the rules or bar leave, up to the card's full height (--ac-h); each card
+ * fills its row and its picture gives way first, never its words. Shorter
+ * than that, the panel scrolls rather than cut anything. */
+.v2-panel.v3-armory {
+  height: 100%;
+  justify-content: center;
+}
+
+.v3-armory .v3-armory-cards {
+  flex: 1 1 calc(var(--ac-h) + 8px);
+  min-height: 150px;
+  max-height: calc(var(--ac-h) + 8px);
+}
+
+.v3-armory .v3-armory-cards > .v3-armory-card {
+  height: auto;
+  max-height: var(--ac-h);
+}
+
+.v3-armory .v3-armory-cards > .v3-armory-card > * {
+  flex-shrink: 0;
+}
+
+.v3-armory .v3-armory-cards > .v3-armory-card > .v2-card-art {
+  flex-shrink: 1;
+  min-height: 24px;
+}
+
+/* A locked Armory card is tapped for its detail sheet (the player, Dec 14:
+   nest the rules behind the tap), so it reads as a button, still greyed. */
+.v3-armory .v3-armory-card.locked { cursor: pointer; }
+.v3-armory .v3-armory-card.locked:active { transform: scale(0.98); }
+.v3-armory-tip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+}
+.v3-armory-tip .v3-ic { flex: none; opacity: 0.8; }
+.v3-armory-info .v3-armory-sheet-top { align-items: flex-start; }
+.v3-armory-info .v3-armory-sheet-head { flex: 1; min-width: 0; }
+.v3-armory-sheet-locked {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.v3-armory-sheet-x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -8px -10px 0 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.v3-armory-sheet-how .v3-armory-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+/* The head's "i" button: how to unlock cards (the player, Dec 15). */
+.v3-armory-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 3px 9px 3px 4px;
+  border: 1px solid var(--panel-edge);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.03);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.v3-armory-help:active { transform: scale(0.97); }
+.v3-armory-help-i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+  color: var(--accent);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1;
+}
+/* With the Recommended switch beside it on a narrow screen: the "i" alone. */
+@media (max-width: 960px) {
+  .v3-armory-head-end:has(.v3-rec-switch) .v3-armory-help-label { display: none; }
+  .v3-armory-head-end:has(.v3-rec-switch) .v3-armory-help { padding: 3px; }
+}
+.v3-armory-howto .v3-armory-sheet-panel { width: min(100%, 680px); }
+.v3-armory-howto .v3-armory-sheet-top { align-items: center; }
+.v3-armory-howto .v3-armory-sheet-head { flex: 1; min-width: 0; }
+h2.v3-armory-howto-title {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.v3-armory-howto .v3-armory-sheet-line { border-left-color: var(--accent); }
+
+/* The Armory's cards use their height (the player, Dec 15: a lot of empty
+   space on the cards): the words sit together under the picture, a little
+   larger, and the picture takes what room is left, so nothing is pushed to
+   the foot of the card with a gap above it. Paint cards keep their own
+   layout. */
+.v3-armory .v3-armory-cards > .v3-armory-card:not(.v3-skin-card) {
+  justify-content: center;
+  gap: 5px;
+}
+.v3-armory .v3-armory-cards > .v3-armory-card:not(.v3-skin-card) > .v2-card-art {
+  flex: 1 1 auto;
+  height: auto;
+  max-height: 120px;
+  width: 100%;
+}
+.v3-armory .v3-armory-card:not(.v3-skin-card) .v2-card-name { font-size: 16px; }
+.v3-armory .v3-armory-card:not(.v3-skin-card) .v2-card-text {
+  font-size: 13px;
+  line-height: 1.3;
+}
+.v3-armory .v3-armory-card:not(.v3-skin-card) .v3-card-stat {
+  margin-top: 2px;
+  font-size: 12.5px;
+}
+@media (max-height: 460px) {
+  .v3-armory .v3-armory-cards > .v3-armory-card:not(.v3-skin-card) { gap: 3px; }
+  .v3-armory .v3-armory-cards > .v3-armory-card:not(.v3-skin-card) > .v2-card-art { min-height: 30px; max-height: 64px; }
+  .v3-armory .v3-armory-card:not(.v3-skin-card) .v2-card-name { font-size: 14px; }
+  .v3-armory .v3-armory-card:not(.v3-skin-card) .v2-card-text { font-size: 12px; line-height: 1.25; }
+  .v3-armory .v3-armory-card:not(.v3-skin-card) .v3-card-stat { font-size: 11.5px; line-height: 1.25; }
 }
 
 /* -- Settings -- */
@@ -9894,4 +10032,12 @@ html:root[data-theme='dark'] {
   .v3-res .v2-btn-row {
     flex-wrap: wrap;
   }
+}
+
+/* The portal look's first-time lines (app.ts teachDraft / teachResult): the
+   New player tip's gold, so they read as the same voice as the in-play tips. */
+.v2-sub.v3-first-line,
+.v3-res .v3-won > .v2-sub.v3-first-line {
+  color: rgb(255 209 102);
+  font-weight: 600;
 }

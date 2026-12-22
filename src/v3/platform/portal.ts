@@ -8,7 +8,7 @@
 // On in the CrazyGames build. The playtest build (Vercel) shows it with
 // `?portal=1`, so a preview can be checked the way the portal will look.
 
-import { BETA_CHAPTERS, CRAZYGAMES, STORE } from './flavor';
+import { BETA, BETA_CHAPTERS, CRAZYGAMES, STORE } from './flavor';
 import { CHAPTERS, MAP_ORDER, chapterOf, type MapId } from '../data/maps';
 
 function previewParam(): boolean {
@@ -21,6 +21,14 @@ function previewParam(): boolean {
 
 /** The portal look is on: the CrazyGames build, or `?portal=1` on a test build. */
 export const PORTAL: boolean = CRAZYGAMES || (!STORE && previewParam());
+
+/** New-player help (public web release, Dec 15 2026): the portal look's
+ *  first-run help, without its other changes (menu, maps, chapters). The
+ *  first-shot tip holds the game until the first shot, the first draft and
+ *  the first result screen say what cards and Scrap are for, and threats and
+ *  ships draw bigger on small screens. On in the portal look and the public
+ *  web build. */
+export const NEW_PLAYER_HELP: boolean = PORTAL || BETA;
 
 /** Chapters the game shows: all of them, or in the portal look only the ones
  *  it plays (no locked "coming soon" tabs). */
@@ -43,4 +51,11 @@ export function shownMaps(): MapId[] {
 export function nextShownMap(id: MapId): MapId | undefined {
   const next = MAP_ORDER[MAP_ORDER.indexOf(id) + 1];
   return next && mapShown(next) ? next : undefined;
+}
+
+/** Open from the start in the portal look (Calvin, Dec 12: "Open all 10
+ *  maps"): every map it shows, with no clearing them in order. Outside the
+ *  portal look, maps still open one by one (platform/save.ts isUnlocked). */
+export function portalOpen(id: MapId): boolean {
+  return PORTAL && mapShown(id);
 }

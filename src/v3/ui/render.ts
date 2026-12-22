@@ -13,7 +13,7 @@ import { drawAground, drawMapUnder, drawNewThreat, drawNight, drawPosts, drawTid
 import { drawEventOver, drawEventUnder } from './events';
 import { drawSinking } from './sinking';
 import { LOOKS } from './looks';
-import { drawHeavyMissile } from './heavyMissile';
+import { HEAVY_SCALE, drawHeavyMissile } from './heavyMissile';
 import { drawHitRing, hpClock, type HpOwner, type Plate } from './hitRing';
 import { drawAttackDrone, drawMiniDrone, drawMotherDrone } from './drones';
 import { poly, stamp } from './art';
@@ -3063,8 +3063,9 @@ function drawThreat(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
     case 'supersonic':
       return drawSupersonic(ctx, g, th, heading);
     case 'heavy':
-      // The boosted heavy rocket (concept heavy-c, picked 2026-12-08).
-      drawHeavyMissile(ctx, th.x, th.y, heading, g.t, th.id);
+      // The boosted heavy rocket (concept heavy-c, picked 2026-12-08), at
+      // HEAVY_SCALE: no bigger than the truck that launches it.
+      drawHeavyMissile(ctx, th.x, th.y, heading, g.t, th.id, HEAVY_SCALE);
       return hpPips(ctx, th.x, th.y - 32, th.hp, th.maxHp ?? THREATS.heavy.hp, th);
     case 'cluster': {
       const pulse = 0.5 + 0.5 * Math.sin(g.t * 9);

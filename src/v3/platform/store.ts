@@ -55,6 +55,16 @@ export const KEYS = [
   'straitwatch.v3.beta.pending',
   // The iPhone full-screen tip shown (platform/betaShare.ts).
   'straitwatch.v3.beta.homescreen',
+  // The owner's own device and a test device (platform/betaShare.ts).
+  'straitwatch.v3.beta.owner',
+  'straitwatch.v3.beta.test',
+  // Bounty runs (platform/bounty.ts, docs/BOUNTY.md): the X handle, the
+  // bounty tag from a link, and the run ids the server issued.
+  'straitwatch.v3.bounty.handle',
+  'straitwatch.v3.bounty.tag',
+  'straitwatch.v3.bounty.runs',
+  'straitwatch.v3.bounty.standing',
+  'straitwatch.v3.bounty.asked',
 ] as const;
 
 /** Set once the localStorage → Preferences copy has run. */
