@@ -20,6 +20,8 @@ import {
   sameSecret,
   sanityFlags,
   scoreAddsUp,
+  scoreClaim,
+  scoreCode,
   showCode,
   standing,
   type EndBody,
@@ -47,6 +49,18 @@ const summary = (over: Partial<Summary> = {}): Summary => ({
 });
 const end = (over: Partial<EndBody> = {}, s: Partial<Summary> = {}): EndBody => ({ runId, score: 6000, wave: 6, durationMs: 150_000, result: 'lost', summary: summary(s), ...over });
 const ctx = { elapsedMs: 160_000, handleRunsLastHour: 1, deviceHandles: 1 };
+
+describe('bounty score code', () => {
+  it('is 8 base32 characters, fixed for a handle, bounty and score, and apart from run codes', async () => {
+    const a = await scoreCode(SECRET, 'cal_van', 'POIDH1599', 12_345);
+    expect(a).toMatch(CODE_RE);
+    expect(await scoreCode(SECRET, 'cal_van', 'POIDH1599', 12_345)).toBe(a);
+    expect(await scoreCode(SECRET, 'cal_van', 'POIDH1599', 12_346)).not.toBe(a);
+    expect(await scoreCode(SECRET, 'someone', 'POIDH1599', 12_345)).not.toBe(a);
+    expect(await scoreCode(SECRET, 'cal_van', null, 12_345)).not.toBe(a);
+    expect(await scoreCode('another-secret-xyz', 'cal_van', 'POIDH1599', 12_345)).not.toBe(a);
+  });
+});
 
 describe('bounty claim code', () => {
   it('is 8 base32 characters, the same for the same run, different for any change', async () => {
@@ -182,11 +196,18 @@ describe('bounty score (maps 1-5)', () => {
     expect(s.score).toBe(23_600);
   });
 
-  it('counts maps in order from map 1: a later map before the earlier ones are cleared counts nothing', () => {
+  it('counts any of maps 1-5 in any order: map 3 cleared before map 1 counts', () => {
     const s = standing('bob', [ran('bob', 'marrow', { score: 40_000, cleared: true, boss: true, cards: ['x'] }), ran('bob', 'strait', { score: 9_000 })]);
-    expect(s).toMatchObject({ mapsCleared: 0, bosses: 0, points: 900 });
-    // Cards found on any bounty map still count.
-    expect(s.cards).toBe(1);
+    expect(s).toMatchObject({ mapsCleared: 1, bosses: 1, cards: 1, points: 4_900 });
+    expect(s.score).toBe(WEIGHTS.mapCleared + WEIGHTS.bossBeaten + WEIGHTS.card + 4_900);
+  });
+
+  it('comes with the record of the score it stands for, and none for a score of 0', async () => {
+    const s = standing('ann', [ran('ann', 'kesh', { score: 20_000, cleared: true })]);
+    const c = await scoreClaim(SECRET, null, s, Date.parse('2026-12-22T03:00:00Z'));
+    expect(c?.code).toBe(await scoreCode(SECRET, 'ann', null, s.score));
+    expect(c?.record).toMatchObject({ handle: 'ann', bounty: null, score: 4_000, mapsCleared: 1, at: '2026-12-22T03:00:00.000Z' });
+    expect(await scoreClaim(SECRET, null, standing('nobody', []), 0)).toBeNull();
   });
 
   it('ignores maps past 5', () => {

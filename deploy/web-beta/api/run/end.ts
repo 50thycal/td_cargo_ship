@@ -1,5 +1,5 @@
 // POST /api/run/end   { runId, score, wave, durationMs, result, summary }
-//                  -> { code: "XXXX-XXXX", bountyScore }
+//                  -> { code: "XXXX-XXXX", bountyScore, scoreCode, standing }
 //                     (a run with no handle yet: { code: null }, kept for a
 //                     later claim: POST /api/run/claim)
 // A bounty run ends (docs/BOUNTY.md). Refused: a run id the server didn't
@@ -9,7 +9,7 @@
 // with the sanity flags the owner sees on the verify page (the player
 // never does), and the handle's bounty score so far (docs/BOUNTY.md).
 
-import { MAX_BODY, canEnd, claimCode, codePath, endedRow, listPath, parseEnd, refuseEnd, runPath, sanityFlags, showCode, standing, PREFIX, type RunRow } from '../_bounty.js';
+import { MAX_BODY, canEnd, claimCode, codePath, endedRow, listPath, parseEnd, refuseEnd, runPath, sanityFlags, scoreClaim, scorePath, showCode, standing, PREFIX, type RunRow } from '../_bounty.js';
 import { gate, json, listAll, readJson, readRows, sourceKey, writeJson } from '../_bountyStore.js';
 import { Limiter } from '../_schema.js';
 
@@ -61,7 +61,11 @@ export async function POST(request: Request): Promise<Response> {
     const ids = byHandle.map((b) => /([0-9a-f]{32})\.json$/.exec(b.pathname)?.[1]).filter((id): id is string => !!id && id !== row.runId).slice(0, 300);
     const mine = (await readRows(ids.map(runPath))).filter((r) => r.bountyId === row.bountyId);
     const board = standing(row.handle, [...mine, next]);
-    return json({ code: showCode(code), bountyScore: board.score, standing: { score: board.score, mapsCleared: board.mapsCleared, bosses: board.bosses, cards: board.cards, points: board.points, maps: board.maps, runs: board.runs } });
+    // The one code a player posts when done: their whole bounty score's.
+    const claim = await scoreClaim(secret, row.bountyId, board, now);
+    if (claim) await writeJson(scorePath(claim.code), claim.record);
+    const sc = claim ? showCode(claim.code) : null;
+    return json({ code: showCode(code), bountyScore: board.score, ...(sc ? { scoreCode: sc } : {}), standing: { score: board.score, mapsCleared: board.mapsCleared, bosses: board.bosses, cards: board.cards, points: board.points, maps: board.maps, runs: board.runs, ...(sc ? { code: sc } : {}) } });
   } catch (e) {
     console.error('run/end store failed:', e instanceof Error ? e.message : 'unknown');
     return json({ error: 'storage unavailable' }, 503);

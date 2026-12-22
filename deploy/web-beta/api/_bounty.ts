@@ -44,18 +44,20 @@ export const MANY_RUNS_PER_HOUR = 20;
 /** Handles on one device before its runs are flagged. */
 export const HANDLES_PER_DEVICE = 3;
 
-/** The bounty's maps: chapter 1 (Home Waters), played in order from map 1
+/** The bounty's maps: chapter 1 (Home Waters), maps 1-5 in any order
  *  (data/maps.ts MAP_ORDER). */
 export const BOUNTY_MAPS: readonly string[] = ['strait', 'kesh', 'marrow', 'gauntlet', 'harbor'];
 
 /** The bounty score's weights (docs/BOUNTY.md):
- *    2,000 for each map cleared (wave 10), in order from map 1
+ *    2,000 for each map cleared (wave 10)
  *  + 3,000 for each map's boss rounds beaten
  *  +   500 for each new Armory card unlocked in a bounty run
  *  + the best single-run score on each map, divided by 10.
- *  A map counts only once the maps before it are cleared, so the board
- *  rewards how far a player got first and how well they played second (one
- *  more map and its boss is 5,000, more than a whole map's score is worth). */
+ *  Any of maps 1-5 counts, in any order (Dec 21: the owner's call), so a
+ *  player can claim whenever and the score is worked out from all their
+ *  logged play. The board still rewards how far a player got first and how
+ *  well they played second (one more map and its boss is 5,000, more than a
+ *  whole map's score is worth). */
 export const WEIGHTS = { mapCleared: 2000, bossBeaten: 3000, card: 500, pointsDivisor: 10 } as const;
 /** Most Armory cards a run can find: one for the run, one for a first clear,
  *  one for the boss rounds (data/armory.ts CARD_DROPS). */
@@ -330,6 +332,31 @@ export async function claimCode(secret: string, runId: string, handle: string, s
   return base32(new Uint8Array(mac)).slice(0, 8);
 }
 
+/** The bounty score code: base32(HMAC-SHA256(secret, score|handle|bounty|
+ *  score)), its first 8 characters. One code for a handle's whole bounty
+ *  score (all its runs), the one thing a player posts, once, when done. The
+ *  leading "score|" keeps it apart from any run's claim code. */
+export async function scoreCode(secret: string, handle: string, bounty: string | null, score: number): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`score|${handle}|${bounty ?? ''}|${score}`));
+  return base32(new Uint8Array(mac)).slice(0, 8);
+}
+
+/** What a score code stands for, kept so the owner can look up a code a
+ *  player posted even after they played on. */
+export interface ScoreRecord {
+  handle: string;
+  bounty: string | null;
+  score: number;
+  mapsCleared: number;
+  bosses: number;
+  cards: number;
+  points: number;
+  runs: number;
+  flagged: number;
+  at: string;
+}
+
 /** A comparison that takes the same time whatever matches (the owner key). */
 export function sameSecret(a: string, b: string): boolean {
   const x = new TextEncoder().encode(a);
@@ -435,6 +462,16 @@ export const handlePath = (handle: string, at: string, runId: string) => `${PREF
 export const devicePath = (install: string, handle: string) => `${PREFIX}devices/${install}/${handle}.json`;
 /** A handle-less run, filed under its install id until a claim. */
 export const anonPath = (install: string, runId: string) => `${PREFIX}anon/${install}/${runId}.json`;
+/** A bounty score code and the score it was made for. */
+export const scorePath = (code: string) => `${PREFIX}scores/${code}.json`;
+
+/** The score code for a standing, with the record to keep under it. Null
+ *  for a score of 0 (nothing to post yet). */
+export async function scoreClaim(secret: string, bounty: string | null, s: Standing, now: number): Promise<{ code: string; record: ScoreRecord } | null> {
+  if (s.score <= 0) return null;
+  const code = await scoreCode(secret, s.handle, bounty, s.score);
+  return { code, record: { handle: s.handle, bounty, score: s.score, mapsCleared: s.mapsCleared, bosses: s.bosses, cards: s.cards, points: s.points, runs: s.runs, flagged: s.flagged, at: new Date(now).toISOString() } };
+}
 
 /** Most handle-less runs one claim attaches (a device plays a few a day). */
 export const MAX_CLAIM = 100;
@@ -484,7 +521,7 @@ export function endedRow(row: RunRow, end: EndBody, code: string | null, flags: 
 
 export interface MapStanding {
   map: string;
-  /** Best single-run score on the map (0 if it doesn't count yet). */
+  /** Best single-run score on the map (0 if not played yet). */
   best: number;
   cleared: boolean;
   boss: boolean;
@@ -503,12 +540,11 @@ export interface Standing {
 }
 
 /** A handle's bounty score from its ended runs in one bounty (docs/BOUNTY.md).
- *  Maps count in order: map k's clear, boss and points count only once maps
- *  1 to k-1 are cleared, so the board starts at map 1 for everyone, whatever
- *  an older save on the device had opened. */
+ *  Any of maps 1-5 counts, in any order: each map's clear, boss and best
+ *  score count wherever the player started. */
 export function standing(handle: string, rows: RunRow[]): Standing {
   const ended = rows.filter((r) => r.endedAt && r.handle === handle);
-  const per = BOUNTY_MAPS.map((map) => {
+  const maps: MapStanding[] = BOUNTY_MAPS.map((map) => {
     const on = ended.filter((r) => r.map === map);
     return {
       map,
@@ -517,10 +553,6 @@ export function standing(handle: string, rows: RunRow[]): Standing {
       boss: on.some((r) => r.boss),
     };
   });
-  // Maps reached in order: every map up to the first one not cleared.
-  const firstOpen = per.findIndex((m) => !m.cleared);
-  const reached = firstOpen < 0 ? per.length : firstOpen + 1;
-  const maps: MapStanding[] = per.map((m, i) => (i < reached ? m : { map: m.map, best: 0, cleared: false, boss: false }));
   const mapsCleared = maps.filter((m) => m.cleared).length;
   const bosses = maps.filter((m) => m.boss).length;
   const cards = new Set(ended.filter((r) => BOUNTY_MAPS.includes(r.map)).flatMap((r) => r.cards ?? [])).size;

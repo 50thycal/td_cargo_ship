@@ -1,5 +1,7 @@
 // GET /api/run/verify?key=OWNER_KEY&...   the owner's bounty desk (docs/BOUNTY.md)
-//   &code=XXXX-XXXX     the run behind a claim code, and whether it verifies
+//   &code=XXXX-XXXX     a bounty score code (what players post): the score
+//                       it stands for and the handle's score now; or the
+//                       run behind a run's claim code, and whether it verifies
 //   &run=<runId>        one run by its id
 //   &board=POIDH1599    that bounty's board: each handle's bounty score
 //                       (maps 1-5 cleared, bosses, cards, points), best first
@@ -10,7 +12,7 @@
 // A page in a browser (or &format=html), JSON otherwise (&format=json).
 // Gated by OWNER_KEY (an env var); without it set, the desk stays shut.
 
-import { FLAG_TEXT, PREFIX, WEIGHTS, bestFirst, board, claimCode, codePath, normalizeBounty, normalizeCode, publicRow, runPath, sameSecret, showCode, standing, RUN_ID_RE, type RunRow, type Standing } from '../_bounty.js';
+import { FLAG_TEXT, PREFIX, WEIGHTS, bestFirst, board, claimCode, codePath, normalizeBounty, normalizeCode, publicRow, runPath, sameSecret, scoreCode, scorePath, showCode, standing, RUN_ID_RE, type RunRow, type ScoreRecord, type Standing } from '../_bounty.js';
 import { json, listAll, listFolders, readJson, readRows, sourceKey } from '../_bountyStore.js';
 import { Limiter } from '../_schema.js';
 
@@ -37,7 +39,7 @@ function rowHtml(r: RunRow, i?: number): string {
 
 const standingCells = (s: Standing) =>
   `<td><b>${s.score.toLocaleString('en-US')}</b></td><td>${s.mapsCleared}/5</td><td>${s.bosses}</td><td>${s.cards}</td><td>${s.points.toLocaleString('en-US')}</td><td class="dim">${s.maps.map((m) => `${esc(m.map)} ${m.best.toLocaleString('en-US')}${m.cleared ? ' ✓' : ''}${m.boss ? ' ☠' : ''}`).join(' · ')}</td><td>${s.runs}${s.flagged ? ` <span class="flag" style="display:inline">⚑ ${s.flagged} flagged</span>` : ''}</td>`;
-const FORMULA = `Bounty score = ${WEIGHTS.mapCleared.toLocaleString('en-US')} a map cleared + ${WEIGHTS.bossBeaten.toLocaleString('en-US')} a boss beaten + ${WEIGHTS.card} a new Armory card + best score on each map ÷ ${WEIGHTS.pointsDivisor} (maps 1-5, in order from map 1).`;
+const FORMULA = `Bounty score = ${WEIGHTS.mapCleared.toLocaleString('en-US')} a map cleared + ${WEIGHTS.bossBeaten.toLocaleString('en-US')} a boss beaten + ${WEIGHTS.card} a new Armory card + best score on each map ÷ ${WEIGHTS.pointsDivisor} (maps 1-5, any order).`;
 
 /** The rows of one bounty (`null`: runs with no tag). */
 async function bountyRows(bounty: string | null): Promise<RunRow[]> {
@@ -66,6 +68,19 @@ export async function GET(request: Request): Promise<Response> {
       const code = rawCode !== null ? normalizeCode(rawCode) : null;
       if (rawCode !== null && !code) return html ? page('Not a claim code', `<h1>Not a claim code</h1><p>${esc(rawCode)} isn't in the XXXX-XXXX form.</p>`) : json({ found: false, error: 'bad code' }, 400);
       if (runId !== null && !RUN_ID_RE.test(runId)) return json({ found: false, error: 'bad run id' }, 400);
+      // A bounty score code (what players post) first.
+      const scored = code ? await readJson<ScoreRecord>(scorePath(code)) : null;
+      if (code && scored) {
+        const secret = process.env.BOUNTY_SECRET;
+        const valid = !!secret && (await scoreCode(secret, scored.handle, scored.bounty, scored.score)) === code;
+        const now = standing(scored.handle, (await bountyRows(scored.bounty)).filter((r) => r.handle === scored.handle));
+        if (!html) return json({ found: true, kind: 'score', valid, posted: scored, standing: now });
+        const verdict = valid ? '<span class="ok">Valid bounty score code</span>' : '<span class="bad">Does not verify</span>';
+        const since = now.score === scored.score ? 'Their score is the same now.' : `They have played on since: their score now is ${now.score.toLocaleString('en-US')}.`;
+        const flagged = now.flagged ? ` <span class="flag" style="display:inline">⚑ ${now.flagged} flagged run${now.flagged === 1 ? '' : 's'}: ask for a short video before paying</span>` : '';
+        const k = esc(encodeURIComponent(key));
+        return page(`Score @${scored.handle}`, `<h1>${verdict}</h1><p>@${esc(scored.handle)} · bounty score <b>${scored.score.toLocaleString('en-US')}</b> · ${esc(scored.bounty ?? 'no bounty tag')} · code made ${esc(time(scored.at))}. ${esc(since)}${flagged}</p><table><tr><th>Score</th><th>Maps</th><th>Bosses</th><th>Cards</th><th>Points</th><th>Per map</th><th>Runs</th></tr><tr>${standingCells(now)}</tr></table><p><a href="?key=${k}&board=${esc(scored.bounty ?? 'none')}">Board</a> · <a href="?key=${k}&bounty=${esc(scored.bounty ?? 'none')}">runs</a></p>`);
+      }
       const id = code ? (await readJson<{ runId: string }>(codePath(code)))?.runId : runId;
       const row = id ? await readJson<RunRow>(runPath(id)) : null;
       if (!row) return html ? page('No such run', `<h1 class="bad">No run has this code</h1><p>${esc(rawCode ?? runId)} matches nothing the game issued. An edited or made-up code finds nothing.</p>`) : json({ found: false }, 404);
