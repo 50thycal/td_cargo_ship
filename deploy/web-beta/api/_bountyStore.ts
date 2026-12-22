@@ -3,7 +3,7 @@
 // `bounty/` so the beta-log index and report never count it. The leading
 // underscore keeps Vercel from serving this file as a function.
 
-import { get, list, put } from '@vercel/blob';
+import { del, get, list, put } from '@vercel/blob';
 import type { RunRow } from './_bounty.js';
 
 export const json = (body: unknown, status = 200): Response =>
@@ -19,6 +19,15 @@ export async function readJson<T>(pathname: string): Promise<T | null> {
 
 export async function writeJson(pathname: string, body: unknown, overwrite = true): Promise<void> {
   await put(pathname, JSON.stringify(body), { access: 'private', contentType: 'application/json', addRandomSuffix: false, allowOverwrite: overwrite });
+}
+
+/** Delete one blob by the URL a listing gave (missing is fine). */
+export async function removeBlob(url: string): Promise<void> {
+  try {
+    await del(url);
+  } catch {
+    // already gone, or the store refused: the claim skips it next time anyway
+  }
 }
 
 /** Every blob under a prefix, newest first. */

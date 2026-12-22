@@ -1,11 +1,13 @@
-// POST /api/run/start   { handle, bountyId?, install, map, build, owner?, test? }
+// POST /api/run/start   { handle?, bountyId?, install, map, build, owner?, test? }
 //                    -> { runId, startedAt }
 // A bounty run begins (docs/BOUNTY.md): the server issues the run's id and
 // takes its own time as the start. Nothing about the sender is stored but
 // what the body carries (the X handle the player typed, the beta's random
-// install id); the address only feeds an in-memory rate limit.
+// install id); the address only feeds an in-memory rate limit. A run with
+// no handle yet is filed under its install id, and counts once the device
+// adds a handle (POST /api/run/claim).
 
-import { PUBLIC_HOSTS, MAX_BODY, devicePath, handlePath, listPath, newRunId, parseStart, runPath, type RunRow } from '../_bounty.js';
+import { PUBLIC_HOSTS, MAX_BODY, anonPath, devicePath, handlePath, listPath, newRunId, parseStart, runPath, type RunRow } from '../_bounty.js';
 import { gate, hostOf, json, sourceKey, writeJson } from '../_bountyStore.js';
 import { Limiter } from '../_schema.js';
 
@@ -28,8 +30,9 @@ export async function POST(request: Request): Promise<Response> {
     await writeJson(runPath(runId), row, false);
     await Promise.all([
       writeJson(listPath(b.bountyId, runId), { runId }, false),
-      writeJson(handlePath(b.handle, startedAt, runId), { runId }, false),
-      writeJson(devicePath(b.install, b.handle), { at: startedAt }),
+      ...(b.handle
+        ? [writeJson(handlePath(b.handle, startedAt, runId), { runId }, false), writeJson(devicePath(b.install, b.handle), { at: startedAt })]
+        : [writeJson(anonPath(b.install, runId), { runId }, false)]),
     ]);
   } catch (e) {
     console.error('run/start store failed:', e instanceof Error ? e.message : 'unknown');

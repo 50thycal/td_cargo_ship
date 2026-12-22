@@ -6,11 +6,25 @@ import type { Game } from '../sim/game';
 import { BOUNTY_MAPS, WEIGHTS } from '../../../deploy/web-beta/api/_bounty';
 import { MAPS } from '../data/maps';
 import type { MapId } from '../data/mapTypes';
-import { DEV_HANDLE, bountyHandle, bountyRun, bountyTag, clearBountyTag, endBountyRun, fetchStanding, lastStanding, setBountyHandle, type PlayerStanding, type RunEarned } from '../platform/bounty';
+import { DEV_HANDLE, bountyAsked, bountyHandle, bountyRun, bountyTag, claimRuns, clearBountyTag, endBountyRun, fetchStanding, lastStanding, setBountyAsked, setBountyHandle, type PlayerStanding, type RunEarned } from '../platform/bounty';
 import { betaStyles } from './betaFeedback';
 
 const STYLE = `
 .bounty-in{display:block;box-sizing:border-box;width:100%;min-height:46px;border-radius:8px;border:1px solid #2a4552;background:#071016;color:#e6f0f4;font:17px/1.3 system-ui,sans-serif;padding:8px 10px}
+.beta-fb[data-bounty-sheet],.beta-fb[data-bounty-ask]{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.beta-fb[data-bounty-sheet] .beta-fb-card,.beta-fb[data-bounty-ask] .beta-fb-card{margin:auto 0;flex:none}
+.bounty-head{display:flex;align-items:flex-start;gap:8px}
+.bounty-head h2{flex:1}
+.bounty-x{flex:none;width:40px;height:40px;margin:-8px -8px 0 0;border:0;border-radius:8px;background:none;color:#9fb3bd;font:22px/1 system-ui,sans-serif;cursor:pointer}
+.bounty-x:hover{color:#e6f0f4;background:#11232d}
+@media (orientation:landscape) and (max-height:540px){
+.beta-fb[data-bounty-sheet],.beta-fb[data-bounty-ask]{padding:6px max(16px,env(safe-area-inset-right)) 6px max(16px,env(safe-area-inset-left))}
+.beta-fb[data-bounty-sheet] .beta-fb-card,.beta-fb[data-bounty-ask] .beta-fb-card{width:min(620px,100%);padding:10px 14px}
+.bounty-score{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:12px;padding:6px 10px}
+.bounty-score .bs-num{font-size:22px}
+.bounty-score details{flex-basis:100%}
+.bounty-in{min-height:40px}
+}
 .bounty-lbl{display:block;margin:0 0 4px;font:600 13px system-ui,sans-serif;color:#e6f0f4}
 .bounty-lbl small{display:block;font-weight:400;font-size:12px;color:#9fb3bd}
 .v3-bounty-claim .bc-out{flex-basis:100%;font-size:12px;color:#ffc46b}
@@ -122,6 +136,13 @@ export function openBountySheet(root: HTMLElement, onClose: () => void = () => u
     tagEl.append(drop);
   }
   const h = make('h2', '', bountyHandle() ? 'Bounty: first area' : 'Playing for the bounty?');
+  // A close button that stays at the top, whatever is open below it.
+  const head = make('div', 'bounty-head');
+  const x = make('button', 'bounty-x', '×');
+  x.type = 'button';
+  x.setAttribute('aria-label', 'Close');
+  x.dataset.bountyClose = '1';
+  head.append(h, x);
   // The player's score so far (the last one seen, then the server's now).
   let score: HTMLElement | null = null;
   if (bountyHandle()) {
@@ -162,6 +183,11 @@ export function openBountySheet(root: HTMLElement, onClose: () => void = () => u
   const cancel = make('button', '', 'Cancel');
   cancel.type = 'button';
   cancel.addEventListener('click', close);
+  x.addEventListener('click', close);
+  // A tap on the dimmed space around the card closes it too.
+  wrap.addEventListener('click', (e) => {
+    if (e.target === wrap) close();
+  });
   const save = make('button', 'go', 'Save');
   save.type = 'button';
   save.dataset.bountySave = '1';
@@ -173,6 +199,11 @@ export function openBountySheet(root: HTMLElement, onClose: () => void = () => u
       return;
     }
     status.textContent = kept ? `Runs now count for @${kept}.` : 'Handle cleared.';
+    if (kept) {
+      setBountyAsked('yes');
+      // Runs this device played before the handle count now too.
+      void claimRuns();
+    }
     // The menu's button shows the handle (also when the sheet was opened by
     // a bounty link, not by the button).
     for (const b of document.querySelectorAll<HTMLElement>('.v3-bounty-btn')) {
@@ -188,7 +219,7 @@ export function openBountySheet(root: HTMLElement, onClose: () => void = () => u
   // How it's scored: behind a tap, the sheet stays short.
   const how = make('details', 'bounty-how');
   how.append(make('summary', '', 'How the bounty score works'), make('p', '', BOUNTY_RULE));
-  card.append(...(tagEl ? [tagEl] : []), h, ...(score ? [score] : []), p, how, lbl, box, row);
+  card.append(...(tagEl ? [tagEl] : []), head, ...(score ? [score] : []), p, how, lbl, box, row);
   wrap.append(card);
   wrap.addEventListener('keydown', (e) => {
     e.stopPropagation();
@@ -266,10 +297,70 @@ export function claimStrip(view: ClaimView): HTMLElement {
 export function claimBounty(logId: string, g: Game, result: 'won' | 'lost', reached: string, earned: RunEarned, show: (view: ClaimView) => void): void {
   const run = bountyRun(logId);
   if (!run) return;
-  show({ state: 'wait', handle: run.handle, bounty: run.bounty });
-  void endBountyRun(logId, g, result, earned).then((r) => {
-    if (!r) return;
+  const handle = run.handle ?? bountyHandle();
+  // No handle: the run is logged quietly, to count if one is added later.
+  if (!handle) {
+    void endBountyRun(logId, g, result, earned);
+    return;
+  }
+  show({ state: 'wait', handle, bounty: run.bounty });
+  // A handle added during the run: attach the run to it before it ends.
+  const ready = run.handle ? Promise.resolve(null) : claimRuns();
+  void ready.then(() => endBountyRun(logId, g, result, earned)).then((r) => {
+    if (!r) {
+      show({ state: 'fail', handle, bounty: run.bounty, message: 'This run is logged and will count toward your bounty score.', retry: null });
+      return;
+    }
     if (r.ok) show({ state: 'code', handle: r.run.handle, bounty: r.run.bounty, code: r.code, score: g.score, wave: reached, bountyScore: r.run.bountyScore, outside: !BOUNTY_MAPS.includes(g.map.id) });
-    else show({ state: 'fail', handle: run.handle, bounty: run.bounty, message: r.message, retry: r.retry ? () => claimBounty(logId, g, result, reached, earned, show) : null });
+    else show({ state: 'fail', handle, bounty: run.bounty, message: r.message, retry: r.retry ? () => claimBounty(logId, g, result, reached, earned, show) : null });
   });
+}
+
+/** The first run on this device asks once: "Playing for the bounty?". Yes
+ *  opens the handle sheet and the run starts when it closes; No just plays
+ *  (the Bounty button stays on the menu, and runs played before a handle is
+ *  added still count once it is). `go` starts the run. */
+export function askBountyFirst(root: HTMLElement, go: () => void): void {
+  if (bountyHandle() || bountyAsked()) {
+    go();
+    return;
+  }
+  styles();
+  root.querySelector('.beta-fb')?.remove();
+  const wrap = make('div', 'beta-fb');
+  wrap.dataset.bountyAsk = '1';
+  const card = make('div', 'beta-fb-card');
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.setAttribute('aria-label', 'Playing for the bounty?');
+  const p = make('p', '', 'The bounty is for the first area, Home Waters (maps 1 to 5). Add your X handle to take part, or just play: you can add it later from the Bounty button and your runs still count.');
+  const done = (): void => {
+    wrap.remove();
+    root.classList.remove('noting');
+  };
+  const no = make('button', '', 'Just play');
+  no.type = 'button';
+  no.dataset.bountyAskNo = '1';
+  no.addEventListener('click', () => {
+    setBountyAsked('no');
+    done();
+    go();
+  });
+  const yes = make('button', 'go', 'Yes, add my handle');
+  yes.type = 'button';
+  yes.dataset.bountyAskYes = '1';
+  yes.addEventListener('click', () => {
+    setBountyAsked('yes');
+    done();
+    openBountySheet(root, go);
+  });
+  const row2 = make('div', 'beta-fb-row');
+  row2.append(no, yes);
+  card.append(make('h2', '', 'Playing for the bounty?'), p, row2);
+  wrap.append(card);
+  wrap.addEventListener('pointerdown', (e) => e.stopPropagation());
+  wrap.addEventListener('keydown', (e) => e.stopPropagation());
+  root.classList.add('noting');
+  root.append(wrap);
+  yes.focus();
 }

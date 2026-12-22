@@ -130,7 +130,9 @@ export interface Summary {
 
 export interface RunRow {
   runId: string;
-  handle: string;
+  /** Null for a run played before the device added a handle: it counts for
+   *  nobody until a claim from the same install id attaches it. */
+  handle: string | null;
   bountyId: string | null;
   install: string;
   map: string;
@@ -160,10 +162,12 @@ export interface RunRow {
   cleared?: boolean;
   boss?: boolean;
   cards?: string[];
+  /** When a handle-less run was attached to its handle (server time). */
+  claimedAt?: string;
 }
 
 export interface StartBody {
-  handle: string;
+  handle: string | null;
   bountyId: string | null;
   install: string;
   map: string;
@@ -232,8 +236,9 @@ export function parseStart(text: string): Parsed<StartBody> {
   if (!p.ok) return p;
   const x = p.value;
   if (!onlyKeys(x, ['handle', 'bountyId', 'install', 'map', 'build', 'owner', 'test'])) return { ok: false, status: 400, error: 'unknown fields' };
-  const handle = normalizeHandle(x.handle);
-  if (!handle) return { ok: false, status: 400, error: 'bad handle' };
+  // No handle yet: the run is logged for the device and can be claimed later.
+  const handle = x.handle === undefined || x.handle === null ? null : normalizeHandle(x.handle);
+  if (x.handle !== undefined && x.handle !== null && !handle) return { ok: false, status: 400, error: 'bad handle' };
   const bountyId = x.bountyId === undefined || x.bountyId === null ? null : normalizeBounty(x.bountyId);
   if (x.bountyId !== undefined && x.bountyId !== null && !bountyId) return { ok: false, status: 400, error: 'bad bounty' };
   if (typeof x.install !== 'string' || !UUID_RE.test(x.install)) return { ok: false, status: 400, error: 'bad install id' };
@@ -428,12 +433,32 @@ export const codePath = (code: string) => `${PREFIX}codes/${code}.json`;
 export const listPath = (bountyId: string | null, runId: string) => `${PREFIX}by/${bountyId ?? '_'}/${runId}.json`;
 export const handlePath = (handle: string, at: string, runId: string) => `${PREFIX}handles/${handle}/${at.replace(/[:.]/g, '-')}-${runId}.json`;
 export const devicePath = (install: string, handle: string) => `${PREFIX}devices/${install}/${handle}.json`;
+/** A handle-less run, filed under its install id until a claim. */
+export const anonPath = (install: string, runId: string) => `${PREFIX}anon/${install}/${runId}.json`;
+
+/** Most handle-less runs one claim attaches (a device plays a few a day). */
+export const MAX_CLAIM = 100;
+
+/** A handle-less run attached to the handle its device added: the same run,
+ *  timed by the same server clock and with the same flags, now under the
+ *  handle (and, if it ended, with a claim code made for that handle). Only a
+ *  run that has no handle is ever claimed, so a run never moves between
+ *  handles. Returns null if this row can't be claimed. */
+export function claimedRow(row: RunRow, install: string, handle: string, code: string | null, now: number): RunRow | null {
+  if (row.handle !== null || row.install !== install) return null;
+  return {
+    ...row,
+    handle,
+    claimedAt: new Date(now).toISOString(),
+    ...(row.endedAt && code ? { code, codes: [...(row.codes ?? []), code] } : {}),
+  };
+}
 
 /** The run's row after this end: the code, the flags, and what the bounty
  *  score reads. A map clear needs wave 10 survived; boss rounds need the
  *  clear and a wave past 10. A cleared map carried on into Endless keeps the
  *  score it had at the clear, and what its first end earned. */
-export function endedRow(row: RunRow, end: EndBody, code: string, flags: Flag[], elapsedMs: number, now: number): RunRow {
+export function endedRow(row: RunRow, end: EndBody, code: string | null, flags: Flag[], elapsedMs: number, now: number): RunRow {
   const s = end.summary;
   const extending = !!row.endedAt;
   const cleared = !!row.cleared || (!!s.cleared && s.wavesCleared >= REGULAR_WAVES);
@@ -448,8 +473,7 @@ export function endedRow(row: RunRow, end: EndBody, code: string, flags: Flag[],
     durationMs: elapsedMs,
     clientMs: Math.round(end.durationMs),
     summary: s,
-    code,
-    codes: [...(row.codes ?? []), code],
+    ...(code ? { code, codes: [...(row.codes ?? []), code] } : {}),
     flags: [...new Set([...(row.flags ?? []), ...flags])],
     boardScore: extending && row.boardScore !== undefined ? row.boardScore : end.score,
     ...(cleared ? { cleared: true } : {}),
@@ -519,7 +543,7 @@ export function standing(handle: string, rows: RunRow[]): Standing {
  *  out unless asked. */
 export function board(rows: RunRow[], withOwnerAndTest = false): Standing[] {
   const counted = rows.filter((r) => withOwnerAndTest || (!r.owner && !r.test));
-  const handles = [...new Set(counted.map((r) => r.handle))];
+  const handles = [...new Set(counted.map((r) => r.handle).filter((h): h is string => !!h))];
   return handles
     .map((h) => standing(h, counted))
     .filter((s) => s.runs > 0)

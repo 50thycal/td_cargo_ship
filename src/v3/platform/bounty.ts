@@ -1,8 +1,10 @@
 // Playtest bounty runs on the web beta (docs/BOUNTY.md): an optional X handle
 // (kept on this device), an optional bounty tag from the game link
-// (?bounty=POIDH1599), and for each run played with a handle a run id the
-// server issues at the start and a claim code it makes at the end
-// (deploy/web-beta/api/run/*). The game never makes a code itself: if the end
+// (?bounty=POIDH1599), and for each run a run id the server issues at the
+// start and, for a run played with a handle, a claim code it makes at the
+// end (deploy/web-beta/api/run/*). A run played before the handle was added
+// (with play data shared) is logged for this device and attached to the
+// handle when it is added (/api/run/claim), so it still counts. The game never makes a code itself: if the end
 // can't reach the server, the end screen says so and offers a retry.
 // Only the web beta uses this (BETA_SHARE): never the app or CrazyGames.
 
@@ -13,6 +15,7 @@ import { kv } from './store';
 
 export const RUN_START = '/api/run/start';
 export const RUN_END = '/api/run/end';
+export const RUN_CLAIM = '/api/run/claim';
 /** The developer's X handle, on the end screen so players can find him. */
 export const DEV_HANDLE = 'CalvinBuilding';
 
@@ -20,6 +23,8 @@ const HANDLE_KEY = 'straitwatch.v3.bounty.handle';
 const TAG_KEY = 'straitwatch.v3.bounty.tag';
 const RUNS_KEY = 'straitwatch.v3.bounty.runs';
 const STANDING_KEY = 'straitwatch.v3.bounty.standing';
+/** The first run's question, "Playing for the bounty?", was answered. */
+const ASKED_KEY = 'straitwatch.v3.bounty.asked';
 export const RUN_STANDING = '/api/run/standing';
 /** A bounty tag from a link is kept this long (a bounty runs a week or two). */
 const TAG_DAYS = 30;
@@ -66,6 +71,15 @@ export function setBountyHandle(raw: string | null): string | null | false {
   return h;
 }
 
+/** Was the first run's "Playing for the bounty?" answered on this device? */
+export function bountyAsked(): boolean {
+  return read(ASKED_KEY) !== null;
+}
+
+export function setBountyAsked(answer: 'yes' | 'no'): void {
+  write(ASKED_KEY, answer);
+}
+
 /** The bounty the game link tagged, while it is fresh. */
 export function bountyTag(now = Date.now()): string | null {
   try {
@@ -105,7 +119,8 @@ export function applyBountyParam(loc: Location = location, hist: History = histo
 }
 
 export interface BountyRun {
-  handle: string;
+  /** Null: played before the device had a handle (attached by a claim). */
+  handle: string | null;
   bounty: string | null;
   /** The server's id, once the start went through. */
   runId?: string;
@@ -205,14 +220,16 @@ async function postJson(path: string, body: unknown): Promise<{ status: number; 
   }
 }
 
-/** A run begins: with a handle set, ask the server for the run's id (a few
- *  tries; the server's clock starts the run, so it can't wait for the end). */
+/** A run begins: ask the server for the run's id (a few tries; the server's
+ *  clock starts the run, so it can't wait for the end). With no handle yet
+ *  the run is logged for this device only if play data is shared, so it can
+ *  count once a handle is added. */
 export function startBountyRun(logId: string, map: string): void {
   const handle = bountyHandle();
-  if (!handle || bountyRun(logId)) return;
+  if ((!handle && !shareOn()) || bountyRun(logId)) return;
   const run: BountyRun = { handle, bounty: bountyTag(), at: Date.now() };
   keepRun(logId, run);
-  const body = { handle, ...(run.bounty ? { bountyId: run.bounty } : {}), install: installId(), map, build: __BUILD__, ...deviceFlags() };
+  const body = { ...(handle ? { handle } : {}), ...(run.bounty ? { bountyId: run.bounty } : {}), install: installId(), map, build: __BUILD__, ...deviceFlags() };
   const go = (async () => {
     for (const delay of [0, 3_000, 10_000, 30_000]) {
       if (delay) await wait(delay);
@@ -269,24 +286,48 @@ export function runDigest(g: Game, logId: string, earned: RunEarned = { cards: [
   };
 }
 
-export type ClaimResult = { ok: true; code: string; run: BountyRun } | { ok: false; retry: boolean; message: string };
+export type ClaimResult = { ok: true; code: string; run: BountyRun & { handle: string } } | { ok: false; retry: boolean; message: string };
 
-/** A run ends: the server's claim code, or why there is none. */
+/** A run ends: the server's claim code, or why there is none. Null for a
+ *  run with no handle (logged quietly, to count if a handle is added). */
 export async function endBountyRun(logId: string, g: Game, result: 'won' | 'lost' | 'quit', earned?: RunEarned): Promise<ClaimResult | null> {
   if (!bountyRun(logId)) return null;
   await starting.get(logId);
   const run = bountyRun(logId)!;
-  if (!run.runId) return { ok: false, retry: false, message: "This run wasn't logged for the bounty: the game was offline when it started." };
-  if (run.code && run.score === g.score && run.wave === g.wave) return { ok: true, code: run.code, run };
+  const handle = run.handle;
+  if (!run.runId) return handle ? { ok: false, retry: false, message: "This run wasn't logged for the bounty: the game was offline when it started." } : null;
+  if (handle && run.code && run.score === g.score && run.wave === g.wave) return { ok: true, code: run.code, run: { ...run, handle } };
   const r = await postJson(RUN_END, { runId: run.runId, score: g.score, wave: g.wave, durationMs: Math.max(0, Date.now() - run.at), result, summary: runDigest(g, logId, earned) });
-  if (r && r.status === 200 && typeof r.data.code === 'string') {
-    const kept = { ...run, code: r.data.code, score: g.score, wave: g.wave, ...(typeof r.data.bountyScore === 'number' ? { bountyScore: r.data.bountyScore } : {}) };
+  if (r && r.status === 200 && typeof r.data.code === 'string' && handle) {
+    const kept = { ...run, handle, code: r.data.code, score: g.score, wave: g.wave, ...(typeof r.data.bountyScore === 'number' ? { bountyScore: r.data.bountyScore } : {}) };
     keepRun(logId, kept);
-    if (isStanding(r.data.standing)) keepStanding(run.handle, run.bounty, r.data.standing);
+    if (isStanding(r.data.standing)) keepStanding(handle, run.bounty, r.data.standing);
     return { ok: true, code: r.data.code, run: kept };
   }
+  // No handle: the run is kept for a later claim, and there's nothing to show.
+  if (!handle) return null;
   if (r && r.status === 503 && r.data.error === 'not set up') return { ok: false, retry: true, message: "Bounty logging isn't switched on yet." };
   if (!r || r.status >= 500 || r.status === 408 || r.status === 429) return { ok: false, retry: true, message: "Couldn't reach the server to log this run." };
-  if (r.status === 409 && run.code) return { ok: true, code: run.code, run };
+  if (r.status === 409 && run.code) return { ok: true, code: run.code, run: { ...run, handle } };
   return { ok: false, retry: false, message: "The server didn't accept this run for the bounty." };
+}
+
+/** A handle was added: attach this device's handle-less runs to it on the
+ *  server (they then count toward its bounty score), and here. Returns how
+ *  many the server attached, or null if it couldn't be reached. */
+export async function claimRuns(): Promise<number | null> {
+  const handle = bountyHandle();
+  if (!handle) return null;
+  const r = await postJson(RUN_CLAIM, { install: installId(), handle });
+  if (!r || r.status !== 200 || typeof r.data.claimed !== 'number') return null;
+  const all = runs();
+  let changed = false;
+  for (const k of Object.keys(all)) {
+    if (all[k].handle === null) {
+      all[k] = { ...all[k], handle };
+      changed = true;
+    }
+  }
+  if (changed) write(RUNS_KEY, JSON.stringify(all));
+  return r.data.claimed;
 }

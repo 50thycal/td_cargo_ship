@@ -83,6 +83,26 @@ played in order from map 1. Maps after map 5 don't count. Each map cleared 2,000
 each boss beaten 3,000, each new Armory card 500, plus your best score on each
 map ÷ 10. Highest verified bounty score wins."*
 
+## Runs before the handle, and the first-run question
+
+- **The first run asks once.** Before the first Sail on a device with no
+  handle, the game asks "Playing for the bounty?". *Yes, add my handle* opens
+  the handle sheet and the run starts when it closes; *Just play* starts the
+  run. Either way it isn't asked again; the Bounty button stays on the menu.
+- **Runs before the handle still count.** With play data shared, every
+  campaign run gets a server run id at its start even with no handle
+  (`/api/run/start` without `handle`), filed under the browser's install id
+  (`bounty/anon/<install>/`). Its end is checked and flagged the same way but
+  makes no code. When the player saves a handle, `POST /api/run/claim
+  {install, handle}` attaches that install's handle-less runs to the handle
+  and makes their codes; the owner's page marks them "claimed later".
+- **Why that stays tamper-safe.** A claimed run is the same run, timed by the
+  same server clock from its start, with the same flags; only a run with no
+  handle can be claimed, so a run never moves between handles; and the
+  install id is a random id that lives only in that browser's storage. What
+  can't count: a run started before this shipped (no server start, so no
+  server time), such as a saved run resumed later.
+
 ## Sanity flags (flag, don't refuse)
 
 Flagged runs get asked for a short run video; clean runs win on the screenshot.
