@@ -4,6 +4,7 @@
 // lock gates, the Delta's switch buoy, the tide, night and words on the map.
 // Like render.ts it reads the game and mutates nothing.
 
+import { sizeK } from './scale';
 import { drawSpan } from './bridge';
 import { POST, THREATS, VIEW } from '../data/config';
 import { FORK_RADIUS, tideGauge, lockCountdown, shotRigs, tracked, type Game, type Threat } from '../sim/game';
@@ -739,7 +740,7 @@ export function drawNewThreat(ctx: CanvasRenderingContext2D, g: Game, th: Threat
         ctx.arc(th.x, th.y, 22 + 26 * (1 - a), 0, Math.PI * 2);
         ctx.stroke();
       }
-      drawMineShape(ctx, th.x, th.y, 0.55 + 0.45 * up, g.t + th.phase);
+      drawMineShape(ctx, th.x, th.y, (0.55 + 0.45 * up) * sizeK('mine'), g.t + th.phase);
       return true;
     }
     case 'fastboat':
@@ -768,7 +769,7 @@ export function drawNewThreat(ctx: CanvasRenderingContext2D, g: Game, th: Threat
   }
 }
 
-function drawMineShape(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, t: number): void {
+export function drawMineShape(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, t: number): void {
   ctx.strokeStyle = '#ffd6d6';
   ctx.lineWidth = 3 * k;
   for (let i = 0; i < 8; i++) {

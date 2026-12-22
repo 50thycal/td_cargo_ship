@@ -2,6 +2,7 @@
 // Each one is drawn so its tell reads on a phone: the booster flare, the
 // forked tail, the launcher's slow raise.
 
+import { sizeK } from './scale';
 import { THREATS, VIEW } from '../data/config';
 import { FOE } from '../data/foes';
 import { CARRIER_TARGET, type Game, type Threat } from '../sim/game';
@@ -32,14 +33,15 @@ export function drawFoe(ctx: CanvasRenderingContext2D, g: Game, th: Threat): boo
       ctx.arc(th.x, th.y, 15, 0, Math.PI * 2);
       ctx.fill();
       trail(ctx, th.x, th.y, heading, 54, 'rgba(196,140,255,0.7)', 3.5);
-      missile(ctx, th.x, th.y, heading, 24, 6, '#f3e8ff', '#b07cff');
+      // (A 2 m dart on the one scale, ui/scale.ts: 19 px nose to tail.)
+      missile(ctx, th.x, th.y, heading, 13, 4.5, '#f3e8ff', '#b07cff');
       return true;
     case 'rocketTruck':
       drawRocketTruck(ctx, g, th);
       return true;
     case 'heliRocket':
       trail(ctx, th.x, th.y, heading, 30, 'rgba(255,200,170,0.45)', 2.5);
-      missile(ctx, th.x, th.y, heading, 20, 5, '#f4e4dc', C.danger);
+      missile(ctx, th.x, th.y, heading, 11, 4, '#f4e4dc', C.danger);
       return true;
     case 'torpedoSub':
       drawTorpedoSub(ctx, g, th);
@@ -60,7 +62,7 @@ export function drawFoe(ctx: CanvasRenderingContext2D, g: Game, th: Threat): boo
       drawTender(ctx, g, th);
       return true;
     case 'guard':
-      drawGuardDrone(ctx, th.x, th.y, th.heading, 0.62, '#fde68a', g.t + th.id);
+      drawGuardDrone(ctx, th.x, th.y, th.heading, 0.62 * sizeK('guard'), '#fde68a', g.t + th.id);
       return true;
     case 'lure':
       drawLure(ctx, g, th);
@@ -433,7 +435,7 @@ function drawHydra(ctx: CanvasRenderingContext2D, g: Game, th: Threat, heading: 
  *  tubes on a turntable that tips up as it raises (its muzzles come into
  *  view, then glow as it fires). While it raises, a ring fills round it:
  *  when the ring closes, the rockets start. */
-function paintGrad(c: CanvasRenderingContext2D): void {
+export function paintGrad(c: CanvasRenderingContext2D): void {
   const ink = '#1b1a14';
   c.lineJoin = 'round';
   // Six wheels: one axle under the bonnet, two at the back.
@@ -540,11 +542,13 @@ function drawRocketTruck(ctx: CanvasRenderingContext2D, g: Game, th: Threat): vo
   // salvo goes for, a dashed red line from the truck, while it raises and
   // between its salvos.
   drawTruckMark(ctx, g, th);
-  if (st === 1) drawRaiseRing(ctx, g, th, elev);
+  if (st === 1) drawRaiseRing(ctx, g, th, elev, 38 * sizeK('rocketTruck'));
   ctx.save();
   ctx.translate(th.x, th.y);
   ctx.rotate(th.heading);
-  ctx.scale(1.25, 1.25);
+  // A BM-21 on the one scale (ui/scale.ts): at 1.25 it was 62 px, a match
+  // for the missile truck and nearly a cargo ship.
+  ctx.scale(1.25 * sizeK('rocketTruck'), 1.25 * sizeK('rocketTruck'));
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.fillRect(-21, -5, 46, 18);
   ctx.strokeStyle = 'rgba(255,120,100,0.7)';
@@ -656,10 +660,10 @@ const HIND = {
 };
 /** The Hind is drawn a touch over its design size, so its body keeps the
  *  old helicopter's bulk under the rotor. */
-const HIND_K = 1.15;
+export const HIND_K = 1.15;
 const HIND_BODY = [23, -1.4, 19, -4.2, 10, -5.6, 2, -7, -8, -6.6, -14, -3.6];
 
-function paintHind(c: CanvasRenderingContext2D, shadow: boolean): void {
+export function paintHind(c: CanvasRenderingContext2D, shadow: boolean): void {
   const H = HIND;
   c.lineJoin = 'round';
   const ink = '#1b1b1b';
@@ -802,12 +806,14 @@ function drawAttackHeli(ctx: CanvasRenderingContext2D, g: Game, th: Threat): voi
   ctx.save();
   ctx.translate(th.x + 14, th.y + 22);
   ctx.rotate(th.heading);
-  ctx.scale(HIND_K, HIND_K);
+  ctx.scale(HIND_K * sizeK('attackHeli'), HIND_K * sizeK('attackHeli'));
   stamp(ctx, 'hind:s', 76, 48, 46, 24, (c) => paintHind(c, true));
   ctx.restore();
   ctx.save();
   ctx.translate(th.x, th.y);
   ctx.rotate(th.heading);
+  // A Mi-24 on the one scale (ui/scale.ts), its rotor too.
+  ctx.scale(sizeK('attackHeli'), sizeK('attackHeli'));
   ctx.save();
   ctx.scale(HIND_K, HIND_K);
   stamp(ctx, 'hind', 76, 48, 46, 24, (c) => paintHind(c, false));
@@ -915,7 +921,7 @@ function subSail(c: CanvasPath): void {
 
 /** The torpedo sub from above, just under the water (a boss sub: a dark red
  *  hull). */
-function paintSub(c: CanvasRenderingContext2D, boss: boolean): void {
+export function paintSub(c: CanvasRenderingContext2D, boss: boolean): void {
   const tint = (a: number) => (boss ? `rgba(40,4,6,${a})` : `rgba(2,10,18,${a})`);
   // The water blurs its edge.
   for (const [grow, alpha] of [[8, 0.14], [4, 0.22]] as const) {
@@ -1197,7 +1203,8 @@ function drawArmored(ctx: CanvasRenderingContext2D, g: Game, th: Threat, heading
   // The arc absorbs() checks: FOE.armored.front degrees either side of the
   // nose (its sim heading, not its velocity).
   const span = (FOE.armored.front * Math.PI) / 180;
-  const R = 33;
+  // The plate's dome, round the drone as drawn (ui/scale.ts).
+  const R = 33 * Math.max(0.6, sizeK('armored'));
   // A shot just turned away: absorbs() leaves a 20 px 'block' on its nose
   // (it flies on 20 px or so while that lasts).
   const nx = th.x + Math.cos(th.heading) * 16;
@@ -1210,18 +1217,19 @@ function drawArmored(ctx: CanvasRenderingContext2D, g: Game, th: Threat, heading
     ctx.fillStyle = on ? 'rgba(253,224,71,0.2)' : 'rgba(253,224,71,0.1)';
     ctx.beginPath();
     ctx.moveTo(th.x, th.y);
-    ctx.arc(th.x, th.y, 44, th.heading + span, th.heading + Math.PI * 2 - span);
+    ctx.arc(th.x, th.y, 44 * Math.max(0.6, sizeK('armored')), th.heading + span, th.heading + Math.PI * 2 - span);
     ctx.closePath();
     ctx.fill();
-    const tx = th.x - Math.cos(th.heading) * 18;
-    const ty = th.y - Math.sin(th.heading) * 18;
+    const ka = Math.max(0.6, sizeK('armored'));
+    const tx = th.x - Math.cos(th.heading) * 18 * ka;
+    const ty = th.y - Math.sin(th.heading) * 18 * ka;
     ctx.strokeStyle = on ? '#fde047' : 'rgba(253,224,71,0.5)';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(tx, ty, 16, 0, Math.PI * 2);
+    ctx.arc(tx, ty, 16 * ka, 0, Math.PI * 2);
     ctx.stroke();
   }
-  drawArmoredBody(ctx, th.x, th.y, th.heading, 1.5, '#8a8f6a', g.t + th.id);
+  drawArmoredBody(ctx, th.x, th.y, th.heading, 1.5 * sizeK('armored'), '#8a8f6a', g.t + th.id);
   if (plate > 0) {
     ctx.save();
     ctx.translate(th.x, th.y);
@@ -1369,11 +1377,13 @@ function drawScavenger(ctx: CanvasRenderingContext2D, g: Game, th: Threat, headi
   // Its shadow on the water, offset as the other aircraft's.
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
   ctx.beginPath();
-  ctx.ellipse(th.x + 8, th.y + 13, 20, 16, 0, 0, Math.PI * 2);
+  ctx.ellipse(th.x + 8, th.y + 13, 20 * sizeK('scavenger'), 16 * sizeK('scavenger'), 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.translate(th.x, th.y);
   ctx.rotate(heading);
-  ctx.scale(1.25, 1.25);
+  // A heavy-lift quadcopter on the one scale (ui/scale.ts): at 1.25 it was
+  // 64 px across, bigger than a truck.
+  ctx.scale(1.25 * sizeK('scavenger'), 1.25 * sizeK('scavenger'));
   // Art round 2 (the player: "just needs a little more detail on the body
   // and rotors"): the frame and body from the sprite cache, the rotors and
   // the claw live.
@@ -1414,7 +1424,7 @@ function drawScavenger(ctx: CanvasRenderingContext2D, g: Game, th: Threat, headi
  *  carbon arms with their motor pods and amber prop guards, the amber
  *  shell with its lid, vents, battery and GPS puck, nav lights, and the
  *  gimbal with its red eye. */
-function paintScavenger(c: CanvasRenderingContext2D): void {
+export function paintScavenger(c: CanvasRenderingContext2D): void {
   c.lineJoin = 'round';
   // The arms: dark carbon tubes, a lit edge along each.
   c.lineCap = 'round';
@@ -1634,7 +1644,7 @@ function drawTargetCircle(ctx: CanvasRenderingContext2D, g: Game, x: number, y: 
  *  louvred intakes, the exhaust slots at the tail, saw-tooth bay edges and a
  *  dull red star on each wing, from the sprite cache (planes.ts). */
 function drawStealthJet(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
-  const k = 1.25;
+  const k = 1.25 * sizeK('stealthJet');
   const b = STEALTH_BOX;
   for (const [dx, dy] of [[26, 40], [0, 0]] as const) {
     ctx.save();
@@ -1663,7 +1673,7 @@ function drawStealthJet(ctx: CanvasRenderingContext2D, g: Game, th: Threat): voi
  *  inside the leading edge; the far half of the wing a shade darker. */
 const B2 = [22, 0, -18, -56, -26, -50, -18, -36, -28, -24, -18, -12, -26, 0];
 
-function paintB2(c: CanvasRenderingContext2D, shadow: boolean): void {
+export function paintB2(c: CanvasRenderingContext2D, shadow: boolean): void {
   c.lineJoin = 'round';
   c.fillStyle = shadow ? 'rgba(0,0,0,0.28)' : '#30343b';
   c.beginPath();
@@ -1793,7 +1803,7 @@ function drawDiveBomber(ctx: CanvasRenderingContext2D, th: Threat): void {
     pitch = 1 - ease(Math.min(1, f.t / 0.45));
     bank = Math.min(1, f.t / 0.5) * 0.55;
   }
-  const k = 1.1 + 0.18 * (1 - alt);
+  const k = (1.1 + 0.18 * (1 - alt)) * sizeK('diveBomber');
   const fore = 1 - 0.42 * pitch;
   // Its shadow on the water, offset like the other aircraft's, closing in
   // as it dives.
@@ -1822,7 +1832,7 @@ function drawDiveBomber(ctx: CanvasRenderingContext2D, th: Threat): void {
  *  `fore` shortens it front to back (nosed down), `span` narrows the wings
  *  (a bank). `full`: the details (camo, canopy, engines, its red bomb if
  *  `bomb`); without, a flat silhouette (the shadow). */
-function drawWarthog(ctx: CanvasRenderingContext2D, x: number, y: number, heading: number, k: number, fore: number, span: number, fill: string, full: boolean, bomb: boolean): void {
+export function drawWarthog(ctx: CanvasRenderingContext2D, x: number, y: number, heading: number, k: number, fore: number, span: number, fill: string, full: boolean, bomb: boolean): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(heading);
@@ -2116,12 +2126,14 @@ function drawSpotter(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
   ctx.save();
   ctx.translate(th.x + 22, th.y + 34);
   ctx.rotate(th.heading);
+  ctx.scale(sizeK('spotter'), sizeK('spotter'));
   ctx.globalAlpha = 0.28;
   stamp(ctx, 'uav:s', b.w, b.h, b.ox, b.oy, (c) => paintPredator(c, true));
   ctx.restore();
   ctx.save();
   ctx.translate(th.x, th.y);
   ctx.rotate(th.heading);
+  ctx.scale(sizeK('spotter'), sizeK('spotter'));
   stamp(ctx, 'uav', b.w, b.h, b.ox, b.oy, (c) => paintPredator(c, false));
   propDisc(ctx, UAV_PROP.x, 0, UAV_PROP.r, g.t * 15 + th.id, 3, 0.36);
   ctx.restore();
@@ -2346,13 +2358,24 @@ function drawCloud(ctx: CanvasRenderingContext2D, g: Game, th: Threat, heading: 
   // A hot glow round it, pulsing.
   ctx.fillStyle = `rgba(255,110,30,${0.16 + 0.08 * Math.sin(g.t * 5)})`;
   ctx.beginPath();
-  ctx.arc(th.x, th.y, 38, 0, Math.PI * 2);
+  ctx.arc(th.x, th.y, 38 * sizeK('cloud'), 0, Math.PI * 2);
   ctx.fill();
   ctx.save();
   ctx.translate(th.x, th.y);
   ctx.rotate(heading);
-  // Chunky: a third bigger than a guided missile's body.
-  ctx.scale(1.35, 1.35);
+  // Chunky, but a 6 m missile on the one scale (ui/scale.ts): at 1.35 it
+  // was 70 px, longer than the truck.
+  ctx.scale(1.35 * sizeK('cloud'), 1.35 * sizeK('cloud'));
+  paintIncendiary(ctx);
+  ctx.restore();
+  // A flame mark on its side, upright so it reads.
+  flameMark(ctx, th.x - Math.cos(heading) * 3, th.y - Math.sin(heading) * 3, 9 * sizeK('cloud'), '#fde68a');
+  hpPips(ctx, th.x, th.y - 38, th.hp, th.maxHp ?? THREATS.cloud.hp, th);
+}
+
+/** The Incendiary Missile's body at 1:1 (nose at +x): flame, fins, the fat
+ *  red canister with its hazard bands, the glowing warhead. */
+export function paintIncendiary(ctx: CanvasRenderingContext2D): void {
   // Flame.
   ctx.fillStyle = '#ffb347';
   ctx.beginPath();
@@ -2407,10 +2430,6 @@ function drawCloud(ctx: CanvasRenderingContext2D, g: Game, th: Threat, heading: 
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  ctx.restore();
-  // A flame mark on its side, upright so it reads.
-  flameMark(ctx, th.x - Math.cos(heading) * 3, th.y - Math.sin(heading) * 3, 9, '#fde68a');
-  hpPips(ctx, th.x, th.y - 38, th.hp, th.maxHp ?? THREATS.cloud.hp, th);
 }
 
 /** A flame: a teardrop with a notch, the fire warning sign. */

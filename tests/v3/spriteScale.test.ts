@@ -1,56 +1,59 @@
-// Sprite scale (2026-12-22, the player's playtest note: "the heavy missile
-// is wildly bigger than the launcher it comes from ... make sure it's all
-// consistent"). Measured with the game's own drawing code through a
-// recording canvas (tools/v3/scale): opaque paint only, nose along +x.
+// Sprite scale (2026-12-22, the player: "take a look at all the sprites and
+// assets we have and compare them to one another and make sure they are all
+// on the same scale. Logically it should make sense. Should a drone be three
+// times the size of a truck? No."). Every unit in play is measured with the
+// game's own drawing code through a recording canvas (tools/v3/scale) and
+// held to the one scale in src/v3/ui/scale.ts.
 
 import { describe, expect, it } from 'vitest';
-import { lineup } from '../../tools/v3/scale/lineup';
+import { KEPT, lineup, measure } from '../../tools/v3/scale/lineup';
 import { MINI_FLY, MINI_HUNG, MOTHER_K } from '../../src/v3/ui/drones';
+import { PX_PER_ROOT_M, UNITS, drawnLength, type UnitId } from '../../src/v3/ui/scale';
 
-const size = (name: string) => {
-  const m = lineup().find((x) => x.name.startsWith(name));
-  if (!m) throw new Error(name);
-  return m;
-};
+const rows = lineup();
+const len = (id: UnitId) => rows.find((r) => r.id === id)!.length;
 
-describe('sprite scale', () => {
-  it('the heavy cruise missile, fires and all, is no bigger than the truck that launches it', () => {
-    const truck = size('Missile Truck');
-    const heavy = size('Heavy cruise missile');
-    expect(heavy.length).toBeLessThanOrEqual(truck.length);
-    // Its boosters and fins a little wider than the truck at most.
-    expect(heavy.width).toBeLessThanOrEqual(truck.width * 1.1);
+describe('one scale for every unit in play', () => {
+  it('the scale is pinned to the player\'s cruiser: 173 m drawn 177 px', () => {
+    expect(drawnLength(173)).toBeCloseTo(177, -1);
+    expect(PX_PER_ROOT_M).toBe(13.5);
+    expect(Math.abs(len('cruiser') - 177)).toBeLessThanOrEqual(2);
   });
 
-  it('it is still the biggest missile, so it reads as the heavy one', () => {
-    const heavy = size('Heavy cruise missile');
-    for (const m of ['Guided missile', 'Ballistic missile']) {
-      expect(heavy.length, m).toBeGreaterThan(size(m).length);
-      expect(heavy.width, m).toBeGreaterThan(size(m).width * 2);
+  for (const r of rows) {
+    it(`${r.name} (${r.model}, ${r.m} m) is drawn within 15% of ${r.target} px`, () => {
+      expect(Math.abs(r.length - r.target) / r.target).toBeLessThanOrEqual(0.15);
+    });
+  }
+
+  it('each factor matches what the unit was drawn at before (the table in scale.ts is true)', () => {
+    for (const r of rows) {
+      const k = UNITS[r.id].k;
+      expect(Math.abs(r.length - r.was * k) / r.length, r.name).toBeLessThanOrEqual(0.08);
     }
   });
 
-  it('the aircraft keep the footprints they had before the art redraws (Dec 7)', () => {
-    // The old airframes at PLANE_SCALE: the jet 80 by 59, the bomber 95 by 97.
-    const jet = size('Strike Jet');
-    const bomber = size('Missile Bomber');
-    expect(jet.length).toBeLessThanOrEqual(80 * 1.1);
-    expect(jet.width).toBeLessThanOrEqual(59 * 1.1);
-    expect(bomber.length).toBeLessThanOrEqual(95 * 1.1);
-    expect(bomber.width).toBeLessThanOrEqual(97 * 1.1);
+  it('it makes sense: drones are smaller than trucks, missiles than what launches them, fighters than bombers, all of it than the ships', () => {
+    for (const d of ['drone', 'armored', 'sprinter', 'scavenger', 'guard', 'minidrone'] as const) {
+      expect(len(d), d).toBeLessThan(len('rocketTruck'));
+      expect(len(d), d).toBeLessThan(len('missileTruck'));
+    }
+    expect(len('heavy')).toBeLessThan(len('missileTruck'));
+    expect(len('heliRocket')).toBeLessThan(len('attackHeli'));
+    expect(len('torpedo')).toBeLessThan(len('torpedoSub'));
+    expect(len('minidrone')).toBeLessThan(len('mothership'));
+    expect(len('rocketTruck')).toBeLessThan(len('missileTruck'));
+    for (const f of ['strikeJet', 'stealthJet', 'hornet', 'diveBomber'] as const) for (const b of ['h6', 'b52', 'c130'] as const) expect(len(f), `${f} < ${b}`).toBeLessThan(len(b));
+    for (const r of rows) if (r.id !== 'cruiser' && r.id !== 'frigate') expect(r.length, r.name).toBeLessThan(len('frigate'));
   });
 
-  it('the Supply Run C-130 is drawn smaller than the Bomber Wing B-52, as the real planes are', () => {
-    const c130 = size('Supply Run plane (yours)');
-    const b52 = size('Bomber Wing (yours)');
-    expect(c130.length).toBeLessThan(b52.length);
-    expect(c130.width).toBeLessThan(b52.width);
-    // At 1:1 it was the biggest thing in the air.
-    expect(size('Supply Run plane at 1:1').width).toBeGreaterThan(b52.width * 1.5);
+  it('the trucks are shorter than the convoy\'s cargo ships, which are kept off the scale (their spacing)', () => {
+    const ship = measure('ship', KEPT['Cargo ship (convoy)']).length;
+    expect(len('missileTruck')).toBeLessThan(ship * 0.75);
+    expect(len('rocketTruck')).toBeLessThan(ship * 0.6);
   });
 
   it('a mini-drone flies at the size it hung under its Mothership', () => {
     expect(MINI_FLY).toBeCloseTo(MOTHER_K * MINI_HUNG);
-    expect(MINI_FLY).toBeLessThan(0.7);
   });
 });

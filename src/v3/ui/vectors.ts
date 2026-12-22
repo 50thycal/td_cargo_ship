@@ -8,6 +8,7 @@
 //
 // The only state kept here is cosmetic (dust puffs), keyed by raider id.
 
+import { sizeK } from './scale';
 import { PLANE, SUB, TRUCK, VIEW } from '../data/config';
 import { FOE } from '../data/foes';
 import { BATTERY_PASS } from '../data/encounters';
@@ -20,11 +21,18 @@ import { LAUNCH_SUB_BOX, LAUNCH_SUB_HATCHES, MTRUCK_BOX, paintLaunchSub, paintMi
 import { popupPath, roadsOf } from '../sim/roadShape';
 import { H6_BOX, H6_NOZZLES, HORNET_BOX, STRIKE_JET_BOX, STRIKE_JET_NOZZLES, paintH6, paintHornet, paintStrikeJet } from './planes';
 
-const TRUCK_SCALE = 1.3;
+/** The missile truck, drawn to the one scale (ui/scale.ts): its sprite at
+ *  1.3 was 65 px long, as long as a cargo ship. */
+export const TRUCK_SCALE = 1.3 * sizeK('missileTruck');
 const ROAD = '#6e5845';
 /** Aircraft are drawn this much larger than their 1:1 airframe (round 4
  *  frame review: at phone size they read no bigger than a cargo ship). */
 const PLANE_SCALE = 1.35;
+/** The enemy jets and bombers on the one scale (ui/scale.ts): at PLANE_SCALE
+ *  the Strike Jet was 83 px, longer than a cargo ship. */
+export const JET_SCALE = PLANE_SCALE * sizeK('strikeJet');
+export const H6_SCALE = PLANE_SCALE * sizeK('h6');
+export const HORNET_SCALE = PLANE_SCALE * 1.1 * sizeK('hornet');
 const WARN_JET = '255,150,70';
 const WARN_BOMBER = '255,120,230';
 
@@ -400,17 +408,18 @@ export function drawPlane(ctx: CanvasRenderingContext2D, g: Game, th: Threat): v
   const hx = Math.cos(heading);
   const hy = Math.sin(heading);
   const big = th.kind === 'bomber';
+  const ps = big ? H6_SCALE : JET_SCALE;
   // Shadow far below: sells the altitude (thrown wider when banked).
   ctx.save();
   ctx.translate(th.x + 30, th.y + 50);
   ctx.rotate(heading);
-  ctx.scale(PLANE_SCALE * 0.9, PLANE_SCALE * 0.9 * roll);
+  ctx.scale(ps * 0.9, ps * 0.9 * roll);
   ctx.globalAlpha = 0.3;
   enemyAirframe(ctx, big, true);
   ctx.restore();
   // Contrails from the wingtips, following the way it came.
   ctx.save();
-  const span = (big ? 34 : 20) * PLANE_SCALE * roll;
+  const span = (big ? 34 : 20) * ps * roll;
   if (th.route) {
     const r = th.route;
     for (const s of [-1, 1]) {
@@ -441,7 +450,7 @@ export function drawPlane(ctx: CanvasRenderingContext2D, g: Game, th: Threat): v
   // Guns: muzzle flash, tracer streams to where the rounds land.
   if (th.kind === 'strafer' && th.firing) {
     const gp = th.route ? routePose(g, { ...th.route, s: th.route.s + th.route.dir * PLANE.gunLead }) : { x: th.x + side * PLANE.gunLead, y: th.y };
-    const nose = 26 * PLANE_SCALE;
+    const nose = 26 * ps;
     const flick = Math.floor(g.t * 30) % 2;
     ctx.save();
     ctx.strokeStyle = 'rgba(255,224,120,0.9)';
@@ -464,7 +473,7 @@ export function drawPlane(ctx: CanvasRenderingContext2D, g: Game, th: Threat): v
   ctx.save();
   ctx.translate(th.x, th.y);
   ctx.rotate(heading);
-  ctx.scale(PLANE_SCALE, PLANE_SCALE * roll);
+  ctx.scale(ps, ps * roll);
   // Art round 2: the glow at each of its two engines' exhausts.
   const glow = 0.6 + 0.4 * Math.sin(g.t * 40 + th.id);
   ctx.fillStyle = `rgba(255,170,80,${glow})`;
@@ -537,7 +546,7 @@ export function drawAlly(ctx: CanvasRenderingContext2D, g: Game, a: Ally): void 
     ctx.save();
     ctx.translate(a.x + (shadow ? 14 : 0), a.y + (shadow ? 22 : 0));
     ctx.rotate(Math.atan2(a.dy, a.dx));
-    ctx.scale(PLANE_SCALE * 1.1, PLANE_SCALE * 1.1);
+    ctx.scale(HORNET_SCALE, HORNET_SCALE);
     // Art round 2 (the player: "more detail like the other planes but ...
     // the style of the player's planes"): a Super Hornet in our pale blue
     // with blue roundels, from the sprite cache.
@@ -845,6 +854,12 @@ function drawTruck(ctx: CanvasRenderingContext2D, g: Game, r: Raider): void {
     // lying flat to firing reads clearly from above.
     const back = 14 * TRUCK_SCALE;
     const pivot = { x: r.x - Math.cos(r.heading) * back, y: r.y - Math.sin(r.heading) * back };
+    // (The missile on its erector to the truck's scale, ui/scale.ts.)
+    const kt = sizeK('missileTruck');
+    ctx.save();
+    ctx.translate(pivot.x, pivot.y);
+    ctx.scale(kt, kt);
+    ctx.translate(-pivot.x, -pivot.y);
     const h = 36 * elev;
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.save();
@@ -894,13 +909,14 @@ function drawTruck(ctx: CanvasRenderingContext2D, g: Game, r: Raider): void {
     poly(ctx, [px - 4, py - 6, px - 7.5, py - 1, px - 7.5, py + 2, px - 4, py + 2]);
     poly(ctx, [px + 4, py - 6, px + 7.5, py - 1, px + 7.5, py + 2, px + 4, py + 2]);
     ctx.fill();
+    ctx.restore();
   }
   if (elev > 0.6) {
     // A ring around a raised launcher, like the bases' warning ring.
     ctx.strokeStyle = `rgba(255,77,61,${0.35 + 0.35 * Math.sin(g.t * 14)})`;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(r.x, r.y, 36, 0, Math.PI * 2);
+    ctx.arc(r.x, r.y, 36 * sizeK('missileTruck'), 0, Math.PI * 2);
     ctx.stroke();
   }
 }

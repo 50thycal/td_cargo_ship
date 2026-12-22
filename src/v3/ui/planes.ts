@@ -16,6 +16,7 @@
 //   paintPredator   the enemy Spotter Plane (an MQ-1-style UAV, pusher prop)
 //   paintStealthJet the enemy Stealth Strafer (faceted, now with a canopy)
 
+import { sizeK } from './scale';
 import { poly } from './art';
 
 const SHADOW = '#000';
@@ -520,7 +521,7 @@ export const C130_BOX = { w: 156, h: 180, ox: 80, oy: 90 };
  *  the game"). At 1:1 it was 149 x 172, wider than the B-52 of Bomber Wing
  *  and nearly twice the enemy Strike Jet, though a real C-130 is smaller
  *  than a B-52. It now reads about 89 x 103, a little under the B-52. */
-export const C130_SCALE = 0.6;
+export const C130_SCALE = 0.6 * sizeK('c130');
 const C130 = {
   skin: '#8a9478',
   light: '#a0aa8d',

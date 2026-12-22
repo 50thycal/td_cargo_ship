@@ -1,6 +1,7 @@
 // Canvas renderer. Reads a Game, draws one frame, mutates nothing. Everything
 // is drawn in world units (VIEW is 1600×900); the caller sets the transform.
 
+import { sizeK } from './scale';
 import { BALLISTIC, CARRIER, MINE, PICKUPS, SHIP, SUPERSONIC, THREATS, VIEW, VIP, type PickupKind, type RaidTheme } from '../data/config';
 import { FORMATIONS } from '../data/formations';
 import { type Landmass, type MapDef, type Point } from '../data/maps';
@@ -1124,6 +1125,14 @@ function aimOf(g: Game, ripples: readonly Ripple[]): AimPoint {
 }
 const NO_AIM: AimPoint = { x: NaN, y: NaN };
 
+/** The cruiser's hull as drawCarrier draws it (tools/v3/scale/lineup.ts). */
+export function paintCruiserForLineup(c: CanvasRenderingContext2D): void {
+  c.save();
+  c.scale(CARRIER.halfLength / 86, CARRIER.halfBeam / 22);
+  paintCruiser(c, CARRIER_SKIN);
+  c.restore();
+}
+
 /** The player's ship, its glow, damage, smoke and fire, its hull bar and
  *  rack. `aim` null: the carrier's deck (the old look); else the cruiser,
  *  its guns turned toward `aim` (NaN: no new aim this frame). */
@@ -1296,7 +1305,7 @@ const lookRand = (v: number, k: number) => {
   return r - Math.floor(r);
 };
 
-function paintFreighter(c: CanvasRenderingContext2D, v: number, armored: boolean, supply = false): void {
+export function paintFreighter(c: CanvasRenderingContext2D, v: number, armored: boolean, supply = false): void {
   const { L, B } = shipHull(false);
   c.lineJoin = 'round';
   // The hull: a square stern, a raked bow.
@@ -2651,7 +2660,7 @@ function drawPassives(ctx: CanvasRenderingContext2D, g: Game): void {
       ctx.restore();
     }
   }
-  // Gunships: a ship-sized helicopter (the phone check: a strong silhouette
+  // Gunships: a helicopter (the phone check: a strong silhouette
   // and a rotor disc), its shadow on the water. The nose points along
   // `heading`; it dips into its acceleration (lean: the body shortens and
   // the shadow trails) and banks into turns (roll: the body skews), and
@@ -2662,6 +2671,8 @@ function drawPassives(ctx: CanvasRenderingContext2D, g: Game): void {
       ctx.save();
       ctx.translate(h.x + (shadow ? 16 - Math.cos(h.heading) * h.lean * 6 : 0), h.y + (shadow ? 26 - Math.sin(h.heading) * h.lean * 6 : bob));
       ctx.rotate(h.heading);
+      // An Apache on the one scale (ui/scale.ts): it was drawn ship-sized.
+      ctx.scale(sizeK('gunship'), sizeK('gunship'));
       ctx.scale(1 - Math.abs(h.lean) * 0.12, 1 - Math.abs(h.roll) * 0.18);
       ctx.transform(1, h.roll * 0.12, 0, 1, 0, 0);
       ctx.globalAlpha = shadow ? 0.28 : 1;
@@ -2815,7 +2826,7 @@ function drawPassives(ctx: CanvasRenderingContext2D, g: Game): void {
  *  the mast, stub wings with a rocket pod and a missile rail at each tip, a
  *  long tail boom with its tailplane, the tail rotor on its side, and a
  *  four-blade main rotor. Generic: no markings. */
-function drawGunship(ctx: CanvasRenderingContext2D, g: Game, h: { id: number; lean: number; roll: number }, shadow: boolean): void {
+export function drawGunship(ctx: CanvasRenderingContext2D, g: Pick<Game, 't'>, h: { id: number; lean: number; roll: number }, shadow: boolean): void {
   const body = shadow ? '#000' : '#4f5a3a';
   const dark = shadow ? '#000' : '#363e28';
   const round = (x: number, y: number, w: number, hh: number, r: number) => {
@@ -3090,7 +3101,7 @@ function drawThreat(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
       ctx.strokeStyle = '#1b1b1b';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(th.x, th.y, 9, 0, Math.PI * 2);
+      ctx.arc(th.x, th.y, 9 * sizeK('bomblet'), 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       return;
@@ -3139,12 +3150,13 @@ function drawThreat(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
     ctx.beginPath();
     ctx.ellipse(th.x + 6, th.y + 12, 13, 4, heading, 0, Math.PI * 2);
     ctx.fill();
-    missile(ctx, th.x, th.y, heading, 28, 6, th.hp > 1 ? C.missile : '#ffb0a8', C.danger);
+    // (A Kh-35 on the one scale, ui/scale.ts: 28 px nose to tail.)
+    missile(ctx, th.x, th.y, heading, 22, 5, th.hp > 1 ? C.missile : '#ffb0a8', C.danger);
     return;
   }
   // A Shahed-style loitering munition (ui/drones.ts), with a shadow on the
   // water below it.
-  drawAttackDrone(ctx, th.x, th.y, heading, 1, C.drone, g.t + th.id);
+  drawAttackDrone(ctx, th.x, th.y, heading, sizeK('drone'), C.drone, g.t + th.id);
 }
 
 /** A multi-hit enemy's hits left. With its threat (`who`), the hit ring
@@ -3215,16 +3227,19 @@ export function missile(
   w: number,
   body: string,
   tip: string,
+  flame = true,
 ): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(heading);
-  ctx.fillStyle = C.flame;
-  ctx.beginPath();
-  ctx.moveTo(-len / 2, -w / 2);
-  ctx.lineTo(-len / 2 - 8 - Math.random() * 5, 0);
-  ctx.lineTo(-len / 2, w / 2);
-  ctx.fill();
+  if (flame) {
+    ctx.fillStyle = C.flame;
+    ctx.beginPath();
+    ctx.moveTo(-len / 2, -w / 2);
+    ctx.lineTo(-len / 2 - 8 - Math.random() * 5, 0);
+    ctx.lineTo(-len / 2, w / 2);
+    ctx.fill();
+  }
   ctx.fillStyle = body;
   ctx.fillRect(-len / 2, -w / 2, len, w);
   ctx.fillStyle = tip;
