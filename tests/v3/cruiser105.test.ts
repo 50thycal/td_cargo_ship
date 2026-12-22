@@ -51,7 +51,7 @@ function shots(g: Game, n: number): { dx: number; dy: number }[] {
 
 describe('log v105: the missile cruiser', () => {
   it('this build writes v105 logs and replays 81-104 as well', () => {
-    expect(LOG_VERSION).toBe(106);
+    expect(LOG_VERSION).toBe(107);
     for (let v = 81; v <= 105; v++) expect(LOG_REPLAYS).toContain(v);
   });
 

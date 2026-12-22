@@ -1055,8 +1055,16 @@ import type { EncounterSetup } from '../data/encounters';
  *      Now, both waiting LANES.yieldAfter s, the younger backs off along
  *      its road while the older one waits, stands while it drives by, and
  *      goes on once it is LANES.yieldClear px off (sim/trucks.ts). Gated on
- *      rulesFrom(g, 106): 81-105 replay unchanged. */
-export const LOG_VERSION = 106;
+ *      rulesFrom(g, 106): 81-105 replay unchanged.
+ * 107: a convoy backs out in turn (2026-12-22, the same note's lesson
+ *      across the game: The Gauntlet's Rocket Convoy parks nose to tail
+ *      and its front truck fires first, so it backed into the trucks still
+ *      firing behind it, stood LANES.holdMax and pushed through them). A
+ *      rocket truck that is done stands until no truck parked within
+ *      CONVOY_GAP behind it on its road (sim/foes.ts parkedBehind), then
+ *      follows them out. Gated on rulesFrom(g, 107): 81-106 replay
+ *      unchanged. */
+export const LOG_VERSION = 107;
 /** The log versions this build replays exactly. Tools that replay logs
  *  (Map Analytics, the map lab) take any of these. 78-80 went with log 81:
  *  the supersonic's lead and a dry tap on a pickup change a hand-played
@@ -1111,8 +1119,10 @@ export const LOG_VERSION = 106;
  *  105 (the missile cruiser's mounts: a shot leaves from the fore or aft
  *  gun in turn) is gated on rulesFrom(g, 105): 81-104 replay unchanged.
  *  106 (trucks give way) is gated on rulesFrom(g, 106): 81-105 replay
- *  unchanged. */
-export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106];
+ *  unchanged.
+ *  107 (a convoy backs out in turn) is gated on rulesFrom(g, 107): 81-106
+ *  replay unchanged. */
+export const LOG_REPLAYS: readonly number[] = [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107];
 
 /** Does this build replay a log of this version exactly? */
 export function replaysHere(v: number): boolean {

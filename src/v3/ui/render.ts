@@ -15,13 +15,13 @@ import { drawSinking } from './sinking';
 import { LOOKS } from './looks';
 import { HEAVY_SCALE, drawHeavyMissile } from './heavyMissile';
 import { drawHitRing, hpClock, type HpOwner, type Plate } from './hitRing';
-import { drawAttackDrone, drawMiniDrone, drawMotherDrone } from './drones';
+import { MINI_FLY, MOTHER_K, drawAttackDrone, drawMiniDrone, drawMotherDrone } from './drones';
 import { poly, stamp } from './art';
 import { CARRIER_DECK, CRUISER_HULL, SHIP_LOOKS, carrierHits, shipHull, shipStage } from './deck';
 import { cruiserOutline, drawCruiserMounts, paintCruiser, paintCruiserMountsAtRest, type AimPoint } from './cruiser';
 import { drawMends } from './mendFx';
 import type { Mend } from './mend';
-import { C130_BOX, C130_ENGINES, c130PropX, paintC130, propDisc } from './planes';
+import { C130_BOX, C130_ENGINES, C130_SCALE, c130PropX, paintC130, propDisc } from './planes';
 import { B52_BAY, B52_BOX, B52_PODS, CARRIER_HITS, SCREEN_BOX, SCREEN_PROP, flame, paintB52, paintCarrierDamage, paintScreenDrone, paintShipDamage, rnd, shipHitSpots } from './art3';
 import { DESTROYER_BOX, TANKER_BOX, destroyerGun, paintDestroyer, paintSupertanker } from './hulls';
 import { drawBridge, drawSpanCut } from './bridge';
@@ -3095,10 +3095,10 @@ function drawThreat(ctx: CanvasRenderingContext2D, g: Game, th: Threat): void {
       ctx.stroke();
       return;
     case 'mothership':
-      drawMotherDrone(ctx, th.x, th.y, heading, 2, '#9fd0a8', g.t + th.id);
+      drawMotherDrone(ctx, th.x, th.y, heading, MOTHER_K, '#9fd0a8', g.t + th.id);
       return hpPips(ctx, th.x, th.y - 40, th.hp, th.maxHp ?? THREATS.mothership.hp, th);
     case 'minidrone':
-      drawMiniDrone(ctx, th.x, th.y, heading, 0.7, '#cfe8d2', g.t + th.id);
+      drawMiniDrone(ctx, th.x, th.y, heading, MINI_FLY, '#cfe8d2', g.t + th.id);
       return;
   }
   if (th.kind === 'ballistic') {
@@ -3871,6 +3871,7 @@ function drawCargoPlane(ctx: CanvasRenderingContext2D, g: Game, pl: { x: number;
   for (const shadow of [true, false]) {
     ctx.save();
     ctx.translate(pl.x + (shadow ? 30 : 0), pl.y + (shadow ? 54 : 0));
+    ctx.scale(C130_SCALE, C130_SCALE);
     if (pl.vx < 0) ctx.scale(-1, 1);
     ctx.globalAlpha = shadow ? 0.25 : 1;
     stamp(ctx, shadow ? 'c130:s' : 'c130', b.w, b.h, b.ox, b.oy, (c) => paintC130(c, shadow));

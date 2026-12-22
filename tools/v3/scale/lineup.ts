@@ -10,7 +10,7 @@
 import { BBoxCtx, asCtx, size } from './bboxCtx';
 import { HEAVY_SCALE, drawHeavyMissile } from '../../../src/v3/ui/heavyMissile';
 import { paintMissileTruck, paintLaunchSub, paintTorpedo, paintB52 } from '../../../src/v3/ui/art3';
-import { paintStrikeJet, paintH6, paintHornet, paintC130, paintPredator, paintStealthJet } from '../../../src/v3/ui/planes';
+import { C130_SCALE, paintStrikeJet, paintH6, paintHornet, paintC130, paintPredator, paintStealthJet } from '../../../src/v3/ui/planes';
 import { paintDestroyer, paintTender } from '../../../src/v3/ui/hulls';
 import { missile } from '../../../src/v3/ui/render';
 
@@ -48,7 +48,8 @@ export function lineup(): Measured[] {
     measure('Spotter Plane', (c) => paintPredator(c, false)),
     measure('Air Strike jet (yours)', (c) => paintHornet(c, false), PLANE_SCALE * 1.1),
     measure('Bomber Wing (yours)', (c) => paintB52(c, false)),
-    measure('Supply Run plane (yours)', (c) => paintC130(c, false)),
+    measure('Supply Run plane (yours)', (c) => paintC130(c, false), C130_SCALE),
+    measure('Supply Run plane at 1:1 (before)', (c) => paintC130(c, false)),
     measure('Frigate Escort (yours)', (c) => paintDestroyer(c, '#7fe9ff')),
     measure('Repair Ship', paintTender),
   ];

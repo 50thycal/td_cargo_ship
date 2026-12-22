@@ -45,7 +45,7 @@ import {
   truckClose,
 } from './game';
 import { ROCKET_SCALE } from './overlap';
-import { TRUCK_RETRY, driveStep, roadPose, startClear } from './trucks';
+import { TRUCK_RETRY, driveStep, roadPose, sameRoad, startClear } from './trucks';
 import { popupPath, roadsOf } from './roadShape';
 
 /** Something a foe fires that no interceptor can stop (en-unstoppable: the
@@ -2216,6 +2216,24 @@ export function foesBusy(g: Game): boolean {
   return g.foe.shots.length > 0 || g.foe.marks.length > 0;
 }
 
+/** How far back (px along the road) a parked truck still blocks one
+ *  backing out: a Rocket Convoy parks its trucks 80 apart. */
+const CONVOY_GAP = 160;
+
+/** A rocket truck parked (raising, firing or lowering) on this truck's road
+ *  between it and the road's start, within CONVOY_GAP: it would back into
+ *  that one. */
+function parkedBehind(g: Game, th: Threat, f: FoeData): boolean {
+  const along = f.along ?? 0;
+  return g.threats.some((o) => {
+    const of = o.foe;
+    if (o === th || o.dead || o.kind !== 'rocketTruck' || !of?.path) return false;
+    if (of.state !== 1 && of.state !== 2 && of.state !== 3) return false;
+    const gap = along - (of.along ?? 0);
+    return gap > 0 && gap < CONVOY_GAP && sameRoad(of.path, f.path!);
+  });
+}
+
 /** The Rocket Truck: drive to the shore, raise the launcher slowly (the
  *  tell), fire its rockets one by one, lower and drive back. */
 function updateTruck(g: Game, th: Threat, f: FoeData, dt: number): void {
@@ -2292,11 +2310,19 @@ function updateTruck(g: Game, th: Threat, f: FoeData, dt: number): void {
       f.t = 0;
     }
   } else {
-    // Done: it drives off at its own speed (round 12's fixes: an event's
-    // trucks drive in faster, but leave at the speed any truck drives).
-    f.along = driveStep(g, th.id, 'rocketTruck', path, f.along ?? 0, Math.max(0, (f.along ?? 0) - th.speed * R.leave * dt), f, ROCKET_SCALE, dt, 0);
-    // Back off the shore and gone (not a kill).
-    if (f.along <= 0) th.dead = true;
+    // Log v107: it backs out only once the trucks parked behind it have
+    // gone. A Rocket Convoy parks nose to tail and its front truck fires
+    // first, so it backed into the ones still firing behind it and the
+    // column stood jammed for LANES.holdMax (10 s), then pushed through
+    // them (The Gauntlet's convoy; the player's note on The Kesh Hook's
+    // trucks, "got stuck together ... left a long dead spot").
+    if (!(rulesFrom(g, 107) && parkedBehind(g, th, f))) {
+      // Done: it drives off at its own speed (round 12's fixes: an event's
+      // trucks drive in faster, but leave at the speed any truck drives).
+      f.along = driveStep(g, th.id, 'rocketTruck', path, f.along ?? 0, Math.max(0, (f.along ?? 0) - th.speed * R.leave * dt), f, ROCKET_SCALE, dt, 0);
+      // Back off the shore and gone (not a kill).
+      if (f.along <= 0) th.dead = true;
+    }
   }
   const p = roadPose(path, f.along ?? 0, f.lat ?? 0);
   th.x = p.x;

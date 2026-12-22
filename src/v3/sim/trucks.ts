@@ -112,7 +112,18 @@ function steerStep(g: Game, id: number, kind: string, path: Point[], dist: numbe
   if (move === 0) return dist;
   const now = roadPose(path, dist, lat0);
   const nowBody = truckBody(id, kind, now.x, now.y, now.heading + yaw0, scale);
-  const others = groundBodies(g, false, false).filter((b) => b.id !== id && (b.id < id || overlapDepth(nowBody, b) === 0));
+  const sign = move > 0 ? 1 : -1;
+  const along = underWay(g, path, sign);
+  // Log v107: a truck never waits on the one following it down its road.
+  // Backing a convoy round a bend, the one behind swung into the leader's
+  // way, each waited on the other and the column stood LANES.holdMax (The
+  // Gauntlet's Rocket Convoy).
+  const follows = (b: { id: number }): boolean => {
+    if (!rulesFrom(g, 107) || !along.has(b.id)) return false;
+    const d = distOf(g, b.id);
+    return d !== undefined && (sign > 0 ? d < dist : d > dist);
+  };
+  const others = groundBodies(g, false, false).filter((b) => b.id !== id && (b.id < id || overlapDepth(nowBody, b) === 0) && !follows(b));
   // Log v106: giving way to an older truck (see below): back off while it
   // still waits, then stand, until it is clear of this one.
   if (lane.yieldTo !== undefined) {
@@ -133,13 +144,11 @@ function steerStep(g: Game, id: number, kind: string, path: Point[], dist: numbe
     lane.yieldT = undefined;
   }
   const W = laneWidth(scale);
-  const sign = move > 0 ? 1 : -1;
   const across = Math.abs(move) * LANES.steer;
   // Looking ahead (no further than where it is going: `to`, its stop or the
   // road's start), a truck under way the same way on the same road is not
   // in its way (a column drives on together).
   const ahead = sign > 0 ? Math.min(to, want + LANES.look) : Math.max(to, want - LANES.look);
-  const along = underWay(g, path, sign);
   const aheadOthers = others.filter((b) => !along.has(b.id));
   const clearAhead = (lat: number): boolean => {
     const at = roadPose(path, ahead, lat);
@@ -213,6 +222,13 @@ function laneOf(g: Game, id: number): Lane | undefined {
   return g.threats.find((t) => t.id === id && t.kind === 'rocketTruck')?.foe;
 }
 
+/** How far along its road the truck with this id is. */
+function distOf(g: Game, id: number): number | undefined {
+  const r = g.raiders.find((x) => x.id === id);
+  if (r) return r.dist;
+  return g.threats.find((t) => t.id === id && t.kind === 'rocketTruck')?.foe?.along;
+}
+
 /** Is a truck that backs out (a pop-up, a Rocket Truck) on this road? */
 function roadTaken(g: Game, path: Point[]): boolean {
   for (const r of g.raiders) if (r.kind === 'popup' && sameRoad(r.path, path)) return true;
@@ -220,7 +236,7 @@ function roadTaken(g: Game, path: Point[]): boolean {
   return false;
 }
 
-const sameRoad = (a: Point[], b: Point[]): boolean => {
+export const sameRoad = (a: Point[], b: Point[]): boolean => {
   const n = a.length - 1;
   const m = b.length - 1;
   return a[0].x === b[0].x && a[0].y === b[0].y && a[n].x === b[m].x && a[n].y === b[m].y;

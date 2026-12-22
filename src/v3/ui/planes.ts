@@ -515,6 +515,12 @@ export function paintHornet(c: CanvasRenderingContext2D, shadow: boolean): void 
 /** Footprint: x -79..71, y -87..87 (the old plane's). Our colours: the olive
  *  transport with blue roundels. */
 export const C130_BOX = { w: 156, h: 180, ox: 80, oy: 90 };
+/** The Supply Run's C-130 is drawn at this much of its 1:1 airframe (the
+ *  player, Dec 21: the new planes "all seem a lot larger than the rest of
+ *  the game"). At 1:1 it was 149 x 172, wider than the B-52 of Bomber Wing
+ *  and nearly twice the enemy Strike Jet, though a real C-130 is smaller
+ *  than a B-52. It now reads about 89 x 103, a little under the B-52. */
+export const C130_SCALE = 0.6;
 const C130 = {
   skin: '#8a9478',
   light: '#a0aa8d',
