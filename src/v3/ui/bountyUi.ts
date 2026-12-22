@@ -3,7 +3,7 @@
 // strip on the end screen (the one screen a player screenshots as proof).
 
 import type { Game } from '../sim/game';
-import { WEIGHTS } from '../../../deploy/web-beta/api/_bounty';
+import { BOUNTY_MAPS, WEIGHTS } from '../../../deploy/web-beta/api/_bounty';
 import { MAPS } from '../data/maps';
 import type { MapId } from '../data/mapTypes';
 import { DEV_HANDLE, bountyHandle, bountyRun, bountyTag, clearBountyTag, endBountyRun, fetchStanding, lastStanding, setBountyHandle, type PlayerStanding, type RunEarned } from '../platform/bounty';
@@ -11,6 +11,9 @@ import { betaStyles } from './betaFeedback';
 
 const STYLE = `
 .bounty-in{display:block;box-sizing:border-box;width:100%;min-height:46px;border-radius:8px;border:1px solid #2a4552;background:#071016;color:#e6f0f4;font:17px/1.3 system-ui,sans-serif;padding:8px 10px}
+.bounty-lbl{display:block;margin:0 0 4px;font:600 13px system-ui,sans-serif;color:#e6f0f4}
+.bounty-lbl small{display:block;font-weight:400;font-size:12px;color:#9fb3bd}
+.v3-bounty-claim .bc-out{flex-basis:100%;font-size:12px;color:#ffc46b}
 .bounty-tag{display:inline-block;margin:0 0 8px;padding:2px 8px;border-radius:6px;background:#11232d;color:#5fd4e6;font:600 12px system-ui,sans-serif;letter-spacing:.06em}
 .bounty-tag button{margin-left:6px;border:0;background:none;color:#9fb3bd;font:12px system-ui,sans-serif;cursor:pointer;text-decoration:underline}
 .bounty-score{margin:0 0 8px;padding:8px 10px;border-radius:8px;background:#11232d}
@@ -52,7 +55,7 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''
 };
 
 /** How the bounty is scored, in one line for players (docs/BOUNTY.md). */
-export const BOUNTY_RULE = `Maps 1-5, played in order from map 1. Each map cleared ${WEIGHTS.mapCleared.toLocaleString('en-US')}, each boss beaten ${WEIGHTS.bossBeaten.toLocaleString('en-US')}, each new Armory card ${WEIGHTS.card}, plus your best score on each map ÷ ${WEIGHTS.pointsDivisor}. Highest verified bounty score wins.`;
+export const BOUNTY_RULE = `The bounty is for the first area, Home Waters: maps 1 to 5, played in order from map 1. Maps after map 5 don't count. Each map cleared ${WEIGHTS.mapCleared.toLocaleString('en-US')}, each boss beaten ${WEIGHTS.bossBeaten.toLocaleString('en-US')}, each new Armory card ${WEIGHTS.card}, plus your best score on each map ÷ ${WEIGHTS.pointsDivisor}. Highest verified bounty score wins.`;
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 
@@ -76,7 +79,7 @@ function scoreBlock(s: PlayerStanding | null, loading: boolean): HTMLElement {
     t.append(tr);
   };
   row(`Maps cleared ${s.mapsCleared}/5`, fmt(s.mapsCleared * WEIGHTS.mapCleared));
-  row(`Bosses beaten ${s.bosses}`, fmt(s.bosses * WEIGHTS.bossBeaten));
+  row(`Bosses beaten ${s.bosses}/5`, fmt(s.bosses * WEIGHTS.bossBeaten));
   row(`New Armory cards ${s.cards}`, fmt(s.cards * WEIGHTS.card));
   row(`Best scores ÷ ${WEIGHTS.pointsDivisor}`, fmt(s.points));
   for (const m of s.maps) {
@@ -118,7 +121,7 @@ export function openBountySheet(root: HTMLElement, onClose: () => void = () => u
     });
     tagEl.append(drop);
   }
-  const h = make('h2', '', bountyHandle() ? 'Bounty' : 'Playing for a bounty?');
+  const h = make('h2', '', bountyHandle() ? 'Bounty: first area' : 'Playing for the bounty?');
   // The player's score so far (the last one seen, then the server's now).
   let score: HTMLElement | null = null;
   if (bountyHandle()) {
@@ -133,7 +136,7 @@ export function openBountySheet(root: HTMLElement, onClose: () => void = () => u
       score = next;
     });
   }
-  const p = make('p', '', 'Add your X handle before the run. Each run then ends with a claim code: post a screenshot of the end screen as proof. Leave it empty to play without one.');
+  const p = make('p', '', 'The bounty is for the first area, Home Waters (maps 1 to 5). To be eligible, add your X handle before you play. Each run then ends with a claim code: post a screenshot of the end screen as proof.');
   const box = make('input', 'bounty-in');
   box.type = 'text';
   box.inputMode = 'text';
@@ -141,10 +144,13 @@ export function openBountySheet(root: HTMLElement, onClose: () => void = () => u
   box.autocapitalize = 'off';
   box.spellcheck = false;
   box.maxLength = 40;
-  box.placeholder = '@yourhandle';
+  box.placeholder = '@yourXhandle';
+  box.id = 'bounty-handle';
+  const lbl = make('label', 'bounty-lbl', 'Your X handle');
+  lbl.htmlFor = 'bounty-handle';
+  lbl.append(make('small', '', 'Needed to be eligible. Leave it empty to play without the bounty.'));
   box.value = bountyHandle() ? `@${bountyHandle()}` : '';
-  box.setAttribute('aria-label', 'X handle for bounties');
-  box.dataset.bountyHandle = '1';
+    box.dataset.bountyHandle = '1';
   const row = make('div', 'beta-fb-row');
   const status = make('span');
   status.setAttribute('aria-live', 'polite');
@@ -182,7 +188,7 @@ export function openBountySheet(root: HTMLElement, onClose: () => void = () => u
   // How it's scored: behind a tap, the sheet stays short.
   const how = make('details', 'bounty-how');
   how.append(make('summary', '', 'How the bounty score works'), make('p', '', BOUNTY_RULE));
-  card.append(...(tagEl ? [tagEl] : []), h, ...(score ? [score] : []), p, how, box, row);
+  card.append(...(tagEl ? [tagEl] : []), h, ...(score ? [score] : []), p, how, lbl, box, row);
   wrap.append(card);
   wrap.addEventListener('keydown', (e) => {
     e.stopPropagation();
@@ -197,7 +203,7 @@ export function openBountySheet(root: HTMLElement, onClose: () => void = () => u
 
 export type ClaimView =
   | { state: 'wait'; handle: string; bounty: string | null }
-  | { state: 'code'; handle: string; bounty: string | null; code: string; score: number; wave: string; bountyScore?: number }
+  | { state: 'code'; handle: string; bounty: string | null; code: string; score: number; wave: string; bountyScore?: number; outside?: boolean }
   | { state: 'fail'; handle: string; bounty: string | null; message: string; retry: (() => void) | null };
 
 /** The claim strip on the end screen: the code big, the handle, score,
@@ -216,7 +222,7 @@ export function claimStrip(view: ClaimView): HTMLElement {
   if (view.state === 'code') {
     el.dataset.claimCode = view.code;
     el.append(
-      make('span', 'bc-label', `Claim code${bounty}`),
+      make('span', 'bc-label', `${view.outside ? 'Claim code' : 'Bounty claim code · maps 1–5'}${bounty}`),
       make('span', 'bc-code', view.code),
       who(`@${view.handle} · run ${view.score.toLocaleString('en-US')} pts, wave ${view.wave}`),
     );
@@ -234,6 +240,8 @@ export function claimStrip(view: ClaimView): HTMLElement {
       line.firstChild!.textContent = ` · run ${view.score.toLocaleString('en-US')} pts, wave ${view.wave}`;
       line.prepend(`@${view.handle} · `, b);
     }
+    // A map past the first area: it gets a code, but adds nothing.
+    if (view.outside) el.append(make('span', 'bc-out', "This map isn't part of the bounty: only maps 1 to 5 count."));
     return el;
   }
   el.append(make('span', 'bc-label', `Bounty run${bounty}`));
@@ -261,7 +269,7 @@ export function claimBounty(logId: string, g: Game, result: 'won' | 'lost', reac
   show({ state: 'wait', handle: run.handle, bounty: run.bounty });
   void endBountyRun(logId, g, result, earned).then((r) => {
     if (!r) return;
-    if (r.ok) show({ state: 'code', handle: r.run.handle, bounty: r.run.bounty, code: r.code, score: g.score, wave: reached, bountyScore: r.run.bountyScore });
+    if (r.ok) show({ state: 'code', handle: r.run.handle, bounty: r.run.bounty, code: r.code, score: g.score, wave: reached, bountyScore: r.run.bountyScore, outside: !BOUNTY_MAPS.includes(g.map.id) });
     else show({ state: 'fail', handle: run.handle, bounty: run.bounty, message: r.message, retry: r.retry ? () => claimBounty(logId, g, result, reached, earned, show) : null });
   });
 }

@@ -74,7 +74,12 @@ handle's score parts only: no runs, codes, flags or devices). The owner's
 board: `/api/run/verify?key=OWNER_KEY&board=POIDH1599`. A claim code's page
 shows that handle's score too.
 
-Player line: *"Maps 1-5, played in order from map 1. Each map cleared 2,000,
+Only the five Home Waters maps count: runs on map 6 and later still get a claim
+code (marked "This map isn't part of the bounty" on the end screen) but add
+nothing to the score, and their cards don't count either.
+
+Player line: *"The bounty is for the first area, Home Waters: maps 1 to 5,
+played in order from map 1. Maps after map 5 don't count. Each map cleared 2,000,
 each boss beaten 3,000, each new Armory card 500, plus your best score on each
 map ÷ 10. Highest verified bounty score wins."*
 
@@ -124,8 +129,9 @@ codes stop verifying with a new `BOUNTY_SECRET`.
 
 ## Bounty text
 
+- "The bounty is for the first area, Home Waters: maps 1 to 5."
 - "Play at https://straitwatch-game.vercel.app/?bounty=POIDH1599. Tap Bounty on
-  the menu and enter your X handle before the run."
+  the menu and enter your X handle before the run: no handle, not eligible."
 - "Post a screenshot of your end screen with the claim code."
 - "Highest bounty score on the game's run log wins (it's on your end screen). No valid code, no claim."
 - "Top runs may be asked for a short video."
