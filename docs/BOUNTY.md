@@ -163,6 +163,28 @@ a bounty's list.
   no tag.
 - nothing else: the bounty tags seen so far.
 
+## The claim check (read only, no key)
+
+`/api/run/check` gives a Claude session (or anyone signed in to the Vercel
+team) what a claim check needs, without the owner key:
+
+- `&code=XXXX-XXXX`: whether a bounty score code verifies, the score it
+  stood for, and the facts below for its handle.
+- `&handle=x&bounty=HOMEWATERS1`: the same facts for a handle.
+- `&board=HOMEWATERS1`: the bounty's board.
+
+For a handle it returns its standing now, every run (open ones too) with
+flags, waves, time and score, each device it played on with the other
+handles seen there, and the play logs those devices shared, plus a `facts`
+summary (flagged runs by flag, devices, other handles, play logs shared).
+
+It only reads. It answers only on a deployment's own URL
+(`straitwatch-<id>-50cals-projects.vercel.app`), which the project's
+Vercel Authentication (Standard Protection) guards, so it needs no key;
+the game's public domains and branch aliases get a 404. Claude reaches it
+through the Vercel connector, which signs in for it. If Standard Protection
+is ever turned off, the check stops being private: turn it back on.
+
 ## Setting it up (Vercel project `straitwatch`)
 
 Two environment variables, set as **Sensitive**, for Production (and Preview to
