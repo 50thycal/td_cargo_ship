@@ -745,3 +745,7 @@ export const PICKUPS = {
 
 /** Taps reach this far on screen (CSS px) — converted to world units by the UI. */
 export const TAP_RADIUS_PX = 44;
+
+/** A new player's first run on the first map (web beta): its first this many
+ *  waves sink nothing (Game.training, ui/app.ts play). */
+export const TRAINING_WAVES = 1;

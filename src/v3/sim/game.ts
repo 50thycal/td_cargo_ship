@@ -955,6 +955,10 @@ export interface Game {
   map: MapDef;
   seed: number;
   tempo: Tempo;
+  /** A new player's first run (web beta, Dec 23 2026; PlayLog.training):
+   *  through this wave no ship or the cruiser can be sunk, a hit leaves it
+   *  afloat at 1 hull. Absent: every run before it, and every later run. */
+  training?: number;
   /** Cards still to pick before the next wave (more than one when the dev
    *  stride skips waves). */
   draftsLeft: number;
@@ -6277,7 +6281,9 @@ export function damageShip(g: Game, s: Ship, amount: number, by: ThreatKind, dir
   const f = formationNow(g);
   const nominal = amount;
   if (f.blastCut > 0 && SPLASH_WEAPONS.includes(by)) amount = Math.max(1, Math.ceil(amount * (1 - f.blastCut)));
-  const dealt = direct ? Math.max(1, amount - f.armor) : amount;
+  let dealt = direct ? Math.max(1, amount - f.armor) : amount;
+  // A new player's training wave: the hit can't sink the ship.
+  if (inTraining(g)) dealt = Math.min(dealt, Math.max(0, s.hp - 1));
   const before = s.hp;
   s.hp -= dealt;
   g.shipDamageBy[by] += Math.min(dealt, Math.max(0, before));
@@ -6295,6 +6301,11 @@ export function damageShip(g: Game, s: Ship, amount: number, by: ThreatKind, dir
   addFx(g, 'sink', s.x, s.y, { life: 2.2, r: 34 });
   cue(g, 'ship.sunk', s.x, s.y);
   g.events.push({ kind: 'shipLost', lost: g.lost });
+}
+
+/** A new player's training wave (Game.training): nothing can be sunk yet. */
+export function inTraining(g: Game): boolean {
+  return g.training !== undefined && g.wave <= g.training;
 }
 
 /** Armor Plating (Armory, Hull bay): a hit on a hull may glance off. */
@@ -6319,6 +6330,7 @@ export function damageCarrier(g: Game, amount: number, by: ThreatKind, imp?: Tel
     return;
   }
   const before = g.carrierHp;
+  if (inTraining(g)) amount = Math.min(amount, Math.max(0, g.carrierHp - 1));
   g.carrierHp = Math.max(0, g.carrierHp - amount);
   if (g.tel) g.tel.carrierHit(g, amount, before, by, imp);
   g.carrierDamageBy[by] += amount;

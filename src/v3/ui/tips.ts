@@ -194,7 +194,10 @@ export class TipCard<G = unknown> {
         this.queue.close();
       });
       x.addEventListener('click', (ev) => ev.stopPropagation());
-      this.el.replaceChildren(icon, text, x);
+      // A tip that holds the game (the first shot, for a new player) has no
+      // X: the logs (Dec 23 2026) had a new player close it, never fire,
+      // and lose the run. It goes at the shot it asks for.
+      this.el.replaceChildren(icon, text, ...(spec.hold ? [] : [x]));
       this.el.dataset.tip = spec.id;
       this.band = 'mid';
       this.el.dataset.band = 'mid';

@@ -1297,6 +1297,10 @@ export interface PlayLog {
    *  log with it, or with a 'k' command, needs a build that has them; a
    *  log without replays as before, so the version stays. */
   convoy?: ConvoySetup;
+  /** A new player's first run on the first map (web beta, Dec 23 2026):
+   *  through wave `waves` no ship can be sunk (Game.training). Absent: an
+   *  ordinary run; a log without it replays as before, so the version stays. */
+  training?: { waves: number };
   /** The Map & Convoy Lab: the map's authored encounters were on (absent:
    *  the shared waves alone, as every campaign run). Applied after the lab
    *  card, before the convoy policy. */
@@ -1834,6 +1838,7 @@ export function setupGame(log: PlayLog): Game {
   if (log.lab) applyLab(g, log.lab);
   if (log.encounters) applyEncounters(g, log.encounters);
   if (log.convoy) applyConvoy(g, log.convoy);
+  if (log.training) g.training = log.training.waves;
   return g;
 }
 

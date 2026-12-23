@@ -11,6 +11,7 @@ import {
   RULES,
   SPEED_STEPS,
   TAP_RADIUS_PX,
+  TRAINING_WAVES,
   WATCH_SPEED_STEPS,
   THREATS,
   VIEW,
@@ -72,7 +73,7 @@ import { canContinue, canSaveRuns, clearRun, loadRun, makeRunSave, saveRun, time
 import { CAT_LABEL, GESTURE_HINT, ROSTER, gestureOf, isBoost, isPrototype, newInChapter, type WeaponCategory } from '../data/roster';
 import { FOES, FOES_BUILT, RED_FOES, foeDebutTag, newOnTag, foesInChapter, type FoeSetting } from '../data/foes';
 import { foeSetting, launchFoe, mapDebut, redShots, tappedRedShot } from '../sim/foes';
-import { applyEncounters, applyLab, canSkipWave, focusBank } from '../sim/game';
+import { applyEncounters, applyLab, canSkipWave, focusBank, inTraining } from '../sim/game';
 import { campaignSetup, rolledOut } from '../data/rollout';
 import { REBUILT_NOTE } from '../data/rebuilt';
 import { labDone, labWaves, type LabSetup, type LabStats } from '../sim/lab';
@@ -2989,6 +2990,9 @@ export class App {
 
   private renderHud(g: Game): void {
     this.syncGoldBomb(g);
+    // A new player's training wave: no speed button until it's over (the
+    // logs: the first thing a new player pressed was 2×).
+    this.speedSlider.el.style.visibility = inTraining(g) && !this.playback ? 'hidden' : '';
     if (this.commandBtns.length) this.renderCommands(g);
     // Lifeboats (Armory): each extra life is one more pip, drawn as a
     // lifeboat's (orange), after the run's own.
@@ -5374,6 +5378,13 @@ export class App {
     // policy this test is played under (the order a replay applies them in).
     if (encounters) applyEncounters(this.game, encounters);
     if (convoy) applyConvoy(this.game, convoy);
+    // A new player's first run (web beta, Dec 23 2026; the logs: a desktop
+    // player closed the first-shot tip, never fired, and lost 3 to 5 ships
+    // in wave 1 before learning to shoot): on the first map, until the
+    // first-shot tip has been met, wave 1 sinks nothing (Game.training) and
+    // the speed button waits for wave 2.
+    const training = NEW_PLAYER_HELP && production && !toolsRun && !this.dev && id === MAP_ORDER[0] && !hasSeen('tip:basics') ? { waves: TRAINING_WAVES } : null;
+    if (training) this.game.training = training.waves;
     if (!lab) this.endLabRun();
     this.tools = toolsRun;
     this.skips = skipsRun;
@@ -5388,6 +5399,7 @@ export class App {
       ...(lab ? { lab } : {}),
       ...(encounters ? { encounters } : {}),
       ...(convoy ? { convoy } : {}),
+      ...(training ? { training } : {}),
       ...(tempo ? { tempo, dev: { preset: this.devSettings.preset, ...(watch && !labWatch ? { watch: true, bot: this.devSettings.bot } : {}) } } : {}),
       ...(labWatch ? { control: playControl(botId, []) } : {}),
       ...(jump ? { retry: jump.retry } : {}),
@@ -5417,6 +5429,7 @@ export class App {
     this.startWatch(watch, seed, botId, labWatch);
     if (watch) this.setSpeed(this.botSpeed);
     else if (preset) this.setSpeed(preset.speed);
+    else if (training) this.setSpeed(1);
     this.begin();
   }
 
@@ -5644,6 +5657,7 @@ export class App {
         ...(log.lab ? { lab: log.lab } : {}),
         ...(log.encounters ? { encounters: log.encounters } : {}),
         ...(log.convoy ? { convoy: log.convoy } : {}),
+        ...(log.training ? { training: log.training } : {}),
         ...(log.control ? { control: playControl(log.control.bot, []) } : {}),
         retry: { of: log.id, wave: mark.wave, step: mark.steps },
         device: this.deviceInfo(),
@@ -5692,6 +5706,7 @@ export class App {
         // (A rolled-out map's run carries its encounters and convoy.)
         ...(log.encounters ? { encounters: log.encounters } : {}),
         ...(log.convoy ? { convoy: log.convoy } : {}),
+        ...(log.training ? { training: log.training } : {}),
         dev: { preset: log.dev?.preset ?? 'full', retryOf: log.id, ...(log.dev?.watch ? { watch: true, ...(log.dev.bot ? { bot: log.dev.bot } : {}) } : {}) },
         device: log.device,
       },
